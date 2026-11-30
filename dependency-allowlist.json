@@ -1,0 +1,22 @@
+{
+  "policy": "Only these packages may appear in any package.json in this repository. See PLAN.md section 8 and AGENTS.md.",
+  "runtime": [
+    { "name": "react", "use": "UI" },
+    { "name": "react-dom", "use": "UI" },
+    { "name": "@grpc/grpc-js", "use": "Canton Admin API client" },
+    { "name": "@grpc/proto-loader", "use": "Load Canton .proto files at runtime" },
+    { "name": "zod", "use": "NetSpec and API boundary validation, JSON Schema output" },
+    { "name": "electron", "use": "macOS desktop shell" }
+  ],
+  "development": [
+    { "name": "typescript", "use": "Language" },
+    { "name": "vite", "use": "UI build and dev server" },
+    { "name": "@vitejs/plugin-react", "use": "React support in Vite" },
+    { "name": "eslint", "use": "Lint" },
+    { "name": "prettier", "use": "Format" },
+    { "name": "@playwright/test", "use": "UI end-to-end tests" },
+    { "name": "@types/node", "use": "Type definitions for Node built-ins" },
+    { "name": "@types/react", "use": "Type definitions for React" },
+    { "name": "@types/react-dom", "use": "Type definitions for React DOM" }
+  ]
+}
