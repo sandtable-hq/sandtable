@@ -1,0 +1,46 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--wb-radius-pill);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: var(--wb-text-xs);
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.badge.unknownStyle {
+  border-style: dashed;
+}
+
+.sm {
+  padding: 0 6px 0 5px;
+  line-height: 16px;
+}
+
+.detail {
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.glyph {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  color: var(--fg);
+}
+
+.spin {
+  transform-origin: 6px 6px;
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

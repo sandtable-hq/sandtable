@@ -149,12 +149,14 @@ function report(label: string, verification: Verification): void {
 
 const results: Record<string, unknown> = {};
 // Start from what the network runs now, so a partial rerun does not drop earlier validators.
-let applied: string[] = [];
-try {
-  applied = (JSON.parse(await readFile(statePath, "utf8")) as { applied?: { included: string[] } }).applied?.included ?? [];
-} catch {
-  applied = [];
+async function appliedNow(): Promise<string[]> {
+  try {
+    return (JSON.parse(await readFile(statePath, "utf8")) as { applied?: { included: string[] } }).applied?.included ?? [];
+  } catch {
+    return [];
+  }
 }
+const applied = await appliedNow();
 const validators = applied.length > 0 ? [...applied] : [...baseDescription.validators];
 
 console.log("baseline");

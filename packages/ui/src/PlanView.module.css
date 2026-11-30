@@ -1,0 +1,139 @@
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--wb-space-2);
+}
+
+.title {
+  margin: 0;
+  flex: 1;
+  min-width: 12em;
+  font-size: var(--wb-text-lg);
+  font-weight: 650;
+}
+
+.meta {
+  color: var(--wb-color-text-muted);
+  font-size: var(--wb-text-sm);
+}
+
+.memory {
+  display: grid;
+  gap: 6px;
+  font-size: var(--wb-text-sm);
+}
+
+.meter {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--wb-radius-pill);
+  background: var(--wb-color-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--wb-color-border);
+}
+
+.meterBefore,
+.meterAfter {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--wb-radius-pill);
+}
+
+.meterAfter {
+  background: var(--wb-color-accent);
+  opacity: 0.45;
+}
+
+.meterBefore {
+  background: var(--wb-color-accent);
+}
+
+.meterHigh .meterAfter,
+.meterHigh .meterBefore {
+  background: var(--wb-tone-warn-fg);
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--wb-color-border);
+  border-radius: var(--wb-radius-md);
+  counter-reset: step;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 1.75em minmax(0, 1fr) auto;
+  gap: 2px var(--wb-space-2);
+  padding: var(--wb-space-2) var(--wb-space-3);
+  border-bottom: 1px solid var(--wb-color-border);
+  counter-increment: step;
+}
+
+.step:last-child {
+  border-bottom: none;
+}
+
+.step::before {
+  content: counter(step) ".";
+  grid-row: 1 / span 3;
+  color: var(--wb-color-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.stepTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--wb-space-2);
+  min-width: 0;
+}
+
+.stepState {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.effect {
+  grid-column: 2 / span 2;
+  margin: 0;
+  color: var(--wb-color-text-muted);
+  font-size: var(--wb-text-sm);
+}
+
+.effect strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.unit {
+  color: var(--wb-color-text-muted);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-text-sm);
+}
+
+.current {
+  background: var(--wb-color-accent-soft);
+}
+
+.summary {
+  margin: 0;
+  color: var(--wb-color-text-muted);
+  font-size: var(--wb-text-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--wb-space-2);
+}

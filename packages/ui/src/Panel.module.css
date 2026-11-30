@@ -1,0 +1,77 @@
+.panel {
+  min-width: 0;
+  border: 1px solid var(--wb-color-border);
+  border-radius: var(--wb-radius-lg);
+  background: var(--wb-color-surface);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--wb-space-2) var(--wb-space-3);
+  padding: var(--wb-space-3) var(--wb-space-4);
+  border-bottom: 1px solid var(--wb-color-border);
+}
+
+.title {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--wb-text-md);
+  font-weight: 650;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+}
+
+.body {
+  padding: var(--wb-space-4);
+}
+
+.flush {
+  padding: 0;
+}
+
+.callout {
+  display: flex;
+  gap: var(--wb-space-3);
+  padding: var(--wb-space-3) var(--wb-space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--wb-radius-md);
+  background: var(--bg);
+  color: var(--wb-color-text);
+}
+
+.calloutGlyph {
+  flex: none;
+  margin-top: 3px;
+  color: var(--fg);
+}
+
+.calloutText {
+  flex: 1;
+  min-width: 0;
+}
+
+.calloutTitle {
+  margin: 0;
+  color: var(--fg);
+  font-weight: 650;
+}
+
+.calloutBody {
+  margin: 2px 0 0;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

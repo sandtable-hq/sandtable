@@ -1,0 +1,36 @@
+/* Sets --fg, --bg and --border for one tone. Components read those three. */
+.ok {
+  --fg: var(--wb-tone-ok-fg);
+  --bg: var(--wb-tone-ok-bg);
+  --border: var(--wb-tone-ok-border);
+}
+.busy {
+  --fg: var(--wb-tone-busy-fg);
+  --bg: var(--wb-tone-busy-bg);
+  --border: var(--wb-tone-busy-border);
+}
+.warn {
+  --fg: var(--wb-tone-warn-fg);
+  --bg: var(--wb-tone-warn-bg);
+  --border: var(--wb-tone-warn-border);
+}
+.danger {
+  --fg: var(--wb-tone-danger-fg);
+  --bg: var(--wb-tone-danger-bg);
+  --border: var(--wb-tone-danger-border);
+}
+.neutral {
+  --fg: var(--wb-tone-neutral-fg);
+  --bg: var(--wb-tone-neutral-bg);
+  --border: var(--wb-tone-neutral-border);
+}
+.attention {
+  --fg: var(--wb-tone-attention-fg);
+  --bg: var(--wb-tone-attention-bg);
+  --border: var(--wb-tone-attention-border);
+}
+.unknown {
+  --fg: var(--wb-tone-unknown-fg);
+  --bg: var(--wb-tone-unknown-bg);
+  --border: var(--wb-tone-unknown-border);
+}

@@ -1,0 +1,151 @@
+.figure {
+  margin: 0;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 520px;
+  font-family: var(--wb-font-sans);
+  user-select: none;
+}
+
+.edge {
+  stroke: var(--wb-color-border-strong);
+  stroke-width: 2;
+  fill: none;
+}
+
+.edge.down {
+  stroke: var(--wb-tone-neutral-border);
+  stroke-dasharray: 2 5;
+}
+
+.edge.unknownEdge {
+  stroke: var(--wb-tone-unknown-border);
+  stroke-dasharray: 1 4;
+  stroke-linecap: round;
+}
+
+.edge.pendingEdge {
+  stroke: var(--wb-color-accent);
+  stroke-dasharray: 6 5;
+  animation: march 1.2s linear infinite;
+}
+
+@keyframes march {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+
+.node {
+  cursor: pointer;
+  outline: none;
+}
+
+.node .body {
+  fill: var(--wb-color-surface);
+  stroke: var(--fg);
+  stroke-width: 2.5;
+  transition: fill var(--wb-duration-fast);
+}
+
+.node:hover .body {
+  fill: var(--wb-color-surface-hover);
+}
+
+.hub .body {
+  stroke-width: 3;
+}
+
+.pending .body {
+  fill: var(--wb-color-surface-sunken);
+  stroke-dasharray: 5 4;
+}
+
+.unknownNode .body {
+  stroke-dasharray: 2 3;
+}
+
+.selection {
+  fill: none;
+  stroke: var(--wb-color-accent);
+  stroke-width: 2;
+  opacity: 0;
+}
+
+.selected .selection {
+  opacity: 1;
+}
+
+.focus {
+  fill: none;
+  stroke: var(--wb-color-focus);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+  opacity: 0;
+}
+
+.node:focus-visible .focus {
+  opacity: 1;
+}
+
+.initials {
+  fill: var(--wb-color-text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.hub .initials {
+  font-size: 15px;
+}
+
+.label {
+  fill: var(--wb-color-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.sublabel {
+  fill: var(--fg);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-anchor: middle;
+}
+
+.sublabel.busyLabel {
+  fill: var(--wb-tone-busy-fg);
+}
+
+.glyphBack {
+  fill: var(--wb-color-surface);
+  stroke: var(--fg);
+  stroke-width: 1.5;
+}
+
+.glyph {
+  color: var(--fg);
+}
+
+.activity {
+  fill: none;
+  stroke: var(--wb-tone-busy-fg);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 18 120;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 1.1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,137 @@
+/*
+ * Workbench theme: design tokens as CSS variables, for light and dark.
+ *
+ * Every color token uses light-dark(), so one declaration covers both themes.
+ * The theme follows the operating system unless the root element carries
+ * data-theme="light" or data-theme="dark".
+ *
+ * Import once, at the root of the app: import "@canton-workbench/ui/theme.css".
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --wb-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --wb-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --wb-text-xs: 0.75rem;
+  --wb-text-sm: 0.8125rem;
+  --wb-text-md: 0.875rem;
+  --wb-text-lg: 1rem;
+  --wb-text-xl: 1.25rem;
+  --wb-text-2xl: 1.5rem;
+
+  --wb-space-1: 4px;
+  --wb-space-2: 8px;
+  --wb-space-3: 12px;
+  --wb-space-4: 16px;
+  --wb-space-5: 24px;
+  --wb-space-6: 32px;
+
+  --wb-radius-sm: 4px;
+  --wb-radius-md: 6px;
+  --wb-radius-lg: 10px;
+  --wb-radius-pill: 999px;
+
+  /* Surfaces and text */
+  --wb-color-bg: light-dark(#f5f6f8, #0e1115);
+  --wb-color-surface: light-dark(#ffffff, #161a20);
+  --wb-color-surface-raised: light-dark(#ffffff, #1c2129);
+  --wb-color-surface-sunken: light-dark(#eef0f3, #11151a);
+  --wb-color-surface-hover: light-dark(#f0f2f5, #20262f);
+  --wb-color-border: light-dark(#dadee4, #2a313b);
+  --wb-color-border-strong: light-dark(#b6bec9, #414b59);
+  --wb-color-text: light-dark(#1a1e23, #e5e8ed);
+  --wb-color-text-muted: light-dark(#5a6472, #9ba5b3);
+  --wb-color-text-faint: light-dark(#808a97, #707b8a);
+
+  /* Accent and focus */
+  --wb-color-accent: light-dark(#2f5bd3, #7399ff);
+  --wb-color-accent-hover: light-dark(#244bb5, #93b0ff);
+  --wb-color-accent-soft: light-dark(#e8eefc, #1a2540);
+  --wb-color-accent-contrast: light-dark(#ffffff, #0a1020);
+  --wb-color-focus: light-dark(#2f5bd3, #8aa9ff);
+
+  /* Tones: foreground (text and icons), soft background, border */
+  --wb-tone-ok-fg: light-dark(#1b7a3d, #62d18e);
+  --wb-tone-ok-bg: light-dark(#e4f5e9, #11301e);
+  --wb-tone-ok-border: light-dark(#a3d9b4, #245a3a);
+
+  --wb-tone-busy-fg: light-dark(#2456c4, #8fb0ff);
+  --wb-tone-busy-bg: light-dark(#e6eeff, #15233f);
+  --wb-tone-busy-border: light-dark(#afc5f4, #2c4479);
+
+  --wb-tone-warn-fg: light-dark(#8a5800, #f1c35f);
+  --wb-tone-warn-bg: light-dark(#fff3d9, #33270c);
+  --wb-tone-warn-border: light-dark(#eccd85, #604b18);
+
+  --wb-tone-danger-fg: light-dark(#b32222, #ff8d8d);
+  --wb-tone-danger-bg: light-dark(#fde7e7, #3a1616);
+  --wb-tone-danger-border: light-dark(#f0afaf, #6d2b2b);
+
+  --wb-tone-neutral-fg: light-dark(#4c5664, #aab3c0);
+  --wb-tone-neutral-bg: light-dark(#eef0f3, #20262e);
+  --wb-tone-neutral-border: light-dark(#cbd1d9, #3b434e);
+
+  --wb-tone-attention-fg: light-dark(#6a3dbf, #c6a9ff);
+  --wb-tone-attention-bg: light-dark(#f1e9ff, #271c3e);
+  --wb-tone-attention-border: light-dark(#ccb5f2, #4b3874);
+
+  --wb-tone-unknown-fg: light-dark(#5a6472, #9ba5b3);
+  --wb-tone-unknown-bg: transparent;
+  --wb-tone-unknown-border: light-dark(#98a2ae, #5d6878);
+
+  --wb-shadow-raised: 0 1px 2px light-dark(rgb(16 24 40 / 0.06), rgb(0 0 0 / 0.4)), 0 6px 16px light-dark(rgb(16 24 40 / 0.1), rgb(0 0 0 / 0.45));
+  --wb-backdrop: light-dark(rgb(16 24 40 / 0.35), rgb(0 0 0 / 0.6));
+
+  --wb-duration-fast: 120ms;
+  --wb-duration-spin: 900ms;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--wb-color-bg);
+  color: var(--wb-color-text);
+  font-family: var(--wb-font-sans);
+  font-size: var(--wb-text-md);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--wb-color-focus);
+  outline-offset: 2px;
+}
+
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--wb-font-mono);
+  font-size: 0.95em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

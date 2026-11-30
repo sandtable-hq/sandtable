@@ -1,0 +1,11 @@
+# Markdown is written by hand. Prettier would realign every table in PLAN.md.
+*.md
+
+# The M0 spike keeps the formatting it was written in. It is experiment code, not maintained.
+e2e/spike/
+
+package-lock.json
+
+# Agent worktrees are whole checkouts of the repository. git skips them through .git/info/exclude,
+# which Prettier does not read.
+.claude/

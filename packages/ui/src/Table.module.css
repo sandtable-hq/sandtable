@@ -1,0 +1,82 @@
+.wrap {
+  overflow-x: auto;
+  border: 1px solid var(--wb-color-border);
+  border-radius: var(--wb-radius-md);
+  background: var(--wb-color-surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--wb-text-md);
+}
+
+.caption {
+  padding: var(--wb-space-2) var(--wb-space-3);
+  caption-side: top;
+  text-align: start;
+  font-weight: 600;
+}
+
+.hiddenCaption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.table th,
+.table td {
+  padding: 7px var(--wb-space-3);
+  border-bottom: 1px solid var(--wb-color-border);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.dense th,
+.dense td {
+  padding: 4px var(--wb-space-2);
+}
+
+.table th {
+  background: var(--wb-color-surface-sunken);
+  color: var(--wb-color-text-muted);
+  font-size: var(--wb-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.end {
+  text-align: end !important;
+}
+
+.center {
+  text-align: center !important;
+}
+
+.selectable {
+  cursor: pointer;
+}
+
+.selectable:hover {
+  background: var(--wb-color-surface-hover);
+}
+
+.selected,
+.selected:hover {
+  background: var(--wb-color-accent-soft);
+  box-shadow: inset 3px 0 0 var(--wb-color-accent);
+}
+
+.empty {
+  padding: var(--wb-space-5) !important;
+  color: var(--wb-color-text-muted);
+  text-align: center !important;
+}

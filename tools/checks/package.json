@@ -1,0 +1,10 @@
+{
+  "name": "@canton-workbench/checks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Repository checks: dependency allowlist and import boundaries. Node built-ins only.",
+  "scripts": {
+    "check": "node src/main.ts"
+  }
+}
