@@ -24,6 +24,10 @@ Everything runs from TypeScript sources with Node 22.18 or newer. No build step.
 | `node e2e/spike/e11-packed.ts --extra 9 --stop` | Stops that network, keeping its data. `--down` removes it | Yes |
 | `node e2e/spike/e12-shared.ts [description.json]` | E12. Brings a shared-layout network to what the description says, in two phases on a first start. Defaults to `networks/e12.json` | Yes |
 | `node e2e/spike/e12-shared.ts [description.json] --stop` | Stops it, keeping data. `--down` removes it | Yes |
+| `node e2e/spike/e12-shared.ts [description.json] --approve-removal <id,...>` | Approves removing validators that are no longer in the description, which drops their databases | Yes |
+| `node e2e/spike/e4-interrupt.ts [--only c1,...]` | E4. Adds validators while crashing at named points, resumes, and checks for duplicates. Ends with a rollback | Yes, and E12 running |
+| `node e2e/spike/e5-lifecycle.ts [--only cleanup,lifecycle]` | E5 and E13. Refused and approved removal, park, bring back, re-add under the same id | Yes, and E12 running |
+| `node e2e/spike/e6-read-paths.ts [description.json]` | E6. Creates a tap and a transfer offer through the wallet API, then reads them from four participants | Yes, and E12 running |
 | `node --test e2e/spike/lib/shared.test.ts` | Unit tests for the shared-layout renderer | No |
 
 Remove validators before the sv unit. The `--down` commands delete ledger data. E1 and E2 build the isolated layout, and E11 the shared layout. The two do not fit in memory together.

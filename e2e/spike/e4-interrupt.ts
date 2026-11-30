@@ -14,6 +14,10 @@
 //   c3  the Compose client is killed five seconds into recreating the shared hosts
 //   c4  the Splice host is killed while the new validator is starting
 //   c5  the Canton host is killed while the new validator is starting
+//   c6  the Compose client is killed five seconds into recreating the shared hosts, with a
+//       new validator in the configuration (c3 hit an unchanged step and recreated nothing)
+//   c7  the Splice host is killed after the SV granted the new validator's license, before
+//       the validator was ready
 //   rollback  a validator with a secret the SV never issued
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -40,6 +44,8 @@ const scenarios = [
   { id: "c3", crash: "during-up" },
   { id: "c4", crash: "kill-splice-while-starting" },
   { id: "c5", crash: "kill-canton-while-starting" },
+  { id: "c6", crash: "during-up" },
+  { id: "c7", crash: "kill-splice-after-license" },
 ];
 const only = values.only?.split(",");
 const selected = (id: string): boolean => only === undefined || only.includes(id);
@@ -142,7 +148,14 @@ function report(label: string, verification: Verification): void {
 }
 
 const results: Record<string, unknown> = {};
-const validators = [...baseDescription.validators];
+// Start from what the network runs now, so a partial rerun does not drop earlier validators.
+let applied: string[] = [];
+try {
+  applied = (JSON.parse(await readFile(statePath, "utf8")) as { applied?: { included: string[] } }).applied?.included ?? [];
+} catch {
+  applied = [];
+}
+const validators = applied.length > 0 ? [...applied] : [...baseDescription.validators];
 
 console.log("baseline");
 await writeDescription(validators);
@@ -153,7 +166,7 @@ report("baseline", baselineCheck);
 results.baseline = { run: baseline, verification: baselineCheck };
 
 for (const scenario of scenarios) {
-  if (!selected(scenario.id)) continue;
+  if (!selected(scenario.id) || validators.includes(scenario.id)) continue;
   console.log(`scenario ${scenario.id}: crash at ${scenario.crash}`);
   validators.push(scenario.id);
   const description = await writeDescription(validators);

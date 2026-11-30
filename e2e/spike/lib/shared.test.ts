@@ -109,6 +109,25 @@ test("the config hash is in the mounted path, so changed content means a changed
   assert.ok(overlay.includes(`/config/${rendered.hash}/splice:/app/app-user/on:ro`));
 });
 
+test("a parked validator keeps its place but is not rendered", () => {
+  const parked = { ...description, validators: ["bank-a", "issuer"], parked: ["bank-b"] };
+  assert.deepEqual(validateDescription(parked), []);
+  const blocks = assignBlocks([...parked.validators, ...parked.parked], assignBlocks(description.validators, {}));
+  assert.equal(blocks["bank-b"], 2);
+  const rendered = renderShared({ description: parked, stack, blocks, included: secrets });
+  assert.deepEqual(rendered.validators.map((v) => v.id), ["bank-a", "issuer"]);
+  assert.ok(validateDescription({ ...description, parked: ["bank-a"] }).some((problem) => problem.includes("appears twice")));
+});
+
+test("participants get small connection pools, the SV's through upstream's extra-config variable", () => {
+  const rendered = render();
+  const canton = rendered.generated.find((generated) => generated.path.endsWith("canton/app.conf"))?.content ?? "";
+  assert.equal((canton.match(/storage\.parameters\.max-connections = 8/g) ?? []).length, 3);
+  assert.equal((canton.match(/parameters\.ledger-api-server\.indexer\.ingestion-parallelism = 2/g) ?? []).length, 3);
+  const overlay = rendered.generated.find((generated) => generated.path === "overlay.yaml")?.content ?? "";
+  assert.ok(overlay.includes("ADDITIONAL_CONFIG_WB_SV_POOLS"));
+});
+
 test("the memory estimate grows by validator", () => {
   assert.equal(estimateMiB(10) - estimateMiB(9), 300);
   assert.ok(estimateMiB(10) < 7836, "ten validators must pass pre-flight on the reference machine");

@@ -9,6 +9,10 @@
 //   node e2e/spike/e12-shared.ts [description.json] --stop   stop it, keeping data
 //   node e2e/spike/e12-shared.ts [description.json] --down   remove it and its data
 //
+// A validator listed under "parked" is taken out of the running configuration and keeps its
+// databases. A validator that disappears from the description entirely is removed, which drops
+// its databases, so the driver refuses until it is approved: --approve-removal <id,...>.
+//
 // Testing hooks for E4: --crash <point> stops the driver, or kills a shared host, at a named
 // point, as a crash would. --deadline <seconds> limits the wait for readiness.
 //
@@ -43,6 +47,7 @@ const { values, positionals } = parseArgs({
     stop: { type: "boolean", default: false },
     down: { type: "boolean", default: false },
     crash: { type: "string" },
+    "approve-removal": { type: "string" },
     deadline: { type: "string", default: "900" },
     stack: { type: "string", default: "splice-0.10.3" },
   },
@@ -98,7 +103,21 @@ async function saveState(state: State): Promise<void> {
 }
 
 const state = await loadState();
-state.blocks = assignBlocks(description.validators, state.blocks);
+
+// Removal is destructive: it drops the validator's databases. Nothing happens until each
+// removal is approved by id.
+const kept = new Set([...description.validators, ...(description.parked ?? [])]);
+const known = new Set([...Object.keys(state.blocks), ...Object.keys(state.secrets), ...(state.applied?.included ?? [])]);
+const removed = [...known].filter((id) => !kept.has(id));
+const approved = new Set((values["approve-removal"] ?? "").split(",").filter(Boolean));
+const unapproved = removed.filter((id) => !approved.has(id));
+if (unapproved.length > 0 && !values.stop && !values.down) {
+  console.error(`removing ${unapproved.join(", ")} drops their databases and cannot be undone. Nothing was changed.`);
+  console.error(`run again with --approve-removal ${unapproved.join(",")} to remove them, or list them under "parked" to keep their data`);
+  process.exit(3);
+}
+
+state.blocks = assignBlocks([...kept], state.blocks);
 await saveState(state);
 
 function renderWith(ids: string[]): RenderedShared {
@@ -230,7 +249,8 @@ async function waitReady(rendered: RenderedShared, timeoutMs: number, fresh: str
       console.log(`  waiting: ${Math.round(elapsed / 1000)}s, not ready yet: ${checks.filter((_, index) => !results[index]).map(([name]) => name).join(", ")}`);
       lastLog = elapsed;
     }
-    await sleep(5000);
+    // A finer poll while a kill-after-license hook is armed, so the window is not missed.
+    await sleep(values.crash?.endsWith("-after-license") ? 1000 : 5000);
   }
 }
 
@@ -238,7 +258,13 @@ async function waitReady(rendered: RenderedShared, timeoutMs: number, fresh: str
 // the validators that were already there are ready again. That is the window in which a new
 // validator onboards. Whether the SV had already granted its license is recorded.
 async function maybeKillHost(rendered: RenderedShared, fresh: string[], results: boolean[]): Promise<void> {
-  const host = values.crash === "kill-splice-while-starting" ? rendered.containers.splice : values.crash === "kill-canton-while-starting" ? rendered.containers.canton : undefined;
+  const hosts: Record<string, string> = {
+    "kill-splice-while-starting": rendered.containers.splice,
+    "kill-canton-while-starting": rendered.containers.canton,
+    "kill-splice-after-license": rendered.containers.splice,
+    "kill-canton-after-license": rendered.containers.canton,
+  };
+  const host = values.crash === undefined ? undefined : hosts[values.crash];
   if (host === undefined || fresh.length === 0) return;
   const svReady = results.slice(0, 3).every(Boolean);
   const oldReady = rendered.validators.every((v, index) => fresh.includes(v.id) || results[3 + index]);
@@ -246,6 +272,8 @@ async function maybeKillHost(rendered: RenderedShared, fresh: string[], results:
   if (!(svReady && oldReady && freshStarting)) return;
   const licenses = await http(`${base(rendered.sv.scan)}/api/scan/v0/admin/validator/licenses?limit=1000`);
   const licensed = Object.fromEntries(rendered.validators.filter((v) => fresh.includes(v.id)).map((v) => [v.id, licenses.body.includes(`${v.partyHint}::`)]));
+  // The after-license variants wait until the SV has granted every new validator its license.
+  if (values.crash?.endsWith("-after-license") && !Object.values(licensed).every(Boolean)) return;
   console.log(`CRASH killing ${host} while ${fresh.join(", ")} starts. License already granted: ${JSON.stringify(licensed)}`);
   await runOk("docker", ["kill", host]);
   process.exit(137);
@@ -266,7 +294,7 @@ async function bringUp(rendered: RenderedShared, fresh: string[] = []): Promise<
   if (postgres.code !== 0) throw new Error(`could not start Postgres: ${postgres.stderr.trim()}`);
   await waitHealthy(rendered.containers.postgres, 180000);
   const created = await ensureDatabases(rendered);
-  if (values.crash === "during-up") {
+  if (values.crash === "during-up" && fresh.length > 0) {
     // Kills the Compose client five seconds into recreating the shared hosts.
     await compose(rendered, ["up", "-d", "--remove-orphans"], { live: true, timeoutMs: 5000 });
     crashPoint("during-up");
@@ -324,6 +352,24 @@ for (let phase = 1; phase <= 2; phase++) {
   crashPoint("after-secrets");
   await saveState(state);
   console.log(`issued onboarding secrets for ${missing.join(", ")}`);
+}
+
+// ---------------------------------------------------------------------------------------
+// Approved removals: the network now runs without them, so their databases can go.
+
+const dropped: string[] = [];
+if (removed.length > 0) {
+  const postgresContainer = renderWith([]).containers.postgres;
+  for (const id of removed) {
+    for (const database of [`participant-${id}`, `validator-${id}`]) {
+      await runOk("docker", ["exec", postgresContainer, "psql", "-v", "ON_ERROR_STOP=1", "-U", "cnadmin", "-d", "postgres", "-c", `DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`]);
+      dropped.push(database);
+    }
+    delete state.secrets[id];
+    delete state.blocks[id];
+  }
+  await saveState(state);
+  console.log(`removed ${removed.join(", ")}: dropped ${dropped.join(", ")}`);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -387,6 +433,8 @@ const result = {
   startedWithNetworkRunning: alreadyRunning,
   phases,
   containerChanges: changes,
+  removed,
+  databasesDropped: dropped,
   memoryModel: final.memory,
   totalMiB,
   containers: stats,

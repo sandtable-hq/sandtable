@@ -115,7 +115,7 @@ All at idle on the reference machine `[V]`. Details and commands are in `docs/sp
 | SV and 1 validator | About 6.8 GB | 5.1 GB, with upstream's heap sizes |
 | SV and 3 validators | About 11.6 GB by addition | 4.7 GB, with heaps sized from the node count |
 | SV and 6 validators | About 18.8 GB by addition | 6.8 GB |
-| SV and 10 validators | About 28 GB by addition | 6.9 GB, with heaps and connection pools tightened |
+| SV and 10 validators | About 28 GB by addition | 6.9 GB with heaps tightened (E11). 6.3 GB with smaller database pools as well (E14) |
 | Each added validator | 2.1 to 2.4 GB | 0.2 to 0.35 GB |
 | Restart until every node is ready | About 60 seconds for the SV, about 150 for a validator | 100 seconds with three validators, 58 with six, 95 with ten |
 | Cold start of the SV | 215 to 230 seconds | 135 seconds |
@@ -200,7 +200,7 @@ Image sizes from the registry, compressed, for ARM64 `[V]`: `canton-participant`
 - **Offset checkpoints** carry an offset and the record time per synchronizer.
 - **Active contracts.** After a snapshot, clients should continue from the snapshot's offset on the update stream.
 - **Party allocation** takes a hint, an optional user to receive act-as rights, and a synchronizer id that is needed when the participant is connected to more than one.
-- **Admin API** is gRPC only. Relevant services: `TopologyManagerReadService` (list calls per mapping kind and store), `TopologyManagerWriteService`, `PackageService`, `SynchronizerConnectivityService`, `TrafficControlService`, `ParticipantInspectionService`, and status services. The docs say the reference is generated from the protobuf trees in published release bundles. The exact location is `[M0]`.
+- **Admin API** is gRPC only. Relevant services: `TopologyManagerReadService` (list calls per mapping kind and store), `TopologyManagerWriteService`, `PackageService`, `SynchronizerConnectivityService`, `TrafficControlService`, `ParticipantInspectionService`, and status services. The protos for the pinned version ship inside the `canton` image at `/app/protobuf`, 152 files `[V]`, so the workbench loads them from the image of the stack it runs.
 - **Splice HTTP APIs.** `*-external` specs aim for backward compatibility. `*-internal` specs can change without notice.
 
 ### Traffic `[V]`
@@ -386,12 +386,12 @@ So in the default layout, user rights are enforced from the first milestone. The
 | Start the network | safe | `up`, in two phases the first time | None |
 | Stop the network | disruptive | `stop`. Data kept | All stop |
 | Add validators | disruptive | Onboarding secrets, new configuration, one restart of the shared hosts, seed | Every node is away for one to two minutes. Data kept |
-| Park a validator | disruptive | It is left out of the next configuration. Its databases are kept | The same restart |
-| Bring a parked validator back | disruptive | It is included again | The same restart |
+| Park a validator | disruptive | It is left out of the next configuration. Its databases, secret, and port block are kept `[V]` | The same restart. About 170 seconds with ten validators |
+| Bring a parked validator back | disruptive | It is included again, with the same identity `[V]` | The same restart. About 190 seconds |
 | Take a validator offline | safe | Its participant is disconnected from its synchronizers through the Admin API. No restart | None. Whether the validator app reconnects it by itself is `[M0]` |
 | Link or unlink a validator and a synchronizer | safe or disruptive | Admin API | None |
 | Change settings | disruptive | New configuration, one restart | The same restart |
-| Remove a validator | destructive | One restart without it, then its two databases are dropped | The same restart. Its topology transactions and party hostings remain on the synchronizer, and the UI shows it as departed |
+| Remove a validator | destructive | Refused until approved by id. Then one restart without it, its two databases are dropped, and its secret and port block are forgotten `[V]` | The same restart. Its license, topology transactions, and party hostings remain on the synchronizer, and the UI shows it as departed. Adding the same id again creates a new identity, so the SV then lists two licenses for that name `[V]` |
 | Add a synchronizer | disruptive | New nodes in the Canton host, one restart, one-shot bootstrap. M4 | The same restart |
 | Destroy the network | destructive | Everything is removed | All |
 
@@ -475,9 +475,9 @@ An operation is a plan being executed. Each step follows probe, act, probe: it f
 
 | Step | How it is made safe to repeat |
 | --- | --- |
-| Create containers, networks, volumes | `up` is idempotent for an unchanged render, which is why the render is kept stable. Resources are found by label |
-| Get onboarding secret | The secret and the time it was issued are kept in state and reused until the validator is onboarded or the secret is too old. How long a local SV's secret stays valid is `[M0]` |
-| Onboard validator | Probe readiness. The secret stays in the rendered env after success, because changing it would make Compose recreate the container. Resuming an unfinished add continues its plan. It is not a bare `up` |
+| Create containers, networks, volumes | `up` is idempotent for an unchanged render, which is why the render is kept stable. Resources are found by label, never by name: a Compose client killed in the middle of recreating a container can leave it under a temporary name `<id>_<name>`, and the next `up` recognizes and replaces it by its labels `[V]` |
+| Get onboarding secret | The secret and the time it was issued are kept in state and reused until the validator is onboarded or the secret is too old. A secret issued just before a crash and never saved is simply never used, and the next attempt gets a new one `[V]`. How long a local SV's secret stays valid is `[M0]` |
+| Onboard validator | Probe readiness. The secret stays in the rendered env after success, because changing it would make Compose recreate the container. Resuming an unfinished add continues its plan. It is not a bare `up`. A validator whose host was killed after the SV granted its license resumes with the same secret and ends with one license and one operator party `[V]` |
 | Bootstrap synchronizer | Probe every node of the synchronizer, sequencer and mediator, not only the first |
 | Link participant, set flag | Probe connected synchronizers and trust certificate flags |
 | Allocate party | The API may ignore the hint, so the party id is recorded from the allocation response. The probe looks for the recorded id first, then for a local party with that hint. On a participant linked to several synchronizers it checks the named one |
@@ -534,9 +534,9 @@ It exposes its state, its last offset, the record time it has reached per synchr
 2. Start from the beginning if nothing is pruned. Otherwise start after the pruned offset and report the gap.
 3. Read pages of updates forward from the last stored offset. Offsets increase strictly per participant, so storing by unit instance and offset makes duplicates harmless and reconnecting is just reading the next page.
 4. Follow new updates by paging, or by the update stream if lower latency is needed. Node's built-in WebSocket client is enough for that `[V]`.
-5. Record the record time reached on each synchronizer. Checkpoints carry it on the stream. Whether pages carry it is `[M0]`. If they do not, the node is asked directly, as in section 8.3.
+5. Record the record time reached on each synchronizer. A page of transactions carries no checkpoints `[V]`, so the collector asks `/v2/state/ledger-end` with the synchronizer id, which returns the final record time the participant has observed there `[V]`.
 
-The index keeps headers only: offset, update id, kind, synchronizer, record time, command and workflow ids, templates touched, witness parties. Traffic cost is not read here: a participant-wide read does not return it, so it comes from the submitter's completions. Bodies are fetched from the node on demand and kept in a small cache.
+The index keeps headers only: offset, update id, kind, synchronizer, record time, command and workflow ids, templates touched, witness parties. Traffic cost is read here too: a participant-wide read on the submitting participant returns it, because the submitting party is within the wildcard `[V]`. Bodies are fetched from the node on demand and kept in a small cache.
 
 Two rules keep this honest:
 
@@ -547,9 +547,14 @@ Participant-wide reading uses a dedicated ledger user with `CanReadAsAnyParty`, 
 
 ### 8.3 The same transaction on several validators
 
-Offsets are local to a participant. E6 first checks whether `updateId` is equal across participants `[M0]`. If it is, that is the key. Otherwise the key is the update kind, the synchronizer id, and the record time compared as an instant. The kind is needed because a topology update carries its effective time as record time, which can coincide with a transaction's.
+Offsets are local to a participant. The update id is the same on every participant that sees a transaction, and so is its record time `[V]`. So the update id is the correlation key.
 
-The evidence for a cell comes from the node, not from our index, which may have evicted the entry. The workbench asks the validator to convert the record time on that synchronizer to an offset `[V]`. The answer separates three cases: the record time is before this participant's connection or pruned, it has not been observed yet, or there is an offset to read back and compare.
+The evidence for a cell comes from the node, not from our index, which may have evicted the entry. Two questions to the validator `[V]`:
+
+- Look the update id up. A participant that saw the transaction returns it. One that did not answers `UPDATE_NOT_FOUND`.
+- Convert the transaction's record time on that synchronizer to an offset. A participant that has not reached that time yet answers `RECORD_TIME_NOT_OBSERVED_YET`. An idle participant reached it within a minute in E6. One that has reached it returns the offset of its last update at or before that time.
+
+Converting a time from before the participant joined does not fail: it returns offset 1, contrary to the documentation. So "not linked then" is decided from the record time of the participant's first update on that synchronizer instead.
 
 For a transaction and a validator, the privacy view shows exactly one of:
 
@@ -905,12 +910,12 @@ A feature has three entry points. `shared/` holds route types and has no Node or
 | Parties | `/v2/parties` | `[V]` |
 | Users and rights | `/v2/users`, `/v2/users/{id}/rights` | `[V]` |
 | Tokens | HS256 with the unit's audience, minted locally | `[V]` |
-| Update list | `/v2/updates/get-updates-page` | Exists `[V]`, behavior `[M0]` |
+| Update list | `/v2/updates/get-updates-page`. Each item wraps one update: `{ update: { Transaction: { value } } }` | `[V]` |
 | View for one party | Update lookup with that party's filter, ledger-effects shape | `[V]` |
-| View for a whole validator | Wildcard filter as a user with `CanReadAsAnyParty` | Right `[V]`, behavior `[M0]` |
+| View for a whole validator | Wildcard filter as a user with `CanReadAsAnyParty`, created by the workbench on each participant | `[V]` |
 | Transaction tree | `/v2/updates/update-by-id` or by offset | `[V]` |
 | Active contracts | `/v2/state/active-contracts-page` | `[V]` |
-| Privacy view | `/v2/state/convert-record-time-to-offset` and an update lookup on every validator, section 8.3 | Endpoint `[V]`, key `[M0]` |
+| Privacy view | Update lookup by id, `/v2/state/convert-record-time-to-offset`, and `/v2/state/ledger-end` on every validator, section 8.3 | `[V]` |
 | Command submission | `/v2/commands/submit-and-wait-for-transaction`, `/v2/commands/command-completions` | `[V]` |
 | Reassignment | `/v2/commands/submit-and-wait-for-reassignment` | `[V]` |
 | Cost estimate before submitting | `/v2/interactive-submission/prepare` | `[V]` |
@@ -994,16 +999,19 @@ Done:
 | E10 | Budgets | Measured for both layouts. Section 3 |
 | E11 | Validators in shared processes | Passed. An SV and ten real validators in 6.9 GB |
 | E12 | Every validator generated | Passed. Both upstream validator roles off, container names overridden, an SV and three validators from one description in two phases. Running it again took 9 seconds and changed nothing |
+| E4 | Interrupted and failed changes | Passed. Seven crashes while adding a validator: the driver stopped after a secret was issued, between two databases, and with Compose killed mid-restart, and the Splice or Canton host killed before and after the license was granted. Every resume converged with no duplicate party, license, or database. A validator that cannot start took the Splice host down and the last configuration that became ready was restored. Seeding is not implemented yet, so its interruption moves to M2 |
+| E5 | Remove and re-add | Passed. Removal is refused until approved, drops the databases, and leaves the license on the SV. The same id comes back with a new identity |
+| E13, parking | Park and bring back | Passed. A parked validator keeps its data and returns with the same identity |
+| E14 | Postgres connections | Passed. The indexer setting for Canton 3.7.4 is `parameters.ledger-api-server.indexer.ingestion-parallelism`, read from the jar. With smaller pools, ten validators use 526 connections instead of 762, and the network 6.3 GB |
+| E6 | Read paths | Passed. The update id is the same on every participant that sees a transaction. Uninvolved participants answer `UPDATE_NOT_FOUND`, and record-time conversion tells whether they have reached that time. Vetting for every participant is readable from any one. Admin API protos ship in the `canton` image |
 
 Remaining before the contracts freeze, all in the shared layout:
 
 | # | Experiment | Passes when |
 | --- | --- | --- |
 | E3 | Restarts | Under `restart: "no"`, nothing starts by itself after Docker Desktop restarts, and a stopped network stays stopped. Exit codes are recorded. A label is changed on a test network and volume to see what Compose does |
-| E4 | Interrupted and failed changes | The driver is killed at each step of adding a validator and of seeding, and resuming converges with no duplicates. A deliberately invalid node makes the hosts fail, and the previous configuration is restored |
-| E5 | Remove and re-add | A validator's databases are dropped, what remains on the synchronizer is listed, and the same id can be added again |
-| E6 | Read paths | Through the JSON Ledger API only. Party hosting and vetting state are listed. A participant-wide update page is read as a `CanReadAsAnyParty` user. One transaction is fetched from two validators and the correlation key is decided. Record time conversion returns its three cases. It is recorded whether pages carry checkpoints |
-| E13 | Offline and parked | A participant is disconnected through the Admin API, and what its validator app does is recorded. A validator is parked and brought back with its data |
+| E13 | Offline | A participant is disconnected through the Admin API, and what its validator app does is recorded. Needs an Admin API client, so it runs with the gRPC work |
+| E3 | Restarts with Docker | Needs the maintainer to restart Docker Desktop once. Under `restart: "no"`, nothing starts by itself afterwards and a stopped network stays stopped |
 
 Opening later milestones: E7, auth with Keycloak and the Admin API protos, opens M3. E8, traffic basics, opens M5. E9, a second synchronizer in the Canton host, opens M4.
 
@@ -1100,6 +1108,7 @@ These are mirrored in `AGENTS.md`.
 | Risk | Mitigation |
 | --- | --- |
 | Memory on a 16 GB machine | The shared layout, measured at 6.9 GB for an SV and ten validators, and a memory model in pre-flight |
+| Postgres reaches its limit | With ten validators and upstream's pools, Postgres used 1.94 of its 2 GB. Smaller pools brought it to 1.53 GB (E14). The Postgres limit is still set when a network is created, sized for its largest planned size, because changing it later restarts Postgres |
 | A change restarts every node | One restart per plan, shown with its expected time before it runs. Spare participant slots if it proves too disruptive |
 | One bad node stops the shared hosts | Validation before the restart, and rollback to the configuration that last became ready |
 | Generated configuration depends on upstream's config keys | The blocks mirror upstream's own role files, which `stack-bump` diffs |
@@ -1184,6 +1193,8 @@ All on 2026-11-30.
 | Live runs on the reference machine | E1 in full, E2 with one validator including a stop and start of the hub and of the validator, and the sv part of E10 | Section 3, 6.4, 7.8, and `docs/spike-findings.md` |
 
 | Validators in shared processes | Upstream LocalNet's files unmodified for the SV and one validator, with five and then nine more validators added through the `app-user` include slot. Memory read from Docker and from each JVM after a collection | Sections 3 and 6.2 |
+| Postgres connections and read paths | E14: the indexer setting read from the Canton jar with `javap`, then applied to ten validators. E6: a tap and a transfer offer through the wallet API, read from four participants | Sections 3, 8, and 14 |
+| Interrupted, failed, parked, and removed validators | E4, E5, and the parking half of E13 on the E12 network, each checked through the Ledger API, Scan's license list, and the database list | Sections 6.7 and 7.5 |
 | Every validator generated | E12: upstream LocalNet with both validator roles off, the SV and three generated validators from one description, run twice | Sections 3 and 6.2 |
 | Naming with skeleton validators | Three skeleton validators next to the real SV and a real validator, asked from inside what each name resolves to. A negative control links two skeletons the upstream way | Section 6.4 |
 

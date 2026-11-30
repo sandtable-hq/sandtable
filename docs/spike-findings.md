@@ -11,15 +11,17 @@ Last updated 2026-11-30.
 | E1 | SV unit alone | Passed. See F8 |
 | E2 | Three validators, isolated and linked | Passed with one real validator, including a stop and start of the hub (F10). Naming passed with three skeleton validators, with a negative control (F11, F12). Two real validators at once not run: not enough Docker memory |
 | E3 | Intent survives restarts | Exit codes after a stop recorded (F10). Docker restart not run |
-| E4 | Interrupted operations | Not run |
-| E5 | Remove and re-add | Not run |
-| E6 | Read paths | Not run |
+| E4 | Interrupted operations | Passed. See F15 |
+| E5 | Remove and re-add | Passed. See F16 |
+| E6 | Read paths | Passed. See F19 |
 | E7 | Auth | Not run |
 | E8 | Traffic basics | Not run |
 | E9 | Second synchronizer, light | Not run |
 | E10 | Budgets | sv unit and one validator measured. Targets missed. See F9 |
 | E11 | Validators sharing Java processes (added after E10) | Passed. An SV and ten real validators run in 6.9 GB. See F13 |
 | E12 | Every validator generated | Passed. See F14 |
+| E13 | Park, bring back, take offline | Parking passed. See F16. Taking offline needs the Admin API and waits for it |
+| E14 | Postgres connections (added after E13) | Passed. See F18 |
 
 ## Findings so far
 
@@ -293,6 +295,124 @@ Memory at idle after phase 2:
 | Total | 4.7 GB for the SV and three validators |
 
 The pre-flight estimate is lowered from 4.8 GB plus 0.35 GB per validator to 4.2 GB plus 0.3 GB, which is still slightly above both measurements and lets ten validators pass on the reference machine.
+
+### F15. E4: interrupted and failed changes converge
+
+```
+node e2e/spike/e4-interrupt.ts
+node e2e/spike/e4-interrupt.ts --only c6,c7
+```
+
+Each scenario adds one validator to the E12 network, crashes at a named point, then runs the driver again. After every resume, each validator was checked through its own Ledger API, Scan's list of validator licenses, and the list of databases. The crash hooks are in `e12-shared.ts` (`--crash <point>`).
+
+| Scenario | Crash | Resume |
+| --- | --- | --- |
+| c1 | Driver stops after the SV issued a secret, before it was saved | A new secret is issued and used. 156 s |
+| c2 | Driver stops after creating the first of two databases | The second is created. 160 s |
+| c6 | Compose client killed 5 s into recreating the shared hosts | The next `up` replaced the half-recreated container. 196 s |
+| c4 | Splice host killed while the new validator was starting, license not yet granted | One container restart. 131 s |
+| c5 | Canton host killed while the new validator was starting | One container restart. 143 s |
+| c7 | Splice host killed after the SV granted the license, before the validator was ready | It resumed with the same secret. 147 s |
+
+Every resume ended with each validator ready, its own participant, exactly one operator party, exactly one license, and its databases present. Participant ids did not change across resumes. c7 is the case that mattered most: the SV had already used the secret, and the validator still finished onboarding without a second license.
+
+c3, the first attempt at killing Compose, hit a step where nothing was changing, so it tested nothing. The hook now fires only when the configuration adds a validator, and c6 is the corrected run.
+
+When Compose is killed in the middle of recreating a container, the old container can be left under a temporary name, `<id>_wb-e12-canton`. The next `up` recognized it by its labels and replaced it. So containers must be found by label, never by name.
+
+**Rollback.** A validator was given a secret the SV never issued. The validator app failed to onboard, and the whole Splice process exited with code 1, taking every validator with it. The driver saw the exited container, mounted the configuration that last became ready, restarted, and reported the change as failed, in 270 s in all. Afterwards every validator was ready with nothing duplicated, and a run without the broken validator changed nothing. Its two databases were left behind, and were removed later with an approved removal (F16).
+
+### F16. E5 and E13: remove, re-add, park, bring back
+
+```
+node e2e/spike/e5-lifecycle.ts --only cleanup
+node e2e/spike/e5-lifecycle.ts --only lifecycle
+```
+
+The driver gained two things for this:
+
+- **Parking.** A description can list validators under `parked`. They are left out of the running configuration and keep their databases, secret, and port block.
+- **Approved removal.** A validator that disappears from the description entirely is removed, which drops its databases. The driver refuses, and changes nothing, until the removal is approved by id: `--approve-removal <id,...>`.
+
+Results, with ten validators on the network, 27 checks, all passed:
+
+| Step | Result |
+| --- | --- |
+| Remove E4's broken validator without approval | Refused with exit 3. Nothing changed |
+| The same, approved | Its databases dropped and its secret forgotten. It was never in the running configuration, so nothing restarted |
+| Remove `c1` without approval | Refused. Nothing changed |
+| Park `c2` | 170 s. `c2` stops answering, keeps its databases and its license, every other validator is ready |
+| Bring `c2` back | 192 s. Ready with the same participant id, one operator party, one license |
+| Remove `c1`, approved | 167 s. Its databases are dropped. The SV still lists its license |
+| Add `c1` again | 228 s. Ready with a new participant id. The SV now lists two licenses for `wb-c1-1`, the old and the new |
+
+So removing a validator from a network is not a clean undo on the synchronizer side: its license and its party remain there. The UI has to show such a validator as departed, and adding the same name again creates a second identity next to it.
+
+### F17. Postgres is the next memory limit
+
+With the SV and ten validators, Postgres used 1.94 of its 2 GB limit, with 762 open connections at about 2 MB each.
+
+| Holder | Connections |
+| --- | --- |
+| Each generated participant | 41 |
+| Each generated validator app | 8 |
+| SV participant | 71 |
+| Sequencer | 64 |
+| Mediator, Scan, SV app, SV validator app | 32 each |
+
+Each generated participant was given `storage.parameters.max-connections = 12`, yet holds 41. Canton's documentation says a participant opens up to `X + Y + 2` connections, where X is that setting and Y is the indexer's ingestion parallelism. So the indexer pool is most of it. The documented key for Y is `parameters.ledger-api-server-parameters.indexer.ingestion-parallelism`, but the release notes of recent versions name indexer settings under `ledger-api.indexer`, so the key valid for the pinned Canton version has to be found before it is used. A wrong key would stop the shared Canton process.
+
+Reducing each participant to about 15 connections would save roughly 0.5 GB with ten validators. That is experiment E14. Until then, a network's Postgres limit should be set when it is created, sized for its largest planned size, because changing the limit later restarts Postgres.
+
+### F18. E14: smaller database pools
+
+The setting for the indexer's pool, read from the Canton 3.7.4 jar with `javap` in a throwaway container: `ParticipantNodeParameterConfig` has `ledgerApiServer`, which has `indexer`, which has `ingestionParallelism`. So the key is `canton.participants.<name>.parameters.ledger-api-server.indexer.ingestion-parallelism`. Canton's documentation shows `ledger-api-server-parameters`, which does not exist in this version.
+
+Both shared images append any `ADDITIONAL_CONFIG_*` variable after their main configuration (`/app/entrypoint.sh`). That is how the SV's own participant gets smaller pools without changing upstream's `sv` role files.
+
+Applied to the running network with ten validators, in one restart of 151 seconds:
+
+| | Before | After |
+| --- | --- | --- |
+| Generated participant | max-connections 12, upstream's indexer default: 41 connections | max-connections 8, ingestion parallelism 2: 21 connections |
+| SV participant | 71 connections | max-connections 16, ingestion parallelism 4: 35 connections |
+| All of Postgres | 762 connections, 1.94 GB | 526 connections, 1.53 GB |
+| Whole network at idle | About 6.7 GB | 6.3 GB |
+
+Every validator came back with its own identity and passed the driver's checks. The sequencer (64), mediator, Scan, SV app, and SV validator app (32 each) were left at upstream's sizes. The remaining 21 per generated participant are more than `max-connections + parallelism + 2` would predict, so another pool exists that was not found.
+
+### F19. E6: read paths through the JSON Ledger API
+
+```
+node e2e/spike/e6-read-paths.ts e2e/spike/networks/e12-ten.json
+```
+
+Two transactions were created through bank-a's wallet API: a tap (bank-a and the DSO party, which the SV hosts) and a transfer offer from bank-a to bank-b. Each was then read from bank-a, bank-b, issuer, and the SV participant, as a reader user with `CanReadAsAnyParty` created on each.
+
+| | bank-a | bank-b | issuer | SV |
+| --- | --- | --- | --- | --- |
+| Tap | Found, offset 324 | `UPDATE_NOT_FOUND` | `UPDATE_NOT_FOUND` | Found, offset 928 |
+| Transfer offer | Found, offset 327 | Found, offset 305 | `UPDATE_NOT_FOUND` | `UPDATE_NOT_FOUND` |
+
+Where a transaction was found, its update id and record time were the same on every participant, and the offsets differed. **The update id is the correlation key across participants.**
+
+Record-time conversion, `/v2/state/convert-record-time-to-offset`:
+
+- On a participant that saw the transaction, it returns that transaction's offset.
+- On one that did not but has passed that time, it returns the offset of its last update before it.
+- On issuer, which was idle, it first answered `RECORD_TIME_NOT_OBSERVED_YET`. Less than a minute later issuer had passed that time and the conversion succeeded.
+- A time far in the future answers `RECORD_TIME_NOT_OBSERVED_YET`.
+- A time long before the participant joined returns offset 1. The documentation says it should fail with `RECORD_TIME_NOT_FOUND`, so that case cannot be detected this way.
+
+`/v2/state/ledger-end?synchronizer_id=<id>` returns the final record time the participant has observed on that synchronizer. Without the parameter the list is empty. This is the collector's evidence of how far a participant has come.
+
+Other results:
+
+- A page from `/v2/updates/get-updates-page` wraps each item: `{ update: { Transaction: { value } } }`. A page asked for transactions only carried no checkpoints.
+- The paid traffic cost of the transfer offer, 5104 bytes, was returned to the participant-wide reader on bank-a as well as to a read for bank-a's party. The OpenAPI note that it is unset for a read filtering for a non-submitting party does not apply to a wildcard read on the submitting participant.
+- bank-a knows 26 parties, 2 of them local.
+- `/v2/package-vetting/list` on bank-a returned vetting entries for 12 participants: the SV, the ten validators, and the earlier identity of `c1`, which was removed in E5. So the vetting matrix for the whole network, departed participants included, can be read from any one participant. Topology in M2 does not need the Admin API.
+- The Admin API protos for the pinned version are in the `canton` image at `/app/protobuf`, 152 files.
 
 ## First guesses that the experiments will replace
 

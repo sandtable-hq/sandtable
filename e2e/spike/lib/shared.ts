@@ -15,6 +15,9 @@ export interface SharedDescription {
   network: string;
   portBase: number;
   validators: string[];
+  // Validators that are not running. They keep their databases, secret, and port block,
+  // and come back with the same identity when moved back to `validators`.
+  parked?: string[];
 }
 
 export const AUDIENCE = "https://canton.network.global";
@@ -113,19 +116,20 @@ export function validateDescription(description: SharedDescription): string[] {
     problems.push(`portBase ${description.portBase} must be a multiple of 100, at least 10000`);
   }
   const seen = new Set<string>();
-  for (const id of description.validators) {
+  for (const id of [...description.validators, ...(description.parked ?? [])]) {
     if (!VALID_ID.test(id)) problems.push(`validator id "${id}" must be 1 to 20 lowercase letters, digits, or hyphens, starting with a letter`);
     if (RESERVED.has(id)) problems.push(`validator id "${id}" is a name upstream uses for its own nodes`);
     if (seen.has(id)) problems.push(`validator id "${id}" appears twice`);
     seen.add(id);
     if (!VALID_HINT.test(partyHint(id))) problems.push(`validator id "${id}" gives the invalid party hint ${partyHint(id)}`);
   }
-  for (const other of description.validators) {
-    if (other !== description.validators.find((id) => partyHint(id) === partyHint(other))) {
+  const all = [...description.validators, ...(description.parked ?? [])];
+  for (const other of all) {
+    if (other !== all.find((id) => partyHint(id) === partyHint(other))) {
       problems.push(`validator ids that differ only by hyphens give the same party hint: ${other}`);
     }
   }
-  const last = description.portBase + 100 * (description.validators.length + 1);
+  const last = description.portBase + 100 * (all.length + 1);
   if (last > EPHEMERAL_START) problems.push(`port blocks up to ${last} reach the ephemeral port range at ${EPHEMERAL_START}`);
   return problems;
 }
@@ -192,11 +196,27 @@ export interface RenderedShared extends ComposeTarget {
   memory: Memory;
 }
 
+// Database connections. A participant opens up to max-connections + indexer parallelism + 2
+// (E14). Upstream's defaults are 32 and a larger indexer pool, which is 41 or more connections
+// per participant and makes Postgres the memory limit at about ten validators.
+const PARTICIPANT_POOL = 8;
+const PARTICIPANT_INDEXER_PARALLELISM = 2;
+const SV_PARTICIPANT_POOL = 16;
+const SV_PARTICIPANT_INDEXER_PARALLELISM = 4;
+
+// Upstream's sv role is used unmodified. Both images append any ADDITIONAL_CONFIG_* variable
+// after their main configuration, which is how its participant's pools are set.
+export const SV_POOL_CONFIG = [
+  `canton.participants.sv.storage.parameters.max-connections = ${SV_PARTICIPANT_POOL}`,
+  `canton.participants.sv.parameters.ledger-api-server.indexer.ingestion-parallelism = ${SV_PARTICIPANT_INDEXER_PARALLELISM}`,
+].join("\n");
+
 function cantonConf(validators: RenderedValidator[]): string {
   const blocks = validators.map(
     (v) => `canton.participants.${v.id} = \${_participant} {
   storage.config.properties.databaseName = "participant-${v.id}"
-  storage.parameters.max-connections = 12
+  storage.parameters.max-connections = ${PARTICIPANT_POOL}
+  parameters.ledger-api-server.indexer.ingestion-parallelism = ${PARTICIPANT_INDEXER_PARALLELISM}
   monitoring.http-health-server.port = ${v.ports.health}
   monitoring.grpc-health-server.port = ${v.ports.grpcHealth}
   http-ledger-api.port = ${v.ports.jsonApi}
@@ -333,7 +353,7 @@ export function renderShared(input: SharedInput): RenderedShared {
       restart: "no",
       labels: labels({ "workbench.config": hash }),
       mem_limit: `${memory.cantonLimitMiB}m`,
-      environment: { _JAVA_OPTIONS: javaOptions(memory.cantonHeapMiB) },
+      environment: { _JAVA_OPTIONS: javaOptions(memory.cantonHeapMiB), ADDITIONAL_CONFIG_WB_SV_POOLS: SV_POOL_CONFIG },
       ports: override(cantonPorts),
       volumes: [`${join(configDir, "canton")}:/app/app-user/on:ro`],
     },
