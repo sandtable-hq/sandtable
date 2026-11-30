@@ -1093,7 +1093,7 @@ These are mirrored in `AGENTS.md`.
 8. No upstream version strings outside `stacks/`.
 9. No Splice `*-internal` API unless the adapter function is marked unstable and covered by a qualification suite.
 10. A reader that fails reports unknown. It never reports absent.
-11. Never commit. Leave changes in the working tree for the maintainer.
+11. Commit only to your own worktree's branch, never to `main`. Never merge or push. The maintainer reviews and merges each branch.
 
 ## 20. Risks
 

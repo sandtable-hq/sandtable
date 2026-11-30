@@ -4,8 +4,10 @@ Read [PLAN.md](PLAN.md) first. It is the source of truth for scope, architecture
 
 ## Git
 
-- Never commit, amend, push, tag, or open pull requests. Leave changes in the working tree and ask the maintainer to commit them.
-- Do not rewrite history or switch branches unless the maintainer asks.
+- An agent working in its own worktree may commit to that worktree's branch. Commit messages say what changed and why.
+- Never commit to `main`, never merge, and never push, tag, or open pull requests. The maintainer reviews each branch and merges it.
+- An agent working in the main checkout does not commit. It leaves changes in the working tree and asks the maintainer to commit them.
+- Do not amend or rewrite commits you did not make, and do not switch branches unless the maintainer asks.
 
 ## Evidence
 
