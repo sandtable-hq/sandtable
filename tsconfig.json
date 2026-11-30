@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": [
+    "apps/**/*.ts",
+    "packages/**/*.ts",
+    "units/**/*.ts",
+    "features/*/shared/**/*.ts",
+    "features/*/server/**/*.ts",
+    "tools/**/*.ts",
+    "e2e/**/*.ts"
+  ],
+  "exclude": ["**/node_modules", "apps/web", "apps/desktop"]
+}

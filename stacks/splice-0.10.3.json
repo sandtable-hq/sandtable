@@ -1,0 +1,241 @@
+{
+  "id": "splice-0.10.3",
+  "splice": "0.10.3",
+  "canton": "3.7.4",
+  "damlSdk": "3.7.3",
+  "minCompose": "2.26.0",
+  "upstream": {
+    "repository": "canton-network/splice",
+    "tag": "0.10.3",
+    "path": "cluster/compose"
+  },
+  "upstreamFiles": {
+    "localnet/compose.env": {
+      "sha256": "caa6890d6180904cd3e75eedde39403e9b1b0aeaf0ef36e9549e6c7cd50683b0"
+    },
+    "localnet/compose.yaml": {
+      "sha256": "783ee42632ffef8f52e65bfb69289a092708113730b73abfea753d096518547a"
+    },
+    "localnet/conf/canton/app-provider/app-auth.conf": {
+      "sha256": "8ff87f46743cdd8612fd8f84d99fb683831893cd98874baea4ce5434662a0fc3"
+    },
+    "localnet/conf/canton/app-provider/app.conf": {
+      "sha256": "f8382b59093a51be594db4b3983c4bfda47183200c1ab5702d42869dd55a7a32"
+    },
+    "localnet/conf/canton/app-user/app-auth.conf": {
+      "sha256": "88a672dea610089f0a9c517a331703c7e616478420b04d168466345af44b086c"
+    },
+    "localnet/conf/canton/app-user/app.conf": {
+      "sha256": "26d98bf820a5a7947bd0c724b7add2e46843f0aca1f11a73e3f6b676b0d94ecf"
+    },
+    "localnet/conf/canton/app.conf": {
+      "sha256": "cf833d489f8fcdc3842069a1c22710964c297597bbe2b294b9b1723ded7d0985"
+    },
+    "localnet/conf/canton/sv/app-auth.conf": {
+      "sha256": "f76d0647821d770ab6552d1593ca874787f45a62e049c0964d11cd0744fdfc22"
+    },
+    "localnet/conf/canton/sv/app.conf": {
+      "sha256": "7b83c18de0b7b66153960f72cdc71a89a64395ecb49ad7d5c74db984698d67f5"
+    },
+    "localnet/conf/console/app-provider/app-auth.conf": {
+      "sha256": "f45c6a748d8a20be365ed9f54c119aeedba31f14e1d290acdf44d24cfccd825b"
+    },
+    "localnet/conf/console/app-provider/app.conf": {
+      "sha256": "1a36035f252d2ec6a3a9de094ae2cd3d1930334e172b00a1af75b7ab40f356e5"
+    },
+    "localnet/conf/console/app-synchronizer.sc": {
+      "sha256": "388cd2e950ec3707fc2399de5c04f56ec48eed63d8839bc914977947a18f1898"
+    },
+    "localnet/conf/console/app-user/app-auth.conf": {
+      "sha256": "44dcd4c10b8a62caa7f0796770853111c82c0db45ab310fa3e13b1db27ebfe9a"
+    },
+    "localnet/conf/console/app-user/app.conf": {
+      "sha256": "083da1dcd61280d68b4c8b1d1e40a839bb0fe30f233f46c0197fc59d77294604"
+    },
+    "localnet/conf/console/app.conf": {
+      "sha256": "1e7183e5645536663c56f845c535291f6860d795717e6453970608d20f9fcbe5"
+    },
+    "localnet/conf/console/sv/app-auth.conf": {
+      "sha256": "e49c654e94c0881804e1d7274574118cecfdf1242e7438045a91198fb378688b"
+    },
+    "localnet/conf/console/sv/app.conf": {
+      "sha256": "53cbcb006a8c464d1144cd22be7750a19e0a2d38a28cc8950c3ad053de72f8e7"
+    },
+    "localnet/conf/nginx/app-provider.conf": {
+      "sha256": "551f588a27f96f8faa64484514ff5fd001d150aa35bb667e392e7faf67bb4097"
+    },
+    "localnet/conf/nginx/app-user.conf": {
+      "sha256": "41df95875a8062e21b3450706dae48225a309267ae922a669e98050de566f244"
+    },
+    "localnet/conf/nginx/nginx.conf": {
+      "sha256": "544011e2cc1f0e57cb12fc50edf529e53563aaa7ae19e49d184bb34950a47c70"
+    },
+    "localnet/conf/nginx/sv.conf": {
+      "sha256": "0810ee54879a24f256cf97b44d63884a7e610361a16df15035dfcfcea7d96104"
+    },
+    "localnet/conf/nginx/swagger-ui/cors-headers.conf": {
+      "sha256": "f7266233a9f036d4c5597a902d05a4ac8fe1d698ea8e121eed83db187581c952"
+    },
+    "localnet/conf/nginx/swagger-ui/cors-options-headers.conf": {
+      "sha256": "2bbd4b1660f0fb1bfccd47d36a723fc343d169f86c605cfc9a2c02112aa8b49a"
+    },
+    "localnet/conf/splice/app-provider/app-auth.conf": {
+      "sha256": "3f9fc8ef60af48dc8ca2f17257903ba9406dce97e1f2081b345a434e85d41fbf"
+    },
+    "localnet/conf/splice/app-provider/app.conf": {
+      "sha256": "6d7500d46a851575f0a7efb189a6f065e59c69ded128b0e85d35322491c6fdec"
+    },
+    "localnet/conf/splice/app-user/app-auth.conf": {
+      "sha256": "53a1c7cab5d92c71a7a5e5a101674f9d29dff838f8b322e7c9ecc42d8fd1fa48"
+    },
+    "localnet/conf/splice/app-user/app.conf": {
+      "sha256": "c807c2c9652a5864c9518230114fe0beff995006422a1900e05992a1c373104d"
+    },
+    "localnet/conf/splice/app.conf": {
+      "sha256": "faef5d1027c8c3c99f2bfab6326b43c26769f36da28ad844e5049c404cbe058d"
+    },
+    "localnet/conf/splice/sv/app-auth.conf": {
+      "sha256": "3cba4216231b854f577a0c1cf8ea93cbd6546d7c6a030d0ea02c51445f92fb5e"
+    },
+    "localnet/conf/splice/sv/app.conf": {
+      "sha256": "0ebfbb5d01e2bc40ebbc7aa95a864d69308cbc5b2f405bfc5d1e46a3c8fe083d"
+    },
+    "localnet/docker/canton/health-check.sh": {
+      "sha256": "9fba0350ef9655a51e60088377e63e34f39b91d5b14fbe9bc86369f1f4928c26",
+      "executable": true
+    },
+    "localnet/docker/console/Dockerfile": {
+      "sha256": "9e9124f0c2164a8c3d85cfc93b5f4a0226547aacf2a4aaacae06168a718b6090"
+    },
+    "localnet/docker/console/entrypoint.sh": {
+      "sha256": "da0260388ffb61644fea0f43d14d7766c2f9c3caeb9225c604da27bd54a28956",
+      "executable": true
+    },
+    "localnet/docker/postgres/postgres-entrypoint.sh": {
+      "sha256": "81d7124a410e3ff9d6c762f0f401a23bdbba942542a05ab58232877a28bd5243",
+      "executable": true
+    },
+    "localnet/docker/splice/health-check.sh": {
+      "sha256": "77b5b63c1677526fcc21e6795df18906e6f56a62c661cf36dc2dfeb7a2201dd5",
+      "executable": true
+    },
+    "localnet/env/alpha-protocol-version.env": {
+      "sha256": "5e37e41053c24713b13e33ef9dc217c928addda292a8129cf0b2817d967451fd"
+    },
+    "localnet/env/app-provider-auth-on.env": {
+      "sha256": "abf159a96f435f540b20010ea1252b4a457d3dd0d3f876460be7b429b9affa75"
+    },
+    "localnet/env/app-user-auth-on.env": {
+      "sha256": "01d5cc656f84efd2d2dc05e3913d6f74a0b9bfa406bd41c8fa9bbbbdc5974d66"
+    },
+    "localnet/env/common.env": {
+      "sha256": "c8c72258a45c8f56ba581f2350630fbaa03c894da5f99a4f47574876f2cba038"
+    },
+    "localnet/env/postgres.env": {
+      "sha256": "51605c773d69c20d8aa6f16fc2259025a82ae206b901b5721d2eec65fab9c7e8"
+    },
+    "localnet/env/splice.env": {
+      "sha256": "39452204fd178b832e42d297bb01126d5b6d917e2f7cff88453464dab07c8338"
+    },
+    "localnet/env/sv-auth-on.env": {
+      "sha256": "10e31e9aff8173ebe15cf75875a0533e4cc9826ccb0461a3c0e4bc00f1bd850d"
+    },
+    "localnet/resource-constraints.yaml": {
+      "sha256": "60459dd4bfe98b702b3c8b5916f2cf300161ab763d139e2a8182634c0ed2c87d"
+    },
+    "sv/.env": {
+      "sha256": "1459198209a225f79ba99b29e1442d460ba18354f833eeb91004cbed710c4a27"
+    },
+    "sv/compose.yaml": {
+      "sha256": "a0ec54eda62edd969122d6b964e0dfb000ae203b5febafd642c7fa1cb6114475"
+    },
+    "sv/nginx.conf": {
+      "sha256": "38e770f320abe38ad27f27a81a8f9c68ee9ce950629722b39218d5122651b80d"
+    },
+    "sv/postgres-entrypoint.sh": {
+      "sha256": "14ae5588f5209e59baf2227848d08fbdc566949de88e88e348a91545d4fcb9e2",
+      "executable": true
+    },
+    "sv/start.sh": {
+      "sha256": "77ca74df6cd04d18a2d3737fd0181b42f6c6b0f697ffd57ecc8bf73e808cba2b",
+      "executable": true
+    },
+    "sv/stop.sh": {
+      "sha256": "428542c4b3a6327775880303750007792fa598c7cf98edfc8d8c4c305df92cd7",
+      "executable": true
+    },
+    "validator/.env": {
+      "sha256": "053056bc0c1e5132968f52c7010f6fc37f718209af5014c01f4cd14fb2b6e15d"
+    },
+    "validator/compose-bft-custom.yaml": {
+      "sha256": "911556afc1d4d64bd07f8b803d2e9b0322a08cf371f731e347277a1d5dafdba9"
+    },
+    "validator/compose-disable-auth.yaml": {
+      "sha256": "266e8be58d605e165661e38f125e861b526e1808ca51d6c96ffdca4fe6c719d0"
+    },
+    "validator/compose-enable-key-download.yaml": {
+      "sha256": "be4d798d248f88385e7e34bcfd3008c3e273fe4f5e00ca00bbc2baa3531fe732"
+    },
+    "validator/compose-enable-participant-admin-api-auth.yaml": {
+      "sha256": "445d49016b97c73c61e29c7abf2eaf0564fb85fdb83fe0053162a966f5fc9b03"
+    },
+    "validator/compose-local-compose-sv.yaml": {
+      "sha256": "bb767cd907943ec7ffc3ad7ef5c7ef460d6b04064de185edff6de77d1cff8bf6"
+    },
+    "validator/compose-onvpn-network.yaml": {
+      "sha256": "4c704da9db8f4ddb18be8fa936895266e7f5376fe0087ca941d6783c25d56262"
+    },
+    "validator/compose-restore-from-id.yaml": {
+      "sha256": "d28d74edb84ce5bce97052da735ad43209bbb296822f5d41af9954e75a3fda22"
+    },
+    "validator/compose-traffic-topups.yaml": {
+      "sha256": "cb6cde377f728609673bfb895675e23940ea6999a250c2332698a0e0d3c47768"
+    },
+    "validator/compose-trust-single.yaml": {
+      "sha256": "59d5d68ee1c4427d0accbedbc98a085100cf66e989440ae06b2774afa392d744"
+    },
+    "validator/compose-wallet-gateway-disable-auth.yaml": {
+      "sha256": "8e1254b894095a24223a85bb3ba2888f01ca0b699abb97210b2d4be0ed6730ad"
+    },
+    "validator/compose-wallet-gateway.yaml": {
+      "sha256": "b14308e89354ea2f1b3f133dfa617fcc18cf4d39f419e20292373c8f48b27ed0"
+    },
+    "validator/compose.yaml": {
+      "sha256": "c47ade0a016b7b704f05439ba5b1caf1dbebc49c5234cadcc5317c1193f93d71"
+    },
+    "validator/get-token.py": {
+      "sha256": "b078502374ba7e4df2128ea942199882ca3b064ac18a88907b860034738a8fa3",
+      "executable": true
+    },
+    "validator/nginx-disable-auth/origin-check.conf": {
+      "sha256": "a72139c33b802eb985085e4feaed212bb76b52c3dc4d663a488cd68d383ff904"
+    },
+    "validator/nginx-vhosts/disable-auth.conf": {
+      "sha256": "d2714163452d625b43b7f7893b43ab2aadc27821fec06f19b97641b12f1a069f"
+    },
+    "validator/nginx-vhosts/wallet-gateway.conf": {
+      "sha256": "2e41273726b7bbbf9ed4ca5d2ad93cb17ba6acacdda1f5e811c7aa4fb90cd897"
+    },
+    "validator/nginx.conf": {
+      "sha256": "c7422717d658a5e5386c529dac318b688c4af3e34d7e0c8c2a68abb35c019a91"
+    },
+    "validator/nginx/cors-headers.conf": {
+      "sha256": "f7266233a9f036d4c5597a902d05a4ac8fe1d698ea8e121eed83db187581c952"
+    },
+    "validator/postgres-entrypoint.sh": {
+      "sha256": "4208295e19362ec356d058623915738761b6126affb99084848f21fce80f81cb",
+      "executable": true
+    },
+    "validator/start.sh": {
+      "sha256": "32406d5b86989b935c8998f466f92303a08de852546fd7b704894b22f5bd2506",
+      "executable": true
+    },
+    "validator/stop.sh": {
+      "sha256": "97fca1babdaa818ae7dd7d7803ad555fe288ea81e44f1da8d183578368df7ddc",
+      "executable": true
+    },
+    "validator/test_get_token.py": {
+      "sha256": "aa9458d0febab723b19269065e2f42c529d32c1912e8031735e85b9d1c70fd64"
+    }
+  }
+}

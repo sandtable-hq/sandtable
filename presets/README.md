@@ -1,13 +1,16 @@
 # presets
 
-Ready-made NetSpec files that users can start from.
+Ready-made specs that users can start from. All use the shared layout.
 
 Planned:
 
-| File | Network |
-| --- | --- |
-| `minimal.json` | One sv unit and one validator |
-| `three-validators.json` | One sv unit and three validators, the shape of upstream LocalNet |
-| `two-validators-private-sync.json` | One sv unit, two validators, and one private synchronizer |
+| File | Network | Memory at idle |
+| --- | --- | --- |
+| `minimal.json` | The SV and one validator | About 5.1 GB, measured |
+| `three-validators.json` | The SV and three validators | About 5.8 GB by the memory model |
+| `ten-validators.json` | The SV and ten validators | About 6.9 GB, measured |
+| `two-validators-private-sync.json` | The SV, two validators, and one private synchronizer. Milestone M4 | Not measured |
 
-Every preset must come up from a clean machine with only Docker installed, and is exercised by the conformance suite. The NetSpec schema is defined in `packages/contracts`. Owned by workstream A.
+Measurements are from the spike on the reference machine. See `docs/spike-findings.md`.
+
+Every preset must come up from a clean machine with only Docker and Node installed and is exercised by a qualification suite. The spec schema is defined in `packages/contracts`. Owned by workstream A.

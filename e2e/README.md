@@ -1,13 +1,25 @@
 # e2e
 
-Conformance suite. It runs against a real network on each supported stack.
+Everything that runs against a real network.
 
-Golden scenario:
+## Qualification suites
 
-1. Bring up the `minimal` preset.
-2. Add a validator, then remove it.
-3. Allocate parties and upload a DAR.
-4. Run a two-party workflow.
-5. Assert that every adapter function returns well-formed domain objects.
+One suite per capability. A stack is qualified for a capability only when its suite passes. Results are written to `stacks/<stack-id>.qualification.json`.
 
-A failing run should point at the adapter or unit kind that broke. These tests need Docker and are kept out of the default test run. Owned by workstream H.
+| Suite | Proves |
+| --- | --- |
+| `lifecycle` | `minimal` comes up. Validators are added in one plan with one restart. One is parked and brought back, one is removed and re-added under the same id. An invalid node is rolled back |
+| `recovery` | The daemon is killed during a change, a shared host is killed, Docker is restarted. The network converges with no duplicates. From M2 it also kills the daemon during seeding |
+| `ledger` | Parties, a DAR, a two-party workflow. Each party's and validator's view is as expected. The same transaction is matched across validators |
+| `permissions` | Submitting without act-as is refused. Reading without read-as is refused. Granting and revoking change the outcome |
+| `privacy` | With a two-party workflow between two validators, an uninvolved third participant shows "no events", and "unknown" while it is stopped. A case with a fetch-only informee is included |
+| `multiSync` | A second synchronizer is added, two validators link to it, a contract is created there and reassigned |
+| `traffic` | Paid cost is present, member totals move by at least that, a top-up happens when configured |
+
+These need Docker and several gigabytes of memory. They are kept out of the default test run.
+
+## Spike scripts
+
+`spike/` holds the experiment scripts for the experiments named in PLAN.md, so that every finding in `docs/spike-findings.md` can be re-run.
+
+Owned by workstream H.

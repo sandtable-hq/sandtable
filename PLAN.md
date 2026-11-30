@@ -2,106 +2,580 @@
 
 Working name only. Rename freely.
 
-Status: draft v2, 2026-11-30. Items marked **[verify in M0]** come from memory, inference, or third-party READMEs and have not been checked against a running network.
+Status: draft v4, 2026-11-30. Supersedes v3.
 
-Changes in v2: survey of existing tools (section 4), one Compose project per node with add and remove at runtime (section 5), strict dependency policy and a reduced stack (section 8), feature modules as self-contained folders (section 9).
+**Reading the tags.** `[V]` means verified in this pass. Appendix A says how. `[M0]` means not verified yet: the M0 spike must prove it before anything depends on it. Untagged statements are design decisions.
+
+## What changed in v4
+
+v4 changes how nodes run by default. The spike measured the v3 design on the reference machine and found that one Java process per component costs 2.4 GB per validator, so one validator fills a laptop. It then ran upstream's own layout, where nodes share Java processes, and got an SV and ten real validators into 6.9 GB.
+
+1. **Nodes share processes by default** (sections 3 and 6). A validator is a block of configuration in two shared processes. It is still a real participant with a real Splice validator app.
+2. **Units and layouts are separate ideas** (sections 6 and 9). A unit kind says what a node needs. A layout decides which processes run it. The one-process-per-component design of v3 is kept as the isolated layout, proven by the spike, for later.
+3. **Changing the set of nodes restarts the shared processes** (sections 6.2, 6.7, and 7). Changes are batched into one restart, validated first, and rolled back if the processes do not come back.
+4. **Tokens are required from the start** (section 6.6). The shared layout uses upstream's settings, where every Ledger API request needs a token.
+5. **M0 is mostly done** (section 18). What remains is re-targeted at the shared layout.
+
+What v3 introduced still stands: hardware as a design input, the lifecycle model with plans and approvals, the collection contract, narrower claims on reproducibility and traffic, workstreams by dependency, and a smaller first release. Appendix B lists both reviews of the plan.
+
+## Contents
+
+1. What we are building
+2. Principles
+3. Reference hardware and budgets
+4. Upstream ground truth
+5. Existing tools
+6. Network model
+7. Lifecycle model
+8. Collection contract
+9. Architecture
+10. Contracts
+11. Dependencies and toolchain
+12. Security
+13. Repository layout
+14. Feature to data source map
+15. Reproducibility
+16. Stack qualification and upgrades
+17. Traffic methodology
+18. Milestones
+19. Workstreams
+20. Risks
+21. Decisions
+22. Questions for the maintainer
+
+Appendix A: evidence log. Appendix B: how the external review was handled.
 
 ## 1. What we are building
 
-A local development environment for Canton Network applications with a UI on top. A developer describes a network in one file (validators, synchronizers, parties, users, DARs), brings it up with one action using the real Splice and Canton images, adds and removes nodes while it runs, and inspects and manipulates everything a Canton app developer needs to understand:
+A local development environment for Canton Network applications with a UI on top. A developer describes a network in one file, brings it up on the real Splice and Canton images, adds and removes nodes while it runs, and inspects what a Canton app developer needs to understand:
 
 1. **Network**: run validators and synchronizers in different setups, reproducibly. Add, stop, and remove nodes from the UI.
 2. **Topology**: topology transactions per synchronizer and per validator, party hosting, package vetting.
 3. **Ledger**: transactions and active contracts as projected to a party or a validator, with transaction trees.
-4. **Permissions**: parties, users, and rights (act-as, read-as, admin) per validator.
-5. **Deploy**: upload DARs, run scripts, submit commands against the network.
-6. **Traffic**: measure and estimate synchronizer traffic consumption per transaction and per node.
+4. **Permissions**: parties, users, and rights per validator.
+5. **Deploy**: upload DARs, run scripts, submit commands.
+6. **Traffic**: measure and estimate synchronizer traffic per transaction and per node.
 
-It ships as a web UI served by a local daemon, and later as a macOS desktop app wrapping the same two pieces.
+It ships as a local daemon with a web UI and a CLI over the same API, and later as a macOS desktop app.
+
+### First release
+
+Reliable lifecycle, DAR upload, basic command submission, ledger inspection, and read-only topology and vetting views. That is milestones M0 to M2. Everything else builds on it.
 
 ### Non-goals for v1
 
 - Simulating Canton. Every behavior shown comes from real nodes.
 - Production or DevNet node operations. Attaching read-only to a remote validator is a later extension.
 - Replacing the Splice wallet, Scan, or SV UIs. We link to them.
+- More than one SV per network, and more than one running network at a time.
+- Moving a running network to another stack in place. A stack change means a new network.
 - Windows and Linux desktop builds. The daemon and web UI should run there anyway.
 
 ## 2. Principles
 
-1. **Real infrastructure, thin orchestration.** We use upstream compose files and images and call upstream APIs. We do not fork or patch Splice or Canton.
-2. **One node, one unit.** Every node is its own small Compose project on a shared Docker network. Adding or removing a node touches only that project.
-3. **One declarative spec.** The network is defined by a `NetSpec` file that can be committed, diffed, and shared. The UI edits that file and the daemon reconciles the running network to it.
-4. **Modules behind interfaces.** Node kinds and features are self-contained folders that register through two small interfaces. The core knows nothing about any specific one.
-5. **Few dependencies.** Only large, long-established libraries, and only where needed. Everything else is a small in-house module. See section 8.
-6. **Version changes are data.** A Splice/Canton/SDK version is a `StackManifest` file. Upgrading means adding a manifest and passing the conformance suite.
-7. **Headless first.** Every capability works from the CLI and the daemon API before it gets a screen.
+1. **Real infrastructure, thin orchestration.** We run upstream compose files and images unmodified and call upstream APIs. We do not fork or patch Splice or Canton.
+2. **A node is configuration. A layout decides processes.** Every node is one self-contained description of what it needs. How nodes map to processes is a separate choice, and the default shares processes, because that is what fits ten validators on a laptop.
+3. **Spec defines, intent runs, state remembers.** What exists is in a committed spec. What should be running is explicit intent. What happened is in a journal.
+4. **Nothing destructive without an approved plan.** No path, including a hand edit of the spec, deletes data without an approval recorded for that exact step.
+5. **The node is the store.** Our indexes are caches. A failed or late read is shown as unknown, never as absent.
+6. **Modules behind interfaces.** Node kinds, layouts, and features are self-contained folders. The core knows nothing about any specific one.
+7. **Few dependencies.** Only large, long-established libraries, and only where needed. Everything else is a small in-house module.
+8. **Version changes are data.** A stack is a manifest, and a stack is supported only for the capabilities it has been qualified for.
+9. **Headless first.** Every capability works from the CLI and the daemon API before it gets a screen.
+10. **Evidence over memory.** Claims about upstream are tagged verified or unverified, and unverified claims carry no weight until an experiment proves them.
 
-## 3. Upstream ground truth
+## 3. Reference hardware and budgets
 
-Checked against docs.canton.network on 2026-11-30.
+### The machine this must run on
 
-| Fact | Value |
+| Item | Value |
 | --- | --- |
-| Versions on MainNet | Splice 0.10.1, Canton 3.7.2, Daml SDK 3.7.1, dpm 1.1.3 |
-| Versions on DevNet | Splice 0.10.3, Canton 3.7.4, Daml SDK 3.7.3 |
-| Version source | `/shared/version-compatibility-dashboard` in the docs lists the pairings per network |
-| Splice release bundle | `<version>_splice-node.tar.gz` contains official Docker Compose deployments for a validator and for an SV, each with `start.sh` and `stop.sh`. Also `<version>_openapi.tar.gz` |
-| Upstream LocalNet | Compose module in `digital-asset/cn-quickstart` at `quickstart/docker/modules/localnet`. Fixed roles sv, app-provider, app-user. All participants share one `canton` container and all Splice apps share one `splice` container. A `multi-sync` profile adds a second synchronizer (`app-sequencer`, `app-mediator`) |
-| LocalNet auth | HS256 JWT, secret `unsafe`, audience `https://canton.network.global`, subject `ledger-api-user`. Keycloak optional |
-| Admin API | gRPC only. Services include `TopologyManagerReadService`, `TopologyManagerWriteService`, `PackageService`, `PartyManagementService`, `SynchronizerConnectivityService`, `TrafficControlService`, and status services for participant, sequencer, and mediator |
-| Ledger API | gRPC and JSON (OpenAPI plus AsyncAPI for streams) |
-| Splice HTTP APIs | `*-external` specs aim for backward compatibility. `*-internal` specs can change without notice |
-| Extra synchronizers | A participant can connect to several synchronizers. Bootstrap through the Canton console (`bootstrap.synchronizer`), connect through `SynchronizerConnectivityService.ConnectSynchronizer` |
-| Traffic signals | `paid_traffic_cost` on Ledger API completions. Cost estimate on `interactive-submission/prepare` (docs quote roughly 10% variance). Scan `/v0/domains/{domain_id}/members/{member_id}/traffic-status`. Sequencer log lines from `TrafficConsumedManager` keyed by trace id |
+| Reference machine | Apple M1 Pro, 10 cores, 16 GB RAM, about 25 GB free disk at the time of writing `[V]` |
+| Container runtime | Docker Desktop, Docker client 29.7.2, Compose 5.3.1 `[V]` |
+| Docker VM memory | 7.65 GiB `[V]` |
+| Node | 22.18.0 `[V]` |
 
-## 4. Existing tools
+The target: an SV and ten validators on this machine without exhausting it.
 
-Surveyed 2026-11-30 from public repos and pages. None was run.
+### What upstream assumes
+
+| Source | Numbers |
+| --- | --- |
+| Validator bundle defaults | Participant limit 20 GB and validator app limit 8 GB. JVM heap is 75% of the limit, initial and maximum `[V]` |
+| SV bundle | Five JVM services. No memory limits and no JVM options in the compose file `[V]` |
+| Upstream LocalNet | Every Canton node in one `canton` container limited to 4 GB, every Splice app in one `splice` container limited to 3 GB, each with a 2560 MB heap, plus Postgres at 2 GB `[V]` |
+| Postgres | `max_connections=8000` in both bundles, 1000 in LocalNet. LocalNet gives every node a pool of 32 connections `[V]` |
+
+### What the spike measured
+
+All at idle on the reference machine `[V]`. Details and commands are in `docs/spike-findings.md`, F8 to F13.
+
+| | One process per component | Shared processes |
+| --- | --- | --- |
+| SV and 1 validator | About 6.8 GB | 5.1 GB, with upstream's heap sizes |
+| SV and 3 validators | About 11.6 GB by addition | 4.7 GB, with heaps sized from the node count |
+| SV and 6 validators | About 18.8 GB by addition | 6.8 GB |
+| SV and 10 validators | About 28 GB by addition | 6.9 GB, with heaps and connection pools tightened |
+| Each added validator | 2.1 to 2.4 GB | 0.2 to 0.35 GB |
+| Restart until every node is ready | About 60 seconds for the SV, about 150 for a validator | 100 seconds with three validators, 58 with six, 95 with ten |
+| Cold start of the SV | 215 to 230 seconds | 135 seconds |
+| Images on disk | 2.6 GB | Not measured separately. The images share most layers |
+
+Why the two columns differ so much: after a collection, a Canton or Splice JVM holds a live heap of only 110 to 230 MB, next to 200 to 340 MB of class metadata and further fixed overhead. A JVM costs 0.7 to 1.1 GB however small its heap is made, and limits 40% lower got containers killed. The cost of a validator is the number of Java processes, not what the validator does.
+
+In shared processes, an added validator costs about 100 MB of live heap in the Canton process, almost nothing in the Splice process, and about 135 MB in Postgres with upstream's pool size.
+
+### Memory model
+
+For pre-flight in the shared layout, the estimate is 4.2 GB for the SV and the shared overhead, plus 0.3 GB per validator. That is slightly above what was measured: 4.7 GB for the SV and three validators, and 6.9 GB for the SV and ten. The workbench sizes the Canton process's heap from the number of nodes, about 100 MB of live heap per participant with room to collect, and gives each added node a smaller connection pool than upstream's 32. Pools of 12 for a participant and 8 for a validator app worked with ten validators `[V]`.
+
+### Pre-flight
+
+Before any operation that starts containers, the runtime driver checks: Docker reachable, Compose at or above the stack's minimum, VM memory against the estimate for the target network, free disk, and free host ports. It refuses with numbers, or warns, according to a setting.
+
+## 4. Upstream ground truth
+
+Sources: `canton-network/splice` at tag `0.10.3`, directory `cluster/compose`, and docs.canton.network, both read on 2026-11-30.
+
+### Versions `[V]`
+
+| Network | Splice | Canton | Daml SDK |
+| --- | --- | --- | --- |
+| MainNet | 0.10.1 | 3.7.2 | 3.7.1 |
+| TestNet | 0.10.2 | 3.7.3 | 3.7.1 |
+| DevNet | 0.10.3 | 3.7.4 | 3.7.3 |
+
+dpm is 1.1.3 on all three. The pairings come from `/shared/version-compatibility-dashboard` in the docs. Images are published for AMD64 and ARM64.
+
+### Release artifacts
+
+`<version>_splice-node.tar.gz` and `<version>_openapi.tar.gz` on the `digital-asset/decentralized-canton-sync` releases page `[V]`. The node bundle is 913 MB `[V]`. A unit needs 29 small files from it, 68 KB in total, and the same files are in the git tree at the release tag. So the workbench fetches those files from the tag and pins each by checksum in the stack manifest. It does not download the bundle.
+
+Image sizes from the registry, compressed, for ARM64 `[V]`: `canton-participant` and `canton-domain` 623 MB each, `validator-app`, `scan-app`, and `sv-app` 1221 MB each, the web UIs under 10 MB each. They share most layers: every Splice image a network needs is 1.55 GB of unique layers in total.
+
+### Validator compose `[V]`
+
+| Aspect | Fact |
+| --- | --- |
+| Project and network | Project name `splice-validator`, one declared network `splice_validator`. Every long-running service joins `${DOCKER_NETWORK:-splice_validator}`. The one-shot helper names no network, so Compose also creates a `default` network for it |
+| Services | `postgres-splice`, `participant`, `validator`, `wallet-web-ui`, `ans-web-ui`, `nginx`, and a one-shot `chown` helper |
+| Host ports | Only nginx: `${HOST_BIND_IP:-127.0.0.1}:80:8080`. nginx routes by host name (`wallet.localhost`, `ans.localhost`, `json-ledger-api.localhost`, `grpc-ledger-api.localhost`). The participant Admin API is not routed |
+| Container ports | Participant: 5001 Ledger gRPC, 5002 Admin gRPC, 7575 JSON Ledger API. Validator app: 5003 |
+| Restart | `restart: always` on participant, validator, nginx |
+| Optional files | `start.sh` assembles the file list: `compose-disable-auth.yaml` unless auth is on, `compose-trust-single.yaml` for a single trusted SV, `compose-local-compose-sv.yaml` for a local SV, `compose-traffic-topups.yaml` always, and others for the wallet gateway, identity restore, and Admin API auth |
+| Environment | `start.sh` exports `ONBOARDING_SECRET`, `SPONSOR_SV_ADDRESS`, `SCAN_ADDRESS`, `SEQUENCER_ADDRESS`, `MIGRATION_ID`, `PARTY_HINT`, `PARTICIPANT_IDENTIFIER`, `PARTICIPANT_DB_NAME`, `ENABLE_PARTICIPANT_DB_CONFLICT_CHECK`, `IMAGE_TAG`, `HOST_BIND_IP`, and six UI name variables it reads from Scan. Defaults live in `.env` |
+| Local SV link | `start.sh -l` sets Scan to `http://scan:5012` and the sponsor to `http://sv-app:5014`, and attaches `participant` and `validator` to the external network `splice-sv_splice-sv-public` |
+| Auth when disabled | Participant Ledger API accepts HS256 tokens signed with `unsafe`, and also has a wildcard service. Upstream's comment: unauthenticated requests keep full access. Participant Admin API auth is off |
+| Traffic top-up | Target throughput 20000 and minimum interval 1 minute by default |
+
+### SV compose `[V]`
+
+| Aspect | Fact |
+| --- | --- |
+| Project and networks | Project name `splice-sv`, networks `splice-sv-private` and `splice-sv-public` |
+| Services | `postgres-splice-sv`, `sequencer-mediator`, `participant`, `validator`, `scan`, `sv-app`, three web UIs, `nginx` |
+| On the public network | `sequencer-mediator`, `scan`, `sv-app`. Everything else is private only |
+| Founding | `SPLICE_APP_SV_ONBOARDING_TYPE=found-dso` and DevNet mode on. It is a standalone single-SV network |
+| Advertised addresses | Sequencer `http://sequencer-mediator:5008`, Scan `http://scan:5012` |
+| Host ports | Only nginx: `127.0.0.1:8080:8080`, routing `sv.localhost`, `scan.localhost`, `wallet.localhost` |
+| Auth | Participant Ledger API and Admin API auth services are empty |
+| Startup | `start.sh -w` waits up to 700 seconds. Its comment says the image healthcheck start period is 10 minutes |
+
+### Upstream LocalNet `[V]`
+
+- One `canton` container for all participants, the sequencer, and the mediator. One `splice` container for all apps. Fixed container names. One network.
+- The second synchronizer (`multi-sync` profile) uses a `reference` sequencer and a mediator defined in the same Canton process. A console script bootstraps it with `bootstrap.synchronizer`, connects participants with `connect_local`, and then proposes a `SynchronizerTrustCertificate` carrying the feature flag `EnableMultiSynchronizer` on every synchronizer each participant is connected to.
+- Validator party hints must have the form `<company>-<role>-<number>`.
+- Its health check calls `/api/validator/readyz`, `/api/scan/readyz`, and `/api/sv/readyz`.
+- Its top-level configuration for each process includes one file per role, and a role that is switched off leaves its include empty. That is the slot the shared layout uses.
+- Its SV advertises Scan as `http://localhost:5012` and the sequencer as `http://canton:5008`, and accepts two preset onboarding secrets from the environment.
+- Its participants require a token on every Ledger API request, and its container names are fixed.
+- The SV config reads optional founding parameters from the environment, including tick duration, round-zero duration, initial amulet price, and holding fee. Whether the SV bundle's image reads the same names is `[M0]`.
+
+### APIs `[V]`
+
+- **JSON Ledger API 3.7.5.** Paged reads exist next to the streams: `/v2/updates/get-updates-page` and `/v2/state/active-contracts-page`. Also `/v2/updates/update-by-id`, `/v2/updates/update-by-offset`, `/v2/state/ledger-end`, `/v2/state/latest-pruned-offsets`, `/v2/state/connected-synchronizers`, `/v2/package-vetting/list`, `/v2/package-vetting/update`, `/v2/dars` with `vetAllPackages` and `synchronizerId`, `/v2/parties`, `/v2/users/{id}/rights`, `/v2/interactive-submission/prepare`, `/v2/commands/command-completions` (the older `/v2/commands/completions` is deprecated), `/v2/commands/submit-and-wait-for-reassignment`, and `/v2/state/convert-record-time-to-offset`. That last one fails with one error when the record time is before the participant's connection or pruned, and with another when it has not been observed yet. These facts are from the 3.7.5 document. The pinned stack runs Canton 3.7.4, so M0 re-reads them from that stack's own OpenAPI bundle.
+- **User rights.** `CanActAs`, `CanActAsAnyParty`, `CanReadAs`, `CanReadAsAnyParty`, `CanExecuteAs`, `CanExecuteAsAnyParty`, `ParticipantAdmin`, `IdentityProviderAdmin`.
+- **Transactions** carry `updateId` (described only as assigned by the server and useful for correlating logs), `offset`, `synchronizerId`, `recordTime`, and `paidTrafficCost`, which is the cost this participant paid for the confirmation request. It is unset for transactions another participant initiated, and in a read filtered for a party that did not submit. A topology update carries its effective time as record time, not its sequencing time.
+- **Offset checkpoints** carry an offset and the record time per synchronizer.
+- **Active contracts.** After a snapshot, clients should continue from the snapshot's offset on the update stream.
+- **Party allocation** takes a hint, an optional user to receive act-as rights, and a synchronizer id that is needed when the participant is connected to more than one.
+- **Admin API** is gRPC only. Relevant services: `TopologyManagerReadService` (list calls per mapping kind and store), `TopologyManagerWriteService`, `PackageService`, `SynchronizerConnectivityService`, `TrafficControlService`, `ParticipantInspectionService`, and status services. The docs say the reference is generated from the protobuf trees in published release bundles. The exact location is `[M0]`.
+- **Splice HTTP APIs.** `*-external` specs aim for backward compatibility. `*-internal` specs can change without notice.
+
+### Traffic `[V]`
+
+- Traffic is every message a participant has sequenced: confirmation requests, confirmation responses, topology transactions, periodic ACS commitments. Built-in workflows such as reward collection also spend it.
+- SV participants and mediators have unlimited traffic.
+- The free base rate is a burst amount that refills over a window. Paid extra traffic is used only when the base rate is exhausted.
+- Parameters live on `AmuletRules` and change by SV vote. Published values on all three networks: burst 400,000 bytes per 20 minutes, extra traffic 60 USD per MB, minimum top-up 200,000 bytes, read-versus-write scaling factor 4.
+- Scan reports `total_consumed`, `total_limit`, and `total_purchased` per member at `/v0/domains/{domain_id}/members/{member_id}/traffic-status`.
+- The prepare-time cost estimate is documented as usually within about 10% for one transaction under listed conditions, and request amplification is excluded.
+
+## 5. Existing tools
+
+Surveyed from public repos and pages. None was run.
 
 | Tool | What it is | Topology | Container layout | Notes |
 | --- | --- | --- | --- | --- |
-| Canton Builder Tool (`canton-network-devs/Canton-Builder-Tool`, Canton Foundation DevRel) | Bash CLI: `canton builder start`, `deploy`, `token`, `validator add/start/stop/rm` | Built-in sv, app-provider, app-user, plus any number of named custom validators added and removed at runtime | Built-ins run in upstream LocalNet's shared `canton` and `splice` containers. Each custom validator is its own Compose project made from the Splice release bundle's validator compose plus a small overlay | No LICENSE file. `.env.example` pins Splice 0.6.11. No synchronizer commands. No UI of its own |
-| `peacefulstudio/canton-localnet` | Go CLI plus test fixtures, config in `canton-localnet.yaml` | One SV plus up to four validators in five fixed, named slots. Multi-sync flag | Shared `canton` and `splice` JVMs for all slots. Splice compose modules vendored | Apache-2.0. Splice 0.10.3. Topology changes need edit and restart. Schema marked preview |
-| `BootNodeDev/canton-barebones` | Node CLI over unmodified Splice LocalNet with overlays | SV plus the two upstream slots, each toggled on or off | Shared `canton` and `splice` containers | Apache-2.0. Splice 0.10.2, bumped by Renovate. Changes apply on next start |
-| Canton DevKit (Bit Dynamics) | Local network with a web dashboard, shown in a workshop | Two participants and one SV, as described | Unknown | DAR upload, contract and transaction browsing, snapshot and restore. No public repo or docs found |
+| Canton Builder Tool (`canton-network-devs/Canton-Builder-Tool`, Canton Foundation DevRel) | Bash CLI with `validator add/start/stop/rm` | Built-in sv, app-provider, app-user, plus named validators added and removed at runtime | Built-ins in LocalNet's shared `canton` and `splice` containers. Each added validator is its own Compose project from the bundle's validator compose plus an overlay | No LICENSE file. Example config pins Splice 0.6.11. No synchronizer commands. No UI of its own |
+| `peacefulstudio/canton-localnet` | Go CLI and test fixtures | One SV plus up to four validators in fixed slots | Shared JVMs, vendored Splice modules | Apache-2.0. Splice 0.10.3. Changes need a restart |
+| `BootNodeDev/canton-barebones` | Node CLI over unmodified LocalNet | SV plus the two upstream slots | Shared containers | Apache-2.0. Splice 0.10.2 |
+| Canton DevKit (Bit Dynamics) | Local network with a web dashboard | Two participants and one SV, as described | Unknown | DAR upload, contract and transaction browsing, snapshot and restore. No public repo found |
 
-### What this means for us
+What we take from this:
 
-- **The Builder Tool is the add-and-remove tool, and it proves the pattern we want.** A custom validator there is: render an env file, request an onboarding secret from the local SV (`POST /api/sv/v0/devnet/onboard/validator/prepare`), then `docker compose -p validator-<name> up -d` using the official validator compose with an overlay that attaches it to the shared network. Stop keeps volumes. Remove runs `down -v`. This answers the earlier open question of whether a fourth validator can be added by config alone.
-- **We do not depend on any of these tools.** All are small and recent, which the dependency policy rules out. The Builder Tool has no license, so its code cannot be copied. The other two pack nodes into shared JVMs, which is the opposite of one node per unit.
-- **We adopt the pattern and go one step further.** Every validator is a standalone unit, including the ones upstream LocalNet treats as built-in, and synchronizers are units too.
-- **Canton DevKit is the closest product.** It appears to cover DAR upload and a basic explorer. Nothing found suggests configurable topology, topology and vetting views, a privacy view across validators, or traffic estimation. Worth a second look once it has public docs.
+- The Builder Tool is built on adding a validator to a running local network as its own Compose project from the official bundle. We adopt that pattern and prove it ourselves in E2.
+- We do not depend on any of these tools. All are small and recent, which the dependency policy rules out. The Builder Tool has no license, so its code cannot be copied.
+- By our reading of its overlay, the Builder Tool attaches every added validator to one shared network. Section 6.4 explains why we do not copy that part.
+- Canton DevKit is the closest product. Nothing found suggests configurable topology, topology and vetting views, a privacy view, or traffic estimation.
 
-## 5. Network model: units
+## 6. Network model
 
-A **unit** is one node and its private dependencies, run as its own Compose project named `wb-<network>-<unit>`. All units of a network join one external Docker network and find each other by DNS name. A unit's compose stays small: the upstream compose file for that node plus one generated overlay for ports and network.
+### 6.1 Units, hosts, and layouts
 
-| Unit kind | Contains | Built from | Status |
-| --- | --- | --- | --- |
-| `sv` | SV app, Scan, sequencer, mediator, participant, Postgres. Provides the Splice global synchronizer with Amulet and traffic rules | Splice release bundle SV compose. Fallback: upstream LocalNet with only the `sv` profile | **[verify in M0]** that the bundle's SV compose works as a standalone single-SV network |
-| `validator` | Participant, validator app, Postgres, optional wallet and ANS UIs | Splice release bundle validator compose plus overlay | Pattern proven by the Builder Tool |
-| `synchronizer` | Sequencer, mediator, Postgres, one-shot bootstrap container | Our own small compose using the Canton images, modeled on upstream `multi-sync` | **[verify in M0]** |
-| `keycloak`, `pqs`, `observability` | Optional add-ons | Upstream modules | Later |
+A **unit** is one node of the network as the spec names it: an sv, a validator, a synchronizer. A **host** is a process that runs units. A **layout** decides which hosts exist and where each unit runs.
 
-### Lifecycle
+A unit kind knows nothing about containers. It says what the node needs: configuration for a Canton node, configuration for a Splice app, databases, ports, and the steps that make it join or leave. A layout turns what all units need into Compose projects.
 
-| Action | What happens | Other units |
+| Unit kind | What it contributes | Based on |
 | --- | --- | --- |
-| Add validator | Render unit directory, get onboarding secret from the SV, `compose up`, wait for readiness, apply seed (parties, users, DARs) | Untouched |
-| Stop / start validator | `compose stop` / `compose up`. Volumes kept | Untouched |
-| Remove validator | `compose down -v`, delete unit directory | Untouched. Its topology transactions and party hostings stay on the synchronizer, and the UI shows the node as departed |
-| Add synchronizer | Bring up the unit, bootstrap it, then connect the chosen validators through the Admin API | Selected validators gain a connection. No restarts |
-| Connect / disconnect validator and synchronizer | Admin API call only | No container change |
-| Remove synchronizer | Disconnect validators, then `compose down -v` | Contracts assigned to it are lost. The UI warns first |
-| Remove SV | Refused while other units depend on it. Reset tears down the whole network | |
+| `sv` | The SV's participant, sequencer, and mediator. The SV app, Scan, and the SV's own validator app | Upstream LocalNet's `sv` role files, unmodified `[V]` |
+| `validator` | One participant, one Splice validator app, two databases | About 25 generated lines, modeled on upstream's `app-user` role files `[V]` |
+| `synchronizer` | A sequencer, a mediator, and a one-shot bootstrap | Modeled on upstream's second synchronizer. M4 `[M0]` |
 
-The daemon runs a **reconciler**: it compares the NetSpec with the running units and performs the add, remove, connect, and seed steps needed to make them match. A UI action edits the spec and triggers reconciliation, so the spec and the network cannot drift apart.
+| Layout | Hosts | Each added validator | Status |
+| --- | --- | --- | --- |
+| `shared` | One Canton process for every Canton node, one Splice process for every Splice app, one Postgres | 0.2 to 0.35 GB | The default. Run with ten validators `[V]` |
+| `isolated` | Every unit is its own Compose project, with one process per component | 2.1 to 2.4 GB | Works `[V]`. An option for later, section 6.4 |
 
-### In the UI
+Validation in v1: exactly one `sv` unit, and every validator is on its synchronizer.
 
-A network canvas shows synchronizers and validators as nodes and connections as edges, with live health. From it: add validator, add synchronizer, draw or delete a connection, start, stop, remove, open logs, copy endpoints and tokens. Every destructive action states what is lost before it runs. A memory estimate is shown before adding a node.
+### 6.2 The shared layout
 
-## 6. Architecture
+The shared layout is upstream LocalNet at the pinned tag, plus generated configuration for the validators.
+
+**Used unmodified:** upstream's compose file, its resource constraints file, its env files, its base configuration for both processes, and its `sv` role.
+
+**Switched off:** upstream's two validator roles, `app-provider` and `app-user`, through upstream's own profile variables. Every validator is generated the same way, so none is special. With both roles off and every validator generated, an SV and three validators came up from one description `[V]`.
+
+**Generated, per network:**
+
+```
+.workbench/<network>/
+  overlay.yaml              container names, restart policy, ports, mounts, heap sizes, secrets. Owner-only
+  config/<hash>/
+    canton/app.conf         one participant block per validator
+    canton/app-auth.conf
+    splice/app.conf         one validator app block per validator
+    splice/app-auth.conf
+  effective.json            output of `docker compose config`, the merged result. Owner-only
+  state.json                port blocks, issued secrets, and the configuration that last became ready
+```
+
+The node configuration lives in a directory named after a hash of its content, and that path is what the overlay mounts. Compose cannot see a change inside a mounted file, but it sees a changed mount path. So the shared hosts are recreated exactly when the configuration changes, and never otherwise `[V]`. The directory of the configuration that last became ready is kept, which is what a rollback mounts.
+
+The variables Compose reads are passed by the driver, not written to a file: the upstream directory, the image tag, the network name, the profile switches, and two that upstream's compose file requires to be set.
+
+Upstream's top-level configuration already includes a file per role. The generated files are mounted at the path of the `app-user` role's include, which is empty once that role is off `[V]`. So upstream's configuration stays untouched and still reads ours.
+
+One validator in the Canton process is this, and its block in the Splice process is about as long:
+
+```
+canton.participants.bank-a = ${_participant} {
+  storage.config.properties.databaseName = "participant-bank-a"
+  storage.parameters.max-connections = 12
+  http-ledger-api.port = 20175
+  admin-api.port = 20102
+  ledger-api.port = 20101
+  monitoring.http-health-server.port = 20100
+  monitoring.grpc-health-server.port = 20161
+}
+```
+
+`_participant` is upstream's own base block. We set only what differs per node.
+
+**Applying a change.** Any change to the set of nodes goes through the same steps:
+
+1. Render the new configuration.
+2. Validate it: names, party hint format, port and database uniqueness, and the unit rules on the merged Compose config.
+3. Make sure Postgres runs, and create the new nodes' databases inside it. Postgres itself is never restarted for a change to the set of nodes `[V]`.
+4. Restart the shared hosts with the new configuration.
+5. Wait for every node to be ready, within a deadline.
+6. If they are not, mount the configuration that last became ready, restart again, and report the change as failed.
+
+One plan is one restart, however many units it adds or removes.
+
+**Onboarding.** A validator needs an onboarding secret from a running SV. A network's first start therefore has two phases: the SV, then the validators. Later additions need one restart. Secrets are kept in state and never changed once issued, because a changed value makes Compose recreate the container. They reach the Splice process as variables, so no mounted file holds one. Upstream's SV configuration also accepts two preset secrets from the environment, which may allow a one-phase start for small networks `[M0]`.
+
+**What sharing costs.**
+
+- Adding, parking, or removing a validator restarts the shared hosts. Every node is away for one to two minutes. Data is kept.
+- One misconfigured node can stop all of them. In the spike, one invalid party hint made the whole Splice process exit `[V]`. This is why step 2 and step 6 exist.
+- A single node cannot be stopped, limited, or killed alone. Section 6.7 says what replaces that.
+- A unit here is configuration we write against upstream's config keys, which is more coupling than a Compose overlay. `stack-bump` diffs upstream's role files to catch changes.
+
+**Names.** Upstream derives its validators' party hints from the Docker network name, and a hint must have the form `<organization>-<function>-<number>` `[V]`. We set every hint ourselves from the unit id. Upstream also fixes its container names, so the overlay renames them to `wb-<network>-canton` and so on, which lets two networks exist on one machine `[V]`. Only one runs at a time on the reference machine, for memory.
+
+### 6.3 What Compose does with an overlay `[V]`
+
+Checked with `docker compose config` on Compose 5.3.1, and then in the live runs.
+
+| Question | Result |
+| --- | --- |
+| Does `-p` give each project its own network, volume, and container names from the same upstream file? | Yes |
+| What happens to a port added in a plain overlay? | It is appended to upstream's list |
+| Does `ports: !override` replace the list? | Yes. `!override` is a YAML tag with no JSON form, so overlays are YAML. The spec stays JSON |
+| Does a scalar such as `restart` override? | Yes |
+| Does a map-form `environment` in the overlay override a list-form entry by name? | Yes, and multi-line entries are kept |
+| Does adding `profiles` in the overlay switch a service off? | Yes |
+| Does a volume in the overlay with a new target add a mount? | Yes. This is how generated configuration reaches the shared hosts |
+| Is `use_service_name_alias: false` available? | No. The Compose reference documents it, and Compose 5.3.1 rejects it |
+
+Three rules protect a running network from Compose itself:
+
+- **Network and volume definitions are frozen for the life of a network.** Compose recreates a network or volume whose definition changed, labels included, and recreating a volume deletes its data. This comes from reading Compose's source and is confirmed on the installed version in E3. Before every `up` the driver compares the `networks` and `volumes` sections of the new merged config with the applied one, and any difference is a destructive step. Our labels go on services only.
+- **The driver never passes a flag that answers a Compose prompt.**
+- **The driver runs Compose with a minimal environment**, because the process environment overrides env files. Only the variables the layout sets on purpose are passed.
+
+`stop` and `down` use the same file list with every profile enabled, as upstream's stop script does, so nothing started earlier is left behind. Images are verified, not overridden: after a pull the driver compares the pulled digests with the lock, and in frozen mode refuses on a mismatch.
+
+### 6.4 The isolated layout
+
+In the isolated layout every unit is its own Compose project built from upstream's SV and validator bundles plus one small overlay, with one process per component. The spike built and ran it `[V]`. It costs 2.4 GB per validator, so it is not the default. It remains the right choice for a node that must be stopped, limited in memory, or crashed on its own, and it is planned as an option per unit after the first release.
+
+What the spike established for it:
+
+- **The linking rule.** Every name a container resolves must have exactly one answer, by construction. Units built from the same upstream file have the same service names, and Compose registers a service name on every network the service joins. So units never share a Docker network.
+- **Why upstream's own link fails.** Upstream attaches a validator's `participant` and `validator` to the SV's network. With two skeleton units linked that way, each resolved `participant` to both units' participants whenever the shared network's name sorted first, which upstream's does `[V]`.
+- **Uplinks.** Each validator gets a small TCP proxy named `uplink-<unit>-<hub>`. On the validator's own network it answers to the SV's names. On the SV's network it forwards to the SV's containers by container name, and it looks those names up again at run time.
+- **Evidence.** A real validator onboarded through its uplink and stayed connected after the SV was stopped and started, which changed the address of every SV container. With three skeleton validators next to it, all 45 name lookups made from inside the containers returned exactly the one expected address `[V]`.
+
+Still open for this layout: two real validators working at once, which needs more memory than the reference machine gives Docker, and linking an isolated validator to an SV that runs in the shared layout. Upstream's shared SV advertises Scan as `localhost` `[V]`, so that link needs upstream's single-trusted-SV mode with pinned addresses `[M0]`.
+
+### 6.5 Ports
+
+Every host port binds to 127.0.0.1. Each unit gets a block of 100 ports from `runtime.portBase`. In the shared layout a node listens on the same port number inside the shared container, so the configuration and the endpoint are the same number. Each unit kind has an explicit offset table, and rendering fails if two entries collide.
+
+| Offset | Endpoint |
+| --- | --- |
+| +00, +61 | Node health over HTTP and gRPC |
+| +01, +02, +75 | Participant Ledger gRPC, Admin gRPC, JSON Ledger API |
+| +03 | Validator app API |
+| +08, +09, +07 | Sequencer public API, sequencer Admin API, mediator Admin API |
+| +12, +14 | Scan, SV app |
+
+Block assignments are recorded in the lock file, so endpoints are the same on every machine. A block stays assigned while state still knows a unit that uses it. `portBase` is validated: every block must stay below the operating system's ephemeral port range and away from ports that browsers refuse to open.
+
+Upstream's wallet and SV web UIs are served by its nginx on its own ports. Wallet UIs for generated validators are not offered in the first release.
+
+### 6.6 Auth
+
+| Layout | Behavior | Status |
+| --- | --- | --- |
+| `shared` | Upstream LocalNet's settings. Every Ledger API request needs a token signed with `unsafe` for the configured audience. The user `ledger-api-user` is an admin on every participant | `[V]` |
+| `isolated` | Upstream's bundle with auth disabled. A token identifies a user, and a request with no token has full access | `[V]` for the config |
+| Keycloak | Upstream's auth-on path with a Keycloak add-on | Later |
+
+So in the default layout, user rights are enforced from the first milestone. The Admin API has no auth in either layout and is published on loopback only. In every layout, every call the workbench makes carries a token for an explicit user.
+
+### 6.7 Lifecycle actions in the shared layout
+
+| Action | Class | What happens | Effect on other units |
+| --- | --- | --- | --- |
+| Start the network | safe | `up`, in two phases the first time | None |
+| Stop the network | disruptive | `stop`. Data kept | All stop |
+| Add validators | disruptive | Onboarding secrets, new configuration, one restart of the shared hosts, seed | Every node is away for one to two minutes. Data kept |
+| Park a validator | disruptive | It is left out of the next configuration. Its databases are kept | The same restart |
+| Bring a parked validator back | disruptive | It is included again | The same restart |
+| Take a validator offline | safe | Its participant is disconnected from its synchronizers through the Admin API. No restart | None. Whether the validator app reconnects it by itself is `[M0]` |
+| Link or unlink a validator and a synchronizer | safe or disruptive | Admin API | None |
+| Change settings | disruptive | New configuration, one restart | The same restart |
+| Remove a validator | destructive | One restart without it, then its two databases are dropped | The same restart. Its topology transactions and party hostings remain on the synchronizer, and the UI shows it as departed |
+| Add a synchronizer | disruptive | New nodes in the Canton host, one restart, one-shot bootstrap. M4 | The same restart |
+| Destroy the network | destructive | Everything is removed | All |
+
+Several changes in one plan share one restart. The plan says so, with the expected time.
+
+### 6.8 In the UI
+
+A network view shows the SV, the validators, and their links, with observed status and which host each runs in. From it: add validators, park, bring back, take offline, remove, open a node's logs filtered from its host's log, copy endpoints and tokens. A memory estimate is shown before adding. Every change shows its plan first, including "this restarts the shared processes, every node is away for about ninety seconds". Adding synchronizers and drawing links arrive in M4.
+
+## 7. Lifecycle model
+
+### 7.1 Three documents
+
+| Document | File | Owner | Holds |
+| --- | --- | --- | --- |
+| Spec | `workbench.json`, committed | The developer, edited by hand or through the UI and CLI | What exists: units, links, settings, seed |
+| Lock | `workbench.lock.json`, committed | The workbench | Resolved inputs: stack manifest checksum, image digests, port blocks, DAR checksums |
+| State | `.workbench/<network>/state.json` and `journal.jsonl`, not committed | The workbench | The network instance id, unit instances, run intent, resolved identities, issued secrets, seed results, operations |
+
+State is plain files. `state.json` is replaced atomically. `journal.jsonl` is append-only and flushed before the step it records begins. Node's built-in SQLite is available without a dependency if this ever needs a database `[V]`.
+
+A network is identified by an instance id generated when it is first created, not by its name. The id and the path of its state directory are in the labels of every container. Two checkouts of the same spec are therefore two networks. They cannot run at the same time, because they claim the same project names and ports, and the second is refused with that explanation.
+
+### 7.2 Run intent
+
+Whether a unit should be running is intent, held in state, not in the spec. It survives daemon restarts and Docker restarts.
+
+| Verb | Meaning |
+| --- | --- |
+| `apply` | Converge to the spec. New units start. Run intent of existing units is not touched |
+| `start`, `stop` | Change run intent of the named units, or all of them. In the shared layout, a stopped validator is parked: left out of the running configuration, with its databases kept |
+| `up` | `apply`, then `start` everything |
+| `down` | `stop` everything. Data kept |
+| `destroy` | Remove the network. Destructive |
+
+### 7.3 Observed status
+
+Status is derived from Docker and from the nodes each time it is asked for. It is cached, never stored as truth.
+
+| Status | Meaning |
+| --- | --- |
+| absent | In the spec, nothing created yet |
+| creating, joining, removing | An operation is in progress |
+| running | Containers up and node probes pass |
+| degraded | Containers up, a probe fails |
+| stopped | Not running, and intent is stopped |
+| interrupted | Not running, but intent is running. A crash, an out-of-memory kill, or a Docker restart |
+| failed | An operation step failed and needs a retry or a decision |
+| orphaned | Exists, but is no longer in the spec |
+| stray | Running, but intent is stopped. Something other than the workbench started it |
+| unknown | Docker cannot be reached |
+
+### 7.4 Plans and approvals
+
+Every change, from any source, becomes a **plan**: an ordered list of steps, each with a class.
+
+| Class | Meaning | Examples |
+| --- | --- | --- |
+| safe | Adds something, interrupts nothing | Add party, add user, upload DAR, start the network, take a validator offline |
+| disruptive | Interrupts, loses no data | In the shared layout: add, park, or bring back a validator, and change settings. In any layout: stop, unlink |
+| destructive | Loses data | Remove unit, remove synchronizer, destroy |
+
+- A UI or CLI action shows its plan and asks before any disruptive or destructive step.
+- What a change costs depends on the layout, so the layout classifies it. In the shared layout, every change to the set of nodes restarts the shared hosts, and one plan applies all pending changes with a single restart.
+- A hand edit of the spec does nothing by itself, so saving a half-finished file or pulling a branch starts nothing. `apply` reads the file, shows the plan, runs the safe steps, and leaves disruptive and destructive steps waiting until they are approved in the UI or with an explicit CLI flag. In the first release the daemon does not watch the file at all. Later it may show a changed spec as a pending plan, and it still will not act on it.
+- A unit that disappears from the spec becomes `orphaned` and keeps running. It is removed only when that step is approved, or it is restored by putting it back in the spec.
+- An approval names the step, the unit instance, and the spec revision, and is written to the journal. A new spec revision cancels approvals that have not started.
+- The destruction plan lists what is lost, read from the live node where it can be: hosted parties, active contract count, uploaded packages.
+
+A spec revision is the hash of the canonical spec. Each network has one operation queue and one writer, the daemon. The CLI is a client of the daemon and never changes a network itself. A guard file holding the daemon's process id and start time stops a second daemon from taking the same network, and a guard whose process is gone is stale and is replaced.
+
+Three more rules keep the queue from getting stuck or doing harm:
+
+- **Every waiting step has a deadline** and ends as `failed` when it passes.
+- **Operations can be cancelled**, and `stop` and `destroy` go ahead of whatever is queued.
+- **A destructive step that has started is carried to completion.** Its unit instance is journaled as condemned before the first deletion, and no later spec revision can revive it. Putting the same id back in the spec creates a new instance, and only after the old one is gone.
+
+### 7.5 Operations
+
+An operation is a plan being executed. Each step follows probe, act, probe: it first asks the system whether its effect is already there. Resuming after a crash therefore re-asks the system instead of trusting the journal. The journal is the authority only for what cannot be probed.
+
+| Step | How it is made safe to repeat |
+| --- | --- |
+| Create containers, networks, volumes | `up` is idempotent for an unchanged render, which is why the render is kept stable. Resources are found by label |
+| Get onboarding secret | The secret and the time it was issued are kept in state and reused until the validator is onboarded or the secret is too old. How long a local SV's secret stays valid is `[M0]` |
+| Onboard validator | Probe readiness. The secret stays in the rendered env after success, because changing it would make Compose recreate the container. Resuming an unfinished add continues its plan. It is not a bare `up` |
+| Bootstrap synchronizer | Probe every node of the synchronizer, sequencer and mediator, not only the first |
+| Link participant, set flag | Probe connected synchronizers and trust certificate flags |
+| Allocate party | The API may ignore the hint, so the party id is recorded from the allocation response. The probe looks for the recorded id first, then for a local party with that hint. On a participant linked to several synchronizers it checks the named one |
+| Create user, grant right | Probe the user and its rights |
+| Upload and vet DAR | Probe package status and vetting state |
+| Submit a command | Deterministic command id per step, and the outcome is read from completions starting at an offset recorded before submitting |
+| Run script | Cannot be probed. Journaled as started before launch and finished after. Started without finished is `uncertain` |
+| Stop, remove, unlink, re-render | Probe container state, resources by label, connected synchronizers, and the applied merged config |
+| Restart shared hosts with a new configuration | The configuration that last became ready is kept. If the hosts are not ready by the deadline, it is restored, they are restarted again, and the change is reported as failed |
+| Drop a removed validator's databases | Probe whether the databases exist. Done only after the restart without the node has succeeded |
+
+A step that ends `uncertain` is never retried automatically. The user chooses: run again, mark done, or reset the unit. A journal cannot make an arbitrary script exactly-once, so the only automatic rerun is for a script the spec declares idempotent.
+
+### 7.6 Seed semantics
+
+- **Order.** Units and links first. Then parties, then users and rights, then DARs, then scripts. Inside a group, the order written.
+- **Parties** are declared with an `alias`. The alias is the name used in the spec, the UI, and script inputs. The party id is resolved per unit instance and stored in state. A party on a validator linked to more than one synchronizer must name its synchronizer. How parties and DARs span several synchronizers is settled with the M4 contracts.
+- **Users** name a unit and a list of rights, using the right names in section 4.
+- **DARs** name a path and target units. The lock records the checksum and main package id.
+- **Scripts** name a DAR, a script, the unit whose Ledger API they run against, a mapping from script party names to aliases, and whether they are idempotent. They run once per network instance. If a unit they touched is removed and re-added, they are marked stale and not rerun on their own. Running them needs `dpm` on the host at the SDK version in the stack manifest. Scripts arrive in M3, and the exact runner flags are checked when that milestone opens.
+- **Seed only adds.** Removing an entry deletes nothing on the ledger. The object is shown as not in the spec.
+- **Objects created in the UI or CLI** (party, user, right, DAR) are not written into the spec behind the developer's back. They are shown as not in the spec, with one action that adds them. A DAR uploaded through the browser is stored under the state directory by checksum, and that is the path recorded if it is added. Contracts are not captured by the seed. Scripts are the way to recreate them.
+
+### 7.7 What the workbench guarantees
+
+For every spec revision, the reconciler either reaches a state where observed matches desired, or stops with every unfinished step visible as pending, failed, uncertain, or awaiting approval. It starts no destructive step without a recorded approval for that step and revision, and it finishes every destructive step it has started. After a crash it resumes from the journal and the live system.
+
+It does not guarantee that the spec and the network always match. Operations take time and can fail.
+
+### 7.8 Restarts, adoption, cleanup
+
+- **Restart policy.** Upstream's `always` restarts a manually stopped container when the Docker daemon restarts `[V]`, which would undo a stop and would start a multi-gigabyte network at every login. Docker's documentation says `on-failure` does not restart containers when the daemon restarts, but a reading of the engine's source says it restarts any container whose last exit code was not zero, which a stopped JVM usually has. Units therefore use `restart: "no"`, the only policy with no such doubt, and the workbench restarts crashed containers itself, a bounded number of times, from its own intent. Upstream services may rely on restarts while starting, so the spike checked. After a stop, every JVM container exits with 143, and Postgres and nginx with 0 `[V]`, which is the case the source reading warns about. Under `restart: "no"`, no container needed a restart in any start of the sv unit or of a validator, except where its memory had been set too low `[V]`. What Docker does with these containers when its daemon restarts is still `[M0]`.
+- **After a Docker or machine restart** nothing starts by itself. Units with running intent show as `interrupted`, and the workbench offers to resume.
+- **Daemon start.** The daemon loads state, lists Docker resources by label, and reconciles what it finds with what it recorded. Resources labeled with another network instance are never touched.
+- **Adoption.** If the state directory is lost while units run, state can in principle be rebuilt from the labels, the rendered unit directories if they survive, and the nodes themselves. That is not in the first release. Until it exists, the way forward is an approved removal by project name.
+- **Unit instances.** Each created unit gets an instance id, used in labels, state, and the journal. Removing and re-adding the same id is a new instance with new keys. Before creating, the driver checks that no resource with that project name exists.
+- **Cleanup.** `gc` lists resources labeled with this network's instance id that state no longer needs, such as leftovers of a removed unit. It never offers resources of another instance. Removing them is destructive and goes through a plan. In M1 it only lists.
+
+## 8. Collection contract
+
+Applies to every background reader. Section 14 lists the sources.
+
+### 8.1 Collector states
+
+Each collector is bound to one unit instance and one source, and is always in exactly one state:
+
+`idle`, `connecting`, `catching-up`, `live`, `lagging`, `paused` (unit stopped), `offline`, `unauthorized`, `pruned-gap`, `error`.
+
+It exposes its state, its last offset, the record time it has reached per synchronizer, and its last error. The UI shows this next to any data that depends on it.
+
+### 8.2 Ledger updates
+
+1. Read the ledger end and the latest pruned offsets.
+2. Start from the beginning if nothing is pruned. Otherwise start after the pruned offset and report the gap.
+3. Read pages of updates forward from the last stored offset. Offsets increase strictly per participant, so storing by unit instance and offset makes duplicates harmless and reconnecting is just reading the next page.
+4. Follow new updates by paging, or by the update stream if lower latency is needed. Node's built-in WebSocket client is enough for that `[V]`.
+5. Record the record time reached on each synchronizer. Checkpoints carry it on the stream. Whether pages carry it is `[M0]`. If they do not, the node is asked directly, as in section 8.3.
+
+The index keeps headers only: offset, update id, kind, synchronizer, record time, command and workflow ids, templates touched, witness parties. Traffic cost is not read here: a participant-wide read does not return it, so it comes from the submitter's completions. Bodies are fetched from the node on demand and kept in a small cache.
+
+Two rules keep this honest:
+
+- **The index is for navigation, the node is for truth.** A party's view of a transaction is fetched from the node with that party's filter, not derived from the index.
+- **Active contracts are read on demand** at a stated offset, through the paged endpoint. v1 keeps no live contract set, so there is no snapshot and stream to coordinate.
+
+Participant-wide reading uses a dedicated ledger user with `CanReadAsAnyParty`, created on each validator.
+
+### 8.3 The same transaction on several validators
+
+Offsets are local to a participant. E6 first checks whether `updateId` is equal across participants `[M0]`. If it is, that is the key. Otherwise the key is the update kind, the synchronizer id, and the record time compared as an instant. The kind is needed because a topology update carries its effective time as record time, which can coincide with a transaction's.
+
+The evidence for a cell comes from the node, not from our index, which may have evicted the entry. The workbench asks the validator to convert the record time on that synchronizer to an offset `[V]`. The answer separates three cases: the record time is before this participant's connection or pruned, it has not been observed yet, or there is an offset to read back and compare.
+
+For a transaction and a validator, the privacy view shows exactly one of:
+
+| Cell | Shown when |
+| --- | --- |
+| sees | The validator returned the transaction. The cell lists which events and for which hosted parties |
+| no events | The validator has observed that record time on that synchronizer and holds no update for it |
+| not linked then | The record time is before the validator connected to that synchronizer |
+| unknown | Anything else: offline, unauthorized, not caught up, pruned, error. The reason is shown |
+
+"No events" is stated only on positive evidence, and it is worded with care. The Ledger API reports creates, exercises, and archives. A participant whose party is only an informee of a fetch receives part of the transaction, confirms it, and pays for that, yet has no event to return. So the cell says that no ledger events exist for parties hosted there. It does not say that nothing of the transaction reached that validator, and the view explains the difference.
+
+### 8.4 Topology and traffic
+
+- **Topology** is polled per node and per store. Rows are keyed by store, mapping kind, mapping key, and serial. Reading it from each validator as well as from the SV shows propagation.
+- **Traffic** is sampled per member per synchronizer on an interval and at operation boundaries. Per-transaction cost comes from the submitter's updates.
+
+### 8.5 Retention
+
+Each index has a cap by count and by bytes. Evicted history is still reachable through the node by offset range, and the index records where its coverage starts. Data from a removed unit instance is kept, labeled as departed, within the same cap.
+
+### 8.6 Required fixture scenarios
+
+Clean run. Reconnect in the middle of a page. Duplicate delivery. Unit stopped. Unauthorized. Pruned offset. A validator that lags. Reassignment events. Topology events in the update stream.
+
+## 9. Architecture
 
 ```mermaid
 flowchart TB
@@ -113,14 +587,21 @@ flowchart TB
 
     subgraph Daemon[Control plane daemon]
         API[Control API]
-        REC[Reconciler]
+        OPS[Operation engine]
         REG[Module registry]
-        STORE[(Store)]
+        SVC[Shared services]
+        COL[Collectors]
+    end
+
+    subgraph Disk[Files]
+        SPEC[(Spec and lock)]
+        STATE[(State and journal)]
     end
 
     subgraph Modules
-        UNITS[Unit kinds: sv, validator, synchronizer]
-        FEATS[Features: network, topology, permissions, ledger, deploy, traffic]
+        UNITS[Unit kinds]
+        LAY[Layouts]
+        FEATS[Feature server modules]
     end
 
     subgraph Core[Core packages]
@@ -128,85 +609,126 @@ flowchart TB
         ADPT[Canton and Splice adapters]
     end
 
-    subgraph Net[Docker network, one Compose project per unit]
-        SV[sv unit]
-        V1[validator unit]
-        V2[validator unit]
-        SY[synchronizer unit]
+    subgraph Net[Docker, shared layout]
+        CAN[Canton host: every Canton node]
+        SPL[Splice host: every Splice app]
+        PG[(Postgres)]
     end
 
     UI --> API
     DESK --> UI
     CLI --> API
     API --> REG
-    REG --> UNITS
+    API --> OPS
     REG --> FEATS
-    REC --> UNITS
-    UNITS --> RUN
-    FEATS --> ADPT
-    FEATS --> STORE
+    FEATS --> SVC
+    SVC --> ADPT
+    SVC --> COL
+    COL --> ADPT
+    OPS --> UNITS
+    OPS --> LAY
+    OPS --> SPEC
+    OPS --> STATE
+    UNITS --> ADPT
+    LAY --> RUN
     RUN --> Net
     ADPT --> Net
 ```
 
-### Two interfaces carry the modularity
-
-```ts
-// One per node kind. Lives in units/<kind>.
-interface UnitKind {
-  kind: string;
-  render(unit: UnitSpec, net: NetContext, stack: StackManifest): RenderedUnit; // files for one Compose project
-  join(unit: RunningUnit, net: NetContext): Promise<void>;    // onboarding, bootstrap, connections
-  leave(unit: RunningUnit, net: NetContext): Promise<void>;
-  health(unit: RunningUnit): Promise<Health>;
-  endpoints(unit: RunningUnit): Endpoints;                     // ledger, admin, validator, UI URLs
-}
-
-// One per feature. Lives in features/<name>.
-interface FeatureModule {
-  name: string;
-  routes: Route[];                 // control API endpoints under /api/<name>
-  collectors?: Collector[];        // background ingestion into the store
-  panel: PanelDescriptor;          // UI entry: nav item and lazy-loaded screen
-}
-```
-
-A new node kind or a new feature is a new folder that implements one of these. Nothing else changes.
-
 ### Layers
 
-- **Contracts** (`packages/contracts`): NetSpec, StackManifest, domain model, and the two interfaces above. The only package everything depends on.
-- **Runtime driver** (`packages/runtime`): runs `docker compose` for one unit at a time. Lifecycle, health, logs, port allocation, shared network, runtime detection (Docker Desktop, OrbStack, Colima).
-- **Adapters** (`packages/canton-client`): the only code that speaks upstream wire formats. Ledger API over JSON, Admin API over gRPC, Splice apps over HTTP. Returns domain model types.
-- **Store** (`packages/store`): in-memory indexes behind a small interface, rebuilt from the nodes on daemon start. The ledger is the source of truth, and local networks are small. Persistence can be added behind the same interface if needed.
-- **Daemon** (`apps/daemon`): HTTP server, reconciler, module registry. Binds to 127.0.0.1 and requires a per-session token, since it controls Docker and holds admin credentials.
-- **Web UI** (`apps/web`): shell that mounts feature panels. Talks only to the control API.
-- **Desktop** (`apps/desktop`): Electron shell. The daemon runs in Electron's main process, so there is no second binary.
+- **Contracts** (`packages/contracts`): schemas, the domain model, and every interface named below. The only package everything depends on.
+- **Unit kinds** (`units/<kind>`): what a node needs and the steps that make it join or leave. No knowledge of containers.
+- **Layouts** (`layouts/<name>`): turn what the units need into Compose projects, and say what a given change costs in that layout.
+- **Runtime driver** (`packages/runtime`): runs Compose for one project at a time. Lifecycle, config resolution, logs, container stats, pre-flight, discovery by label.
+- **Adapters** (`packages/canton-client`): the only code that speaks upstream wire formats. Returns domain model types. Every call takes an explicit actor.
+- **Services** (`packages/services`): the operation engine, and the application services that features share: network, identity, ledger, packages, collectors. Features receive them through a context and never import each other.
+- **Store** (`packages/store`): the state file, the journal, and the in-memory indexes.
+- **Daemon** (`apps/daemon`): HTTP server and module registry. It wires the packages together and holds no logic of its own.
+- **Web UI** (`apps/web`): a shell that mounts feature panels. Talks only to the control API.
+- **Desktop** (`apps/desktop`): Electron shell.
+- **Testkit** (`packages/testkit`): a fixture daemon, a fake Compose driver, fake adapters, and the fixture recorder.
 
-## 7. Contracts
+### Interfaces
 
-Written first, in M0, and changed only through reviewed contract PRs.
+Draft. Frozen at the end of M0.
 
-### 7.1 NetSpec
+```ts
+// One per node kind. Lives in units/<kind>. Knows nothing about containers.
+interface UnitKind {
+  kind: string;
+  schema: Schema;                                         // this kind's fields in the spec
+  requirements(unit: UnitSpec, stack: StackManifest): Resources;  // heap, connections, ports
+  contribute(input: UnitInput): Contribution;             // pure, no I/O
+  steps(action: UnitAction, ctx: StepContext): StepDef[];
+  probe(unit: UnitRuntime): Promise<Observation>;         // health, readiness, identity
+}
 
-JSON, so no parser dependency is needed and Docker Compose reads our generated overlays directly. A JSON Schema is emitted for editor validation.
+// What one unit needs from whatever hosts it.
+interface Contribution {
+  canton?: { conf: string; authConf: string };   // blocks for a Canton process
+  splice?: { conf: string; authConf: string };   // blocks for a Splice app process
+  databases: string[];
+  ports: PortBinding[];                           // every host port, loopback only
+  env: Record<string, string>;
+  offers: Endpoint[];                             // what other units may link to
+}
+
+// One per layout. Lives in layouts/<name>.
+interface Layout {
+  name: string;
+  render(network: NetworkInput, units: Map<string, Contribution>): RenderedProject[];  // pure
+  classify(before: NetworkInput, after: NetworkInput): ChangeCost;  // which hosts restart, and the class
+  hostsOf(unit: UnitSpec): string[];              // where a unit runs, for status and logs
+}
+
+interface RenderedProject {
+  project: string;             // for example wb-<network>
+  projectDirectory: string;    // the upstream folder, read-only
+  files: string[];             // upstream compose files in order, then the generated overlay
+  envFiles: string[];
+  env: Record<string, string>; // the only variables Compose is run with
+  profiles: string[];
+  generated: GeneratedFile[];
+  ports: PortBinding[];
+}
+
+interface StepDef {
+  id: string;
+  class: "safe" | "disruptive" | "destructive";
+  probe(ctx: StepContext): Promise<"done" | "not-done" | "unknown">;
+  act(ctx: StepContext): Promise<void>;
+}
+
+// One pair per feature. Lives in features/<name>.
+interface ServerModule { name: string; routes: Route[]; collectors?: CollectorDef[]; init?(ctx: ServerContext): void }
+interface WebModule    { name: string; nav: NavItem; screen: () => Promise<Screen> }
+```
+
+The unit rules of section 6.3 and the linking rule of section 6.4 are checked on the merged config that Compose resolves, which needs the Docker client but no running daemon.
+
+## 10. Contracts
+
+Drafted during M0, reviewed at its exit, then changed only through reviewed contract changes.
+
+### 10.1 Spec
 
 ```json
 {
   "apiVersion": "workbench/v1",
-  "name": "two-bank-demo",
+  "name": "demo",
   "stack": "splice-0.10.3",
+  "runtime": { "layout": "shared", "portBase": 20000 },
   "units": [
-    { "id": "global", "kind": "sv", "traffic": { "preset": "mainnet-like" } },
+    { "id": "global", "kind": "sv" },
     { "id": "private-1", "kind": "synchronizer" },
-    { "id": "bank-a", "kind": "validator", "connects": ["global", "private-1"], "walletUi": true },
+    { "id": "bank-a", "kind": "validator", "connects": ["global", "private-1"] },
     { "id": "bank-b", "kind": "validator", "connects": ["global"] }
   ],
-  "runtime": { "portBase": 20000 },
   "seed": {
     "parties": [
-      { "hint": "alice", "on": "bank-a" },
-      { "hint": "bob", "on": "bank-b" }
+      { "alias": "alice", "on": "bank-a", "synchronizer": "global" },
+      { "alias": "bob", "on": "bank-b" }
     ],
     "users": [
       { "id": "alice-app", "on": "bank-a", "rights": [{ "actAs": "alice" }] }
@@ -215,17 +737,34 @@ JSON, so no parser dependency is needed and Docker Compose reads our generated o
       { "path": "./.daml/dist/app-1.0.0.dar", "on": ["bank-a", "bank-b"] }
     ],
     "scripts": [
-      { "dar": "./.daml/dist/app-scripts-1.0.0.dar", "name": "Setup:init" }
+      { "id": "init", "dar": "./.daml/dist/app-scripts-1.0.0.dar", "name": "Setup:init", "on": "bank-a", "parties": { "alice": "alice", "bob": "bob" }, "idempotent": false }
     ]
   }
 }
 ```
 
-- Ports are allocated per unit from `portBase` and recorded in the rendered unit directory.
-- A `netspec.lock` file records resolved image digests, so a spec reproduces the same network on another machine.
-- Presets shipped in the repo: `minimal` (sv and one validator), `three-validators` (the upstream LocalNet shape), `two-validators-private-sync`.
+Rules the schema enforces: names and ids are lowercase letters, digits, and hyphens, and start with a letter. A network name is at most 16 characters and a unit id at most 20, because together they become container names that must fit in a 63-character host name. One `sv` unit. Every validator links to it. `connects` targets are the sv unit or a synchronizer unit. Aliases are unique. Validator party hints are derived from the unit id in the form upstream requires.
 
-### 7.2 StackManifest
+A JSON Schema is emitted for editor validation.
+
+### 10.2 Lock
+
+```json
+{
+  "lockVersion": 1,
+  "workbench": "0.1.0",
+  "stack": { "id": "splice-0.10.3", "manifest": "sha256:..." },
+  "images": { "canton-participant": "sha256:..." },
+  "ports": { "global": 20000, "private-1": 20100, "bank-a": 20200, "bank-b": 20300 },
+  "dars": { "./.daml/dist/app-1.0.0.dar": { "sha256": "...", "mainPackageId": "..." } }
+}
+```
+
+### 10.3 State
+
+Per network: instance id, applied and target spec revision. Per unit: instance id, kind, run intent, port block, node identities, link records, tombstone if removed. Identities: alias to party id per unit instance. Seed: status and fingerprint per entry. Operations: reconstructed from the journal.
+
+### 10.4 Stack manifest
 
 ```json
 {
@@ -233,246 +772,475 @@ JSON, so no parser dependency is needed and Docker Compose reads our generated o
   "splice": "0.10.3",
   "canton": "3.7.4",
   "damlSdk": "3.7.3",
-  "protocolVersion": 37,
-  "bundle": {
-    "url": "https://github.com/digital-asset/decentralized-canton-sync/releases/download/v0.10.3/0.10.3_splice-node.tar.gz",
-    "sha256": "..."
-  },
-  "openapi": {
-    "url": "https://github.com/digital-asset/decentralized-canton-sync/releases/download/v0.10.3/0.10.3_openapi.tar.gz",
-    "sha256": "..."
-  },
-  "cantonProtos": "[verify in M0] where the Admin API protos for this Canton version are published",
-  "capabilities": { "trafficEstimate": true, "externalParties": true }
+  "minCompose": "2.26.0",
+  "upstream": { "repository": "canton-network/splice", "tag": "0.10.3", "path": "cluster/compose" },
+  "openapi": { "url": "https://github.com/digital-asset/decentralized-canton-sync/releases/download/v0.10.3/0.10.3_openapi.tar.gz", "sha256": "..." },
+  "protos": { "source": "to be filled by M0", "sha256": "..." },
+  "upstreamFiles": {
+    "validator/compose.yaml": { "sha256": "..." },
+    "validator/start.sh": { "sha256": "...", "executable": true },
+    "validator/.env": { "sha256": "..." },
+    "sv/compose.yaml": { "sha256": "..." }
+  }
 }
 ```
 
-### 7.3 Domain model
+The first manifest, `stacks/splice-0.10.3.json`, exists with 72 files pinned: upstream LocalNet, and the validator and SV bundles. `upstreamFiles` lists every upstream file a unit kind reads or imitates, including `start.sh`, because our renderer reproduces what that script exports. `minCompose` is upstream's stated minimum `[V]`. `!override` is reported to need Compose 2.24.4, which is below that, and was confirmed here only on 5.3.1. Qualification results live in a separate file per stack (section 16).
 
-Our own stable types, independent of upstream wire formats: `Unit`, `Synchronizer`, `Connection`, `Party`, `PartyHosting`, `User`, `Right`, `Package`, `VettingState`, `TopologyTransaction`, `Update`, `Event`, `Contract`, `TrafficSample`, `TrafficBalance`.
+### 10.5 Domain model
 
-### 7.4 Control API
+Our own stable types, independent of upstream wire formats: `Unit`, `UnitInstance`, `Link`, `Synchronizer`, `Party`, `PartyHosting`, `User`, `Right`, `Actor`, `Package`, `VettingState`, `TopologyTransaction`, `UpdateHeader`, `Update`, `Event`, `Reassignment`, `Contract`, `CollectorStatus`, `VisibilityCell`, `TrafficSample`, `TrafficBalance`, `Plan`, `Step`, `Operation`.
 
-Plain JSON over HTTP, with Server-Sent Events for live streams. Each feature module owns its routes under `/api/<feature>`. Request and response types live in `packages/contracts` and are shared by the daemon, the UI, and the CLI.
+### 10.6 Control API
 
-## 8. Dependencies and stack
+Plain JSON over HTTP. Live updates over Server-Sent Events, read with streaming `fetch` so the session token travels in a header. Each feature owns its routes under `/api/<feature>`. The core owns `/api/network` (spec, intent, observed status), `/api/plans`, and `/api/operations`. Types are shared by the daemon, the UI, and the CLI. A feature describes its CLI commands in `shared/`, and the CLI builds its command table from those descriptions. Every route a feature adds is reachable from the command line without the CLI knowing the feature.
+
+## 11. Dependencies and toolchain
 
 ### Policy
 
 1. Prefer the platform: Node built-ins and browser APIs.
 2. A dependency is allowed only if it has been widely adopted for years, is actively maintained, and replacing it in-house would be a real project. Official upstream libraries count.
 3. Anything small or recent is written in-house as a module behind an interface.
-4. Adding a dependency needs its own PR with a justification. CI fails if `package.json` gains a package that is not on the allowlist.
+4. Adding a dependency needs its own change with a justification. CI fails if any `package.json` lists a package that is not in `dependency-allowlist.json`.
 
 ### Allowlist
 
-| Dependency | Used for | Why not in-house |
-| --- | --- | --- |
-| TypeScript | Language | |
-| React, React DOM | UI | |
-| Vite, `@vitejs/plugin-react` | UI build and dev server | Build tooling |
-| `@grpc/grpc-js`, `@grpc/proto-loader` | Canton Admin API | Official gRPC implementation. Pure JavaScript. Loads `.proto` files at runtime, so no codegen toolchain |
-| zod | NetSpec and API boundary validation, emits JSON Schema | One library gives types, runtime checks, and schema. Could be replaced by hand-written validators if you want it gone |
-| Electron | macOS desktop shell | Keeps the desktop app in TypeScript with no second toolchain |
-| ESLint, Prettier | Lint and format | Dev only |
-| Playwright | UI end-to-end tests | Dev only |
+| Dependency | Used for |
+| --- | --- |
+| TypeScript, pinned to the 6.0 line | Language. Needs 5.8 or newer for the check that keeps code runnable by Node directly. 7.0 is the native rewrite, released in July 2026, and can wait |
+| React, React DOM | UI |
+| Vite, `@vitejs/plugin-react` | UI build and dev server |
+| `@grpc/grpc-js`, `@grpc/proto-loader` | Canton Admin API. Official, pure JavaScript, loads `.proto` files at run time |
+| zod | Spec and API boundary validation, emits JSON Schema. Replaceable by hand-written validators if wanted |
+| Electron | macOS desktop shell |
+| ESLint, Prettier | Lint and format |
+| Playwright | UI end-to-end tests |
+| Type packages for Node, React, React DOM | Types only |
 
-### Built in-house instead
+### Built in-house or built in
 
 | Need | Approach |
 | --- | --- |
+| Running TypeScript | Node 22.18 and newer run `.ts` files directly. Daemon, CLI, tools, and tests need no build step. Code is limited to syntax Node can strip `[V]` |
+| Unit tests | `node:test` `[V]` |
+| Monorepo | npm workspaces, packages exporting their `.ts` sources `[V]` |
 | HTTP server and routing | `node:http` with a small router |
-| Live updates | Server-Sent Events, `EventSource` in the browser |
-| Typed API client | Thin `fetch` wrapper over shared types |
-| UI data cache | Small store using `useSyncExternalStore` |
-| UI routing | Small history-based router |
-| UI components | `packages/ui` on native elements (`dialog`, popover), CSS modules, CSS variables for theming |
-| Network canvas and charts | SVG. Networks have tens of nodes, not thousands |
-| Splice and Ledger HTTP clients | Hand-written narrow types for the endpoints we use, checked by fixtures and the conformance suite |
-| JWT minting | `node:crypto` |
-| CLI parsing | `node:util` `parseArgs` |
-| Unit tests | `node:test` |
-| Monorepo | npm workspaces and TypeScript project references |
+| Live updates to the UI | Server-Sent Events, read with streaming `fetch` |
+| Streams from nodes | Paged HTTP first. Node's built-in WebSocket if a push stream is needed `[V]` |
+| Compose overlay | A small YAML writer. We only write YAML, never parse it |
+| Reading merged Compose config | `docker compose config --format json` |
+| State | JSON file and JSON-lines journal. `node:sqlite` if ever needed |
+| Typed API client, UI data cache, UI router | Small modules |
+| UI components, canvas, charts | `packages/ui` on native elements, CSS modules, and SVG |
+| Splice and Ledger HTTP clients | Hand-written narrow types, checked by fixtures and qualification |
+| JWT minting, CLI parsing | `node:crypto`, `node:util` |
 | Containers | Shell out to `docker compose` |
-| Store | In-memory maps behind an interface |
 
-## 9. Repository layout
+## 12. Security
+
+This is a local development tool that runs networks with public demo credentials. The goal is that it cannot be driven from outside the developer's own session.
+
+- **Daemon.** Binds to 127.0.0.1. Every request, including event streams, carries a per-session token in a header. The token reaches the UI in the URL fragment the daemon prints or opens at start, and is never sent in a query string. The daemon checks the `Host` header, which blocks DNS rebinding, and the `Origin` header. No cross-origin access. The UI is served from the same origin.
+- **Node endpoints.** All published on 127.0.0.1, never on all interfaces. In the default layout every Ledger API request needs a token `[V]`. The signing secret is upstream's public one, so this separates users from each other and does not keep anyone out. The Admin API of every node has no auth, and the UI says so. In the isolated layout, upstream's bundle also lets requests with no token through, and publishing its JSON Ledger API directly bypasses the origin and host checks upstream's nginx applies `[V]`.
+- **No real assets.** Database passwords and token secrets are upstream's published defaults. The UI and docs say never to point this at real value.
+- **A spec is code.** It names DARs to upload and scripts to run on the host. Every `apply` lists the DARs and scripts that are new since the last applied revision before running anything.
+- **Secrets on disk.** Onboarding secrets live in `unit.env` with owner-only permissions, inside a directory that is git-ignored.
+- **Desktop.** Context isolation on, no Node in the renderer, daemon in a utility process.
+
+## 13. Repository layout
 
 ```
 apps/
-  daemon/            HTTP server, reconciler, module registry
+  daemon/            HTTP server, module registry
   web/               UI shell that mounts feature panels
   desktop/           Electron shell
   cli/               thin client over the control API
 packages/
-  contracts/         schemas, domain model, UnitKind and FeatureModule interfaces
-  runtime/           docker compose driver, one unit at a time
-  canton-client/     adapters for Ledger API, Admin API, Splice APIs
-  store/             in-memory indexes
+  contracts/         schemas, domain model, interfaces
+  runtime/           Compose driver, pre-flight, discovery
+  canton-client/     transports and adapters for Ledger API, Admin API, Splice APIs
+  services/          operation engine and shared application services
+  store/             state file, journal, in-memory indexes
   ui/                in-house components, canvas, charts
+  testkit/           fixture daemon, fake driver, fake adapters, fixture recorder
 units/
   sv/
   validator/
   synchronizer/
+layouts/
+  shared/            every node in two shared processes. The default
+  isolated/          one Compose project per unit. Later
 features/
-  network/           server routes, collectors, and UI panel in one folder
+  network/           each feature: shared/, server/, web/
+  deploy/
+  ledger/
   topology/
   permissions/
-  ledger/
-  deploy/
+  synchronizers/
   traffic/
-stacks/              one StackManifest per supported version
-presets/             ready-made NetSpec files
+stacks/              one manifest and one qualification record per supported stack
+presets/             ready-made specs
 fixtures/            recorded API responses per stack
-e2e/                 conformance suite
-tools/stack-bump/    upgrade automation
+e2e/                 qualification suites and the spike's experiment scripts
+tools/
+  stack-bump/        upgrade automation
+  checks/            dependency allowlist and import boundary checks
 docs/
-AGENTS.md            conventions every agent follows
+AGENTS.md
 ```
 
-## 10. Feature to data source map
+A feature has three entry points. `shared/` holds route types and has no Node or browser imports. `server/` exports a `ServerModule` and is the only part the daemon loads. `web/` exports a `WebModule` and is the only part the web app loads. A check fails the build if `web/` imports `server/` or the reverse.
 
-| Feature | Source | Notes |
+## 14. Feature to data source map
+
+| Feature | Source | Status |
 | --- | --- | --- |
-| Node health | Admin API status services, validator readiness endpoint | |
-| Synchronizer connections | `SynchronizerConnectivityService`, Ledger API connected synchronizers | |
-| Topology transactions and mappings | `TopologyManagerReadService`, per store (authorized and each synchronizer) | Namespace delegations, key mappings, party-to-participant, trust certificates, sequencer and mediator state, dynamic parameters |
-| Vetting matrix (package by participant by synchronizer) | `TopologyManagerReadService` vetted packages, `PackageService` | Flag packages a transaction needs that a hosting participant has not vetted |
-| DAR upload, vet, unvet | `PackageService` | |
-| Parties | Ledger API party management, party-to-participant topology | External parties later |
-| Users and rights | Ledger API user management | Right names beyond act-as, read-as, and participant admin **[verify in M0]** |
-| Token minting | Local HS256 signing | UI offers copyable token and curl snippets |
-| Ledger projection per party | JSON Ledger API updates stream and active contracts, filtered by party | |
-| Ledger projection per validator | Same, with a participant-wide filter | Required right **[verify in M0]** |
-| Transaction tree | Updates in ledger-effects shape | |
-| Privacy view | Same update id fetched from every validator, compared by witness | Shows what each party and validator can and cannot see |
-| Command submission | JSON Ledger API submit-and-wait | Forms generated from DAR type information |
-| Actual traffic per transaction | `paid_traffic_cost` on completions | Submitter side only |
-| Traffic estimate before submit | `interactive-submission/prepare` cost estimation | |
-| Traffic balance per member | `TrafficControlService`, Scan traffic-status | |
-| Traffic per member including confirmers | Sequencer `TrafficConsumedManager` log lines by trace id | Log scraping is brittle. Keep it behind one adapter function |
-| Cost projection | Traffic price and base rate parameters from Scan and synchronizer parameters | Bytes to USD to CC under LocalNet or MainNet-like parameters |
+| Unit health | Docker state and exit reason. Participant `/readyz` and `/livez`. `/api/validator/readyz`, `/api/scan/readyz`, `/api/sv/readyz` | `[V]` |
+| Onboarding secret | `POST /api/sv/v0/devnet/onboard/validator/prepare` on the SV app | `[V]` |
+| Synchronizer links | `/v2/state/connected-synchronizers`, `SynchronizerConnectivityService` | `[V]` |
+| Topology transactions and mappings | `TopologyManagerReadService` per store. From M3 | `[V]` |
+| Vetting matrix | `/v2/package-vetting/list`, topology vetted packages | `[V]` |
+| DAR upload and vetting | `/v2/dars` with vetting parameters, `/v2/package-vetting/update` | `[V]` |
+| Parties | `/v2/parties` | `[V]` |
+| Users and rights | `/v2/users`, `/v2/users/{id}/rights` | `[V]` |
+| Tokens | HS256 with the unit's audience, minted locally | `[V]` |
+| Update list | `/v2/updates/get-updates-page` | Exists `[V]`, behavior `[M0]` |
+| View for one party | Update lookup with that party's filter, ledger-effects shape | `[V]` |
+| View for a whole validator | Wildcard filter as a user with `CanReadAsAnyParty` | Right `[V]`, behavior `[M0]` |
+| Transaction tree | `/v2/updates/update-by-id` or by offset | `[V]` |
+| Active contracts | `/v2/state/active-contracts-page` | `[V]` |
+| Privacy view | `/v2/state/convert-record-time-to-offset` and an update lookup on every validator, section 8.3 | Endpoint `[V]`, key `[M0]` |
+| Command submission | `/v2/commands/submit-and-wait-for-transaction`, `/v2/commands/command-completions` | `[V]` |
+| Reassignment | `/v2/commands/submit-and-wait-for-reassignment` | `[V]` |
+| Cost estimate before submitting | `/v2/interactive-submission/prepare` | `[V]` |
+| Cost paid per transaction | `paidTrafficCost` on the submitter's completion, and on its transaction when read with the submitting party's filter | `[V]` |
+| Traffic totals per member | Scan traffic-status. Participant `TrafficControlService` | `[V]` |
+| Traffic per message, per member | Sequencer-side traffic state, or sequencer log lines by trace id as upstream's SV docs describe | `[M0]` |
+| Traffic parameters | Scan amulet rules, `decentralizedSynchronizer.fees` | `[V]` |
 
-## 11. Milestones
+## 15. Reproducibility
 
-### M0. Spike and contracts (serial, one agent with you reviewing)
+**The claim.** The same spec and lock give a network with the same topology, the same configuration, the same upstream artifacts, the same ports, and the same seed inputs, on any machine that meets the requirements.
 
-Output is `docs/spike-findings.md`, the scaffolded monorepo, and the contracts package.
+**What is pinned.** The stack manifest by checksum, and through it every upstream file. Images by digest. Port blocks. DARs by checksum. The workbench version. Versions of Docker, Compose, and dpm are recorded but not enforced.
 
-Questions the spike must answer:
+**What differs every time.** Keys, so party ids, participant ids, synchronizer ids, and contract ids. Record times and round numbers. Coin balances. The outcome of scripts that are not deterministic.
 
-1. Does the Splice release bundle's SV compose run as a standalone single-SV network that validators can onboard to? If not, use upstream LocalNet with only the `sv` profile as the `sv` unit.
-2. Reproduce the Builder Tool pattern by hand: bring up two validators as separate Compose projects from the bundle's validator compose and onboard both to the SV. Measure memory per validator unit.
-3. Bring up a bare synchronizer unit and connect one of those validators to both synchronizers.
-4. Where are the Admin API protos for a given Canton version published? Load them with `@grpc/proto-loader` and list party-to-participant mappings and vetted packages.
-5. Is traffic enforced locally by default? Can base rate and price be set from config? Does `paid_traffic_cost` come back populated?
-6. Which user right allows a participant-wide update stream?
-7. Cold start time for the `minimal` preset on an Apple Silicon Mac.
-8. What remains on the synchronizer after a validator unit is removed, and can the same name be re-added cleanly?
+**Modes.** `apply` in development updates the lock when an input changes and says what changed. `apply --frozen` fails on any mismatch, including a DAR whose bytes differ from the lock.
 
-Also in M0: record fixtures, write `AGENTS.md`, set up CI for lint, typecheck, unit tests, and the dependency allowlist check.
+**For applications.** Because ids differ, `workbench env` exports the resolved party ids, endpoints, and tokens after every apply.
 
-Exit: findings written, sections 5, 7, and 8 confirmed or amended, contracts merged.
+## 16. Stack qualification and upgrades
 
-### M1. Network up, nodes in and out
+### Qualification
 
-`workbench up presets/minimal.json` reconciles a network into existence. The UI shows the network canvas with live status and supports add validator, stop, start, remove, logs, endpoints, and tokens. The CLI does the same.
+A stack is not supported as a whole. It is qualified per capability by a suite that runs against a real network. Results are stored in `stacks/<id>.qualification.json` with the date and tool versions. The UI and CLI disable or label any capability that is not qualified on the active stack.
 
-Exit: from a clean machine with only Docker, bring up `minimal`, add two validators from the UI, remove one, and the spec file reflects each change. The same spec and lock file produce the same network twice.
+| Capability | The suite proves |
+| --- | --- |
+| lifecycle | `minimal` comes up. Validators are added in one plan with one restart. One is parked and brought back, one is removed and re-added under the same id. An invalid node is rolled back |
+| recovery | The daemon is killed during a change, a shared host is killed, Docker is restarted. The network converges with no duplicates. From M2 it also kills the daemon during seeding |
+| ledger | Parties, a DAR, a two-party workflow. Each party's and validator's view is as expected. The same transaction is matched across validators |
+| permissions | Submitting without act-as is refused. Reading without read-as is refused. Granting and revoking change the outcome |
+| privacy | With a two-party workflow between two validators, an uninvolved third participant shows "no events", and "unknown" while it is stopped. A case with a fetch-only informee is included |
+| multiSync | A second synchronizer is added, two validators link to it, a contract is created there and reassigned |
+| traffic | Paid cost is present, member totals move by at least that, a top-up happens when configured |
 
-### M2. Synchronizers, topology, packages, permissions
+Checking that responses have the right shape remains the cheapest layer, run on every change against fixtures. It shows shape compatibility, not correct behavior.
 
-Synchronizer units with connect and disconnect from the canvas. Topology explorer per synchronizer and per node with a transaction timeline. Vetting matrix. Party list with hosting. User and rights management. DAR upload with per-node targeting.
+### Staying current
 
-Exit: a developer can answer "which participants host this party, with what permission, and have they vetted my package" without leaving the UI.
+- **Tracking.** A scheduled job reads the Splice releases page and the docs version dashboard. On a new version it runs `stack-bump`.
+- **stack-bump.** Creates a manifest, then diffs every file in `upstreamFiles` and the OpenAPI entries for the endpoints we call against the previous stack, prints what changed, and runs the qualification suites.
+- **Why upgrades stay cheap.** Units run upstream files unmodified. Our coupling is the overlay (service names, ports, a few variable names), the env we render in place of `start.sh`, and the adapters. The diff covers the first two and qualification covers the third.
+- **Support window.** One stack, the DevNet one, until M6. After that, the stacks MainNet, TestNet, and DevNet run. Qualification needs a real network, so it runs on the maintainer's machine or a self-hosted runner, one stack at a time.
 
-### M3. Ledger explorer and deploy
+## 17. Traffic methodology
 
-Update collectors for every validator. Projection views per party and per validator. Transaction tree. Privacy view. Active contracts browser. Command submission with generated forms. Daml script runner. Watch mode that rebuilds with `dpm` and re-uploads.
+Three outputs, always shown separately.
 
-Exit: run a multi-party workflow from the UI and see how each party's and each validator's view of it differs.
+**Measured.** Facts from the network.
 
-### M4. Traffic
+- Per submission: `paidTrafficCost`, the cost the submitter paid for the confirmation request.
+- Per member: consumed and limit over time, and the change across a window.
+- Per window, the member's change is split into the part attributed to observed submissions and the rest. The rest is confirmation responses for other parties' transactions, topology transactions, ACS commitments, and automation such as reward collection and top-ups.
+- Measurements are taken on validators. SV participants have unlimited traffic.
 
-Per-transaction cost with per-member breakdown. Member balances over time. Pre-submit estimate next to actual. Scenario runner that executes a workflow N times and reports the distribution. Projection calculator under configurable price parameters.
+**Estimated.** The prepare-time estimate for one transaction, shown next to the measured cost once it runs. The tool keeps the error distribution per template and choice. The documented caveats are listed with it, and it is never presented as a bound on anything larger than one transaction.
 
-Exit: a developer gets a credible monthly traffic estimate for their workflow mix, with the measurement method shown.
+**Projected.** A model, labeled as one.
 
-### M5. Packaging and upgrades
+- Inputs: a workload mix in transactions per day per measured type, a timing profile from evenly spread to fully bursty, which validator submits and which confirm, measured background traffic per validator, a failure and retry rate, the traffic parameters, and the coin price.
+- Outputs: bytes per day by category, how much the free allowance covers, purchased traffic, number of top-ups given the minimum top-up, and cost per month in USD and coin.
+- Every output is a range between the evenly spread and bursty profiles, printed with the assumptions that produced it.
 
-Signed and notarized macOS app. `stack-bump` tool and scheduled job. Conformance matrix across the supported stacks. User documentation.
+**Known gaps between local and real networks.** A local network has one SV. Transactions that involve the DSO party, which includes Canton Coin transfers, are larger on a network with many SVs, so local numbers for them are lower bounds. Protocol version and synchronizer parameters can differ. Calibrating against DevNet is a later feature.
 
-Exit: a new Splice release becomes a supported stack through one reviewed PR opened by automation.
+**Open questions for M0.** Whether traffic is enforced on a local SV by default, how a local validator funds top-ups, and where the fee parameters can be set on a single-SV network.
+
+## 18. Milestones
+
+### M0. Spike and contracts
+
+Serial, one agent, with the maintainer reviewing. Experiment scripts are in `e2e/spike/`, and findings in `docs/spike-findings.md` with commands, observations, and numbers.
+
+Done:
+
+| # | Experiment | Result |
+| --- | --- | --- |
+| E1 | SV alone, one process per component | Passed. It founds its network and issues onboarding secrets |
+| E2 | Validators isolated and linked | Passed with one real validator, including an SV restart, and for naming with three skeleton validators and a negative control. Two real validators at once not run |
+| E10 | Budgets | Measured for both layouts. Section 3 |
+| E11 | Validators in shared processes | Passed. An SV and ten real validators in 6.9 GB |
+| E12 | Every validator generated | Passed. Both upstream validator roles off, container names overridden, an SV and three validators from one description in two phases. Running it again took 9 seconds and changed nothing |
+
+Remaining before the contracts freeze, all in the shared layout:
+
+| # | Experiment | Passes when |
+| --- | --- | --- |
+| E3 | Restarts | Under `restart: "no"`, nothing starts by itself after Docker Desktop restarts, and a stopped network stays stopped. Exit codes are recorded. A label is changed on a test network and volume to see what Compose does |
+| E4 | Interrupted and failed changes | The driver is killed at each step of adding a validator and of seeding, and resuming converges with no duplicates. A deliberately invalid node makes the hosts fail, and the previous configuration is restored |
+| E5 | Remove and re-add | A validator's databases are dropped, what remains on the synchronizer is listed, and the same id can be added again |
+| E6 | Read paths | Through the JSON Ledger API only. Party hosting and vetting state are listed. A participant-wide update page is read as a `CanReadAsAnyParty` user. One transaction is fetched from two validators and the correlation key is decided. Record time conversion returns its three cases. It is recorded whether pages carry checkpoints |
+| E13 | Offline and parked | A participant is disconnected through the Admin API, and what its validator app does is recorded. A validator is parked and brought back with its data |
+
+Opening later milestones: E7, auth with Keycloak and the Admin API protos, opens M3. E8, traffic basics, opens M5. E9, a second synchronizer in the Canton host, opens M4.
+
+Also in M0: draft the contracts while experimenting, record fixtures, set up CI for lint, typecheck, unit tests, and the allowlist check.
+
+**Exit.** Findings written. Every `[M0]` tag that M1 or M2 depends on is resolved, and the rest are assigned to the experiment that opens their milestone. The contracts M1 and M2 need are reviewed and frozen. Later contract surfaces freeze when their milestone starts.
+
+### M1. Lifecycle in the shared layout
+
+Headless first, then a network view in the UI. Spec, lock, state, plans, approvals, the operation engine with deadlines and cancel, the sv and validator unit kinds, the shared layout with validation and rollback, pre-flight with the memory model. No file watching, no adoption, and `gc` only lists.
+
+**Exit.** From a machine with only Docker and Node: `up` on `minimal`, add three validators from the UI in one plan and see one restart, park one, restart the daemon and Docker and find the intent kept, remove one after approving its plan, kill the daemon in the middle of a change and watch it resume, add an invalid validator and see the rollback. The `ten-validators` preset comes up on the reference machine. On a second machine, `apply --frozen` with the same spec and lock gives the same lock and the same rendered configuration. The lifecycle and recovery suites pass.
+
+### M2. Deploy and inspect. First release
+
+Seed for parties, users, and DARs. DAR upload. Command submission with JSON arguments, where template and choice names are typed or picked from what the ledger has already shown. Update list per validator. View per party. Transaction tree. Active contracts browser. Read-only topology from the Ledger API: party hosting and the vetting matrix. `workbench env`. The Admin API is not needed yet.
+
+**Exit.** A developer deploys a DAR, runs a two-party workflow from the UI, and inspects how each party and each validator sees it. They can answer "which participants host this party, and have they vetted my package" without leaving the UI. The ledger suite passes, and the recovery suite now also interrupts seeding.
+
+### M3. Understand
+
+Opens with E7 and with locating and loading the Admin API protos. Privacy view with all four cell kinds. Rights management, with denied cases shown as such. Topology from the Admin API: synchronizer members and the transaction timeline. Forms generated from DAR types. Seed scripts, the script runner, and watch mode that rebuilds with `dpm` and re-uploads.
+
+**Exit.** The permissions and privacy suites pass.
+
+### M4. Synchronizers
+
+Opens with E9. The synchronizer unit kind, a canvas where links are drawn and deleted, the multi-synchronizer flag, how parties and DARs span synchronizers in the spec, reassignment in the UI.
+
+**Exit.** The multiSync suite passes.
+
+### M5. Traffic
+
+Opens with E8. Section 17 in full: measured, estimated, projected, with the scenario runner.
+
+**Exit.** A report shows the three outputs separately. On an idle validator the unattributed rate stays within a stated tolerance of a baseline measured separately. Under load, the cost attributed to observed submissions never exceeds the member's change. Every projection lists its assumptions. The traffic suite passes.
+
+### M6. Packaging and upgrades
+
+Signed and notarized macOS app. `stack-bump` and its scheduled job. Qualification across the supported stacks. User documentation.
+
+**Exit.** A new Splice release becomes a supported stack through one reviewed change opened by automation.
 
 ### Later
 
-Fault injection (pause nodes, delay links), contract reassignment between synchronizers in the UI, external parties and interactive submission, snapshot and restore, add-on units (Keycloak, PQS, observability), read-only attach to a remote validator, hosted team mode.
+The isolated layout as an option per unit, for nodes to stop, limit, or crash alone. Spare participant slots, so that adding a validator restarts only the Splice host. Wallet UIs for generated validators. Fault injection, external parties and interactive submission, snapshot and restore, add-on units, more than one SV, read-only attach to a remote validator, DevNet calibration for traffic, hosted team mode.
 
-## 12. Workstreams for agents
+## 19. Workstreams
 
-Each workstream owns directories. An agent edits only what it owns, plus tests. Changes to `packages/contracts` go through a separate contract PR that you or a lead agent review.
+Each workstream owns directories. An agent edits only what it owns, plus tests. Changes to `packages/contracts` are proposed separately and reviewed by the maintainer or a lead agent.
 
-| ID | Workstream | Owns | Depends on | Done when |
+| ID | Workstream | Owns | Needs first | Done when |
 | --- | --- | --- | --- | --- |
-| A | Unit kinds | `units/*`, `stacks/`, `presets/` | contracts, M0 findings | Each kind renders, joins, leaves, and reports health. Snapshot tests on rendered output |
-| B | Runtime driver | `packages/runtime` | contracts | Per-unit lifecycle, logs, ports, shared network, tested against a trivial compose project and a real unit |
-| C | Adapters | `packages/canton-client` | contracts, fixtures | Every row in section 10 has an adapter function with a fixture test |
-| D | Daemon and CLI | `apps/daemon`, `apps/cli`, `packages/store` | A, B | Reconciler converges for every preset and for add and remove. Module registry loads features |
-| F | UI shell and kit | `apps/web`, `packages/ui` | contracts, fixture daemon | Shell, router, data layer, components, canvas primitive |
-| G1 to G6 | Features: network, topology, permissions, ledger, deploy, traffic | `features/<name>` | C, D, F | Routes, collectors, and panel work against fixtures and a live network |
-| H | Conformance and CI | `e2e/`, `.github/`, `fixtures/` tooling | B | Golden scenario passes on each supported stack. Fixture recorder works. Allowlist check enforced |
-| I | Desktop | `apps/desktop` | D, F | Signed app starts the daemon and opens the UI |
-| J | Upgrade automation | `tools/stack-bump` | A, C, H | Opens a PR with a new manifest and conformance results |
+| H | Testkit and CI | `packages/testkit`, `fixtures/`, `e2e/`, `tools/checks`, `.github/` | Contracts | The fixture daemon serves the control API. Fake driver and fake adapters exist. The recorder works. CI runs. Later, one qualification suite per capability |
+| B | Runtime driver | `packages/runtime` | Contracts | Per-unit lifecycle, config resolution, logs, stats, pre-flight, discovery by label, `gc` |
+| A | Unit kinds and the shared layout | `units/sv`, `units/validator`, `layouts/shared`, `stacks/`, `presets/` | Contracts, M0 findings | Both kinds contribute configuration, steps, and probes. The shared layout renders, validates, classifies changes, and rolls back. Snapshot tests of the generated files and the merged config |
+| C | Adapter core | `packages/canton-client` transports, actors, errors, conventions | Contracts, fixtures | JSON and HTTP transports. gRPC arrives with M3. The M1 adapter slice: readiness, onboarding secret, connected synchronizers, identities |
+| D | Daemon | `apps/daemon`, `apps/cli`, `packages/store`, the core of `packages/services` | Contracts, fake driver | Spec and lock I/O, state and journal, operation engine with plans, approvals, deadlines, cancel, and resume, module registry, services, core API, and a CLI that builds its commands from feature descriptions |
+| F | UI shell and kit | `apps/web`, `packages/ui` | Contracts, fixture daemon | Shell, router, data layer, components, canvas primitive |
+| G | Feature verticals | One `features/<name>` each, plus that feature's own files under `packages/canton-client`, `packages/services`, and `e2e/`. The synchronizers vertical also owns `units/synchronizer` | C, D, F | Routes, collectors, CLI command descriptions, panel, fixture tests, and the feature's qualification scenario |
+| I | Desktop | `apps/desktop` | D, F | Signed app that starts the daemon and opens the UI |
+| J | Upgrade automation | `tools/stack-bump` | A, H | Opens a change with a new manifest and qualification results |
+
+A vertical adds its own adapter functions in its own files under `packages/canton-client`, following the conventions C sets. This is what lets adapters arrive with the milestone that needs them instead of all at once.
 
 ### Waves
 
-- **Wave 0, serial**: M0.
-- **Wave 1, four agents in parallel**: A, B, C, F. Plus H starting the CI harness. C and F work against recorded fixtures, so neither needs a running network.
-- **Wave 2**: D integrates A and B. G1 (network) builds on D and F. This completes M1.
-- **Wave 3, up to five agents in parallel**: G2 to G6. Each feature is one folder holding its routes, collectors, and panel, so they do not collide.
-- **Wave 4**: I and J.
+- **Wave 0, serial.** M0.
+- **Wave 1, parallel.** H (testkit first), B, A, C, F, and D against the fake driver. Nothing here needs a running network except A's and B's integration tests, which live in `e2e/` like every other test that does.
+- **Wave 2.** D integrates A, B, and C. The network vertical builds the network view. Lifecycle and recovery suites. This completes M1.
+- **Wave 3, parallel.** Deploy, ledger, and topology verticals. This completes M2.
+- **Wave 4, parallel.** Privacy and permissions work, then the synchronizers vertical with `units/synchronizer`.
+- **Wave 5.** Traffic.
+- **Wave 6.** I and J.
 
-### Rules for every agent (goes into `AGENTS.md`)
+### Rules for every agent
 
-1. Look up Canton and Splice behavior in the pinned protos, OpenAPI specs, and docs.canton.network. Do not rely on memory for API shapes.
-2. Only `packages/canton-client` speaks upstream wire formats.
-3. No new dependency without a dedicated PR and an allowlist entry. If a library is small or recent, write the module.
-4. Units and features register through `UnitKind` and `FeatureModule`. No feature imports another feature. No unit kind imports another unit kind.
-5. Every PR has tests that run without Docker. Tests that need a live network are tagged and run in the conformance job.
-6. No upstream version strings outside `stacks/`.
-7. No use of Splice `*-internal` APIs unless the adapter function is marked unstable and covered by the conformance suite.
+These are mirrored in `AGENTS.md`.
 
-## 13. Staying current with upstream
+1. Look up Canton and Splice behavior in the pinned upstream files, protos, OpenAPI specs, and docs.canton.network. Do not rely on memory for API shapes.
+2. Do not build on a statement tagged `[M0]` until `docs/spike-findings.md` resolves it.
+3. Only `packages/canton-client` speaks upstream wire formats. Every adapter call takes an explicit actor.
+4. Features never import each other. They use services from their context. Unit kinds never import each other, and never refer to containers or Compose. That belongs to layouts.
+5. A feature's `web/` and `server/` never import each other. Shared types go in `shared/`.
+6. No new dependency without a dedicated change and an allowlist entry.
+7. Every change has tests that run without Docker. Tests that need a network belong to a qualification suite.
+8. No upstream version strings outside `stacks/`.
+9. No Splice `*-internal` API unless the adapter function is marked unstable and covered by a qualification suite.
+10. A reader that fails reports unknown. It never reports absent.
+11. Never commit. Leave changes in the working tree for the maintainer.
 
-- **Tracking**: a scheduled job reads the Splice releases page and the docs version dashboard. On a new version it runs `stack-bump`.
-- **stack-bump**: creates a manifest with bundle and OpenAPI checksums, diffs the bundle's validator and SV compose files and the OpenAPI entries for the endpoints we call against the previous stack, prints what changed, then runs the conformance suite.
-- **Why upgrades stay cheap**: units use upstream compose files unmodified and add only a small overlay, so most upstream changes arrive with the bundle. Our overlay depends on upstream service names and ports, and the diff step is what catches a rename.
-- **Conformance suite**: brings up `minimal`, adds and removes a validator, allocates parties, uploads a DAR, runs a two-party workflow, and asserts that every adapter function returns well-formed domain objects.
-- **Support window**: the stacks currently on MainNet, TestNet, and DevNet.
-
-## 14. Risks and open questions
+## 20. Risks
 
 | Risk | Mitigation |
 | --- | --- |
-| Memory. One unit per validator means a participant JVM, a validator app JVM, and a Postgres each | Measure in M0. Wallet and ANS UIs off by default. Memory estimate shown before adding a node. Stop idle units |
-| The bundle's SV compose may not suit a standalone local network | M0 question 1, with upstream LocalNet's `sv` profile as fallback |
-| Overlays depend on upstream service names and ports | `stack-bump` diff and conformance suite |
-| Admin API protos are internal-facing and can change between Canton minors | Adapter seam, protos pinned per stack, conformance suite |
-| Per-member traffic depends on log scraping | Single adapter function, labeled in the UI, replaced if an API appears |
-| In-house UI kit and canvas cost more up front than off-the-shelf libraries | Scope the kit to what the six features need. Native elements first |
-| DAR type information for generated forms needs a Daml-LF reader | Spike early in M3. Fallback is raw JSON input with template and choice pickers |
-| Removed validators leave state on the synchronizer | M0 question 8. Show departed nodes in the topology view |
+| Memory on a 16 GB machine | The shared layout, measured at 6.9 GB for an SV and ten validators, and a memory model in pre-flight |
+| A change restarts every node | One restart per plan, shown with its expected time before it runs. Spare participant slots if it proves too disruptive |
+| One bad node stops the shared hosts | Validation before the restart, and rollback to the configuration that last became ready |
+| Generated configuration depends on upstream's config keys | The blocks mirror upstream's own role files, which `stack-bump` diffs |
+| In the isolated layout, links misroute or go stale | The naming rule checked on the merged config, uplinks that look names up again, hub reachability in the validator probe, and E2 with hub restarts |
+| Compose recreates a network or volume | Definitions frozen per unit instance and compared before every `up`. No flag that answers a prompt |
+| A container runs against intent | `restart: "no"`, restarts supervised by the workbench, the `stray` status |
+| An operation never finishes | A deadline on every waiting step, cancel, and `stop` and `destroy` ahead of the queue |
+| Our overlay and rendered env drift from upstream | Checksums of every upstream file we depend on, the `stack-bump` diff, qualification |
+| Bundle SV does not behave as a standalone local network | E1, with LocalNet's `sv` profile as the alternative |
+| The synchronizer unit is the least upstream-backed part | It arrives in M4, modeled on upstream's second synchronizer, which already runs inside the shared Canton process. E9 opens that milestone |
+| Unauthenticated Admin API | Loopback only, labeled in the UI. The Ledger API requires tokens in the default layout |
+| Startup is slow enough to feel broken | Measured in E10. The UI shows per-step progress from the operation journal |
+| Disk fills up | Disk in pre-flight, `gc`, image size measured in E10 |
+| Scripts are not repeatable | Uncertain state, never rerun automatically, idempotent flag, guidance in docs |
+| Admin API protos change between Canton versions | Adapter seam, protos pinned per stack, qualification |
+| Per-message traffic attribution may need log scraping | One adapter function, labeled in the UI, member totals from Scan as the stable base |
+| In-house UI kit and canvas cost more up front | Scope the kit to what the features need, native elements first |
+| Generated forms and full template lists need a Daml-LF reader | Not in the first release. JSON arguments, with names typed or picked from templates already seen on the ledger, until M3 |
+| Scripts and watch mode need `dpm` and a JVM on the host | Optional. Checked in pre-flight. Everything else works without them |
+| Desktop app cannot find `docker` | GUI apps do not inherit the shell path. The driver searches known install locations. M6 |
 
-## 15. Decisions taken by default
+## 21. Decisions
 
-Change any of these before M0 ends. After that they are expensive.
+Settled by evidence:
 
-1. Build our own network layer on upstream compose files. Do not depend on the Builder Tool, canton-localnet, or canton-barebones.
-2. One Compose project per node, for every node. No shared-JVM mode.
-3. TypeScript everywhere, with the allowlist in section 8 as the complete set of dependencies.
-4. NetSpec is JSON.
-5. In-memory store rebuilt from the nodes. No database and no PQS dependency.
-6. Ledger API through JSON, Admin API through gRPC.
-7. Web UI served by the local daemon is the web deliverable for v1.
-8. macOS desktop through Electron.
-9. Supported stacks follow what MainNet, TestNet, and DevNet run.
+1. The default layout shares processes: one for every Canton node, one for every Splice app, one Postgres. An SV and ten validators ran in 6.9 GB.
+2. A unit kind describes what a node needs. A layout decides the processes. They are separate interfaces.
+3. Overlays are YAML, generated, and upstream files are used unmodified. The spec is JSON.
+4. Upstream's `restart: always` is overridden with `no`, and crash restarts are supervised by the workbench.
+5. Upstream's memory defaults are overridden. Heaps get fixed sizes, and the Canton host's heap follows the number of nodes.
+6. Upstream files are fetched from the release tag and pinned per file. The 913 MB release bundle is not downloaded.
+7. Node code runs from TypeScript sources with no build step, on Node 22.18 or newer.
+8. The isolated layout works, including its uplinks and naming rule. It is kept for later, not built first.
+
+Taken by default, cheap to change before M0 ends:
+
+9. Every validator is generated, and upstream's two validator roles are off. Confirmed by E12.
+10. A change to the set of nodes is validated, applied with one restart, and rolled back on failure.
+11. Run intent lives in state, not in the spec. In the shared layout, a stopped validator is a parked one.
+12. State is a JSON file plus a journal. No database.
+13. Collectors index headers and fetch bodies on demand.
+14. Ledger API through JSON, paged reads first. Admin API through gRPC, from M3.
+15. TypeScript everywhere, with `dependency-allowlist.json` as the complete set of dependencies.
+16. Web UI served by the local daemon is the web deliverable for v1. Desktop through Electron in M6.
+17. One stack, the DevNet one, until M6. After that, the stacks MainNet, TestNet, and DevNet run, per qualified capability.
+18. Objects created through the UI or CLI are added to the spec only on request.
+19. A network is identified by a generated instance id, not by its name.
+20. Network and volume definitions are frozen for the life of a network, and labels go on services only.
+
+## 22. Questions for the maintainer
+
+Decided on 2026-11-30: Docker Desktop stays at 7.65 GiB, and shared processes are the default layout.
+
+Still open, none blocking:
+
+1. **Minimum hardware for users.** An SV and ten validators fit in 6.9 GB at idle. Is "16 GB of RAM with Docker at 8 GB" the documented minimum, with larger networks needing more?
+2. **Restarts on change.** Adding a validator takes every node away for one to two minutes. If that is too disruptive in practice, spare participant slots would limit the restart to the Splice host. Should the spike measure that before M1, or after the first release?
+3. **Unauthenticated Admin API.** The Ledger API needs tokens in the default layout, but the Admin API of every node is open on loopback, as upstream ships it. Acceptable for a local tool?
+4. **License** for this repository.
+
+## Appendix A: evidence log
+
+All on 2026-11-30.
+
+| What | How | Outcome |
+| --- | --- | --- |
+| Upstream compose for validator, SV, and LocalNet | Read in full from `canton-network/splice` tag `0.10.3`: `cluster/compose/validator` (compose, optional files, `.env`, `start.sh`, `stop.sh`, nginx config), `cluster/compose/sv` (compose, `.env`, `start.sh`, nginx config), `cluster/compose/localnet` (compose, resource constraints, env, Canton and Splice configs for sv and app-provider, console bootstrap script) | Section 4 |
+| Compose merge behavior | `docker compose config` on Compose 5.3.1 with a self-written reproduction of the upstream file's shapes. No containers started | Section 6.3 |
+| Compose and Docker semantics | Docker's Compose reference and restart policy documentation | Sections 6.4 and 7.8 |
+| Running TypeScript without a build | On Node 22.18.0: two npm workspace packages, one exporting `.ts` sources, a test importing it, run with `node --test` | Passed |
+| Node built-ins | Checked in Node 22.18.0 | `fetch` and `WebSocket` are global, `EventSource` is not, `node:sqlite` loads |
+| JSON Ledger API | The OpenAPI document (version 3.7.5) published on docs.canton.network: paths, right names, transaction, checkpoint, and party allocation fields | Section 4 |
+| Admin API services | The Admin API reference on docs.canton.network | Section 4 |
+| Traffic rules and parameters | The synchronizer traffic page on docs.canton.network | Section 4 |
+| Versions | The version compatibility dashboard on docs.canton.network | Section 4 |
+| Reference machine | System and Docker client queries. The Docker daemon was not running and its settings file was not readable | Section 3 |
+| Existing tools | Public repositories and pages, read not run | Section 5 |
+
+| Bundle and image sizes | An HTTP HEAD on the release bundle, and registry manifests for the ARM64 images. Nothing pulled | Section 4 |
+| Units against the real upstream files | The spike scripts in `e2e/spike` render the sv and validator units and resolve them with `docker compose config` against the pinned upstream files. Both pass the unit rules and the static half of the linking rule. Details in `docs/spike-findings.md` | Sections 6.2 and 6.4 |
+
+| Live runs on the reference machine | E1 in full, E2 with one validator including a stop and start of the hub and of the validator, and the sv part of E10 | Section 3, 6.4, 7.8, and `docs/spike-findings.md` |
+
+| Validators in shared processes | Upstream LocalNet's files unmodified for the SV and one validator, with five and then nine more validators added through the `app-user` include slot. Memory read from Docker and from each JVM after a collection | Sections 3 and 6.2 |
+| Every validator generated | E12: upstream LocalNet with both validator roles off, the SV and three generated validators from one description, run twice | Sections 3 and 6.2 |
+| Naming with skeleton validators | Three skeleton validators next to the real SV and a real validator, asked from inside what each name resolves to. A negative control links two skeletons the upstream way | Section 6.4 |
+
+Still not run: two real validators together, a Docker restart, and E4 to E6.
+
+## Appendix B: how the external review was handled
+
+| Finding | Outcome | Where |
+| --- | --- | --- |
+| P1. The overlay strategy needs a working proof | Confirmed. Ports are appended, `!override` is needed, and it has no JSON form. The name collision is real in the upstream files, and the documented opt-out is rejected by Compose 5.3.1 | 6.2 to 6.4, E2 |
+| P1. The spec cannot express the lifecycle | Accepted | 7.1 to 7.4, 7.7 |
+| P1. Reconciliation needs durable records and seed semantics | Accepted | 7.5, 7.6 |
+| P2. Ledger collection needs a correctness contract | Accepted | 8 |
+| P2. Reproducibility and qualification are overstated | Accepted | 15, 16 |
+| P2. Monthly traffic estimates need a stronger method | Accepted | 17 |
+| P2. Workstreams are split by folder, not by dependency | Accepted | 19 |
+| Upstream check: validator memory limits of 20 GB and 8 GB | Confirmed. Both are variables | 3 |
+| Upstream check: the SV compose founds its own network | Confirmed statically | 4, E1 |
+| Stronger M0 exit gate | Accepted | 18 |
+| Smaller first release | Accepted, keeping read-only topology and vetting views | 1, 18 |
+
+Found in addition during this pass:
+
+1. The reference machine has 16 GB of RAM, and a unit per node means 11 JVMs for three validators.
+2. Upstream's `restart: always` would undo a stop on Docker restart and start the network at every login.
+3. Upstream's own local-SV link has the same name collision as soon as there is more than one validator.
+4. The Compose reference documents an attribute that would have solved the collision, and the installed Compose rejects it.
+5. With auth disabled, validators accept requests with no token at all, and the SV has no auth. This shapes the permissions feature and the security section.
+6. The Ledger API has paged read endpoints, so collectors do not need streams to be correct.
+7. The paid traffic cost is on transactions as well as completions, and Scan exposes consumed totals per member.
+8. Vetting can be read and changed through the Ledger API.
+9. A second synchronizer needs a feature flag on the participant's trust certificate for every synchronizer it is connected to.
+10. Our renderer replaces upstream's `start.sh`, so that script must be tracked for changes like the compose files.
+11. Node on the reference machine runs TypeScript directly, which removes the build step.
+12. Free disk on the reference machine is limited, so disk is budgeted and checked.
+
+### Second review, of v3 itself
+
+An independent reviewer was asked to break v3, with the upstream files, Docker's source, and the API specs at hand. It ran nothing. Its factual corrections were re-checked before use.
+
+| Finding | Outcome | Where |
+| --- | --- | --- |
+| `on-failure` restarts stopped containers when Docker restarts, by a reading of the engine's source | Accepted. Policy is now `no`, with restarts supervised by the workbench | 6.2, 7.8, E3 |
+| An uplink pins a hub address and dies if the hub is down at start | Accepted. Uplinks look names up at run time, hubs resume first, leftovers are removed, E2 cycles the hub | 6.4, E2 |
+| A started destructive step is bound to nothing once the spec changes | Accepted. Condemned instances | 7.4, 7.7 |
+| A network's identity is only its name | Accepted. Generated instance id in state and labels. Adoption deferred and said so | 7.1, 7.8 |
+| Compose recreates networks and volumes whose definition changes | Accepted. Definitions frozen, compared before `up`, labels on services only | 6.2 |
+| What Compose runs is not bound to the lock | Accepted. Minimal environment was already there. Images are verified after pull instead of overridden per service | 6.2 |
+| "Does not see" can be wrong: eviction, fetch-only informees, validators linked later | Accepted. Evidence comes from the node, the cell is reworded to "no events" | 8.3 |
+| Operations can hang with nothing marked failed | Accepted. Deadlines, cancel, a guard that detects a dead daemon | 7.4 |
+| Rows of the repeat-safety table were wrong | Accepted. The secret is kept, not blanked. Party and bootstrap probes fixed | 7.5 |
+| The LocalNet fallback breaks the uplink assumptions | Accepted. Described as a large change, and E2 runs against whichever sv build wins | 3, 18 |
+| The linking test checked our own description | Accepted. Checked on the merged config. Uplink names include the unit id. Name lengths capped | 6.4, 10.1 |
+| The correlation key can collide with topology updates | Accepted. The kind is part of the key, and E6 tries `updateId` first | 8.3 |
+| Exit criteria that cannot be met or cannot fail | Accepted. Seeding recovery moved to M2, the traffic criterion replaced, scripts placed in M3 | 16, 18 |
+| Hand edits and UI write-back | Accepted with a different fix. Edits never act by themselves, and UI-created objects reach the spec only on request | 7.4, 7.6 |
+| Port offsets and `portBase` | Accepted | 6.5 |
+| Factual slips: a missing right, a deprecated endpoint, the helper's extra network, cost not visible to a participant-wide read | Accepted after re-checking each | 4, 8.2, 14 |
+| Ownership gaps and naming clashes | Accepted | 9, 13, 19 |
+| Too much in M0 to M2 | Mostly accepted. The Admin API, strict auth, traffic, and the second synchronizer open their own milestones. A simple network view stays in M1, because seeing and changing nodes is the point of the tool. Only link drawing waits for M4 | 18 |

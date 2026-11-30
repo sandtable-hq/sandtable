@@ -1,0 +1,5 @@
+{
+  "network": "e12",
+  "portBase": 21000,
+  "validators": ["bank-a", "bank-b", "issuer"]
+}

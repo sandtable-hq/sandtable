@@ -1,19 +1,22 @@
 # units
 
-One folder per node kind. A unit is one node and its private dependencies, run as its own Compose project named `wb-<network>-<unit>` on a shared Docker network.
+One folder per node kind. A unit kind says what a node needs. It never refers to containers or Compose: turning needs into processes is the job of a layout, in `layouts/`.
 
-| Folder | Contains | Built from |
+| Folder | Contributes | Based on |
 | --- | --- | --- |
-| `sv/` | SV app, Scan, sequencer, mediator, participant, Postgres. Provides the Splice global synchronizer | Splice release bundle SV compose, to be confirmed in M0 |
-| `validator/` | Participant, validator app, Postgres, optional wallet and ANS UIs | Splice release bundle validator compose plus one overlay |
-| `synchronizer/` | Sequencer, mediator, Postgres, one-shot bootstrap container | Our own small compose using the Canton images |
+| `sv/` | The SV's participant, sequencer, and mediator. The SV app, Scan, and the SV's own validator app | Upstream LocalNet's `sv` role files, unmodified |
+| `validator/` | One participant, one Splice validator app, two databases | About 25 generated lines, modeled on upstream's `app-user` role files |
+| `synchronizer/` | A sequencer, a mediator, and a one-shot bootstrap. Milestone M4 | Modeled on upstream's second synchronizer |
 
-Each folder exports one `UnitKind` implementation: `render`, `join`, `leave`, `health`, `endpoints`.
+Each folder exports one `UnitKind` implementation: `schema`, `requirements`, `contribute`, `steps`, `probe`.
 
 Rules:
 
-- Use the upstream compose file unmodified and add one generated overlay for ports and network.
+- `contribute` is pure. It returns configuration blocks for a Canton process and for a Splice app process, database names, ports, variables, and what the unit offers to others. It does no I/O.
+- A block sets only what differs per node, on top of upstream's own base blocks.
+- Every port a unit names is published on 127.0.0.1 and comes from the unit's own block of 100.
+- A validator's party hint is derived from its unit id and must have the form `<organization>-<function>-<number>`.
+- Values that reach a rendered file are stable. An onboarding secret is kept as issued, because a changed value makes Compose recreate a container.
 - A unit kind does not import another unit kind.
-- Adding, stopping, or removing a unit must not restart any other unit.
 
-Owned by workstream A.
+Owned by workstream A. The synchronizer unit is owned by the synchronizers vertical.

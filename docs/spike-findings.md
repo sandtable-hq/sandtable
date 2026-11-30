@@ -1,0 +1,313 @@
+# M0 spike findings
+
+Results of the experiments in the Milestones section of [PLAN.md](../PLAN.md). Scripts are in [e2e/spike](../e2e/spike). Raw results of each run are written to `.workbench/spike/results/`, which is not committed.
+
+Last updated 2026-11-30.
+
+## Status
+
+| # | Experiment | Status |
+| --- | --- | --- |
+| E1 | SV unit alone | Passed. See F8 |
+| E2 | Three validators, isolated and linked | Passed with one real validator, including a stop and start of the hub (F10). Naming passed with three skeleton validators, with a negative control (F11, F12). Two real validators at once not run: not enough Docker memory |
+| E3 | Intent survives restarts | Exit codes after a stop recorded (F10). Docker restart not run |
+| E4 | Interrupted operations | Not run |
+| E5 | Remove and re-add | Not run |
+| E6 | Read paths | Not run |
+| E7 | Auth | Not run |
+| E8 | Traffic basics | Not run |
+| E9 | Second synchronizer, light | Not run |
+| E10 | Budgets | sv unit and one validator measured. Targets missed. See F9 |
+| E11 | Validators sharing Java processes (added after E10) | Passed. An SV and ten real validators run in 6.9 GB. See F13 |
+| E12 | Every validator generated | Passed. See F14 |
+
+## Findings so far
+
+F1 to F6 involved no running container. F7 onward are from live runs on the reference machine with Docker at 7.65 GiB.
+
+### F1. Pin upstream files, not the release bundle
+
+The release bundle `0.10.3_splice-node.tar.gz` is 913 MB. The sv and validator units need 29 files from it, 68 KB in total, and the same files are in the git tree at tag `0.10.3`.
+
+Decision: the stack manifest names the repository, tag, and folder, and pins every file by sha256. `stacks/splice-0.10.3.json` has all 29. The cache is filled on first use and every file is verified before use.
+
+```
+node e2e/spike/pin-upstream.ts splice-0.10.3 validator sv
+```
+
+This removes the open question of whether the bundle matches the git tree.
+
+### F2. Image sizes
+
+From the registry manifests for ARM64, compressed, nothing pulled:
+
+| Image | Size |
+| --- | --- |
+| `canton-participant`, `canton-domain`, `canton` | 623 MB each |
+| `validator-app`, `scan-app`, `sv-app` | 1221 MB each |
+| `wallet-web-ui`, `ans-web-ui`, `sv-web-ui`, `scan-web-ui` | 8 to 9 MB each |
+
+The images share most layers. All of them together are 1.55 GB of unique layers. Disk is not the constraint the plan feared. Size on disk after unpacking is still to be measured in E10.
+
+### F3. The sv unit resolves cleanly against the real upstream file
+
+```
+node e2e/spike/e1-sv.ts --config-only
+```
+
+With upstream `sv/compose.yaml`, upstream `.env`, and our generated overlay and env file:
+
+- Six services are active: `participant`, `postgres-splice-sv`, `scan`, `sequencer-mediator`, `sv-app`, `validator`. The three web UIs and nginx are off behind the `ui` profile.
+- The project is `wb-spike-global`. Networks are `wb-spike-global_splice-sv-private` and `wb-spike-global_splice-sv-public`. The volume is `wb-spike-global_postgres-splice-sv`.
+- Every published port is on 127.0.0.1 inside the unit's block.
+- Restart policy is `no` on the five JVM services. A container that crashes while starting is started again by the script, up to five times, and every such restart is recorded.
+- Memory limits and `JAVA_TOOL_OPTIONS` from the overlay are applied. The Postgres command is replaced.
+- The bind mount of `postgres-entrypoint.sh` resolves into the read-only cache, as intended by `--project-directory`.
+
+### F4. The validator unit resolves cleanly, with one surprise
+
+```
+node e2e/spike/e2-validators.ts --config-only
+```
+
+With upstream `validator/compose.yaml`, `compose-disable-auth.yaml`, `compose-traffic-topups.yaml`, upstream `.env`, and our overlay and env file:
+
+- Active services: `participant`, `validator`, `postgres-splice`, `uplink-val-a-global`, and upstream's one-shot `chown-domain-upgrade-dump`. UIs and nginx are off.
+- `uplink-val-a-global` is on the unit's private network under the names `scan`, `sv-app`, and `sequencer-mediator`, and on the SV's public network. No other service joins a foreign network. The static half of the linking rule passes.
+- `participant` and `validator` wait for the uplink to start. Upstream's own dependencies are kept.
+- Every variable upstream's `start.sh` exports is set from `unit.env`, and the memory and JVM variables override upstream's 20 GB and 8 GB defaults.
+
+Surprise: upstream's `chown-domain-upgrade-dump` helper names no network, so Compose creates a `default` network for it. Each validator unit therefore has two networks, not one. This is harmless for naming, because nothing else is on that network, but it doubles the number of Docker networks validators use.
+
+### F5. Toolchain
+
+- TypeScript is pinned to 6.0.3. The current `latest` is 7.0.2, the native rewrite released on 2026-07-08, which the dependency policy treats as too new.
+- `npm run typecheck` passes on the spike code.
+- The spike runs from TypeScript sources on Node 22.18 with no build step.
+
+### F6. Changes after the second review of the plan
+
+An independent reviewer tried to break plan v3. Four of its findings changed the spike code before anything ran:
+
+- **Restart policy is `no`, not `on-failure`.** By a reading of Docker's source, `on-failure` restarts any container whose last exit code was not zero when the Docker daemon starts, which would bring back stopped units. The scripts now start crashed containers again themselves (`supervisedUp` in `lib/compose.ts`), at most five times, and record each restart. E3 has to confirm both halves on the installed Docker.
+- **The uplink is named `uplink-<unit>-<hub>`**, so its name is unique on the hub's network as well. It already looked names up at run time instead of pinning the first address. E2 now stops and starts the hub as one of its random cycles, which is the case a pinned address would not survive.
+- **The onboarding secret is stored and reused**, in `onboarding.json` next to the unit, and never blanked. A changed value in the rendered env would make Compose recreate the validator container.
+- **Names are capped** at 16 characters for a network and 20 for a unit, so that container names fit in a host name.
+
+Also from the review, checked here against the 3.7.5 OpenAPI document and the upstream files: the right `CanActAsAnyParty` exists, `/v2/commands/completions` is deprecated in favor of `/v2/commands/command-completions`, a participant-wide read does not return `paidTrafficCost`, `/v2/state/convert-record-time-to-offset` separates "not observed yet" from "before connection or pruned", and upstream's own health check uses `/api/validator/readyz`, `/api/scan/readyz`, and `/api/sv/readyz`.
+
+### F7. `restart: always` seen live on the reference machine
+
+When Docker Desktop was started for E1, an unrelated project on this machine, built on upstream LocalNet, came up by itself: its `canton` and `splice` containers carry `restart: always` and started with 4 GB and 3 GB limits. Its Postgres has no restart policy and stayed down, so its nginx went into a restart loop.
+
+This is the behavior section 7.8 of the plan rules out for workbench units: a network that starts at every Docker start, half of it, and against nothing the developer asked for. Those containers were stopped, with their data kept, before E1 ran.
+
+Docker Desktop reported 7.65 GiB of memory, not the 10 GB the budgets assume. E1 ran at 7.65 GiB.
+
+### F8. E1: the sv unit runs alone from the upstream file
+
+```
+node e2e/spike/e1-sv.ts
+```
+
+- Built from upstream `sv/compose.yaml` plus our overlay, it founded its network, Scan answered, and `POST /api/sv/v0/devnet/onboard/validator/prepare` returned a 220-character secret.
+- Cold start to ready: 230 seconds and 213 seconds in two runs. A restart of the already founded unit: 58 to 82 seconds. Pulling the images took 40 seconds.
+- Under `restart: "no"` no container needed a restart in any run where memory was sufficient.
+- Readiness endpoints that answer 200: `/api/scan/readyz`, `/api/scan/livez`, `/api/sv/readyz`, `/api/validator/readyz`, and `/readyz`, `/livez`, `/v2/version` on the participant's JSON API. The SV's own validator app is the last to become ready, about a minute after Scan.
+- Images on disk for the sv unit: 2.6 GB added.
+
+### F9. Memory: the targets are missed, and why
+
+Three configurations were run for the sv unit.
+
+| Configuration | Result |
+| --- | --- |
+| First guess: limits 768 to 1536 MB, heap 70% of the limit | Works. 5.4 to 5.6 GB, every JVM sitting at its limit |
+| The same at 60% | Fails. `participant` and `validator` are killed for exceeding their limit (exit 137) until the supervisor gives up after five restarts |
+| Fixed heaps: 256 to 512 MB, limits 768 to 1280 MB | Works after one correction. 4.4 to 4.7 GB |
+
+The correction: a validator app with a 256 MB heap dies with `java.lang.OutOfMemoryError: Java heap space` while starting (exit 134). 448 MB works.
+
+What each JVM holds at idle after a forced collection, read with `jcmd`:
+
+| Service | Live heap | Class metadata | Resident memory |
+| --- | --- | --- | --- |
+| `participant` | 224 MB | 333 MB | 1359 MB |
+| `sequencer-mediator` | 123 MB | 249 MB | 1012 MB |
+| `validator` | 187 MB | 245 MB | 837 MB |
+| `scan` | 119 MB | 194 MB | 791 MB |
+| `sv-app` | 109 MB | 218 MB | 766 MB |
+
+The live heap is the small part. Class metadata, compiled code, and threads are fixed costs per JVM, so each JVM costs 0.7 to 1.1 GB however small its heap is made. Sizing the heap as a share of the limit made this worse, because the heap grew into the room the rest needed.
+
+Measured totals with the working settings:
+
+| Unit | Memory at idle |
+| --- | --- |
+| sv unit: five JVMs and Postgres | 4.4 to 4.7 GB |
+| validator unit: two JVMs, Postgres, uplink | 2.1 to 2.4 GB |
+| uplink alone | 2 MB |
+
+So the sv unit and one validator need about 6.8 GB, against a target of 6. Each further validator needs about 2.4 GB, against a target of 1.75. Three validators would need about 11.7 GB. The working limits are in `e2e/spike/lib/units.ts`.
+
+Tuning will not close this gap. The remaining lever is the number of JVMs, which is the packed sv fallback in section 3 of the plan.
+
+### F10. E2 with one validator: the uplink works, and survives a hub restart
+
+```
+node e2e/spike/e2-validators.ts --count 1 --cycles 2
+```
+
+- The proxy image includes nginx's stream module, and the uplink started with our configuration.
+- The validator onboarded through its uplink: secret from the SV, Scan, SV app, and sequencer were all reached under the names upstream's local-SV mode uses. Ready after 238 seconds with no restarts.
+- Its participant is connected to the `global` synchronizer, and the validator's operator party is hosted on its own participant.
+- **Hub restart.** The sv unit was stopped and started under the running validator. All three hub containers came back with different addresses on the hub's network: Scan moved from 172.21.0.2 to .4, the SV app from .3 to .2, the sequencer from .4 to .3. A proxy that had pinned the first addresses would have sent Scan traffic to the SV app. The validator was ready and connected afterwards without being touched.
+- **Validator restart.** Stopped and started, ready again, same participant id.
+- **Exit codes after a stop:** every JVM container exits with 143, Postgres and nginx with 0. This is the case in which, by the reading of Docker's source, an `on-failure` policy would restart stopped containers when Docker restarts. It supports the choice of `restart: "no"`.
+
+Not yet shown: that two validators do not cross. One validator plus the sv unit already fills Docker's 7.65 GiB.
+
+### F11. Naming tested with skeleton validators
+
+```
+node e2e/spike/e2b-naming.ts --count 3
+```
+
+Two real validators do not fit in 7.65 GiB next to the sv unit. But whether units resolve each other's services is a property of Docker networking, not of what runs in the containers. So this run used skeleton validators: the same upstream compose files, the same overlay, networks, aliases, and uplink as a real validator, with `participant`, `validator`, and `postgres-splice` replaced by an idle image. Three of them ran next to the real sv unit and the real validator `val-a`, for five units in total.
+
+Each container was then asked directly what every name resolves to.
+
+| Asked from | Names | Expected | Result |
+| --- | --- | --- | --- |
+| `participant` and `validator` of each skeleton | `participant`, `validator`, `postgres-splice` | The unit's own container, one address | 18 of 18 |
+| The same | `scan`, `sv-app`, `sequencer-mediator` | The unit's own uplink, one address | 18 of 18 |
+| The SV's `scan`, `sv-app`, `sequencer-mediator`, which sit on both SV networks | `participant`, `validator`, `postgres-splice-sv` | The SV's own container, one address | 9 of 9 |
+
+Connections from each skeleton to the hub through its uplink: Scan and the SV app answered HTTP 200 and the sequencer port was open, 9 of 9.
+
+The real validator, started again before this run, was ready in 147 seconds and still attached to its own participant.
+
+What this does not show is two real validators doing work at the same time. That is a question about behavior and memory, not naming.
+
+### F12. Negative control: upstream's way of linking collides, depending on how names sort
+
+```
+node e2e/spike/e2c-negative-control.ts aa-spike-negctl
+node e2e/spike/e2c-negative-control.ts zz-spike-negctl
+```
+
+Two skeleton units were linked the way upstream's local-SV file does it, with `participant` and `validator` attached to a shared network. The control uses its own throwaway network and touches no real unit.
+
+| Shared network name | What each unit's `validator` gets for `participant` |
+| --- | --- |
+| Sorts before the units' own networks (`aa-...`) | Two addresses: its own participant and the other unit's |
+| Sorts after them (`zz-...`, and the first attempt `wb-spike-negctl`) | One address: its own |
+
+So on this Docker version a name is answered from the attached network whose name sorts first, and all containers answering to the name on that network are returned. Upstream's shared network is `splice-sv_splice-sv-public`, which sorts before `splice-validator_splice_validator`, so a second validator linked upstream's way would collide.
+
+Two conclusions. The naming test in F11 can fail, and does when the rule is broken. And the rule is needed: without it, whether units cross depends on how their names happen to sort. The static check on the merged config objected to both control units before they started.
+
+### F13. E11: ten real validators in 6.9 GB, by sharing Java processes
+
+```
+node e2e/spike/e11-packed.ts --extra 0
+node e2e/spike/e11-packed.ts --extra 5
+node e2e/spike/e11-packed.ts --extra 9 --canton-heap 2304 --splice-heap 1024 --participant-pool 12 --validator-pool 8
+```
+
+F9 showed that a validator is expensive because of the number of Java processes, not because of what it does. Canton can run many nodes in one process, and so can the Splice app. Upstream LocalNet is built that way: one `canton` container for every participant, sequencer, and mediator, one `splice` container for every Splice app, one Postgres.
+
+This experiment runs upstream LocalNet's files unmodified for the SV and one validator, with upstream's `app-user` role switched off. That role's config include slot is then used to add validators: for each one, a participant block in the Canton process, a validator app block in the Splice process, and two databases. About 25 lines of config per validator, modeled on upstream's own `app-user` files.
+
+Measured at idle with Docker at 7.65 GiB:
+
+| Network | Total | `canton` | `splice` | `postgres` |
+| --- | --- | --- | --- | --- |
+| SV and 1 validator, as upstream ships it | 5.1 GB | 2403 MB | 1580 MB | 1068 MB |
+| SV and 6 validators | 6.8 GB | 3537 MB | 1519 MB | 1741 MB |
+| SV and 10 validators, heaps and connection pools tightened | 6.9 GB | 3345 MB | 1566 MB | 1935 MB |
+
+For comparison, one process per component (F9) needs 6.8 GB for an SV and one validator, and 2.4 GB for each further validator.
+
+What an added validator costs here:
+
+- In the Canton process: about 100 MB of live heap and about 120 threads. Live heap went from 417 MB with two participants to 917 MB with seven and 1258 MB with eleven.
+- In the Splice process: almost nothing. Live heap went from 218 MB to 245 MB across all eleven apps.
+- In Postgres: about 135 MB with upstream's pool of 32 connections per node. Part of the Postgres figure is file cache.
+
+Every added validator is a real one. Each has its own participant id, its own Splice validator app with wallet and traffic top-up settings, token-checked Ledger API access, and a connection to the global synchronizer. Nothing is simulated or removed.
+
+Restarting both shared processes with eleven nodes in them took 58 seconds to all-ready with six validators and 95 seconds with ten.
+
+What sharing costs:
+
+- **Adding or removing a validator restarts the shared processes.** Every node in them is away for one to two minutes. Data is kept.
+- **One bad node can stop all of them.** The first run failed because one validator's party hint was invalid, and the whole Splice process exited with it. Config has to be validated before a restart.
+- **No per-node stop, memory limit, or crash.** A node cannot be stopped or killed alone. Taking it offline has to be done another way, for example by disconnecting its participant.
+- **More generated config.** A unit here is HOCON blocks we write, tied to upstream's config keys, where the one-process-per-component layout only needed a small Compose overlay.
+- Upstream fixes the container names (`canton`, `splice`, `postgres`), so two such networks cannot run on one machine without renaming them in the overlay.
+
+Things to know from this run: upstream derives a validator's party hint from the Docker network name, and a hint must have the form `<organization>-<function>-<number>`, so a network name containing a hyphen breaks it. Postgres on the host already used port 5432, so the experiment moves LocalNet's to 25432.
+
+### F14. E12: every validator generated, from one description
+
+```
+node e2e/spike/e12-shared.ts e2e/spike/networks/e12.json
+```
+
+The description is three lines: a network name, a port base, and validator ids (`bank-a`, `bank-b`, `issuer`). The script renders everything from it with `lib/shared.ts`, which is pure and has 11 unit tests that run without Docker.
+
+What is different from E11:
+
+- **Both of upstream's validator roles are off.** Every validator is generated the same way. The generated configuration goes into the `app-user` role's include slot, which is empty once that role is off.
+- **Container names are ours:** `wb-e12-canton`, `wb-e12-splice`, `wb-e12-postgres`, and so on. The containers of E11's network, named `canton`, `splice`, `postgres`, exist next to them.
+- **Upstream's port lists are replaced**, so every published port is on loopback in the network's own blocks, 21000 and up.
+
+First run, from nothing:
+
+| Step | Result |
+| --- | --- |
+| Pre-flight with E11's network still running | Refused: about 5850 MB needed, 1146 MB available |
+| Phase 1: the SV alone | Ready after 135 seconds |
+| Onboarding secrets | Three issued by the SV |
+| Phase 2: one restart with the three validators | Ready after 100 seconds. Six databases created inside the running Postgres |
+
+Each validator was then checked through its own JSON Ledger API: its participant id starts with its unit id (`bank-a::1220...`), it is connected to the `global` synchronizer, its operator party `wb-banka-1::...` is hosted on it, and a request without a token gets 401.
+
+Second run, with the same description: 9 seconds, and no container was created, recreated, or restarted.
+
+Three design points this settles:
+
+- **Configuration directories named by content.** Compose cannot see a change inside a mounted file, only a change of the mounted path. The generated node configuration goes into `config/<hash>/`, and the overlay mounts that path. Between the phases the hash changed and Compose recreated `canton` and `splice` and nothing else. In the second run it did not change and Compose recreated nothing.
+- **Postgres is never restarted for a change to the set of nodes.** New databases are created with `psql` inside the running Postgres. Postgres kept running from the first phase to the end. nginx and the web UIs were not restarted either.
+- **Secrets are variables, not file content.** Onboarding secrets reach the Splice process as environment variables set in the overlay, which is owner-only. The mounted configuration refers to them by name.
+
+Memory at idle after phase 2:
+
+| Container | Memory |
+| --- | --- |
+| `canton`, heap 1240 MB from the model | 2118 MB. Live heap 627 MB |
+| `splice`, heap 832 MB from the model | 1475 MB. Live heap 214 MB |
+| `postgres` | 1146 MB |
+| nginx and three web UIs | 33 MB |
+| Total | 4.7 GB for the SV and three validators |
+
+The pre-flight estimate is lowered from 4.8 GB plus 0.35 GB per validator to 4.2 GB plus 0.3 GB, which is still slightly above both measurements and lets ten validators pass on the reference machine.
+
+## First guesses that the experiments will replace
+
+This table is the first guess from before any run. F9 has what replaced it.
+
+| Service | Memory limit |
+| --- | --- |
+| SV `participant` | 1536 MB |
+| SV `sequencer-mediator` | 1280 MB |
+| SV `scan`, `sv-app` | 1024 MB each |
+| SV `validator` | 768 MB |
+| Validator `participant` | 1536 MB |
+| Validator `validator` | 768 MB |
+| Uplink | 64 MB |
+
+JVM options: G1, maximum heap 70% of the limit, initial heap 20%, four threads. Postgres `max_connections` is 500 for the sv unit and 300 for a validator.
+
+As limits, the sv unit adds up to 5.6 GB and a validator to 2.4 GB. That is above the plan's budget for the sv unit, so E1 and E10 have to show how far actual use is below the limits, and how low the limits can go.

@@ -1,11 +1,11 @@
 {
-  "policy": "Only these packages may appear in any package.json in this repository. See PLAN.md section 8 and AGENTS.md.",
+  "policy": "Only these packages may appear in any package.json in this repository. See the Dependencies and toolchain section of PLAN.md, and AGENTS.md.",
   "runtime": [
     { "name": "react", "use": "UI" },
     { "name": "react-dom", "use": "UI" },
     { "name": "@grpc/grpc-js", "use": "Canton Admin API client" },
     { "name": "@grpc/proto-loader", "use": "Load Canton .proto files at runtime" },
-    { "name": "zod", "use": "NetSpec and API boundary validation, JSON Schema output" },
+    { "name": "zod", "use": "Spec and API boundary validation, JSON Schema output" },
     { "name": "electron", "use": "macOS desktop shell" }
   ],
   "development": [
