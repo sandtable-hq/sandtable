@@ -12,7 +12,11 @@ export const ROUTE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "The network as observed now: hosts and units with their status, intent, and activity, links, departed units, memory, and the spec revision on disk and applied",
   "GET /api/access":
     "Who the request's token belongs to: your session, or an agent and its access. The MCP server asks it to offer only the tools an agent may call",
-  "GET /api/env": "Endpoints, party ids, and an admin token for every unit, for your application",
+  "GET /api/env":
+    "The connection contract, version 1, for your application: for every unit its kind, endpoints, party ids by alias, the users the spec seeds on it, and an admin token. The daemon keeps the same in `.sandtable/<network>/env.json`",
+  "GET /api/env/public": "The connection contract without its admin tokens: what an agent with read access gets",
+  "POST /api/tokens":
+    "A Ledger API token for a user on a unit that hosts a participant. The body is `{ unit, user }`, and the answer `{ unit, user, audience, token }`. It hands out that user's rights, so an agent needs operate access. Tokens are signed with upstream's public demo secret",
   "POST /api/network/changes":
     "Writes changes into `sandtable.json` and answers with the plan for the new revision. The body is `{ baseRevision, changes }`, where `baseRevision` is the spec revision the changes were made against",
   "POST /api/plans/from-spec": "Makes a plan from `sandtable.json` as it is on disk, after you edit it by hand. Safe steps start; the rest wait for approval",
@@ -33,12 +37,15 @@ export const ROUTE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "POST /api/deploy/submit":
     "Submits one create or exercise command through a validator and waits for the transaction. A committed transaction cannot be undone",
   "POST /api/topology/refresh": "Reads party hosting and package vetting from the nodes now, instead of from the cache of the last few seconds",
+  "POST /api/apps/approve":
+    "Approves the example as the review showed it. The body is `{ fingerprint }`, the review's fingerprint; if the example changed since, the answer is `stale-revision` and nothing is approved. Records it in `.sandtable/<network>/trust.json`, after which the app gateways serve. For your session only: an agent never approves an example",
 };
 
 // Keyed by topic.
 export const TOPIC_DESCRIPTIONS: Readonly<Record<string, string>> = {
   network: "The whole network snapshot, each time it changes, the same as `GET /api/network`. Also sent first when a stream opens",
   plan: "A plan, each time any plan changes. The open plan is also sent when a stream opens",
+  env: "The connection contract, the same as `GET /api/env`, each time it changes: after a plan or a step, or when the spec's seed users change. The daemon writes the same to `.sandtable/<network>/env.json`",
   "deploy/dars": "After a DAR upload: the DAR's checksum and the units it went to",
   "deploy/parties": "After a party is allocated: the unit and the party",
   "deploy/users": "After a user is created or given rights through the deploy feature: the unit and the user id",
@@ -47,6 +54,8 @@ export const TOPIC_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "permissions/users": "After a user is created, its rights change, or it is deleted: the unit and the user id",
   "topology/snapshot": "Party hosting and package vetting, when a read finds something different from the read before it",
   "topology/admin": "Members and topology transactions from the Admin API, when a read finds something different from the read before it",
+  "apps/apps":
+    "The apps and the approval, the same as `GET /api/apps`, each time they change: a gateway starts or stops, or the example is approved or changes",
 };
 
 // Keyed by error code (API_ERROR_CODES in the model).
@@ -105,4 +114,14 @@ export const SPEC_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "seed.dars": "DARs to upload, and the validators that get each one",
   "seed.dars[].path": "The DAR file, relative to `sandtable.json`. The lock records its checksum and main package",
   "seed.dars[].on": "The validators to upload it to",
+  apps: "The example's apps. Sandtable serves each app's UI on its own loopback port, the app gateway, and passes its ledger calls to its validators with a token for the user it acts as, once you approve the example. See [Open an example](../apps/open.md)",
+  "apps[].id": "The app's id: lowercase letters, digits, and hyphens, starting with a letter, at most 20. Unique among the apps",
+  "apps[].title": "The app's name in Sandtable. Defaults to the id",
+  "apps[].ui": "The app's UI",
+  "apps[].ui.dir":
+    "The folder of static files to serve, relative to `sandtable.json` and inside its folder. It must hold `index.html`. Point it at built files, not at a project with its dependencies",
+  "apps[].on": "The validators whose JSON Ledger API the app reaches, by unit id",
+  "apps[].users":
+    "The ledger users the app may act as. Each is seeded (`seed.users`) on at least one of the app's validators. The gateway refuses any other user",
+  guide: "The example's walkthrough, a Markdown file relative to `sandtable.json` and inside its folder",
 };

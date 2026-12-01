@@ -59,6 +59,21 @@ test("the default demo: a running network, a ledger every validator sees part of
     const logs = await call<{ unit: string | null; text: string }[]>("/api/units/bank-a/logs");
     assert.ok(logs.some((line) => line.unit === "bank-a" && line.text.includes("transaction")));
 
+    // Connect: the contract has every unit's parties and seeded users, and a token for any user.
+    const env = await call<{ version: number; units: { id: string; parties: Record<string, string>; users: string[] }[] }>("/api/env");
+    assert.equal(env.version, 1);
+    assert.deepEqual(
+      env.units.map((unit) => [unit.id, Object.keys(unit.parties), unit.users]),
+      [
+        ["global", [], []],
+        ["bank-a", ["alice"], ["alice-app"]],
+        ["bank-b", ["bob"], ["bob-app"]],
+        ["issuer", ["carol"], ["carol-app", "auditor"]],
+      ],
+    );
+    const minted = await call<{ token: string }>("/api/tokens", { unit: "bank-a", user: "alice-app" });
+    assert.match(minted.token, /^eyJ/);
+
     // Ledger: every collector is live, and the trades show privacy at work.
     const collectors = await call<{ unit: string; state: string; lastOffset: number | null }[]>("/api/ledger/collectors");
     assert.ok(

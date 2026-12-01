@@ -43,6 +43,8 @@ export interface DemoOptions {
   trickleMs?: number | null;
   // The built web app to serve. Defaults to apps/web/dist when it exists.
   webDist?: string | null;
+  // A folder of UI files to serve as an app of the spec, through the apps feature's gateway.
+  appUi?: string | null;
   log?: (message: string) => void;
 }
 
@@ -122,7 +124,7 @@ function client(url: string, token: string) {
 export async function startDemo(options: DemoOptions = {}): Promise<DemoHandle> {
   const scenario = options.scenario ?? "default";
   const log = options.log ?? ((message: string) => console.error(message));
-  const project = await makeProject();
+  const project = await makeProject({ appUi: options.appUi ?? null });
   const timers: ReturnType<typeof setInterval>[] = [];
   let daemon: Daemon | null = null;
   const stop = async (): Promise<void> => {
@@ -235,6 +237,13 @@ export async function startDemo(options: DemoOptions = {}): Promise<DemoHandle> 
       const waiting = await api.settled((await api.call<Plan>("POST", "/api/network/validators", { ids: WAITING })).id);
       if (waiting.state !== "awaiting-approval") throw new Error(`the plan that adds ${WAITING} is ${waiting.state}, not waiting for approval`);
       await caughtUp();
+      // The parked unit's collector pauses once a network snapshot shows the park. Until then it
+      // finds the node gone and says offline, which a busy machine shows for a moment longer.
+      for (let i = 0; i < 300; i++) {
+        const row = (await api.call<CollectorRow[]>("GET", "/api/ledger/collectors")).find((candidate) => candidate.unit === PARKED && !candidate.departed);
+        if (row?.state === "paused") break;
+        await sleep(50);
+      }
     }
     await world.syncTopology();
 

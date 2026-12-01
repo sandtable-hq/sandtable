@@ -5,10 +5,10 @@
 
 import type { NoParams, RouteDef } from "./api.ts";
 
-// Cache keys of the core resources. The shell writes every `network` and `plan` event into these
-// entries, so a feature screen that reads the network or the plans with these keys stays current
-// without asking again.
-export const CORE_QUERY_KEYS = { network: "core/network", plans: "core/plans" } as const;
+// Cache keys of the core resources. The shell writes every `network`, `plan`, and `env` event into
+// these entries, so a feature screen that reads the network, the plans, or the env with these keys
+// stays current without asking again.
+export const CORE_QUERY_KEYS = { network: "core/network", plans: "core/plans", env: "core/env" } as const;
 
 export interface NavItem {
   label: string;

@@ -136,7 +136,10 @@ export function createDaemon(deps: DaemonDeps): Daemon {
   let daemonFile: string | null = null;
   const bus = new EventBus();
   const streams = new Set<ServerResponse>();
+  // Aborted when the daemon stops: every collector and service runs until then.
   const collectors = new AbortController();
+  // What the stop waits for: each started service's own stop.
+  const servicesStopped: Promise<void>[] = [];
   // Every feature's collectors report here, and every feature reads them here.
   const registry = new CollectorRegistry(log);
   let supervision: ReturnType<typeof setInterval> | null = null;
@@ -244,6 +247,19 @@ export function createDaemon(deps: DaemonDeps): Daemon {
           });
         }
       }
+      // Then the modules' other long-lived services. The stop waits for each one's listeners to close.
+      for (const module of modules) {
+        for (const service of module.services ?? []) {
+          const context = contexts.get(module.name);
+          if (context === undefined) continue;
+          try {
+            const started = await service.start(context, collectors.signal);
+            if (started !== undefined) servicesStopped.push(started.stopped.catch(() => undefined));
+          } catch (error) {
+            log(`[${module.name}] service ${service.name} did not start: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
+      }
       const every = deps.superviseIntervalMs ?? 15_000;
       if (every > 0) {
         supervision = setInterval(() => {
@@ -262,6 +278,7 @@ export function createDaemon(deps: DaemonDeps): Daemon {
     if (supervision !== null) clearInterval(supervision);
     supervision = null;
     collectors.abort();
+    await Promise.all(servicesStopped.splice(0));
     for (const stream of streams) stream.end();
     streams.clear();
     if (server !== null) {

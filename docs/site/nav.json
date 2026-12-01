@@ -42,6 +42,10 @@
       "pages": ["api/guide", "api/routes"]
     },
     {
+      "title": "Apps",
+      "pages": ["apps/connect", "apps/open", "apps/write"]
+    },
+    {
       "title": "Agents",
       "pages": ["agents/mcp", "agents/access", "agents/tools"]
     },

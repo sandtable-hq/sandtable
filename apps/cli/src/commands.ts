@@ -6,7 +6,7 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { coreRoutes, type CliCommand } from "@sandtable/model";
+import { coreRoutes, type CliArgument, type CliCommand } from "@sandtable/model";
 
 export const CORE_COMMANDS: CliCommand[] = [
   { name: "status", summary: "Show hosts and units, with their observed status", route: coreRoutes.network, arguments: [] },
@@ -53,7 +53,39 @@ export const CORE_COMMANDS: CliCommand[] = [
       { name: "tail", description: "How many lines to read from each host (default 500)", required: false, in: "query" },
     ],
   },
-  { name: "env", summary: "Print endpoints, party ids, and admin tokens for applications, as JSON", route: coreRoutes.env, arguments: [] },
+  {
+    name: "env",
+    summary:
+      "Print what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token. As JSON (the connection contract), a dotenv file, or shell export lines, or filled into a template of your own",
+    route: coreRoutes.env,
+    arguments: [
+      { name: "format", description: "json (the default), dotenv, or shell", required: false, in: "query", kind: "string" },
+      {
+        name: "template",
+        description:
+          "A file to fill in instead, with placeholders such as {{ units.bank-a.endpoints.json-api }}, {{ units.bank-a.parties.alice }}, or {{ token bank-a alice-app }}, which mints a token",
+        required: false,
+        in: "query",
+        kind: "file",
+      },
+      { name: "out", description: "Write to this file, readable by you only, instead of printing", required: false, in: "query", kind: "file" },
+    ],
+  },
+  {
+    name: "token",
+    summary: "Print a Ledger API token for a user on a unit, as in: sandtable token alice-app --on bank-a. Send it as Authorization: Bearer <token>",
+    route: coreRoutes.token,
+    arguments: [
+      {
+        name: "user",
+        description: "The ledger user id, such as alice-app, or ledger-api-user for the participant admin",
+        required: true,
+        in: "body",
+        kind: "string",
+      },
+      { name: "on", description: "The unit whose participant the token is for, such as bank-a", required: true, in: "body", kind: "string" },
+    ],
+  },
   {
     name: "up",
     summary: "Apply the spec and start every unit. Prints what is interrupted or lost, then approves the disruptive steps",
@@ -65,6 +97,29 @@ export const CORE_COMMANDS: CliCommand[] = [
     summary: "Stop every unit, keeping their data. Prints what is interrupted, then approves",
     route: coreRoutes.changeNetwork,
     arguments: [],
+  },
+];
+
+// Commands the CLI runs itself, without a daemon to call first: `open` starts one, and `check`
+// needs none. Their arguments are positional words.
+export interface LocalCommand {
+  name: string;
+  summary: string;
+  arguments: Pick<CliArgument, "name" | "description" | "required">[];
+}
+
+export const LOCAL_COMMANDS: LocalCommand[] = [
+  {
+    name: "open",
+    summary:
+      "Open an example: start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways",
+    arguments: [{ name: "folder", description: "The example's folder, with its sandtable.json, or the spec file itself", required: true }],
+  },
+  {
+    name: "check",
+    summary:
+      "Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide), and every app's users are seeded on its units. Prints every problem with its path",
+    arguments: [{ name: "folder", description: "The example's folder, or its spec file (default: the current directory)", required: false }],
   },
 ];
 
@@ -116,7 +171,7 @@ export interface CommandTable {
 // The core's commands, then each feature's. A name used twice is a build error.
 export function buildTable(features: { feature: string; commands: CliCommand[] }[]): CommandTable {
   const commands: CommandTable["commands"] = CORE_COMMANDS.map((command) => ({ command, feature: null }));
-  const names = new Set(commands.map((item) => item.command.name));
+  const names = new Set([...commands.map((item) => item.command.name), ...LOCAL_COMMANDS.map((command) => command.name)]);
   for (const { feature, commands: own } of features) {
     for (const command of own) {
       const name = command.name.trim().replace(/\s+/g, " ");

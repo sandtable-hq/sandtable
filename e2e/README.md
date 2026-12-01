@@ -15,6 +15,7 @@ One suite per capability. A stack is qualified for a capability only when its su
 | `privacy` | With a two-party workflow between two validators, an uninvolved third participant shows "no events", and "unknown" while it is stopped. A case with a fetch-only informee is included | M3 |
 | `multiSync` | A second synchronizer is added, two validators link to it, a contract is created there and reassigned | M4 |
 | `traffic` | Paid cost is present, member totals move by at least that, a top-up happens when configured | M5 |
+| `examples` | `sandtable open --yes` opens `examples/hello` with its app served and connected. Driven through the app gateway with the example's client module, the issuer, alice, and bob run its three steps, and each step is checked on the ledger and in the privacy view. Not a capability: reported, not recorded | A2. Written, not run yet |
 
 These need Docker and several gigabytes of memory, and `apps/daemon`. They are kept out of `npm test` and CI: suite files are named `*.qual.ts`, which the test glob does not match.
 
@@ -45,6 +46,7 @@ Environment for the suites:
 | `SANDTABLE_QUAL_PRIVACY_DAR` | Path to the DAR built from `e2e/privacy/daml/` (the suite's header says how). Without it, every privacy test skips, so the suite cannot pass by accident |
 | `SANDTABLE_QUAL_DAR`, `SANDTABLE_QUAL_TEMPLATE`, `SANDTABLE_QUAL_CREATE` | For the permissions suite's submission tests: a DAR, a template id in it, and a JSON create argument a single signatory can submit. Without them those tests fail and say why. The suite runs its own network, `qual-perm`, on port base 33000 |
 | `SANDTABLE_QUAL_PRIVACY_PACKAGE` | The main package id of that DAR, when it cannot be read from the upload |
+| `SANDTABLE_QUAL_CLI` | How the examples suite runs the CLI, split on spaces. Defaults to `node apps/cli/src/main.ts`. The suite runs `open <folder> --yes` with it, on a copy of the example as network `qual-hello`, port base 35000 |
 
 The harness sets `SANDTABLE_QUAL_ROOT`, `SANDTABLE_QUAL_STACK`, `SANDTABLE_QUAL_WORKDIR`, and `SANDTABLE_QUAL_KEEP` for the suites, so a suite file also runs alone: `SANDTABLE_QUAL_STACK=<id> node --test e2e/lifecycle/lifecycle.qual.ts`.
 

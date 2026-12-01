@@ -1,14 +1,16 @@
-// The core resources, `/api/network` and `/api/plans`, in the cache. The daemon sends a full
-// snapshot on the `network` and `plan` topics each time one changes, and the shell writes it into the
-// cache, so every screen that reads these keys stays current without asking again.
+// The core resources, `/api/network`, `/api/plans`, and `/api/env`, in the cache. The daemon sends a
+// full snapshot on the `network`, `plan`, and `env` topics each time one changes, and the shell writes
+// it into the cache, so every screen that reads these keys stays current without asking again.
 
 import {
   CORE_QUERY_KEYS,
   CORE_TOPICS,
+  EnvSchema,
   NetworkSnapshotSchema,
   PlanSchema,
   coreRoutes,
   type ApiClient,
+  type Env,
   type EventHub,
   type NetworkSnapshot,
   type Plan,
@@ -29,6 +31,11 @@ export function parseNetworkSnapshot(value: unknown): NetworkSnapshot | null {
 
 export function parsePlan(value: unknown): Plan | null {
   const parsed = PlanSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+export function parseEnv(value: unknown): Env | null {
+  const parsed = EnvSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
 }
 
@@ -72,8 +79,14 @@ export function syncCoreResources(events: EventHub, cache: QueryCache, onBadData
     if (plan !== null) cache.set<Plan[]>(CORE_QUERY_KEYS.plans, (plans) => upsertPlan(plans, plan));
     else onBadData(CORE_TOPICS.plan);
   });
+  const offEnv = events.subscribe(CORE_TOPICS.env, (data) => {
+    const env = parseEnv(data);
+    if (env !== null) cache.set(CORE_QUERY_KEYS.env, env);
+    else onBadData(CORE_TOPICS.env);
+  });
   return () => {
     offNetwork();
     offPlan();
+    offEnv();
   };
 }

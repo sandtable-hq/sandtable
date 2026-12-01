@@ -16,7 +16,9 @@ Sandtable is a local development tool. It runs networks with upstream's public d
 ## The nodes
 
 - **Every endpoint is published on 127.0.0.1**, never on all interfaces.
-- **The Ledger API needs a token for a user**, signed with upstream LocalNet's settings. The signing secret is upstream's public one, so tokens separate users from each other; they do not keep anyone out. The tokens `sandtable env` prints and the Network screen shows are signed this way.
+- **An example is code.** Before anything an example brings is served, Sandtable shows what it brings and you approve it, from the Apps screen or with `sandtable open`; only your session may approve. The approval covers a fingerprint of the spec, every DAR, every UI file, and the guide, kept in `.sandtable/<network>/trust.json`, readable by you only. A change to any of them needs approval again. See [Open an example](../apps/open.md).
+- **An app's page never holds a ledger token.** Each app is served on its own loopback port, a separate origin from Sandtable's page and its session token. Its ledger calls go through the app gateway, which adds a token only for a user the app declares, and refuses calls from other web pages, other apps' pages included.
+- **The Ledger API needs a token for a user**, signed with upstream LocalNet's settings. The signing secret is upstream's public one, so tokens separate users from each other; they do not keep anyone out. The tokens `sandtable env` and `sandtable token` print, and the Network and Connect screens show, are signed this way. Minting a token for a user (`POST /api/tokens`) needs your session or an agent with operate access.
 - **The Admin API of every node has no auth**, as upstream ships it. Anyone on this machine can call it. The UI marks every such endpoint.
 - **Sandtable's own calls** each carry a token for an explicit user: `ledger-api-user` for admin calls, `st-reader` for reading every party's updates.
 
@@ -30,7 +32,7 @@ Sandtable is a local development tool. It runs networks with upstream's public d
 ## Files on disk
 
 - **State is local and ignored.** Everything under `.sandtable/` is Sandtable's own, and it writes a `.gitignore` there so nothing in it is committed.
-- **Secrets are owner-only.** The network's state folder, `.sandtable/<network>/`, is readable by you only: its state with the onboarding secrets, the generated overlay, the merged Compose configuration, and `daemon.json`. Secrets reach the Splice process as variables, and are never written into plans.
+- **Secrets are owner-only.** The network's state folder, `.sandtable/<network>/`, is readable by you only: its state with the onboarding secrets, the generated overlay, the merged Compose configuration, `daemon.json`, and `env.json` with its admin tokens. A file `sandtable env --out` writes is readable by you only too; keep it out of git. Secrets reach the Splice process as variables, and are never written into plans.
 - **Commit the spec and the lock.** `sandtable.json` and `sandtable.lock.json` hold no secrets.
 
 ## A spec is code

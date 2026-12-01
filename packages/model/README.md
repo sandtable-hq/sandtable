@@ -9,14 +9,17 @@ It is the M1 and M2 surface, reviewed and then frozen. A change to it is propose
 | File | Holds |
 | --- | --- |
 | `names.ts` | Naming rules: network names, unit ids, party aliases, user ids, party hints, port blocks |
-| `spec.ts` | `sandtable.json`, the network spec: schema, types, `parseSpec`, and the rules that span fields |
+| `spec.ts` | `sandtable.json`, the network spec: schema, types, `parseSpec`, and the rules that span fields. From phase A2, the optional `apps` and `guide` |
 | `revision.ts` | Canonical JSON and content hashes. A spec revision names exactly one spec |
 | `schema.ts` | The spec's JSON Schema for editors, committed as `schema/sandtable-spec-v1.json` |
-| `lock.ts` | `sandtable.lock.json`: stack checksum, image digests, port blocks, DAR checksums |
+| `lock.ts` | `sandtable.lock.json`: stack checksum, image digests, port blocks, DAR checksums, and each app gateway's port |
 | `stack.ts` | `stacks/<id>.json` and `stacks/<id>.qualification.json`. A manifest may pin the Admin API's `.proto` files inside one of the stack's images (`protos`) |
 | `state.ts` | `.sandtable/<network>/state.json` and the journal |
 | `status.ts` | Vocabularies: unit kinds, layouts, run intents, observed statuses, activities, step classes, plan states |
-| `network.ts` | What `/api/network` reports: hosts, units, links, departed units, memory, `Env`, log lines. `NetworkSnapshotSchema` checks a snapshot at run time |
+| `network.ts` | What `/api/network` reports: hosts, units, links, departed units, memory, log lines. `NetworkSnapshotSchema` checks a snapshot at run time |
+| `env.ts` | The connection contract, `Env` version 1, as `/api/env` serves it and `.sandtable/<network>/env.json` holds it: per unit its kind, endpoints, parties by alias, seeded users, and admin token. `PublicEnv` is the same without secrets. `EnvSchema` and `PublicEnvSchema` check it at run time. `TokenRequest` and `LedgerToken` for `POST /api/tokens` |
+| `env-format.ts` | The contract as `SANDTABLE_*` variables: `formatDotenv`, `formatShell`, `formatEnv`, and `EnvNameClash` when two values would share a name |
+| `env-template.ts` | Templates: `{{ network }}`, `{{ audience }}`, `{{ units.<unit>.endpoints.<name> }}`, `{{ units.<unit>.parties.<alias> }}`, `{{ token <unit> <user> }}`. `templateTokens` lists the tokens a template asks for, `renderTemplate` fills it, and `TemplateError` gives every problem with its line |
 | `plan.ts` | Plans, steps, approvals, and the changes the UI and CLI make. `PlanSchema` checks a plan at run time |
 | `ledger.ts` | Parties, users, rights, packages, vetting, update headers, events, collector states, privacy cells, commands |
 | `nodes.ts` | What Sandtable needs from the nodes: `LedgerApi`, `ValidatorAppApi`, `SvAppApi`, `ScanApi`, `NodeError`, and from M3 the Admin API: `AdminApi`, `ParticipantAdminApi`, `TopologyReadApi` |
@@ -25,7 +28,7 @@ It is the M1 and M2 surface, reviewed and then frozen. A change to it is propose
 | `runtime.ts` | What Sandtable needs from Docker: `RuntimeDriver`, `ComposeProject` |
 | `units.ts` | `UnitKind` (with its optional `connectivity` steps for going offline and online), `Contribution`, `Layout`, `RenderedLayout`, `StepDef`, `StepContext` |
 | `api.ts` | Core routes, `route`, path filling, the token header, the event stream, error codes |
-| `modules.ts` | `ServerModule`, `handler`, the services a feature receives, CLI commands |
+| `modules.ts` | `ServerModule`, `handler`, the services a feature receives, collectors and other long-lived services (`ServiceDef`), CLI commands |
 | `web.ts` | `WebModule<Screen>` and the services a screen receives |
 
 Who implements what:
@@ -75,9 +78,17 @@ A test fails when the committed JSON Schema is out of date.
 
 **Ledger API calls take a signal and a timeout.** Every `LedgerApi` method accepts `LedgerCallOptions` last, the same shape as the driver's `CallOptions`, so a caller cancels a request instead of abandoning its promise. Running out of time is a `NodeError` "unreachable" with code `TIMEOUT`; a cancelled call rejects with the signal's reason. `deleteUser` deletes a user and its rights (`DELETE /v2/users/{user-id}`).
 
+**The connection contract is versioned, and its secrets are apart.** `Env` carries `version: 1`. A field added within a version is dropped by older clients' schemas, not refused; a field that changes meaning or goes away is a new version. `PublicEnv` is the contract without secrets, and `publicEnv(env)` makes one, so the app gateway (A2) can hand out the public part alone; `Env` adds each unit's admin token. The dotenv, shell, and template formatters take either, and write a token only when the env has one. They are pure and live here so the CLI and the web UI write the same files. A token for any other user comes from `POST /api/tokens`, whose access is `change`: it hands out that user's rights.
+
 **Snapshots and plans have run-time schemas.** `NetworkSnapshotSchema` and `PlanSchema` parse to exactly the `NetworkSnapshot` and `Plan` interfaces; a test fails to type-check when the two drift apart. The interfaces stay the readable reference. Clients, the web shell first, check what they receive with them, and the testkit's builders produce only what they accept.
 
 **Collectors report into the daemon, and features follow the network.** `CollectorDef.start(ctx, signal, report)` returns once the collector runs; it keeps working until the signal aborts. It reports its statuses, and the index its headers come from, through `report`, and every feature reads every collector through `ServerContext.collectors`. `NetworkService.subscribe` delivers the current snapshot and then each one that differs, so a collector never polls the network itself.
+
+**Apps are declared in the spec, and their gateways have ports in the lock (phase A2).** `apps` and `guide` are optional and have no defaults, so a spec without them parses and hashes exactly as before, and no network's revision changes. An app's `ui.dir` and the `guide` are paths inside the spec's folder (`isRelativeInside`): an example brings everything in its own folder. An app's `on` names validators, and each of its `users` is seeded on one of them, so the gateway never mints a token for a user the spec does not create where the app reaches. The apps' gateways share one port block after the units' (`appBlockCount`), which the port-base rule counts, and the lock records each app's port under `apps`, so the URL of an app is the same after a restart and on another machine.
+
+**Features read tokens through the network service.** `NetworkService.token` is the same as `POST /api/tokens`, so the app gateway adds a token for a user without a route of its own.
+
+**A feature may run a long-lived service.** `ServerModule.services` holds `ServiceDef`s: the daemon starts each once it listens, aborts its signal when it stops, and waits for the promise a service returns to settle, so its listeners are closed once the daemon has stopped. The app gateway is one. Collectors stay as they are: a service reports no collector status.
 
 ## The web shell's questions
 

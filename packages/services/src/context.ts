@@ -14,8 +14,9 @@ export interface StackInput {
   sha256: string;
 }
 
-// Mints Ledger API tokens for `/api/env`. packages/canton-client implements it: the token format is
-// upstream's (PLAN.md section 6.6).
+// Mints Ledger API tokens: the admin tokens in `/api/env` and env.json, and a token for any user from
+// `POST /api/tokens`. packages/canton-client implements it: the token format is upstream's (PLAN.md
+// section 6.6).
 export interface TokenIssuer {
   audience: string;
   token(userId: string): string;

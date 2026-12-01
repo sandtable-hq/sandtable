@@ -60,7 +60,9 @@ async function fixtureStack(): Promise<{ manifest: StackManifest; sha256: string
   throw new Error("no stack in stacks/ has DARs and protos under fixtures/<stack>/");
 }
 
-export async function makeProject(): Promise<DemoProject> {
+// With `appUi`, the folder is copied into the project as ui/, and the spec declares an app that
+// serves it, acting as alice-app on bank-a and bob-app on bank-b (phase A2).
+export async function makeProject(options: { appUi?: string | null } = {}): Promise<DemoProject> {
   const stack = await fixtureStack();
   const dir = await mkdtemp(join(tmpdir(), "st-demo-"));
   await mkdir(join(dir, "dars"));
@@ -106,7 +108,11 @@ export async function makeProject(): Promise<DemoProject> {
       ],
       dars: [{ path: seedDar.path, on: [...VALIDATORS] }],
     },
+    ...(options.appUi == null
+      ? {}
+      : { apps: [{ id: "hello", title: "Hello, Canton", ui: { dir: "ui" }, on: ["bank-a", "bank-b"], users: ["alice-app", "bob-app"] }] }),
   };
+  if (options.appUi != null) await cp(options.appUi, join(dir, "ui"), { recursive: true });
   const specPath = join(dir, "sandtable.json");
   await writeFile(specPath, `${JSON.stringify(spec, null, 2)}\n`);
   return { dir, specPath, stack: { manifest: stack.manifest, sha256: stack.sha256 }, dars, seedDar, extraDar };

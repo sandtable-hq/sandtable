@@ -6,7 +6,7 @@ Everything concrete is injected through a `NetworkContext`: the layout, the unit
 
 | File | Holds |
 | --- | --- |
-| `network.ts` | `NetworkController`: the model's `NetworkService` (the spec, state, the lock as on disk, env, changes, and following the network) plus plans, approvals, cancel, logs, publishing status as events and to subscribers, and the endpoint lookups node access uses |
+| `network.ts` | `NetworkController`: the model's `NetworkService` (the spec, state, the lock as on disk, env, changes, and following the network) plus plans, approvals, cancel, logs, tokens for a user on a unit, publishing status as events and to subscribers, keeping `env.json` and the `env` topic current, and the endpoint lookups node access uses |
 | `planner.ts` | `makePlan`: compares the spec and the requested run intents with state, and decides what changes |
 | `program.ts` | `buildProgram`: the steps of a plan, from its spec and decisions |
 | `engine.ts` | `OperationEngine`: runs one plan at a time, journals every event, saves state after each step, rolls back, resumes |

@@ -12,7 +12,9 @@ Sandtable is built in milestones. This page says which are done, so you know wha
 | M2. Deploy and inspect | Seeding parties, users, and DARs. DAR upload, command submission, update lists, a party's view, transaction trees, active contracts, party hosting and package vetting, `sandtable env` | Built |
 | M3. Understand | The privacy view, rights management, topology from the Admin API, forms from DAR types, taking a validator offline | Built |
 | | Seed scripts and the script runner | Planned |
-| A. Apps and examples | Open an app or an example from its own repository or one config file, with its UI connected to the validators and a guide through every step. Connecting your own app's backend and UI by configuration. Watch mode that rebuilds and uploads your DAR. Wallet UIs and Canton Coin for apps that charge | Planned, next |
+| A1. Connect | Connecting your own app's backend and UI by configuration: `sandtable env` as a versioned contract in JSON, dotenv, shell, or any template, `env.json`, `sandtable token`, and the Connect screen. See [Connect your app](../apps/connect.md) | Built |
+| A2. Apps | Apps declared in the spec, each UI served on its own address by the app gateway with its ledger calls proxied for the users it declares, the review and approval of an example, `sandtable open <folder>`, `sandtable check`, and the Apps screen. The example template and the hello example in `examples/`, with `sandtable.js`, the client module example UIs use. See [Open an example](../apps/open.md) and [Write an example](../apps/write.md) | Built |
+| A. Apps and examples | Opening an example from a git URL or a spec URL, a guide panel through every step, and views that explain what each step did. Watch mode that rebuilds and uploads your DAR. Wallet UIs and Canton Coin for apps that charge | Planned, next |
 | M4. Synchronizers | More synchronizers than the global one, drawing links between validators and synchronizers, reassignment | Planned |
 | M5. Traffic | Measured, estimated, and projected synchronizer traffic | Planned |
 | M6. Packaging | A signed macOS desktop app, and qualification across supported stacks | Planned |

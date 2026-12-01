@@ -29,6 +29,7 @@
 - `stack` names the versions of Splice and Canton the network runs. Copy it from a preset in `presets/`, which name the supported stack. See [Stacks](stacks.md).
 - `units` are the nodes: one SV and your validators. See [Units](units.md).
 - `runtime` and `seed` can be left out. See [Seed](seed.md).
+- An example also declares `apps`, the UIs Sandtable serves for it, and `guide`, its walkthrough. Both can be left out. See [Open an example](../apps/open.md).
 
 [sandtable.json fields](../reference/spec-fields.md) lists every field, generated from the schema.
 
@@ -39,7 +40,7 @@ Sandtable keeps what you want apart from what it resolved and what happened.
 | File | Written by | Commit it | Holds |
 | --- | --- | --- | --- |
 | `sandtable.json`, the spec | You, by hand or through the UI and CLI | Yes | What exists: units, settings, seed |
-| `sandtable.lock.json`, the lock | Sandtable | Yes | What it resolved: the stack manifest's checksum, each unit's port block, and each seed DAR's checksum and main package |
+| `sandtable.lock.json`, the lock | Sandtable | Yes | What it resolved: the stack manifest's checksum, each unit's port block, each seed DAR's checksum and main package, and each app's port |
 | `.sandtable/<network>/`, the state | Sandtable | No | The network's instance, each unit's run intent, identities, onboarding secrets, seed results, plans, and a journal of every step |
 
 Sandtable writes a `.gitignore` into `.sandtable/`, so nothing in it is committed. Some of it is secret.
@@ -51,10 +52,11 @@ Every change, from any source, is checked before it is written. A spec with prob
 - **Names.** A network name is 1 to 16 lowercase letters, digits, or hyphens, starting with a letter. A unit id is the same, up to 20 characters. Together they become container names, which must fit in a 63-character host name.
 - **Exactly one `sv` unit.** A validator's `connects` names it.
 - **Validator ids.** A validator cannot take a name upstream gives its own nodes: `sv`, `app-provider`, `app-user`, `sequencer`, `mediator`, `app-sequencer`, `app-mediator`, or `participant`. Two validators cannot differ only by hyphens, such as `bank-a` and `banka`, because they would get the same party hint.
-- **Ports.** `runtime.portBase` is a multiple of 100, at least 10000, and every unit's block of 100 ports stays below 49152, where the operating system's ephemeral ports start.
+- **Ports.** `runtime.portBase` is a multiple of 100, at least 10000, and every unit's block of 100 ports stays below 49152, where the operating system's ephemeral ports start. When the spec has apps, their gateways take one more block.
 - **Parties.** Each alias is declared once, on a validator of this spec.
 - **Users.** A user id is declared once per validator. It cannot be `ledger-api-user` or `st-reader`, Sandtable's own users. Party rights and the primary party name aliases hosted on the user's own validator.
 - **DARs** go to validators of this spec.
+- **Apps.** An app id is unique, with the rule of a unit id. An app's `on` names validators of this spec, and each of its `users` is seeded on one of them. Its `ui.dir`, and the `guide`, are paths inside the spec's folder.
 - **Nothing else.** A field the schema does not name is an error.
 
 ## Revisions

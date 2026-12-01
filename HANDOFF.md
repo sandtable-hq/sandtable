@@ -4,10 +4,10 @@ A working note for the maintainer, not a project document. Delete it once everyt
 
 ## Where things stand (2026-12-01)
 
-- The main working tree holds everything below, uncommitted, identical to `wb/integration` (128 commits on top of `main`). `npm run check` passes: 1284 tests, 30 skipped (they replay live recordings or need the upstream cache).
-- New since your last look: agent access through MCP (commits 116 to 119), the documentation site, MCP pages included (commits 120 to 126), the rename to **Sandtable** (commit 127, see "The rename to Sandtable" below), and PLAN v5 with milestone A, apps and examples (commit 128). Phase A1, Connect, is being built on `wb/a1-connect`.
+- The main working tree holds everything below, uncommitted, identical to `wb/integration` (148 commits on top of `main`). `npm run check` passes: 1398 tests, 30 skipped (they replay live recordings or need the upstream cache).
+- New since your last look: agent access through MCP (commits 116 to 119), the documentation site, MCP pages included (commits 120 to 126), the rename to **Sandtable** (commit 127, see "The rename to Sandtable" below), and PLAN v5 with milestone A, apps and examples (commit 128). phase A1, Connect (commits 129 to 136), and phase A2, Apps (commits 137 to 148).
 - Built and tested on fakes and recorded output: M1 (lifecycle in the shared layout), M2 (seed, deploy, ledger, topology from the Ledger API), most of M3 (privacy view, rights management, the Admin API with topology members and timelines, forms from DAR types, taking a validator offline), the stack upgrade tool, and the UI redesign. Nothing has run against a live network yet: the qualification suites in `e2e/` are written and wait for Docker.
-- One agent is running: phase A1 on `wb/a1-connect`. Every other branch listed below is integrated.
+- Two agents are running phase A3: `wb/a3-guide` (the guide panel, the shared Markdown package, the gateway's call log, the examples' guides) and `wb/a3-views` (the ledger views the guide links to: `latest`, `after`, contracts by template, the contract page, the workflow, live). Their shared contract, the deep links, was written before they started. Every other branch listed below is integrated.
 - Not built: seed scripts and watch mode (M3, they need `dpm`), synchronizers (M4, opens with E9), traffic (M5, opens with E8), the desktop app, the isolated layout. Smaller gaps the docs agent found while checking every claim, and the docs describe as not done: the lock's `images` field is always empty, pre-flight does not check disk space, and the UI has no button to start or stop the whole network (the CLI's `up` and `down` do).
 
 ## How this run works
@@ -114,6 +114,26 @@ What it means for you:
 | 126 | Docs, README: say agent access is built | `docs/site/start/status.md`, `README.md` | |
 | 127 | Rename the project to Sandtable | 636 files: everything that carried the old name, `packages/model/schema/sandtable-spec-v1.json` (renamed), regenerated snapshots and docs references | Your request. Mechanical, by a script with a reviewed rule list, then by hand where grammar needed it (lost articles, wrapped comments, badge text, the sidebar's group heading is now "Workspace"). Test order changes are only `st-` sorting before `sv-`. Reviewed in the browser: UI, Agents setup, docs |
 | 128 | PLAN v5: apps and examples are the main offering, as milestone A | `PLAN.md` (v5 notes, section 1, 12, 18 milestone A, 21 decisions 21 to 26, 22 questions 5 and 6), `docs/site/start/status.md` | Your direction: examples in their own repositories that anyone opens in Sandtable, UIs connected by configuration, and a guide through every step. **Decisions 21 to 26 are mine, for your review**, notably the app gateway (decision 23) |
+| 129 | Model: the connection contract, version 1, with its formatters | `packages/model/src/{env,env-format,env-template,api,web,network,modules}.ts` | **Model change, please review.** `Env` version 1 with `PublicEnv` (no secrets) and schemas, dotenv/shell formatters with name-clash errors, a template renderer (`{{ units.<unit>.endpoints.<name> }}`, `{{ token <unit> <user> }}`), `POST /api/tokens`, the `env` topic |
+| 130 | Serve the connection contract: token route, env.json, env topic | `packages/services`, `packages/store`, `apps/daemon`, testkit | `.sandtable/<network>/env.json`, 0600, written only when it changes |
+| 131 | CLI and MCP: env in any format or template, and tokens per user | `apps/cli`, `apps/mcp` | `sandtable env --format/--template/--out`, `sandtable token <user> --on <unit>`, MCP `mint_token` (operate only) |
+| 132 | Model: report a template's syntax and naming problems together | `packages/model/src/env-template.ts` | |
+| 133 | Connect screen: per validator, what an application needs to reach it | `features/connect/` (web only), `packages/ui/src/icons.ts` (`plug`), web shell | Endpoints, parties, users, minting a token for a user, curl/TypeScript/gRPC snippets, `.env` and `env.json` downloads. Reviewed in the browser |
+| 134 | Docs: Connect your app, and every page that lists env, routes, or screens | `docs/site/apps/connect.md` (new section "Apps"), updated pages, regenerated references | The dev-server proxy recipe is untested live (E15) and says so |
+| 135 | Demo: check the connection contract, and wait for the parked collector | `apps/daemon/testing/` | Fixes a timing race in the busy-demo test |
+| 136 | Env: admin tokens only for operate agents; read agents get the public part | `packages/model/src/api.ts`, daemon, MCP, web mock, docs | From my review of A1: `GET /api/env` held admin tokens that act with every right on a participant, and read agents could read it. Now it needs operate access, and `GET /api/env/public` serves read agents |
+| 137 | Model: apps and guide in the spec, app ports in the lock, token and services for features | `packages/model/src/{spec,names,lock,modules}.ts`, schema, every `NetworkService` fake | **Model change, please review.** `apps` and `guide` with their rules, `lock.apps` ports, `NetworkService.token`, `ServerModule.services` (long-lived background services) |
+| 138 | Services and daemon: app ports in the lock, and module services | `packages/services`, `apps/daemon` | Apps get ports from one block after the units' blocks, recorded in the lock |
+| 139 | Apps feature: review, approval, and one gateway per app | `features/apps/` | The gateway serves each UI on its own loopback origin, proxies `/sandtable/ledger/<unit>/<user>/...` with a token added (WebSockets too), serves `app.json` without secrets, and serves nothing before approval. Approval is for your session only, never an agent |
+| 140 | Apps screen, sandtable open and check, and the docs for opening an example | `features/apps/web`, `apps/cli/src/{open,check}.ts`, `docs/site/apps/open.md` | `open` starts the daemon as a child in the foreground, reviews, asks, approves, and brings the network up. **Do not run it without meaning to: it starts a real network** |
+| 141 | Gateway: let a loopback dev server forward /sandtable; open: inherit the session token | `features/apps/server`, `apps/cli` | The gateway accepts any loopback Origin (dev servers) and refuses other sites' pages, so a website you visit cannot submit commands as alice |
+| 142 | Apps screen: the address beside Open, and the approval inside the review | `features/apps/web` | |
+| 143 | Examples: the client module an example's UI uses to reach the ledger | `examples/template/ui/sandtable.js`, `examples/test/`, `tsconfig.json` | Dependency-free ES module; its requests are tested equal to what canton-client sends |
+| 144 | Examples: Daml models and built DARs for the template and hello | `examples/*/daml/` | Built offline with your dpm and SDK 3.4.11 (LF 2.2), byte-for-byte reproducible. Whether Canton 3.7.4 accepts them is for the live run. `daml.yaml` holds an SDK version outside `stacks/`, because dpm needs it |
+| 145 | Examples: the template and the hello example | `examples/` | hello: issuer gives alice a token on bank-a, alice offers it to bob on bank-b, bob accepts; a guide says what to look at in Sandtable after each step |
+| 146 | e2e: qualification suite for the hello example | `e2e/examples/hello.qual.ts`, `e2e/README.md` | Written, not run: needs Docker |
+| 147 | Docs: Write an example | `docs/site/apps/write.md`, README and repository layout | |
+| 148 | Examples: check their specs with every rule; status lists the examples | `examples/test/examples.test.ts`, `docs/site/start/status.md` | Integration fix |
 
 ## Workstreams
 
@@ -142,7 +162,11 @@ What it means for you:
 | `wb/docs` | The documentation site: `apps/docs`, `docs/site`, a Documentation section in AGENTS.md | Integrated (commits 120 to 123) |
 | `wb/rename` | The rename to Sandtable | Integrated (commit 127) |
 | `wb/plan-apps` | PLAN v5, milestone A | Integrated (commit 128) |
-| `wb/a1-connect` | Phase A1, Connect: the connection contract (`env` formats and templates, `env.json`), `sandtable token`, the Connect screen, the docs guide | Running |
+| `wb/a1-connect` | Phase A1, Connect: the connection contract (`env` formats and templates, `env.json`), `sandtable token`, the Connect screen, the docs guide | Integrated (commits 129 to 136) |
+| `wb/a2-apps` | Phase A2, server side: spec `apps` and `guide`, the app gateway, review and approval, `sandtable open` and `check`, the Apps screen | Integrated (commits 137 to 142) |
+| `wb/a2-example` | Phase A2, example side: `examples/template`, the client module `sandtable.js`, `examples/hello` with a DAR built by dpm, `e2e/examples` | Integrated (commits 143 to 147) |
+| `wb/a3-guide` | Phase A3: the guide panel, `packages/markdown`, the call log, the examples' guides | Running |
+| `wb/a3-views` | Phase A3: ledger deep links and views | Running |
 | `wb/f-web-model` | `apps/web`, `packages/ui` | Integrated (commits 4 and 5) |
 | `wb/g-ledger` | `features/ledger`, `e2e/ledger/` | Integrated (commit 13) |
 | `wb/g-deploy` | `features/deploy`, `e2e/deploy/` | Integrated (commit 11) |

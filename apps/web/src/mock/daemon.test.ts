@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { API_ERROR_CODES, coreRoutes, type ApiClient, type NetworkSnapshot, type Plan } from "@sandtable/model";
+import { API_ERROR_CODES, EnvSchema, coreRoutes, type ApiClient, type NetworkSnapshot, type Plan } from "@sandtable/model";
 import { ApiError, createApiClient } from "../data/http.ts";
 import { connectEventStream } from "../data/sse.ts";
 import { createMockDaemon, MOCK_TOKEN, type MockDaemon } from "./daemon.ts";
@@ -268,6 +268,11 @@ test("the other core routes answer in the model's shapes", async () => {
   const env = await api.call(coreRoutes.env, {});
   assert.equal(env.network, "demo");
   assert.ok(env.units.every((u) => u.endpoints.length > 0 && u.adminToken.length > 0));
+  assert.deepEqual(EnvSchema.parse(env), env, "the versioned contract");
+  assert.deepEqual(env.units.find((u) => u.id === "bank-a")?.users, ["alice-app", "ops-dashboard"]);
+  const minted = await api.call(coreRoutes.token, { body: { unit: "bank-a", user: "alice-app" } });
+  assert.deepEqual(minted, { unit: "bank-a", user: "alice-app", audience: env.audience, token: "mock-token-bank-a-alice-app" });
+  await assert.rejects(api.call(coreRoutes.token, { body: { unit: "nobody", user: "alice-app" } }), { code: "not-found" });
   const lines = await api.call(coreRoutes.unitLogs, { params: { id: "bank-b" } });
   assert.ok(lines.length > 0 && lines.every((l) => l.unit === "bank-b" || l.unit === null), "lines of bank-b, and of its processes as a whole");
   assert.ok(

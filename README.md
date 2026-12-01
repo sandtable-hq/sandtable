@@ -9,7 +9,7 @@ Status: M1 and M2 are built and M3 mostly, on fakes and recorded output: the dae
 - [PLAN.md](PLAN.md): what we are building, the architecture, milestones, and the workstreams.
 - [AGENTS.md](AGENTS.md): rules every contributor and coding agent follows.
 - [dependency-allowlist.json](dependency-allowlist.json): the complete set of packages this project may depend on.
-- [docs/site](docs/site/start/overview.md): the user documentation, including how to [connect a coding agent over MCP](docs/site/agents/mcp.md). `npm run docs` serves it at http://127.0.0.1:5180, and `npm run build -w apps/docs` builds it into `apps/docs/dist`.
+- [docs/site](docs/site/start/overview.md): the user documentation, including how to [connect your app](docs/site/apps/connect.md), how to [open an example](docs/site/apps/open.md), and how to [connect a coding agent over MCP](docs/site/agents/mcp.md). `npm run docs` serves it at http://127.0.0.1:5180, and `npm run build -w apps/docs` builds it into `apps/docs/dist`.
 
 ## Run it
 
@@ -32,7 +32,8 @@ npx sandtable status --root my-net
 npx sandtable plan --root my-net                  # after editing sandtable.json by hand
 npx sandtable approve <plan> --root my-net        # approves every step that waits, after printing what each interrupts or loses
 npx sandtable logs validator-1 --root my-net
-npx sandtable env --root my-net                   # endpoints, party ids, and tokens for your application
+npx sandtable env --root my-net                   # endpoints, party ids, users, and tokens for your application
+npx sandtable env --format dotenv --out .env --root my-net   # the same as SANDTABLE_* variables; --template fills in your own file
 npx sandtable down --root my-net                  # stop every node, keeping data
 npx sandtable help                                # every command, the features' included
 ```
@@ -65,6 +66,7 @@ and open `http://127.0.0.1:5173/#token=<token>`. The CLI works too, with the `--
 | `features/` | One folder per feature, with separate shared, server, and web entry points |
 | `stacks/` | One manifest and one qualification record per supported Splice/Canton/SDK version |
 | `presets/` | Ready-made network specs |
+| `examples/` | The template for an example repository, with the client module its UI uses, and the hello example |
 | `fixtures/` | Recorded API responses per stack, used by tests |
 | `e2e/` | Qualification suites that run against a real network, and the M0 experiment scripts |
 | `tools/` | Maintenance scripts: upgrade automation and repository checks |

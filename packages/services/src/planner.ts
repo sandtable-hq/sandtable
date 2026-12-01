@@ -33,6 +33,7 @@ import {
 } from "@sandtable/model";
 import { kindOf, type NetworkContext } from "./context.ts";
 import { ServiceError } from "./errors.ts";
+import { appBlockOf } from "./lock.ts";
 import { maxClass, type PlanDecisions, type PlanRecord, type Round } from "./plan-record.ts";
 import { IDLE_HOOKS, buildProgram, planStepsOf } from "./program.ts";
 import { PLACEHOLDER_SECRET, needsOnboardingSecret, portBaseOf, render, renderReady, type Rendering, type UnitRef } from "./render.ts";
@@ -329,8 +330,11 @@ function checked(rendering: Rendering): Rendering {
 // Port blocks for new units (PLAN.md section 6.5). Block 0 is the sv unit's. A block the lock records
 // for the unit is reused when it is free, so endpoints are the same on every machine. Otherwise the
 // lowest block that no unit in state uses and the lock does not keep for another unit in the spec.
+// The block of the apps' gateway ports (appPorts) is never given to a unit.
 export function assignBlocks(spec: NetworkSpec, units: Record<string, UnitState>, lock: Lock | null, ids: string[]): Record<string, number> {
   const used = new Set(Object.values(units).map((unit) => unit.block));
+  const apps = appBlockOf(spec, lock);
+  if (apps !== null) used.add(apps);
   const locked = lock?.portBlocks ?? {};
   const kept = new Map<number, string>();
   for (const unit of spec.units) {

@@ -6,8 +6,8 @@ Each agent has its own token with one of two access levels. You create and revok
 
 | Access | Reaches |
 | --- | --- |
-| Read | Every route that reads: network status, plans, logs, endpoints, the ledger, topology, and permission checks. |
-| Read and operate | Also every route that changes something: the network, DARs, parties, users, rights, commands, and plan approvals. |
+| Read | Every route that reads: network status, plans, logs, the ledger, topology, permission checks, and the connection contract without its admin tokens (`GET /api/env/public`). |
+| Read and operate | Also every route that changes something: the network, DARs, parties, users, rights, commands, and plan approvals. And anything that hands out a ledger token: minting one for a user, which carries that user's rights, and the full connection contract (`GET /api/env`), whose admin tokens act with every right on their participants. |
 
 Neither level reaches the routes for your own session only, such as managing agents. A call an agent may not make is refused with `403 forbidden`, and the agent is told why.
 

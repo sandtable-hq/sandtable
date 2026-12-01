@@ -374,11 +374,12 @@ test("parties: the node's list, with aliases from the environment, local parties
     { party: ALICE, local: true },
   ];
   ctx.envValue = {
+    version: 1,
     network: "demo",
     audience: "aud",
     units: [
-      { id: "bank-a", endpoints: [], parties: { alice: ALICE }, adminToken: "t" },
-      { id: "bank-b", endpoints: [], parties: { bob: BOB }, adminToken: "t" },
+      { id: "bank-a", kind: "validator", endpoints: [], parties: { alice: ALICE }, users: [], adminToken: "t" },
+      { id: "bank-b", kind: "validator", endpoints: [], parties: { bob: BOB }, users: [], adminToken: "t" },
     ],
   };
   const parties = await call<{ id: string; unit: string | null; alias: string | null; local: boolean; inSpec: boolean }[]>(module, ctx, ledgerRoutes.parties, {
@@ -414,7 +415,7 @@ test("bodies: absent means no filters, numbers may be text, and unknown fields a
 test("parties are listed as the participant admin user: the reader user may not list parties", async () => {
   const { module, ctx, a } = network();
   a.knownParties = [{ party: ALICE, local: true }];
-  ctx.envValue = { network: "demo", audience: "aud", units: [] };
+  ctx.envValue = { version: 1, network: "demo", audience: "aud", units: [] };
   ctx.nodes.actors.length = 0;
   await call(module, ctx, ledgerRoutes.parties, { unit: "bank-a" });
   assert.deepEqual(

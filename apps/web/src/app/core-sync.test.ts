@@ -5,7 +5,7 @@ import { createQueryCache } from "../data/cache.ts";
 import { createEventHub } from "../data/events.ts";
 import { initialNetwork } from "../mock/fixtures.ts";
 import { initialPlan } from "../mock/scenario.ts";
-import { CORE_QUERY_KEYS, loadNetwork, loadPlans, parseNetworkSnapshot, parsePlan, syncCoreResources, upsertPlan } from "./core-sync.ts";
+import { CORE_QUERY_KEYS, loadNetwork, loadPlans, parseEnv, parseNetworkSnapshot, parsePlan, syncCoreResources, upsertPlan } from "./core-sync.ts";
 
 const now = new Date("2026-11-30T12:00:00Z");
 
@@ -34,6 +34,20 @@ test("network and plan events land in the cache", () => {
     cache.get<Plan[]>(CORE_QUERY_KEYS.plans).data?.map((p) => p.state),
     ["running"],
   );
+});
+
+test("env events land in the cache, checked with the model's schema", () => {
+  const { hub, dispatch } = createEventHub();
+  const cache = createQueryCache();
+  const bad: string[] = [];
+  const stop = syncCoreResources(hub, cache, (t) => bad.push(t));
+  const env = { version: 1, network: "demo", audience: "a", units: [] };
+  dispatch({ event: "env", data: JSON.stringify(env), lastEventId: "1" });
+  dispatch({ event: "env", data: JSON.stringify({ network: "demo", audience: "a", units: [] }), lastEventId: "2" });
+  assert.deepEqual(cache.get(CORE_QUERY_KEYS.env).data, env);
+  assert.deepEqual(bad, ["env"], "an env without a version is refused");
+  assert.equal(parseEnv(null), null);
+  stop();
 });
 
 test("plans are replaced by id or appended", () => {

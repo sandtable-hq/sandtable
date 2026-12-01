@@ -2,7 +2,8 @@
 // Events. The core owns the routes below. Each feature owns routes under /api/<feature>, declared in
 // its own shared/ folder with `route`.
 
-import type { Env, LogLine, NetworkSnapshot } from "./network.ts";
+import type { Env, LedgerToken, PublicEnv, TokenRequest } from "./env.ts";
+import type { LogLine, NetworkSnapshot } from "./network.ts";
 import type { Approval, ChangeRequest, Decision, Plan } from "./plan.ts";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
@@ -66,7 +67,14 @@ export const AGENT_TOKEN_ENV = "SANDTABLE_AGENT_TOKEN";
 // Routes the core owns.
 export const coreRoutes = {
   network: route<NoParams, undefined, NetworkSnapshot>("GET", "/api/network"),
-  env: route<NoParams, undefined, Env>("GET", "/api/env"),
+  // The connection contract (env.ts), with each unit's admin token. An admin token acts with every
+  // right on its participant, so an agent needs operate access, as for minting a token.
+  env: route<NoParams, undefined, Env>("GET", "/api/env", "change"),
+  // The same contract without secrets: what an agent that may only read gets.
+  publicEnv: route<NoParams, undefined, PublicEnv>("GET", "/api/env/public"),
+  // A Ledger API token for a user on a unit that hosts a participant. It hands out that user's
+  // rights, so its access is change, a POST's default: an agent needs operate access.
+  token: route<NoParams, TokenRequest, LedgerToken>("POST", "/api/tokens"),
   // Writes changes into the spec file and returns the plan for the new revision.
   changeNetwork: route<NoParams, ChangeRequest, Plan>("POST", "/api/network/changes"),
   // Makes a plan from the spec file as it is on disk, after a hand edit.
@@ -112,6 +120,9 @@ export const CORE_TOPICS = {
   network: "network",
   // Data: Plan, on every change of any plan.
   plan: "plan",
+  // Data: Env, the same as GET /api/env, each time what it would answer changes: after a plan, a
+  // seed step, or an edit of the spec. The daemon writes the same to .sandtable/<network>/env.json.
+  env: "env",
 } as const;
 
 // Every failed request has this body.

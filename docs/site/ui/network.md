@@ -62,5 +62,5 @@ Taking a validator offline and bringing it online make plans too, but every step
 | Take offline, Bring online | `sandtable offline <id> --confirm`, `sandtable online <id>` |
 | Approve, cancel | `sandtable approve <plan>`, `sandtable cancel <plan>` |
 | Make a plan from the spec | `sandtable plan` |
-| Logs, token, endpoints | `sandtable logs <id>`, `sandtable env` |
+| Logs, token, endpoints | `sandtable logs <id>`, `sandtable env`, `sandtable token`. The [Connect screen](../apps/connect.md#the-connect-screen) shows every unit's values for your application |
 | Memory estimate | `sandtable estimate [validators]` |

@@ -18,7 +18,10 @@ import {
   StackManifestSchema,
   TOPOLOGY_MAPPING_KINDS,
   UNIT_STATUSES,
+  appBlockCount,
+  appsOf,
   canonicalJson,
+  isRelativeInside,
   coreRoutes,
   handler,
   linksOf,
@@ -183,6 +186,75 @@ test("ports must stay below the ephemeral range", () => {
   assert.ok(problems({ ...minimal, seed: {}, units, runtime: { portBase: 48000 } }).some((line) => line.includes("ephemeral")));
 });
 
+test("apps and a guide are optional, and a spec without them hashes as before", async () => {
+  const spec = valid(minimal);
+  assert.equal(spec.apps, undefined);
+  assert.equal(spec.guide, undefined);
+  assert.deepEqual(appsOf(spec), []);
+  assert.equal(appBlockCount(spec), 0);
+  assert.ok(!("apps" in JSON.parse(canonicalJson(spec))));
+  const withApps = valid({
+    ...minimal,
+    apps: [{ id: "hello", title: "Hello, Canton", ui: { dir: "ui" }, on: ["bank-a"], users: ["alice-app"] }],
+    guide: "GUIDE.md",
+  });
+  assert.equal(withApps.apps?.[0]?.ui.dir, "ui");
+  assert.equal(withApps.guide, "GUIDE.md");
+  assert.equal(appBlockCount(withApps), 1);
+  assert.notEqual(await revisionOf(spec), await revisionOf(withApps));
+});
+
+test("an app's ids, units, users, and paths follow the spec's rules", () => {
+  const seed = {
+    ...minimal.seed,
+    users: [
+      { id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] },
+      { id: "bob-app", on: "bank-b", rights: [{ actAs: "bob" }] },
+    ],
+  };
+  const app = { id: "hello", ui: { dir: "ui" }, on: ["bank-a", "bank-b"], users: ["alice-app", "bob-app"] };
+  assert.deepEqual(problems({ ...minimal, seed, apps: [app] }), []);
+  const found = problems({
+    ...minimal,
+    seed,
+    apps: [app, { ...app, on: ["bank-a", "global", "ghost", "bank-a"], users: ["bob-app", "carol-app", "carol-app"] }, { ...app, id: "other", on: [] }],
+  });
+  for (const expected of [
+    'apps.1.id: app id "hello" is also used by apps.0',
+    'apps.1.on.1: "global" is not a validator in this spec',
+    'apps.1.on.2: "ghost" is not a validator in this spec',
+    'apps.1.on.3: "bank-a" is named twice',
+    'apps.1.users.0: "bob-app" is not seeded (seed.users) on any of the app\'s units: bank-a, global, ghost, bank-a',
+    'apps.1.users.2: user "carol-app" is named twice',
+  ])
+    assert.ok(
+      found.some((line) => line === expected),
+      `expected "${expected}" in:\n${found.join("\n")}`,
+    );
+  // Field rules come first: an app with no units is reported, and the rules that span fields wait.
+  assert.ok(problems({ ...minimal, apps: [{ ...app, on: [] }] }).some((line) => line.startsWith("apps.0.on:")));
+  for (const dir of ["/abs/ui", "../ui", "ui/../../x", "ui\\dist", ""])
+    assert.ok(
+      problems({ ...minimal, seed, apps: [{ ...app, ui: { dir } }] }).some((line) => line.startsWith("apps.0.ui.dir:")),
+      dir,
+    );
+  assert.ok(problems({ ...minimal, guide: "../GUIDE.md" }).some((line) => line.startsWith("guide:")));
+  assert.ok(problems({ ...minimal, seed, apps: [{ ...app, id: "Hello" }] }).some((line) => line.startsWith("apps.0.id: an app id is")));
+  assert.ok(isRelativeInside("ui/dist") && isRelativeInside("./ui") && !isRelativeInside("C:/ui"));
+});
+
+test("apps take a port block of their own below the ephemeral range", () => {
+  const units = [
+    { id: "global", kind: "sv" as const },
+    { id: "bank-a", kind: "validator" as const },
+  ];
+  const seed = { parties: [{ alias: "alice", on: "bank-a" }], users: [{ id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] }] };
+  const apps = [{ id: "hello", ui: { dir: "ui" }, on: ["bank-a"], users: ["alice-app"] }];
+  // Two unit blocks fit below 49152 from 48900; with the apps' block, they do not.
+  assert.deepEqual(problems({ ...minimal, units, seed, runtime: { portBase: 48900 } }), []);
+  assert.ok(problems({ ...minimal, units, seed, apps, runtime: { portBase: 48900 } }).some((line) => line.includes("ephemeral")));
+});
+
 test("party hints have the form upstream requires", () => {
   assert.equal(partyHint("bank-a"), "st-banka-1");
 });
@@ -250,6 +322,17 @@ test("state, lock, and journal entries parse", () => {
     portBlocks: { global: 0, "bank-a": 1 },
     dars: {},
   });
+  // Apps' gateway ports, in a lock written after apps existed.
+  const withApps = LockSchema.parse({
+    lockVersion: 1,
+    sandtable: "0.1.0",
+    stack: { id: "splice-0.10.3", manifest: "a".repeat(64) },
+    images: {},
+    portBlocks: { global: 0 },
+    dars: {},
+    apps: { hello: { port: 20200 } },
+  });
+  assert.equal(withApps.apps?.["hello"]?.port, 20200);
   assert.equal(JournalEntrySchema.parse({ at, operationId: "op-1", event: "step-failed", stepId: "s1", error: "timeout" }).event, "step-failed");
   assert.throws(() => JournalEntrySchema.parse({ at, operationId: "op-1", event: "something-else" }));
 });
@@ -319,8 +402,13 @@ test("who may call a route: GETs read, other methods change, unless the route sa
     [true, true, false],
     [true, false, false],
   ]);
-  // Every core route keeps its method's default.
-  for (const core of Object.values(coreRoutes)) assert.equal(core.access, undefined, core.path);
+  // Every core route keeps its method's default, except the env, whose admin tokens act with every
+  // right on their participants: only operate agents get it, and the rest get the public part.
+  for (const core of Object.values(coreRoutes)) if (core !== coreRoutes.env) assert.equal(core.access, undefined, core.path);
+  assert.equal(routeAccess(coreRoutes.env), "change");
+  assert.equal(routeAccess(coreRoutes.publicEnv), "read");
+  // A token hands out a user's rights: an agent that may only read never gets one.
+  assert.equal(routeAccess(coreRoutes.token), "change");
 });
 
 test("a handler keeps its route and validator", async () => {

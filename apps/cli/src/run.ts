@@ -1,22 +1,35 @@
 // `sandtable <command>`: a thin client over the control API. Every command is a CliCommand; the core's
 // have runners that print for people, the features' are called through their routes generically.
 
+import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import {
+  ENV_FORMATS,
+  EnvNameClash,
+  EnvSchema,
   STEP_DECISIONS,
+  TemplateError,
   coreRoutes,
+  formatEnv,
   pathOf,
+  renderTemplate,
+  templateTokens,
+  tokenKey,
   type ChangeRequest,
   type CliArgument,
   type CliCommand,
   type Env,
+  type EnvFormat,
+  type LedgerToken,
   type LogLine,
   type NetworkSnapshot,
   type Plan,
   type PlanStep,
 } from "@sandtable/model";
+import { PRIVATE_FILE_MODE, writeFileAtomic } from "@sandtable/store";
 import { ApiFailure, CliError, connect, type DaemonClient, type FetchLike } from "./client.ts";
-import { buildTable, findCommand, type CommandTable } from "./commands.ts";
+import { LOCAL_COMMANDS, buildTable, findCommand, type CommandTable, type LocalCommand } from "./commands.ts";
+import { runCheck, runOpen, type DaemonProcess, type StartDaemonOptions } from "./open.ts";
 import { formatLogs, formatPlan, formatRisks, formatStatus, waitingSteps } from "./format.ts";
 
 export interface CliIo {
@@ -32,6 +45,12 @@ export interface CliIo {
   // Asks the person at the terminal, and returns the answer. Absent when nobody can be asked: then
   // a command that would ask needs --yes instead.
   ask?: (question: string) => Promise<string>;
+  // `open`: starts the daemon for a project as a child process, and resolves when the person asks to
+  // stop with Ctrl-C. Absent where nothing can be started or waited for.
+  startDaemon?: (options: StartDaemonOptions) => Promise<DaemonProcess>;
+  untilInterrupted?: () => Promise<void>;
+  // How long `open` waits for the daemon it started to answer.
+  daemonStartMs?: number;
 }
 
 // Exit codes: 0 done, 1 failed, 2 usage, 3 waiting for an approval this command did not give.
@@ -91,8 +110,8 @@ export function booleanFlagsOf(command: CliCommand): Set<string> {
   return new Set([...BOOLEAN_FLAGS, ...command.arguments.filter((argument) => argument.kind === "boolean").map((argument) => argument.name)]);
 }
 
-function usageOf(command: CliCommand): string {
-  const args = command.arguments.map((argument) => {
+function usageOf(command: Pick<CliCommand, "name" | "arguments"> | LocalCommand): string {
+  const args = command.arguments.map((argument: Partial<CliArgument> & { name: string; required: boolean }) => {
     if (argument.kind === "boolean") return argument.required ? `--${argument.name}` : `[--${argument.name}]`;
     const name = argument.variadic === true ? `${argument.name}...` : argument.name;
     return argument.required ? `<${name}>` : `[${name}]`;
@@ -101,12 +120,14 @@ function usageOf(command: CliCommand): string {
 }
 
 export function helpText(table: CommandTable): string {
-  const rows = (items: CommandTable["commands"]): string[] => {
+  const rows = (items: { command: Pick<CliCommand, "name" | "summary" | "arguments"> | LocalCommand }[]): string[] => {
     const usages = items.map((item) => usageOf(item.command));
     const width = Math.max(...usages.map((usage) => usage.length));
     return items.map((item, index) => `  ${(usages[index] ?? "").padEnd(width)}  ${item.command.summary}`);
   };
-  const lines = ["Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]", "", "Commands"];
+  const lines = ["Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]", "", "Examples, without a daemon to start first"];
+  lines.push(...rows(LOCAL_COMMANDS.map((command) => ({ command }))));
+  lines.push("", "Commands");
   lines.push(...rows(table.commands.filter((item) => item.feature === null)));
   const features = [...new Set(table.commands.map((item) => item.feature).filter((feature): feature is string => feature !== null))];
   for (const feature of features) {
@@ -121,8 +142,8 @@ export function helpText(table: CommandTable): string {
     "  --json                   print what the daemon answered",
     "  --<argument> <value>     give an argument by name",
     "  --wait, --no-wait        follow a plan until it finishes (approve: off by default; up and down: on)",
-    "  --approve-destructive    approve and up: also approve steps that delete data, and uncertain steps",
-    "  --yes                    up and down: approve without asking. Needed when nobody can be asked",
+    "  --approve-destructive    approve, up, and open: also approve steps that delete data, and uncertain steps",
+    "  --yes                    up, down, and open: approve without asking. Needed when nobody can be asked",
     "",
     "Exit codes: 0 done, 1 failed, 2 usage, 3 a plan waits for an approval this command did not give.",
   );
@@ -393,8 +414,78 @@ const logs: Runner = async (ctx, command, rest) => {
   return EXIT.ok;
 };
 
-const env: Runner = async (ctx) => {
-  ctx.io.out(JSON.stringify(await ctx.client.call<Env>("GET", coreRoutes.env.path), null, 2));
+// The connection contract as the daemon serves it, checked against this CLI's version of it.
+async function readEnv(ctx: Context): Promise<Env> {
+  const parsed = EnvSchema.safeParse(await ctx.client.call<unknown>("GET", coreRoutes.env.path));
+  if (!parsed.success) throw new CliError("the daemon's env is not version 1 of the connection contract: the daemon and this CLI come from different versions");
+  return parsed.data;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// A template filled in: the tokens it asks for are minted first, after the whole template is checked.
+async function fillTemplate(ctx: Context, path: string, env: Env): Promise<string> {
+  let source: string;
+  try {
+    source = await readFile(path, "utf8");
+  } catch (error) {
+    throw new CliError(`${path} cannot be read: ${messageOf(error)}`);
+  }
+  try {
+    const minted = new Map<string, string>();
+    for (const wanted of templateTokens(source, env)) {
+      const answer = await ctx.client.call<LedgerToken>("POST", coreRoutes.token.path, wanted);
+      minted.set(tokenKey(wanted.unit, wanted.user), answer.token);
+    }
+    return renderTemplate(source, env, (unit, user) => minted.get(tokenKey(unit, user)));
+  } catch (error) {
+    if (error instanceof TemplateError)
+      throw new CliError(`${path} cannot be filled in:\n${error.problems.map((problem) => `  line ${problem.line}: ${problem.message}`).join("\n")}`);
+    throw error;
+  }
+}
+
+const env: Runner = async (ctx, command, rest) => {
+  const values = argumentsOf(command, rest, ctx.flags);
+  const format = values["format"]?.[0] ?? "json";
+  const template = values["template"]?.[0];
+  const out = values["out"]?.[0];
+  if (!(ENV_FORMATS as readonly string[]).includes(format)) throw new CliError(`--format is one of ${ENV_FORMATS.join(", ")}, not "${format}"`, EXIT.usage);
+  if (template !== undefined && values["format"] !== undefined)
+    throw new CliError("give --format or --template, not both: a template is its own format", EXIT.usage);
+  const contract = await readEnv(ctx);
+  let text: string;
+  if (template !== undefined) text = await fillTemplate(ctx, resolve(ctx.io.cwd, template), contract);
+  else {
+    try {
+      text = formatEnv(contract, format as EnvFormat);
+    } catch (error) {
+      if (error instanceof EnvNameClash) throw new CliError(error.message);
+      throw error;
+    }
+  }
+  if (out === undefined) {
+    ctx.io.out(text.endsWith("\n") ? text.slice(0, -1) : text);
+    return EXIT.ok;
+  }
+  // It holds tokens: readable by the person only, and replaced whole, never left half written.
+  const path = resolve(ctx.io.cwd, out);
+  try {
+    await writeFileAtomic(path, text, PRIVATE_FILE_MODE);
+  } catch (error) {
+    throw new CliError(`${path} cannot be written: ${messageOf(error)}`);
+  }
+  ctx.io.out(`Wrote ${path}, readable by you only. Keep it out of git.`);
+  return EXIT.ok;
+};
+
+// Just the token, so a script can take it: TOKEN=$(sandtable token alice-app --on bank-a).
+const token: Runner = async (ctx, command, rest) => {
+  const values = argumentsOf(command, rest, ctx.flags);
+  const answer = await ctx.client.call<LedgerToken>("POST", coreRoutes.token.path, { unit: values["on"]?.[0] ?? "", user: values["user"]?.[0] ?? "" });
+  ctx.io.out(ctx.json ? JSON.stringify(answer, null, 2) : answer.token);
   return EXIT.ok;
 };
 
@@ -463,6 +554,7 @@ const CORE_RUNNERS: Readonly<Record<string, Runner>> = {
   cancel,
   logs,
   env,
+  token,
   up: intentConvenience("running"),
   down: intentConvenience("stopped"),
 };
@@ -480,6 +572,8 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
       io.out(helpText(table));
       return first.words.length === 0 && first.flags["help"] !== true ? EXIT.usage : EXIT.ok;
     }
+    const local = LOCAL_COMMANDS.find((command) => command.name === first.words[0]);
+    if (local !== undefined) return await runLocal(local, argv, io);
     found = findCommand(table, first.words);
     if (found === null) {
       io.err(`unknown command "${first.words.join(" ")}". Run: sandtable help`);
@@ -500,18 +594,40 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     const runner = found.feature === null ? (CORE_RUNNERS[found.command.name] ?? callRoute) : callRoute;
     return await runner({ client, io, flags, json: flags["json"] === true }, found.command, found.rest);
   } catch (error) {
-    if (error instanceof CliError) {
-      io.err(error.message);
-      return error.exitCode;
-    }
-    if (error instanceof ApiFailure) {
-      io.err(`error ${error.code}: ${error.message}`);
-      if (Array.isArray(error.details)) {
-        for (const detail of error.details as { path?: string; message?: string }[])
-          io.err(`  ${detail.path ? `${detail.path}: ` : ""}${detail.message ?? JSON.stringify(detail)}`);
-      } else if (error.details !== undefined) io.err(`  ${JSON.stringify(error.details)}`);
-      return EXIT.failed;
-    }
-    throw error;
+    return reported(io, error);
+  }
+}
+
+// A failure said to the person, with the exit code it ends with.
+function reported(io: CliIo, error: unknown): number {
+  if (error instanceof CliError) {
+    io.err(error.message);
+    return error.exitCode;
+  }
+  if (error instanceof ApiFailure) {
+    io.err(`error ${error.code}: ${error.message}`);
+    if (Array.isArray(error.details)) {
+      for (const detail of error.details as { path?: string; message?: string }[])
+        io.err(`  ${detail.path ? `${detail.path}: ` : ""}${detail.message ?? JSON.stringify(detail)}`);
+    } else if (error.details !== undefined) io.err(`  ${JSON.stringify(error.details)}`);
+    return EXIT.failed;
+  }
+  throw error;
+}
+
+// `open` and `check`: they find their project from the folder they are given, not from --root.
+async function runLocal(command: LocalCommand, argv: string[], io: CliIo): Promise<number> {
+  try {
+    const { words, flags } = parseArgv(argv);
+    const given = words.slice(1);
+    if (given.length > command.arguments.length)
+      throw new CliError(`too many arguments for "${command.name}": ${given.slice(command.arguments.length).join(" ")}`, EXIT.usage);
+    if (command.name === "check") return await runCheck(io, given[0]);
+    const up = CORE_RUNNERS["up"];
+    const upCommand = buildTable([]).commands.find((item) => item.command.name === "up")?.command;
+    if (up === undefined || upCommand === undefined) throw new CliError("this CLI has no up command");
+    return await runOpen(io, given[0], { yes: flags["yes"] === true }, (client) => up({ client, io, flags, json: false }, upCommand, []));
+  } catch (error) {
+    return reported(io, error);
   }
 }

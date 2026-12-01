@@ -5,12 +5,16 @@
 
 import {
   CORE_TOPICS,
+  ENV_VERSION,
+  appsOf,
   canonicalJson,
+  hostsLedgerApi,
   type Approval,
   type ChangeRequest,
   type Decision,
   type Endpoint,
   type Env,
+  type LedgerToken,
   type Lock,
   type LogLine,
   type NetworkService,
@@ -19,9 +23,10 @@ import {
   type NetworkState,
   type Plan,
   type RunIntent,
+  type TokenRequest,
 } from "@sandtable/model";
 import { dirname } from "node:path";
-import { checkSpec, lockFile, readSpec, writeSpec } from "@sandtable/store";
+import { PRIVATE_FILE_MODE, checkSpec, ensurePrivateDir, lockFile, readSpec, toJsonText, writeFileAtomic, writeSpec } from "@sandtable/store";
 import { applyChanges, restoreRemoved } from "./changes.ts";
 import { ADMIN_USER, type NetworkContext } from "./context.ts";
 import { OperationEngine, type EngineOptions } from "./engine.ts";
@@ -29,10 +34,10 @@ import { STATUS_CALL } from "./driver.ts";
 import { ServiceError, messageOf } from "./errors.ts";
 import type { EventBus } from "./events.ts";
 import { linesFor, parseLogLine } from "./logs.ts";
-import { updateLock } from "./lock.ts";
+import { appPorts, updateLock, withAppPorts } from "./lock.ts";
 import { ownershipProblems } from "./ownership.ts";
 import { makePlan, makeRecoveryPlan } from "./planner.ts";
-import type { PlanRecord } from "./plan-record.ts";
+import { isFinal, type PlanRecord } from "./plan-record.ts";
 import { seedInputs } from "./seed.ts";
 import { contributionOf, endpointOf, refOf } from "./render.ts";
 import { deriveSnapshot, runningConfiguration } from "./snapshot.ts";
@@ -94,6 +99,12 @@ export class NetworkController implements NetworkService {
   // When crashed hosts were started again by supervision, for its limit.
   #recoveries: number[] = [];
   #gaveUp = false;
+  // The env last written to env.json and published, as its file text, and why it last could not be,
+  // so a lasting problem is logged once.
+  #envWritten: string | null = null;
+  #envProblem: string | null = null;
+  #envTimer: ReturnType<typeof setTimeout> | null = null;
+  #envSyncing: Promise<void> = Promise.resolve();
 
   private constructor(ctx: NetworkContext, bus: EventBus, options: NetworkOptions) {
     this.#ctx = ctx;
@@ -108,11 +119,19 @@ export class NetworkController implements NetworkService {
     controller.#engine = await OperationEngine.open(
       ctx,
       {
-        plan: (plan) => bus.publish(CORE_TOPICS.plan, plan),
-        changed: () => controller.schedulePublish(),
+        plan: (plan) => {
+          bus.publish(CORE_TOPICS.plan, plan);
+          if (isFinal(plan)) void controller.syncEnv();
+        },
+        changed: () => {
+          controller.schedulePublish();
+          controller.#scheduleEnvSync();
+        },
       },
       { ...options.engine, specRevision: read.ok ? read.revision : null },
     );
+    // A network that exists has its env.json from the start.
+    await controller.syncEnv();
     return controller;
   }
 
@@ -154,6 +173,8 @@ export class NetworkController implements NetworkService {
     }
   }
 
+  // The connection contract (model env.ts): every unit state knows, in spec order, with its kind, its
+  // endpoints, its parties by alias, the users the spec seeds on it, and an admin token.
   async env(): Promise<Env> {
     const { spec } = await this.#currentSpec();
     const state = this.#engine.state;
@@ -168,9 +189,67 @@ export class NetworkController implements NetworkService {
       } catch (error) {
         this.#ctx.log(`no endpoints for ${unit.id}: ${messageOf(error)}`);
       }
-      units.push({ id: unit.id, endpoints, parties: { ...known.parties }, adminToken: this.#ctx.tokens.token(ADMIN_USER) });
+      units.push({
+        id: unit.id,
+        kind: unit.kind,
+        endpoints,
+        parties: { ...known.parties },
+        users: spec.seed.users.filter((user) => user.on === unit.id).map((user) => user.id),
+        adminToken: this.#ctx.tokens.token(ADMIN_USER),
+      });
     }
-    return { network: spec.name, audience: this.#ctx.tokens.audience, units };
+    return { version: ENV_VERSION, network: spec.name, audience: this.#ctx.tokens.audience, units };
+  }
+
+  // A Ledger API token for a user on a unit that hosts a participant. The user need not exist: the
+  // node refuses a token for a user it does not know when the token is used.
+  async token(request: TokenRequest): Promise<LedgerToken> {
+    const env = await this.env();
+    const unit = env.units.find((candidate) => candidate.id === request.unit);
+    if (unit === undefined) {
+      const inSpec = (await this.#currentSpec()).spec.units.some((candidate) => candidate.id === request.unit);
+      throw new ServiceError("not-found", inSpec ? `unit ${request.unit} has not been created yet` : `network ${env.network} has no unit ${request.unit}`);
+    }
+    if (!hostsLedgerApi(unit)) throw new ServiceError("invalid-request", `unit ${unit.id} hosts no participant, so it has no Ledger API to use a token on`);
+    return { unit: unit.id, user: request.user, audience: env.audience, token: this.#ctx.tokens.token(request.user) };
+  }
+
+  // Writes the env to .sandtable/<network>/env.json, owner-only and atomically, and publishes it on
+  // the `env` topic, when it differs from what was written last. Runs at start, after every plan
+  // that finishes, soon after every step, and with every status poll, so a hand edit of the spec's
+  // seed users is seen too. Before the network exists, nothing is written. Never throws: a problem is
+  // logged once.
+  syncEnv(): Promise<void> {
+    const next = this.#envSyncing.then(() => this.#syncEnvNow());
+    this.#envSyncing = next.catch(() => undefined);
+    return next;
+  }
+
+  #scheduleEnvSync(): void {
+    if (this.#closed || this.#envTimer !== null) return;
+    this.#envTimer = setTimeout(() => {
+      this.#envTimer = null;
+      void this.syncEnv();
+    }, this.#options.publishDelayMs ?? 250);
+  }
+
+  async #syncEnvNow(): Promise<void> {
+    if (this.#closed || this.#engine.state === null) return;
+    const file = this.#ctx.network.env;
+    try {
+      const env = await this.env();
+      const text = toJsonText(env);
+      if (text === this.#envWritten || this.#closed) return;
+      await ensurePrivateDir(dirname(file));
+      await writeFileAtomic(file, text, PRIVATE_FILE_MODE);
+      this.#envWritten = text;
+      this.#envProblem = null;
+      this.#bus.publish(CORE_TOPICS.env, env);
+    } catch (error) {
+      const problem = messageOf(error);
+      if (problem !== this.#envProblem) this.#ctx.log(`${file} not written: ${problem}`);
+      this.#envProblem = problem;
+    }
   }
 
   // Writes the changes into the spec and returns the plan for the new revision. Run intents go into
@@ -427,6 +506,7 @@ export class NetworkController implements NetworkService {
       return;
     }
     if (this.#closed) return;
+    void this.syncEnv();
     const comparable = canonicalJson({ ...snapshot, observedAt: null });
     if (comparable !== this.#lastPublished) {
       this.#lastPublished = comparable;
@@ -487,11 +567,13 @@ export class NetworkController implements NetworkService {
     this.#closed = true;
     this.#followers.clear();
     if (this.#publishTimer !== null) clearTimeout(this.#publishTimer);
+    if (this.#envTimer !== null) clearTimeout(this.#envTimer);
     if (this.#pollTimer !== null) clearInterval(this.#pollTimer);
     this.#pollTimer = null;
     this.#pollEvery = null;
     await this.#serial.catch(() => undefined);
     await this.#publishing;
+    await this.#envSyncing;
     await this.#engine.close();
   }
 
@@ -517,11 +599,15 @@ export class NetworkController implements NetworkService {
     const seed = await seedInputs(current.spec, dirname(this.#ctx.project.spec));
     if (seed.problems.length > 0) throw new ServiceError("invalid-spec", "the seed cannot be applied", seed.problems);
     if (this.#options.frozen === true) await this.#checkFrozen(current.spec, seed.dars);
+    const apps = await this.#appPorts(current.spec);
     // Asked before anything changes, so a refusal cancels no plan.
     await this.#requireHosts(current.spec);
     await this.#requireOwnProject(current.spec);
     const replaced = await this.#engine.replaceOpen();
-    if (this.#options.frozen !== true) await this.#lockDars(seed.dars);
+    if (this.#options.frozen !== true) {
+      await this.#lockDars(seed.dars);
+      await this.#lockApps(apps);
+    }
     const requested = { ...(replaced?.requestedIntents ?? {}), ...intents };
     // Intents for units the spec no longer has are dropped with them.
     for (const id of Object.keys(requested)) if (!current.spec.units.some((unit) => unit.id === id)) delete requested[id];
@@ -555,6 +641,37 @@ export class NetworkController implements NetworkService {
       const old = before?.dars[path];
       if (old === undefined) this.#ctx.log(`the lock now pins ${path} at ${entry.sha256}`);
       else if (old.sha256 !== entry.sha256) this.#ctx.log(`${path} changed: the lock now pins ${entry.sha256}, it pinned ${old.sha256}`);
+    }
+  }
+
+  // Each app's gateway port (appPorts), from the lock as it is now. A problem refuses the plan before
+  // anything changes. With --frozen, every app must have the port the lock records.
+  async #appPorts(spec: NetworkSpec): Promise<Record<string, number>> {
+    let lock: Lock | null = null;
+    try {
+      lock = await lockFile(this.#ctx.project.lock).read();
+    } catch (error) {
+      if (this.#options.frozen === true) throw new ServiceError("invalid-spec", `with --frozen the lock must be readable: ${messageOf(error)}`);
+      this.#ctx.log(`the lock cannot be read, so app ports are assigned without it: ${messageOf(error)}`);
+    }
+    const { ports, problems } = appPorts(spec, this.#engine.state?.units ?? {}, lock);
+    if (this.#options.frozen === true) {
+      appsOf(spec).forEach((app, index) => {
+        const locked = lock?.apps?.[app.id]?.port;
+        if (locked === undefined) problems.push({ path: `apps.${index}`, message: `app ${app.id} has no port in the lock` });
+        else if (locked !== ports[app.id]) problems.push({ path: `apps.${index}`, message: `app ${app.id}'s port ${locked} in the lock is no longer free` });
+      });
+    }
+    if (problems.length > 0) throw new ServiceError("invalid-spec", "the apps cannot be given ports", problems);
+    return ports;
+  }
+
+  // The lock follows the spec's apps. A new port is logged.
+  async #lockApps(ports: Record<string, number>): Promise<void> {
+    const before = await updateLock(this.#ctx, (lock) => withAppPorts(lock, ports));
+    for (const [id, port] of Object.entries(ports)) {
+      const old = before?.apps?.[id]?.port;
+      if (old !== port) this.#ctx.log(`the lock now gives app ${id} port ${port}${old === undefined ? "" : `; it gave it ${old}`}`);
     }
   }
 

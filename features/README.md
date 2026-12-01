@@ -4,16 +4,18 @@ One folder per feature. Each holds everything for that feature: control API rout
 
 | Folder | Purpose | Milestone |
 | --- | --- | --- |
-| `network/` | Network view: add, park, bring back, take offline, remove units. Plans and approvals. Logs, endpoints, tokens. `sandtable env` | M1 |
+| `network/` | Network view: add, park, bring back, take offline, remove units. Plans and approvals. Logs, endpoints, tokens | M1 |
+| `connect/` | The Connect screen: per validator its endpoints, parties, users, a token for a user, and snippets; the network's `.env` and `env.json`. Only `web/`: its routes are the core's `GET /api/env` and `POST /api/tokens` | A1 |
 | `deploy/` | DAR upload, command submission, later script runner and watch mode | M2 |
 | `ledger/` | Update list, view per party and per validator, transaction tree, active contracts, later the privacy view | M2 |
 | `topology/` | Party hosting and the vetting matrix from the Ledger API. From M3, synchronizer members and the transaction timeline from the Admin API | M2 |
+| `apps/` | Apps: each app of the spec served on its own loopback port by a gateway that proxies its ledger calls with tokens for the users it declares, after the person reviews and approves the example. The Apps screen | A2 |
 | `agents/` | Agent access: a token per coding agent, read or operate, for the MCP server in `apps/mcp`. Revoking a token disconnects its agent | Agents |
 | `permissions/` | Users and rights per validator, who can act or read as each party, and checks that show denied cases as denied. Auth modes other than upstream's come later | M3 |
 | `synchronizers/` | Add synchronizers, a canvas to draw and delete links, reassignment | M4 |
 | `traffic/` | Measured, estimated, and projected traffic. Scenario runner | M5 |
 
-Every feature has three entry points:
+A feature has up to three entry points, and only those it needs:
 
 ```
 features/<name>/

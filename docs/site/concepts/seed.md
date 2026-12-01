@@ -16,7 +16,7 @@ Units come up first. Then, on each validator, in three steps: its parties, then 
 
 ## Parties and aliases
 
-You declare a party by its **alias**, the name you use in the spec, the UI, the CLI, and your application's settings. The ledger gives it an id such as `alice::1220fa1d…`, which differs on every network. Sandtable allocates the party with its alias as the hint, records the id it got, and `sandtable env` prints the mapping.
+You declare a party by its **alias**, the name you use in the spec, the UI, the CLI, and your application's settings. The ledger gives it an id such as `alice::1220fa1d…`, which differs on every network. Sandtable allocates the party with its alias as the hint, records the id it got, and `sandtable env` prints the mapping. See [Connect your app](../apps/connect.md).
 
 Allocating the same hint twice would fail or make a second party, so the seed first looks for a party with that hint on the participant and takes it if there is one. That is what makes seeding safe to repeat after a crash.
 

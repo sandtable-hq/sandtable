@@ -22,6 +22,7 @@ function context(snapshot: NetworkSnapshot = sampleNetwork()): { ctx: ServerCont
     env: async () => {
       throw new Error("not used");
     },
+    token: () => Promise.reject(new Error("not used")),
     change: async (request) => {
       requests.push(request);
       return sampleAddPlan(["bank-c"], { title: `plan for ${request.changes.length} changes` });

@@ -41,6 +41,7 @@ function contextOf(nodes: NodeAccess, units: UnitSnapshot[]): TestContext {
       spec: unused,
       state: unused,
       env: unused,
+      token: unused,
       change: unused,
     },
     nodes,

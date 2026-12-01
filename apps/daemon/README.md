@@ -16,7 +16,7 @@ node apps/daemon/src/main.ts [--spec <file> | --root <dir>] [--port <n>] [--dev-
 | Unit kinds | `units/sv` and `units/validator`, keyed by kind |
 | Runtime driver | `packages/runtime`'s Compose driver |
 | Node access | `packages/canton-client`'s `createNodeAccess`. A unit's endpoints are its kind's port bindings for its port block, on 127.0.0.1, looked up in memory on every request. The SV's APIs are those of the spec's sv unit |
-| Tokens for `/api/env` | `signToken` for the admin user, with upstream LocalNet's audience |
+| Tokens | `signToken`, with upstream LocalNet's audience: for the admin user in `/api/env` and `env.json`, and for any user from `POST /api/tokens` |
 | Stack | `stacks/<id>.json`. Its pinned upstream files are fetched into `.sandtable/cache/upstream/<stack>/` and checked against the manifest; `--offline` only checks them. A file that cannot be fetched is reported and the daemon starts anyway |
 | Features | Every `features/<name>/server/index.ts` |
 
@@ -62,9 +62,12 @@ What it does not show: anything about real nodes, images, or Compose (the fakes 
 
 | Route | From |
 | --- | --- |
-| `coreRoutes` in the model | `src/core-routes.ts`, bodies checked with `ChangeRequestSchema` and `ApprovalSchema` |
-| `GET /api/events` | Server-Sent Events. Starts with the current `network` snapshot and the open plan, then every `network`, `plan`, and feature event. A comment every 15 seconds keeps it open. While a stream is open, status is polled every 5 seconds and published when it changed |
+| `coreRoutes` in the model | `src/core-routes.ts`, bodies checked with `ChangeRequestSchema`, `ApprovalSchema`, `DecisionSchema`, and `TokenRequestSchema` |
+| `GET /api/env` and `POST /api/tokens` | The connection contract (model `env.ts`) and a Ledger API token for a user on a unit that has a Ledger API. The token route's access is `change`: it hands out that user's rights, so an agent needs operate access |
+| `GET /api/events` | Server-Sent Events. Starts with the current `network` snapshot and the open plan, then every `network`, `plan`, `env`, and feature event. A comment every 15 seconds keeps it open. While a stream is open, status is polled every 5 seconds and published when it changed |
 | `/api/<feature>/...` | Each `ServerModule`. Discovered by `discoverServerModules(featuresDir)` from `features/<name>/server/index.ts`, whose default export's `name` must be the folder name. Mounting refuses a route outside `/api/<name>`, two modules with one name, and two routes a request could match both |
+
+The network's `NetworkController` keeps `.sandtable/<network>/env.json`, owner-only and replaced atomically, with what `GET /api/env` answers: once the network exists at start, after every plan that finishes, soon after every step, and with every status poll. It writes, and publishes the `env` topic, only when the env changed. Before the network is created there is no file.
 
 Request bodies are JSON, checked with the route's `body` schema; a failure answers `invalid-request` with each problem's path. Bodies are limited to 1 MiB, except `POST /api/deploy/dars` at 48 MiB, because DARs travel base64.
 

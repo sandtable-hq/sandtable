@@ -124,6 +124,26 @@ test("a first start runs in two rounds: the SV, then the validators with their s
   assert.equal(started, finished);
 });
 
+test("a plan gives each app a gateway port in the lock, in a block no unit takes", async () => {
+  const withApps = {
+    ...SPEC,
+    seed: { parties: [{ alias: "alice", on: "bank-a" }], users: [{ id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] }] },
+    apps: [{ id: "hello", ui: { dir: "ui" }, on: ["bank-a"], users: ["alice-app"] }],
+  };
+  const { h, network } = await setup(withApps);
+  const plan = await network.planFromSpec();
+  await approveAll(network, plan);
+  const lock = await network.lock();
+  assert.deepEqual(lock?.apps, { hello: { port: 20300 } });
+  assert.deepEqual(lock?.portBlocks, { global: 0, "bank-a": 1, "bank-b": 2 });
+  assert.ok(h.logs.some((line) => line === "the lock now gives app hello port 20300"));
+  // A validator added later skips the apps' block.
+  const added = await network.change({ baseRevision: await revision(h), changes: [{ op: "add-validator", id: "issuer" }] });
+  await approveAll(network, added);
+  assert.equal(state(network).units["issuer"]?.block, 4);
+  assert.deepEqual((await network.lock())?.apps, { hello: { port: 20300 } });
+});
+
 test("the same spec again changes nothing", async () => {
   const { h, network } = await startedNetwork();
   const plan = await network.planFromSpec();

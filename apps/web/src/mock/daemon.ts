@@ -12,13 +12,18 @@ import {
   ChangeRequestSchema,
   coreRoutes,
   CORE_TOPICS,
+  ENV_VERSION,
   EVENTS_PATH,
+  hostsLedgerApi,
+  publicEnv,
   revisionOf,
+  TokenRequestSchema,
   TOKEN_HEADER,
   tokenHeaderValue,
   type ApiErrorBody,
   type ApiErrorCode,
   type Env,
+  type LedgerToken,
   type NetworkChange,
   type NetworkSnapshot,
   type Plan,
@@ -27,11 +32,18 @@ import {
 import type { FetchLike } from "../data/http.ts";
 import { matchPath } from "../router/match.ts";
 import { applyEffect, checkChanges, mergeChanges, planChanges, type PlannedChange, type StepEffects } from "./changes.ts";
-import { withMemory } from "./fixtures.ts";
+import { fingerprint, withMemory } from "./fixtures.ts";
 import { mockLogLines } from "./logs.ts";
 import { initialScenario } from "./scenario.ts";
 
 export const MOCK_TOKEN = "mock-session-token";
+
+/** Parties by alias and seeded users per unit, for the env the mock serves. */
+const MOCK_SEED: Readonly<Record<string, { parties: readonly string[]; users: readonly string[] }>> = {
+  "bank-a": { parties: ["alice"], users: ["alice-app", "ops-dashboard"] },
+  "bank-b": { parties: ["bob"], users: ["bob-app"] },
+  issuer: { parties: ["carol"], users: ["issuer-app"] },
+};
 
 /** HTTP status the mock answers each error code with: the daemon's, from the model. */
 export const ERROR_STATUS = API_ERROR_STATUS;
@@ -324,10 +336,34 @@ export function createMockDaemon(options: MockDaemonOptions = {}): MockDaemon {
 
   function env(): Env {
     return {
+      version: ENV_VERSION,
       network: network.name,
       audience: "https://canton.network.global",
-      units: network.units.map((u) => ({ id: u.id, endpoints: u.endpoints, parties: {}, adminToken: `mock-admin-token-${u.id}` })),
+      units: network.units.map((u) => ({
+        id: u.id,
+        kind: u.kind,
+        endpoints: u.endpoints,
+        parties: Object.fromEntries((MOCK_SEED[u.id]?.parties ?? []).map((alias) => [alias, `${alias}::${fingerprint(`${u.id}/${alias}`)}`])),
+        users: [...(MOCK_SEED[u.id]?.users ?? [])],
+        adminToken: `mock-admin-token-${u.id}`,
+      })),
     };
+  }
+
+  // Any user on a unit with a Ledger API gets a made-up token, as POST /api/tokens answers.
+  function mintToken(body: unknown): Response {
+    const parsed = TokenRequestSchema.safeParse(body);
+    if (!parsed.success) return error("invalid-request", "The body is not a token request.", parsed.error.issues);
+    const unit = env().units.find((u) => u.id === parsed.data.unit);
+    if (!unit) return error("not-found", `Network ${network.name} has no unit ${parsed.data.unit}.`);
+    if (!hostsLedgerApi(unit)) return error("invalid-request", `Unit ${unit.id} hosts no participant.`);
+    const answer: LedgerToken = {
+      unit: unit.id,
+      user: parsed.data.user,
+      audience: "https://canton.network.global",
+      token: `mock-token-${unit.id}-${parsed.data.user}`,
+    };
+    return json(answer);
   }
 
   function logs(id: string): Response {
@@ -353,6 +389,8 @@ export function createMockDaemon(options: MockDaemonOptions = {}): MockDaemon {
     if (method === "GET" && path === EVENTS_PATH) return openStream(signal);
     if (is(coreRoutes.network)) return json(network);
     if (is(coreRoutes.env)) return json(env());
+    if (is(coreRoutes.publicEnv)) return json(publicEnv(env()));
+    if (is(coreRoutes.token)) return mintToken(parseBody(init?.body));
     if (is(coreRoutes.changeNetwork)) return change(parseBody(init?.body));
     if (is(coreRoutes.planFromSpec)) return planFromSpec();
     if (is(coreRoutes.plans)) return json(plans);

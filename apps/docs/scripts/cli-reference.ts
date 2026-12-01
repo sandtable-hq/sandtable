@@ -2,7 +2,7 @@
 // commands (CORE_COMMANDS in apps/cli) and each feature's `cliCommands`.
 
 import { join } from "node:path";
-import { buildTable, discoverCliCommands, helpText, type CommandTable } from "@sandtable/cli";
+import { LOCAL_COMMANDS, buildTable, discoverCliCommands, helpText, type CommandTable, type LocalCommand } from "@sandtable/cli";
 import type { CliArgument, CliCommand } from "@sandtable/model";
 import type { Generator, GeneratorContext } from "./generators.ts";
 import { code, fence, page, sentence, table, text } from "./write.ts";
@@ -15,8 +15,8 @@ export async function commandTable(root: string): Promise<CommandTable> {
 }
 
 /** How the command is typed: required arguments in angle brackets, optional ones in square brackets. As `sandtable help` writes it. */
-export function usage(command: CliCommand): string {
-  const args = command.arguments.map((argument) => {
+export function usage(command: CliCommand | LocalCommand): string {
+  const args = command.arguments.map((argument: Partial<CliArgument> & { name: string; required: boolean }) => {
     if (argument.kind === "boolean") return argument.required ? `--${argument.name}` : `[--${argument.name}]`;
     const name = argument.variadic === true ? `${argument.name}...` : argument.name;
     return argument.required ? `<${name}>` : `[${name}]`;
@@ -87,6 +87,15 @@ function commandSection(command: CliCommand, core: boolean): string {
   return page([`### ${code(`sandtable ${command.name}`)}`, text(sentence(command.summary)), fence("sh", usage(command)), args]).trimEnd();
 }
 
+// A command the CLI runs itself: its arguments are words, in order.
+function localSection(command: LocalCommand): string {
+  const args = table(
+    ["Argument", "Required", "Description"],
+    command.arguments.map((argument) => [code(argument.name), argument.required ? "yes" : "no", text(sentence(argument.description))]),
+  );
+  return page([`### ${code(`sandtable ${command.name}`)}`, text(sentence(command.summary)), fence("sh", usage(command)), args]).trimEnd();
+}
+
 export async function cliReferencePage(ctx: GeneratorContext): Promise<string> {
   const commands = await commandTable(ctx.root);
   const core = commands.commands.filter((item) => item.feature === null);
@@ -94,6 +103,9 @@ export async function cliReferencePage(ctx: GeneratorContext): Promise<string> {
   return page([
     "# Command reference",
     `Every command of ${code("sandtable")}, with its arguments. This page is generated from the command table the CLI builds: the core's commands in ${code("apps/cli/src/commands.ts")} and the ${code("cliCommands")} that each feature declares in ${code("features/<name>/shared")}. [Using the CLI](guide.md) explains how to give arguments, the flags every command takes, and the exit codes.`,
+    "## Examples",
+    `These commands run without a daemon to call first. ${code("open")} starts one for the example's folder and stays in the foreground; ${code("check")} needs none. They read the folder they are given, not ${code("--root")}. See [Open an example](../apps/open.md).`,
+    ...LOCAL_COMMANDS.map(localSection),
     "## Core commands",
     `These commands come with the CLI. ${code("up")}, ${code("down")}, ${code("approve")}, and ${code("plan")} print what a plan interrupts or loses before anything is approved.`,
     ...core.map((item) => commandSection(item.command, true)),

@@ -1,0 +1,55 @@
+-- Hello, Canton: an issuer gives alice a token, alice offers it to bob, and bob accepts.
+--
+-- The issuer and alice are hosted on bank-a, bob on bank-b. Each step is one transaction, and
+-- each party sees only the parts it is a stakeholder of, or that follow from an action it saw.
+module Hello where
+
+-- A token the issuer gave to its owner. The issuer signs it; the owner only observes it, so the
+-- issuer can give a token without asking. Only the issuer and the owner see it.
+template Token
+  with
+    issuer : Party
+    owner : Party
+    description : Text
+  where
+    signatory issuer
+    observer owner
+    ensure description /= ""
+
+    -- The owner offers the token to someone else. The token is archived, and the offer holds it
+    -- until the new owner accepts or declines it, or the owner withdraws it. The offer is signed by
+    -- the issuer and the owner, whose authority this choice has, so that accepting it can create
+    -- the new owner's token without asking the issuer again.
+    choice Offer : ContractId TransferOffer
+      with
+        newOwner : Party
+      controller owner
+      do
+        assertMsg "a token is offered to someone other than its owner" (newOwner /= owner)
+        create TransferOffer with token = this; newOwner
+
+-- A token on its way from its owner to a new owner. The new owner sees the offer, and with it
+-- the token's issuer and description, but not the token it came from.
+template TransferOffer
+  with
+    token : Token
+    newOwner : Party
+  where
+    signatory token.issuer, token.owner
+    observer newOwner
+
+    -- The new owner takes the token. The new token is signed by the issuer, whose authority the
+    -- offer carries.
+    choice Accept : ContractId Token
+      controller newOwner
+      do create token with owner = newOwner
+
+    -- The new owner refuses it, and the owner gets the token back.
+    choice Decline : ContractId Token
+      controller newOwner
+      do create token
+
+    -- The owner takes the offer back.
+    choice Withdraw : ContractId Token
+      controller token.owner
+      do create token

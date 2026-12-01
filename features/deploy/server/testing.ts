@@ -290,6 +290,7 @@ export function harness(options: { spec?: NetworkSpec; state?: NetworkState; uni
         env: async () => {
           throw new Error("not used");
         },
+        token: () => Promise.reject(new Error("not used")),
         async change(request) {
           changes.push(request);
           const plan: Plan = {

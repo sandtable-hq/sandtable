@@ -1,0 +1,12 @@
+# Daml Script tests for the hello model, in their own package so the model's DAR does not carry
+# daml-script. Build the model first (see ../daml.yaml), then run `dpm test` here.
+sdk-version: 3.4.11
+name: sandtable-hello-test
+version: 0.1.0
+source: .
+dependencies:
+  - daml-prim
+  - daml-stdlib
+  - daml-script
+data-dependencies:
+  - ../sandtable-hello-0.1.0.dar

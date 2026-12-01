@@ -170,11 +170,62 @@ test("change_network makes its changes against the current revision unless told 
   await assert.rejects(tool("change_network").run({ changes: [{ op: "fly", id: "x" }] }, client), ArgumentError);
 });
 
+const env = {
+  version: 1,
+  network: "demo",
+  audience: "https://canton.network.global",
+  units: [
+    {
+      id: "bank-a",
+      kind: "validator",
+      endpoints: [{ name: "json-api", address: "http://127.0.0.1:20175", protocol: "http", auth: "token" }],
+      parties: { alice: "alice::1220aa" },
+      users: ["alice-app"],
+      adminToken: "eyJ.admin",
+    },
+  ],
+};
+
+test("network_env answers the contract as JSON, or as the dotenv file and shell lines the CLI writes", async () => {
+  const client = fakeClient(() => env);
+  assert.deepEqual(await tool("network_env").run({}, client), { json: env });
+  // The public contract: an agent that may only read gets no admin token.
+  assert.equal(client.seen[0]?.path, "/api/env/public");
+  assert.equal(tool("network_env").access, "read");
+  assert.deepEqual(await tool("network_env").run({ format: "json" }, client), { json: env });
+  const dotenv = await tool("network_env").run({ format: "dotenv" }, client);
+  assert.ok("text" in dotenv);
+  assert.match(dotenv.text, /^SANDTABLE_BANK_A_JSON_API=http:\/\/127\.0\.0\.1:20175$/m);
+  assert.match(dotenv.text, /^SANDTABLE_BANK_A_PARTY_ALICE=alice::1220aa$/m);
+  assert.doesNotMatch(dotenv.text, /ADMIN_TOKEN/);
+  const shell = await tool("network_env").run({ format: "shell" }, client);
+  assert.ok("text" in shell && /^export SANDTABLE_NETWORK=demo$/m.test(shell.text));
+  await assert.rejects(tool("network_env").run({ format: "yaml" }, client), ArgumentError);
+  await assert.rejects(
+    tool("network_env").run(
+      { format: "dotenv" },
+      fakeClient(() => ({ network: "demo", units: [] })),
+    ),
+    /not version 1/,
+  );
+});
+
+test("mint_token asks the daemon for a token, and only agents that may operate are offered it", async () => {
+  const client = fakeClient(() => ({ unit: "bank-a", user: "alice-app", audience: "aud", token: "t" }));
+  assert.equal(tool("mint_token").access, "change");
+  assert.deepEqual(await tool("mint_token").run({ unit: "bank-a", user: "alice-app" }, client), {
+    json: { unit: "bank-a", user: "alice-app", audience: "aud", token: "t" },
+  });
+  assert.deepEqual(client.seen.at(-1), { method: "POST", path: "/api/tokens", body: { unit: "bank-a", user: "alice-app" } });
+  await assert.rejects(tool("mint_token").run({ unit: "bank-a", user: "Alice App" }, client), ArgumentError);
+  await assert.rejects(tool("mint_token").run({ unit: "bank-a" }, client), ArgumentError);
+});
+
 test("the server offers what the agent's access allows, explains failures, and cuts long answers", async () => {
   let access: "read" | "operate" = "read";
   const client = fakeClient((seen) => {
     if (seen.path === "/api/access") return { kind: "agent", name: "bot", access };
-    if (seen.path === "/api/env") throw new DaemonRefused(401, "unauthorized", "no", undefined);
+    if (seen.path === "/api/env/public") throw new DaemonRefused(401, "unauthorized", "no", undefined);
     if (seen.path === "/api/plans") return "x".repeat(200_000);
     return {};
   });

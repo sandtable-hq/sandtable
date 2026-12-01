@@ -48,7 +48,7 @@ The daemon also checks where a request comes from:
 - Bodies are JSON, with `Content-Type: application/json`. Each route checks its body against a schema, and a body that does not match answers `400` with the code `invalid-request` and every problem with its path.
 - Bodies are limited to 1 MiB, except a DAR upload, `POST /api/deploy/dars`, at 48 MiB, because DARs travel base64.
 - Path parameters, written `:name` in the reference, are URL-encoded.
-- The core owns `/api/network`, `/api/env`, `/api/plans`, `/api/units/:id/logs`, and `/api/events`. Each feature owns the routes under `/api/<feature>`.
+- The core owns `/api/network`, `/api/env`, `/api/tokens`, `/api/plans`, `/api/units/:id/logs`, and `/api/events`. Each feature owns the routes under `/api/<feature>`.
 
 ## Changing the network
 
@@ -80,6 +80,26 @@ curl -s -X POST "$URL/api/plans/<plan id>/approve" \
 A plan that deletes data must be approved up to and including its last destructive step. See [Plans and approvals](../concepts/plans.md#approving).
 
 The network feature also has simpler routes for the same changes, such as `POST /api/network/validators` with `{ "ids": "bank-c,bank-d" }`, which read the current revision themselves. The CLI uses those.
+
+## Values for your application
+
+`GET /api/env` answers the connection contract: for every unit its kind, endpoints, party ids by alias, the users the spec seeds on it, and an admin token. `POST /api/tokens` mints a token for one ledger user on one unit:
+
+```sh
+curl -s -X POST "$URL/api/tokens" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{ "unit": "bank-a", "user": "alice-app" }'
+```
+
+```json
+{ "unit": "bank-a", "user": "alice-app", "audience": "https://canton.network.global", "token": "eyJhbGciOiJIUzI1NiIs…" }
+```
+
+An agent needs operate access for it, because a token carries the user's rights. A unit that does not exist, or is not created yet, answers `404`; one without a Ledger API answers `400`. The contract's fields, and the same values as variables and templates, are in [Connect your app](../apps/connect.md).
+
+## An example's apps
+
+`GET /api/apps` lists the example's apps, each with its address and its gateway's status, and whether the example is approved as it is now. `GET /api/apps/review` answers the review, with the `fingerprint` to approve. `POST /api/apps/approve` with `{ "fingerprint": "<the review's>" }` approves it; if the example changed since the review, it answers `409` (`stale-revision`) and approves nothing. Approving is for your session only, never an agent. The app gateways are not part of this API: each listens on its own port. See [Open an example](../apps/open.md).
 
 ## Errors
 
@@ -117,10 +137,10 @@ data: {"id":"plan-ce72da3c0ca9","state":"running", …}
 ```
 
 - A stream starts with the current network snapshot, and the open plan if there is one.
-- Then every event: `network` and `plan` carry the whole snapshot or plan each time it changes, and feature topics, named `<feature>/<name>`, say what changed. The topics are in [Routes and events](routes.md#event-topics).
+- Then every event: `network`, `plan`, and `env` carry the whole snapshot, plan, or connection contract each time it changes, and feature topics, named `<feature>/<name>`, say what changed. The topics are in [Routes and events](routes.md#event-topics).
 - A comment line every 15 seconds keeps the connection open.
 - While a stream is open, the daemon derives status every 5 seconds and sends it when it changed.
-- Messages carry no ids. After reconnecting, read `GET /api/network` and `GET /api/plans` again in case you missed something.
+- Messages carry no ids. After reconnecting, read `GET /api/network`, `GET /api/plans`, and `GET /api/env` again in case you missed something.
 
 In JavaScript:
 
@@ -136,4 +156,4 @@ for await (const chunk of response.body) {
 
 ## Types
 
-The request and response types are TypeScript in the repository: the core's in `packages/model/src/api.ts`, `network.ts`, and `plan.ts`, each feature's in `features/<name>/shared`. One route declaration there serves the daemon, the web UI, and the CLI.
+The request and response types are TypeScript in the repository: the core's in `packages/model/src/api.ts`, `network.ts`, `env.ts`, and `plan.ts`, each feature's in `features/<name>/shared`. One route declaration there serves the daemon, the web UI, and the CLI.

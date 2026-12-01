@@ -54,3 +54,8 @@ export function partyHintForAlias(alias: string): string {
 export const PORT_BLOCK_SIZE = 100;
 export const EPHEMERAL_PORT_START = 49152;
 export const MIN_PORT_BASE = 10000;
+
+// An app's id (PLAN.md section 18, phase A2): the same rule as a unit id. Apps and units have ids of
+// their own: an app may share an id with a unit.
+export const APP_ID = UNIT_ID;
+export const APP_ID_RULE = UNIT_ID_RULE;

@@ -6,6 +6,8 @@
 import {
   DEFAULT_PORT_BASE,
   ENDPOINT_NAMES,
+  ENV_VERSION,
+  EnvSchema,
   JournalEntrySchema,
   LockSchema,
   NetworkSnapshotSchema,
@@ -388,16 +390,27 @@ export interface EnvOptions {
   audience?: string;
   // Alias to party id, per unit.
   parties?: Readonly<Record<string, Record<string, string>>>;
+  // Ledger user ids the spec seeds, per unit.
+  users?: Readonly<Record<string, readonly string[]>>;
 }
 
+// The connection contract for a snapshot: every unit that has been created.
 export function buildEnv(snapshot: NetworkSnapshot, options: EnvOptions = {}): Env {
-  return {
+  return EnvSchema.parse({
+    version: ENV_VERSION,
     network: snapshot.name,
     audience: options.audience ?? "test-audience",
     units: snapshot.units
       .filter((unit) => unit.instanceId !== null)
-      .map((unit) => ({ id: unit.id, endpoints: unit.endpoints, parties: options.parties?.[unit.id] ?? {}, adminToken: `test-admin-token-${unit.id}` })),
-  };
+      .map((unit) => ({
+        id: unit.id,
+        kind: unit.kind,
+        endpoints: unit.endpoints,
+        parties: options.parties?.[unit.id] ?? {},
+        users: [...(options.users?.[unit.id] ?? [])],
+        adminToken: `test-admin-token-${unit.id}`,
+      })),
+  });
 }
 
 export function buildLogLines(host: string, unit: string | null, texts: readonly string[], start = FIXTURE_TIME): LogLine[] {

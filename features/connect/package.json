@@ -1,0 +1,19 @@
+{
+  "name": "@sandtable/feature-connect",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Connect: what an application needs to reach the network, per validator: endpoints, party ids, users, tokens, snippets, and the .env and env.json files.",
+  "exports": {
+    "./web": "./web/index.tsx"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0",
+    "@sandtable/ui": "0.0.0",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0"
+  }
+}

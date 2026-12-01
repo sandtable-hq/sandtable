@@ -7,9 +7,13 @@ import { createHash } from "node:crypto";
 import { isAbsolute, resolve } from "node:path";
 import { z } from "zod";
 import {
+  ENV_FORMATS,
+  PublicEnvSchema,
   NetworkChangeSchema,
   STEP_DECISIONS,
+  TokenRequestSchema,
   coreRoutes,
+  formatEnv,
   pathOf,
   routeAccess,
   type CliArgument,
@@ -135,12 +139,36 @@ export const CORE_TOOLS: readonly Tool[] = [
       name: "network_env",
       title: "Endpoints and parties",
       description:
-        "What an application needs to reach the network: each unit's endpoints, its parties' ids by alias, and admin tokens. The tokens are signed with upstream's public demo secret: this network never holds real value.",
-      access: "read",
+        "What an application needs to reach the network, the connection contract without its secrets: each unit's kind, endpoints, its parties' ids by alias, and the ledger users the spec seeds on it. As JSON, or as the dotenv file or shell export lines `sandtable env --format` writes, with SANDTABLE_<UNIT>_<ENDPOINT> and SANDTABLE_<UNIT>_PARTY_<ALIAS> variables. For a token, use mint_token, which needs operate access.",
+      access: routeAccess(coreRoutes.publicEnv),
       annotations: READ,
-      input: NONE,
+      input: z.strictObject({ format: z.enum(ENV_FORMATS).optional().describe("json (the default), dotenv, or shell") }),
     },
-    async (_args, client) => ({ json: await client.call("GET", coreRoutes.env.path) }),
+    async ({ format }, client) => {
+      const env = await client.call<unknown>("GET", coreRoutes.publicEnv.path);
+      if (format === undefined || format === "json") return { json: env };
+      const parsed = PublicEnvSchema.safeParse(env);
+      if (!parsed.success)
+        throw new ArgumentError(
+          "The daemon's env is not version 1 of the connection contract, so it cannot be written as a dotenv file or shell lines. Ask for json.",
+        );
+      return { text: formatEnv(parsed.data, format) };
+    },
+  ),
+  coreTool(
+    {
+      name: "mint_token",
+      title: "Ledger API token",
+      description:
+        "A Ledger API token for a ledger user on a unit, to send as `Authorization: Bearer <token>` to that unit's JSON or gRPC Ledger API (network_env lists the endpoints and the users the spec seeds). It carries that user's rights. Tokens are HS256 JWTs signed with upstream's public demo secret, for a local network that never holds real value.",
+      access: routeAccess(coreRoutes.token),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      input: z.strictObject({
+        unit: TokenRequestSchema.shape.unit.describe("The unit whose participant the token is for, such as bank-a"),
+        user: TokenRequestSchema.shape.user.describe("The ledger user id, such as alice-app, or ledger-api-user for the participant admin"),
+      }),
+    },
+    async (args, client) => ({ json: await client.call("POST", coreRoutes.token.path, args) }),
   ),
   coreTool(
     {

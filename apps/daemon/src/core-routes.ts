@@ -1,7 +1,16 @@
 // The routes the core owns (model api.ts coreRoutes), each a RegisteredRoute like a feature's, with
 // its body validated by the model's schema before the handler runs.
 
-import { ApprovalSchema, ChangeRequestSchema, DecisionSchema, coreRoutes, handler, type RegisteredRoute } from "@sandtable/model";
+import {
+  ApprovalSchema,
+  ChangeRequestSchema,
+  DecisionSchema,
+  TokenRequestSchema,
+  coreRoutes,
+  handler,
+  publicEnv,
+  type RegisteredRoute,
+} from "@sandtable/model";
 import type { NetworkController } from "@sandtable/services";
 import { ApiError } from "./errors.ts";
 
@@ -17,6 +26,8 @@ export function coreHandlers(network: NetworkController): RegisteredRoute[] {
   return [
     handler(coreRoutes.network, undefined, () => network.snapshot()),
     handler(coreRoutes.env, undefined, () => network.env()),
+    handler(coreRoutes.publicEnv, undefined, async () => publicEnv(await network.env())),
+    handler(coreRoutes.token, TokenRequestSchema, (request) => network.token(request.body)),
     handler(coreRoutes.changeNetwork, ChangeRequestSchema, (request) => network.change(request.body)),
     handler(coreRoutes.planFromSpec, undefined, () => network.planFromSpec()),
     handler(coreRoutes.plans, undefined, async () => network.plans()),

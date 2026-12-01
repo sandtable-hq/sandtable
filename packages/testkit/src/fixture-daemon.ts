@@ -27,13 +27,16 @@ import {
   PORT_BLOCK_SIZE,
   RESERVED_VALIDATOR_IDS,
   TOKEN_HEADER,
+  TokenRequestSchema,
   canonicalJson,
   coreRoutes,
+  hostsLedgerApi,
   partyHint,
   type ApiErrorBody,
   type ApiErrorCode,
   type Env,
   type HttpMethod,
+  type LedgerToken,
   type LogLine,
   type NetworkChange,
   type NetworkSnapshot,
@@ -529,12 +532,24 @@ export async function startFixtureDaemon(options: FixtureDaemonOptions): Promise
     return tail === undefined || Number.isNaN(tail) ? lines : lines.slice(Math.max(0, lines.length - tail));
   };
 
+  // A made-up token for a user on a unit the env lists, as `POST /api/tokens` answers.
+  const tokenFor = (body: unknown): LedgerToken => {
+    const parsed = TokenRequestSchema.safeParse(body);
+    if (!parsed.success) throw new FixtureApiError("invalid-request", "the body is not a token request", parsed.error.issues);
+    const env = fixtures.env ?? buildEnv(network);
+    const unit = env.units.find((candidate) => candidate.id === parsed.data.unit);
+    if (!unit) throw new FixtureApiError("not-found", `network ${env.network} has no unit ${parsed.data.unit}`);
+    if (!hostsLedgerApi(unit)) throw new FixtureApiError("invalid-request", `unit ${unit.id} hosts no participant`);
+    return { unit: unit.id, user: parsed.data.user, audience: env.audience, token: `test-token-${unit.id}-${parsed.data.user}` };
+  };
+
   // --- HTTP -----------------------------------------------------------------------------------
 
   type Handler = (params: Record<string, string>, query: Record<string, string>, body: unknown) => unknown;
   const routes: { method: string; path: string; handle: Handler }[] = [
     { ...coreRoutes.network, handle: () => network },
     { ...coreRoutes.env, handle: () => fixtures.env ?? buildEnv(network) },
+    { ...coreRoutes.token, handle: (_params, _query, body) => tokenFor(body) },
     { ...coreRoutes.changeNetwork, handle: (_params, _query, body) => change(body) },
     { ...coreRoutes.planFromSpec, handle: () => fromSpec() },
     { ...coreRoutes.plans, handle: () => [...plans.values()] },

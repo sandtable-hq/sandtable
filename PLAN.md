@@ -1043,7 +1043,7 @@ The main offering (section 1, item 7). An example is a repository, or a single `
 **How an app's UI connects: the app gateway.** Sandtable serves each app's UI on its own loopback port. On that same origin:
 
 - `GET /sandtable/app.json`: the network, the parties by alias, the users the app may act as, the units it connects to. No secrets.
-- `/sandtable/ledger/<unit>/...` is proxied to that unit's JSON Ledger API, with a token for the user named in the `X-Sandtable-User` header, if the app declares that user. Switching between acting as alice and as bob is a header.
+- `/sandtable/ledger/<unit>/<user>/...` is proxied to that unit's JSON Ledger API, with a token for that user, if the app declares the user. Switching between acting as alice and as bob is a path segment. The user is in the path, not a header, because a browser's WebSocket cannot set headers; for WebSockets the gateway adds the token as the `jwt.token.<token>` subprotocol the JSON Ledger API asks for.
 
 So an example UI uses relative URLs and needs no configuration, no CORS, and no token. An author's dev server forwards `/sandtable` to the gateway with one line of configuration. A tiny dependency-free client module ships in the example template. The proxy must carry every call a UI makes, streams included `[A0]`.
 

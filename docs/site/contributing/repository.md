@@ -13,6 +13,7 @@ This page is for people who change Sandtable. `PLAN.md` at the repository's root
 | `features/` | One folder per feature, each with `shared/`, `server/`, and `web/` entry points |
 | `stacks/` | One manifest per supported Splice and Canton version |
 | `presets/` | Ready-made specs |
+| `examples/` | The example template authors copy, the hello example, and their tests. See [Write an example](../apps/write.md) |
 | `fixtures/` | Recorded upstream files and API responses, used by tests |
 | `e2e/` | Qualification suites that run against a real network |
 | `tools/` | Repository checks and the stack upgrade tool |

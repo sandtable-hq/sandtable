@@ -7,10 +7,14 @@
 // --port           the daemon's port, 4600 by default; 0 picks a free one.
 // --dev-origin     the web dev server's origin, http://127.0.0.1:5173 by default; "none" for none.
 // --still          no new ledger activity after the start.
+// --app-ui <dir>   also an app "hello" in the spec that serves this folder of UI files, as alice-app
+//                  on bank-a and bob-app on bank-b. Approve it on the Apps screen. The fake nodes have
+//                  no JSON Ledger API, so its ledger calls answer 502.
 //
 // The session token is SANDTABLE_SESSION_TOKEN when that is set, and a new random one otherwise. The
 // project folder is temporary and removed when the demo stops (Ctrl-C).
 
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { SCENARIOS, startDemo, type Scenario } from "./demo-daemon.ts";
 
@@ -20,6 +24,7 @@ const { values } = parseArgs({
     port: { type: "string", default: "4600" },
     "dev-origin": { type: "string", default: "http://127.0.0.1:5173" },
     still: { type: "boolean", default: false },
+    "app-ui": { type: "string" },
   },
 });
 
@@ -49,6 +54,7 @@ try {
     devOrigin,
     ...(token !== undefined ? { token } : {}),
     trickleMs: values.still ? null : 20_000,
+    appUi: values["app-ui"] === undefined ? null : resolve(values["app-ui"]),
     // The daemon's own lines are for debugging; the demo prints what to do.
     log: (message) => {
       if (message.startsWith("demo:") || /failed|error/i.test(message)) console.error(message);

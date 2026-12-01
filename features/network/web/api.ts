@@ -2,11 +2,12 @@
 // calls it is handed.
 //
 // The core resources live in the cache under the model's CORE_QUERY_KEYS, which the shell keeps
-// current from the `network` and `plan` events. The loaders check a snapshot and plans in full with
-// the model's run-time schemas, and the env and log lines by the shape the screen reads, and refuse
+// current from the `network` and `plan` events. The loaders check a snapshot, plans, and the env in
+// full with the model's run-time schemas, and log lines by the shape the screen reads, and refuse
 // anything else.
 
 import {
+  EnvSchema,
   NetworkSnapshotSchema,
   PlanSchema,
   coreRoutes,
@@ -36,9 +37,7 @@ export function isPlan(value: unknown): value is Plan {
 }
 
 export function isEnv(value: unknown): value is Env {
-  return (
-    isObject(value) && typeof value.audience === "string" && Array.isArray(value.units) && value.units.every((u) => isObject(u) && typeof u.id === "string")
-  );
+  return EnvSchema.safeParse(value).success;
 }
 
 export function isLogLines(value: unknown): value is LogLine[] {

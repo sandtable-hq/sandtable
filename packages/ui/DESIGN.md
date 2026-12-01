@@ -134,7 +134,7 @@ Import from `@sandtable/ui`. Every component takes `className` for layout tweaks
 
 ### Icons
 
-`Icon` draws one of the kit's line icons (`ICON_NAMES`): navigation (`network`, `deploy`, `ledger`, `topology`, `permissions`, `kit`), theme (`sun`, `moon`, `monitor`), actions (`copy`, `check`, `plus`, `x`, `refresh`, `search`, `more`, `filter`, `play`, `pause`, `trash`, `menu`, `terminal`, `key`, `external`, `transfer`, chevrons), and feedback (`alert`, `info`, `check-circle`, `x-circle`, `offline`). 16px in buttons and lists, 14px in small controls, 20px in empty states. An icon is decoration unless you give it a `label`. A new icon is drawn by hand on the 16px grid with a 1.5 stroke and added to `src/icons.ts`; never copied from an icon set.
+`Icon` draws one of the kit's line icons (`ICON_NAMES`): navigation (`network`, `plug`, `apps`, `deploy`, `ledger`, `topology`, `permissions`, `kit`), theme (`sun`, `moon`, `monitor`), actions (`copy`, `check`, `plus`, `x`, `refresh`, `search`, `more`, `filter`, `play`, `pause`, `trash`, `menu`, `terminal`, `key`, `external`, `transfer`, chevrons), and feedback (`alert`, `info`, `check-circle`, `x-circle`, `offline`). 16px in buttons and lists, 14px in small controls, 20px in empty states. An icon is decoration unless you give it a `label`. A new icon is drawn by hand on the 16px grid with a 1.5 stroke and added to `src/icons.ts`; never copied from an icon set.
 
 ## Page structure
 

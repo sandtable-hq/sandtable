@@ -1,7 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    // The examples' client module is plain JavaScript that browsers load unbuilt. Its tests and the
+    // examples' qualification suite import it, and it is checked through its JSDoc types.
+    "allowJs": true
   },
   "include": [
     "apps/**/*.ts",
@@ -11,7 +14,8 @@
     "features/*/shared/**/*.ts",
     "features/*/server/**/*.ts",
     "tools/**/*.ts",
-    "e2e/**/*.ts"
+    "e2e/**/*.ts",
+    "examples/**/*.ts"
   ],
   "exclude": ["**/node_modules", "apps/web", "apps/desktop", "apps/docs"]
 }

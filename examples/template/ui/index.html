@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>My example</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="page-head">
+        <div>
+          <h1 id="title">My example</h1>
+          <p class="lede muted">Send a note from one party to another, on two validators, and see what each party holds.</p>
+          <p class="facts" id="facts">Connecting to Sandtable…</p>
+        </div>
+        <div class="switcher" id="switcher" hidden>
+          <span class="switcher-label" id="switcher-label">You are</span>
+          <div class="segments" role="radiogroup" aria-labelledby="switcher-label" id="users"></div>
+        </div>
+      </header>
+
+      <div id="alert"></div>
+
+      <div class="grid">
+        <section class="card" aria-labelledby="send-title">
+          <div class="card-head">
+            <div>
+              <h2 id="send-title">Send a note</h2>
+              <p class="muted small">Creates a Note, signed by you and seen by its receiver.</p>
+            </div>
+          </div>
+          <form class="row" id="send">
+            <div class="field">
+              <label for="receiver">To</label>
+              <select id="receiver"></select>
+            </div>
+            <div class="field">
+              <label for="text">Text</label>
+              <input id="text" autocomplete="off" maxlength="120" value="Hello from Canton" />
+            </div>
+            <button class="button primary" id="send-button" type="submit">Send</button>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="view-title">
+          <div class="card-head">
+            <div>
+              <h2 id="view-title">What you see</h2>
+              <p class="muted small" id="view-meta">Active contracts</p>
+            </div>
+            <button class="button ghost small" id="refresh" type="button">Refresh</button>
+          </div>
+          <div id="view-note"></div>
+          <ul class="contracts" id="contracts">
+            <li class="skeleton" aria-hidden="true"></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </body>
+</html>

@@ -8,6 +8,8 @@ npx sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 
 From the repository, `npx sandtable` runs `apps/cli/src/main.ts`. `npx sandtable help` lists every command. The [command reference](reference.md) has each one with its arguments.
 
+Two commands need no daemon to call first: `sandtable open <folder>` starts one for an example's folder and stays in the foreground, and `sandtable check [folder]` checks an example without one. Both take the folder as their argument, not `--root`. See [Open an example](../apps/open.md).
+
 ## Finding the daemon
 
 - `--root <dir>` names the project directory, whose `sandtable.json` is the spec. Without it, the current directory.
@@ -21,12 +23,15 @@ The core's commands come with the CLI and print for people. Each feature adds it
 
 | Group | Commands |
 | --- | --- |
-| The network and its plans | `status`, `plan`, `plans`, `approve`, `decide`, `cancel`, `up`, `down`, `logs`, `env` |
+| The network and its plans | `status`, `plan`, `plans`, `approve`, `decide`, `cancel`, `up`, `down`, `logs` |
+| Examples | `open`, `check`: see [Open an example](../apps/open.md) |
+| Your application | `env`, `token`: see [Connect your app](../apps/connect.md) |
 | Network changes | `add`, `park`, `resume`, `offline`, `online`, `remove`, `estimate` |
 | Deploy | `deploy dar`, `deploy dars`, `deploy packages`, `party add`, `party list`, `user add`, `user list`, `submit create`, `submit exercise`, `spec add` |
 | Ledger | `updates`, `tx`, `acs`, `privacy`, `ledger collectors`, `ledger parties` |
 | Permissions | `users`, `user create`, `grant`, `revoke`, `user delete`, `can`, `party access`, `user adopt` |
 | Topology | `parties`, `vetting`, `topology members`, `topology transactions`, `topology admin refresh` |
+| Apps | `apps`, `apps review`: see [Open an example](../apps/open.md) |
 | Agents | `agents`, `agents add`, `agents revoke`: see [Agent access and tokens](../agents/access.md) |
 
 ## Arguments
@@ -66,6 +71,20 @@ Commands that change the network make a plan, and the plan's disruptive and dest
 - **`revoke`** and **`user delete`** without `--confirm true` say what would stop working and change nothing.
 - **`decide <plan> <step> rerun|mark-done|reset`** settles a step that ended uncertain. See [Plans and approvals](../concepts/plans.md#uncertain-steps).
 - **`cancel [plan]`** cancels a plan, by default the one that is not finished.
+
+## Values for your application
+
+`env` prints what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token. `token` prints a token for one ledger user.
+
+```sh
+npx sandtable env --root my-net                                       # the connection contract, as JSON
+npx sandtable env --format dotenv --out .env --root my-net            # SANDTABLE_* variables, in a file readable by you only
+eval "$(npx sandtable env --format shell --root my-net)"              # the same, as export lines
+npx sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
+TOKEN=$(npx sandtable token alice-app --on bank-a --root my-net)
+```
+
+A template is any file with placeholders such as `{{ units.bank-a.endpoints.json-api }}` or `{{ token bank-a alice-app }}`. [Connect your app](../apps/connect.md) lists them, with the variable names and how tokens work.
 
 ## Flags
 

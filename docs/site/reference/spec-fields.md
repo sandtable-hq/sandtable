@@ -16,6 +16,8 @@ The spec is strict: a field that is not listed here is an error. Editors can che
 | `runtime` | object, see [`runtime`](#runtime) | no | `{}` | How the network runs. |
 | `units` | list, at least 1, see [`units[]`](#units) | yes |  | The network's nodes: exactly one `sv` unit, and any number of validators. |
 | `seed` | object, see [`seed`](#seed) | no | `{}` | What the network holds once it runs: parties, users, and DARs. Seed only adds: removing an entry deletes nothing on the ledger. |
+| `apps` | list, see [`apps[]`](#apps) | no |  | The example's apps. Sandtable serves each app's UI on its own loopback port, the app gateway, and passes its ledger calls to its validators with a token for the user it acts as, once you approve the example. See [Open an example](../apps/open.md). |
+| `guide` | string | no |  | The example's walkthrough, a Markdown file relative to `sandtable.json` and inside its folder. Not empty. |
 
 ## `runtime`
 
@@ -92,3 +94,19 @@ Each entry is an object with exactly one of these fields.
 | --- | --- | --- | --- | --- |
 | `path` | string | yes |  | The DAR file, relative to `sandtable.json`. The lock records its checksum and main package. Not empty. |
 | `on` | list of strings, at least 1 | yes |  | The validators to upload it to. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
+
+## `apps[]`
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |  | The app's id: lowercase letters, digits, and hyphens, starting with a letter, at most 20. Unique among the apps. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
+| `title` | string | no |  | The app's name in Sandtable. Defaults to the id. Not empty. |
+| `ui` | object, see [`apps[].ui`](#appsui) | yes |  | The app's UI. |
+| `on` | list of strings, at least 1 | yes |  | The validators whose JSON Ledger API the app reaches, by unit id. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
+| `users` | list of strings | yes |  | The ledger users the app may act as. Each is seeded (`seed.users`) on at least one of the app's validators. The gateway refuses any other user. Format: 1 to 128 lowercase letters, digits, or the characters @^$.!\`-#+'~\_\|:. |
+
+## `apps[].ui`
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `dir` | string | yes |  | The folder of static files to serve, relative to `sandtable.json` and inside its folder. It must hold `index.html`. Point it at built files, not at a project with its dependencies. Not empty. |

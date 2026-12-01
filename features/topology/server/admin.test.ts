@@ -162,6 +162,7 @@ function contextOf(network: NetworkSnapshot, admin: FakeAdmin | null, published:
       spec: () => Promise.reject(new Error("not used")),
       state: () => Promise.reject(new Error("not used")),
       env: () => Promise.reject(new Error("not used")),
+      token: () => Promise.reject(new Error("not used")),
       change: () => Promise.reject(new Error("not used")),
       subscribe: () => () => undefined,
       lock: async () => null,

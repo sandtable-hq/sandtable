@@ -15,7 +15,9 @@ The routes the daemon itself owns, declared in `coreRoutes` in `packages/model/s
 | Route | What it does | Agents | Command |
 | --- | --- | --- | --- |
 | `GET /api/network` | The network as observed now: hosts and units with their status, intent, and activity, links, departed units, memory, and the spec revision on disk and applied. | any | [sandtable status](../cli/reference.md#sandtable-status) |
-| `GET /api/env` | Endpoints, party ids, and an admin token for every unit, for your application. | any | [sandtable env](../cli/reference.md#sandtable-env) |
+| `GET /api/env` | The connection contract, version 1, for your application: for every unit its kind, endpoints, party ids by alias, the users the spec seeds on it, and an admin token. The daemon keeps the same in `.sandtable/<network>/env.json`. | operate only | [sandtable env](../cli/reference.md#sandtable-env) |
+| `GET /api/env/public` | The connection contract without its admin tokens: what an agent with read access gets. | any | none |
+| `POST /api/tokens` | A Ledger API token for a user on a unit that hosts a participant. The body is `{ unit, user }`, and the answer `{ unit, user, audience, token }`. It hands out that user's rights, so an agent needs operate access. Tokens are signed with upstream's public demo secret. | operate only | [sandtable token](../cli/reference.md#sandtable-token) |
 | `POST /api/network/changes` | Writes changes into `sandtable.json` and answers with the plan for the new revision. The body is `{ baseRevision, changes }`, where `baseRevision` is the spec revision the changes were made against. | operate only | [sandtable up](../cli/reference.md#sandtable-up), [sandtable down](../cli/reference.md#sandtable-down) |
 | `POST /api/plans/from-spec` | Makes a plan from `sandtable.json` as it is on disk, after you edit it by hand. Safe steps start; the rest wait for approval. | operate only | [sandtable plan](../cli/reference.md#sandtable-plan) |
 | `GET /api/plans` | Every plan, newest first. | any | [sandtable plans](../cli/reference.md#sandtable-plans) |
@@ -36,6 +38,16 @@ Declared in `features/agents/shared`.
 | `GET /api/agents` | List the agents that may use Sandtable through MCP, with their access and when each was last let in. | none | [sandtable agents](../cli/reference.md#sandtable-agents) |
 | `POST /api/agents` | Give an agent its own token. Prints the token once, with the command that connects Claude Code and the JSON other MCP clients take. | none | [sandtable agents add](../cli/reference.md#sandtable-agents-add) |
 | `DELETE /api/agents/:name` | Revoke an agent's token. It loses access at once, and its MCP server stops working until it is added again. | none | [sandtable agents revoke](../cli/reference.md#sandtable-agents-revoke) |
+
+## Apps
+
+Declared in `features/apps/shared`.
+
+| Route | What it does | Agents | Command |
+| --- | --- | --- | --- |
+| `GET /api/apps` | List the example's apps, each with its address, its gateway's status, and whether the example is approved. | any | [sandtable apps](../cli/reference.md#sandtable-apps) |
+| `GET /api/apps/review` | Show what the example brings before anything of it is served: units, DARs with their checksums and main packages, apps with their UI files, parties, users, the guide, and the fingerprint to approve. | any | [sandtable apps review](../cli/reference.md#sandtable-apps-review) |
+| `POST /api/apps/approve` | Approves the example as the review showed it. The body is `{ fingerprint }`, the review's fingerprint; if the example changed since, the answer is `stale-revision` and nothing is approved. Records it in `.sandtable/<network>/trust.json`, after which the app gateways serve. For your session only: an agent never approves an example. | none | none |
 
 ## Deploy
 
@@ -118,6 +130,8 @@ The event stream at `GET /api/events` sends messages whose `event` is one of the
 | --- | --- | --- |
 | `network` | the core | The whole network snapshot, each time it changes, the same as `GET /api/network`. Also sent first when a stream opens. |
 | `plan` | the core | A plan, each time any plan changes. The open plan is also sent when a stream opens. |
+| `env` | the core | The connection contract, the same as `GET /api/env`, each time it changes: after a plan or a step, or when the spec's seed users change. The daemon writes the same to `.sandtable/<network>/env.json`. |
+| `apps/apps` | the apps feature | The apps and the approval, the same as `GET /api/apps`, each time they change: a gateway starts or stops, or the example is approved or changes. |
 | `deploy/dars` | the deploy feature | After a DAR upload: the DAR's checksum and the units it went to. |
 | `deploy/parties` | the deploy feature | After a party is allocated: the unit and the party. |
 | `deploy/users` | the deploy feature | After a user is created or given rights through the deploy feature: the unit and the user id. |

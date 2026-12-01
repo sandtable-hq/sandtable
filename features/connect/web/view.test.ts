@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { test } from "node:test";
+import type { Env, EnvUnit } from "@sandtable/model";
+import {
+  OTHER_USER,
+  chosenUser,
+  curlSnippet,
+  defaultChoice,
+  downloads,
+  endpointLabel,
+  grpcSnippet,
+  hostAndPort,
+  kindLabel,
+  ledgerEndpoints,
+  orderedUnits,
+  parseEnv,
+  partyRows,
+  snippet,
+  tokenChoices,
+  typescriptSnippet,
+  userProblem,
+} from "./view.ts";
+
+const bankA: EnvUnit = {
+  id: "bank-a",
+  kind: "validator",
+  endpoints: [
+    { name: "ledger-api", address: "127.0.0.1:20101", protocol: "grpc", auth: "token" },
+    { name: "admin-api", address: "127.0.0.1:20102", protocol: "grpc", auth: "none" },
+    { name: "json-api", address: "http://127.0.0.1:20175", protocol: "http", auth: "token" },
+  ],
+  parties: { bob: "bob::1220bb", alice: "alice::1220aa" },
+  users: ["alice-app", "ops"],
+  adminToken: "eyJ.admin",
+};
+const sv: EnvUnit = {
+  id: "global",
+  kind: "sv",
+  endpoints: [{ name: "scan-api", address: "http://127.0.0.1:20012", protocol: "http", auth: "none" }],
+  parties: {},
+  users: [],
+  adminToken: "eyJ.admin",
+};
+const env: Env = { version: 1, network: "demo", audience: "https://canton.network.global", units: [sv, bankA] };
+
+test("the env is checked against the contract the screen was written for", () => {
+  assert.deepEqual(parseEnv(env), env);
+  assert.throws(() => parseEnv({ network: "demo", audience: "a", units: [] }), /not version 1 of the connection contract/);
+});
+
+test("validators come first, then the super validator, and each says what it is", () => {
+  assert.deepEqual(
+    orderedUnits(env).map((unit) => unit.id),
+    ["bank-a", "global"],
+  );
+  assert.equal(kindLabel("sv"), "Super validator");
+  assert.equal(kindLabel("validator"), "Validator");
+  assert.equal(endpointLabel("json-api"), "JSON Ledger API");
+  assert.equal(endpointLabel("ledger-api"), "gRPC Ledger API");
+  assert.equal(endpointLabel("something-new"), "something-new");
+  assert.equal(endpointLabel("toString"), "toString", "object keys are not labels");
+});
+
+test("parties are listed by alias, and the Ledger API endpoints are found by name", () => {
+  assert.deepEqual(partyRows(bankA), [
+    { alias: "alice", id: "alice::1220aa" },
+    { alias: "bob", id: "bob::1220bb" },
+  ]);
+  assert.deepEqual(partyRows(sv), []);
+  assert.equal(ledgerEndpoints(bankA).json?.address, "http://127.0.0.1:20175");
+  assert.equal(ledgerEndpoints(bankA).grpc?.address, "127.0.0.1:20101");
+  assert.deepEqual(ledgerEndpoints(sv), { json: null, grpc: null });
+});
+
+test("the token picker offers the seeded users, the participant admin, and a typed id", () => {
+  assert.deepEqual(tokenChoices(bankA), [
+    { value: "alice-app", label: "alice-app" },
+    { value: "ops", label: "ops" },
+    { value: "ledger-api-user", label: "ledger-api-user (participant admin)" },
+    { value: OTHER_USER, label: "Another user…" },
+  ]);
+  assert.equal(defaultChoice(bankA), "alice-app");
+  assert.equal(defaultChoice({ ...bankA, users: [] }), "ledger-api-user");
+  assert.equal(chosenUser("ops", "ignored"), "ops");
+  assert.equal(chosenUser(OTHER_USER, "  carol-app "), "carol-app");
+  assert.equal(chosenUser(OTHER_USER, "Carol"), null);
+  assert.equal(userProblem(""), "Type a ledger user id.");
+  assert.match(userProblem("Carol App") ?? "", /^A user id is 1 to 128 lowercase letters/);
+  assert.equal(userProblem("carol|app"), null);
+});
+
+test("curl calls only paths the code already calls, with the minted token or the command that mints one", () => {
+  const minted = curlSnippet({ unit: bankA, audience: env.audience, user: "alice-app", token: "eyJ.minted" });
+  assert.equal(
+    minted,
+    [
+      "# The token minted for alice-app on bank-a:",
+      "TOKEN=eyJ.minted",
+      "",
+      "# Where bank-a's ledger is. Any user may ask",
+      `curl -s http://127.0.0.1:20175/v2/state/ledger-end -H "Authorization: Bearer $TOKEN"`,
+      "",
+      "# alice-app's rights. A user may read its own",
+      `curl -s http://127.0.0.1:20175/v2/users/alice-app/rights -H "Authorization: Bearer $TOKEN"`,
+    ].join("\n"),
+  );
+  const unminted = curlSnippet({ unit: bankA, audience: env.audience, user: "a|b", token: null });
+  assert.match(unminted, /^TOKEN=\$\(npx sandtable token 'a\|b' --on bank-a\)$/m, "a user id is quoted for the shell");
+  assert.match(unminted, /\/v2\/users\/a%7Cb\/rights -H/, "and encoded in the path");
+  assert.equal(curlSnippet({ unit: sv, audience: env.audience, user: "x", token: null }), "# global publishes no JSON Ledger API.");
+  // What the snippet runs is what a shell reads: the token line sets exactly the token.
+  const read = execFileSync("sh", ["-c", `${minted.split("\n").slice(0, 2).join("\n")}\nprintf %s "$TOKEN"`], { encoding: "utf8" });
+  assert.equal(read, "eyJ.minted");
+});
+
+test("TypeScript reads the address from the contract's variable, and quotes what it embeds", () => {
+  const code = typescriptSnippet({ unit: bankA, audience: env.audience, user: "alice-app", token: 'eyJ."quoted"' });
+  assert.match(code, /^const ledger = process\.env\.SANDTABLE_BANK_A_JSON_API \?\? "http:\/\/127\.0\.0\.1:20175";$/m);
+  assert.match(code, /^const token = process\.env\.LEDGER_TOKEN \?\? "eyJ\.\\"quoted\\"";$/m);
+  assert.match(code, /ledgerGet<\{ offset: number \}>\("\/v2\/state\/ledger-end"\)/);
+  assert.match(code, /ledgerGet<\{ rights: unknown\[\] \}>\("\/v2\/users\/alice-app\/rights"\)/);
+  assert.match(typescriptSnippet({ unit: bankA, audience: "a", user: "alice-app", token: null }), /^const token = process\.env\.LEDGER_TOKEN \?\? "";$/m);
+});
+
+test("gRPC settings: host, port, audience, and how tokens are signed", () => {
+  assert.deepEqual(hostAndPort("127.0.0.1:20101"), { host: "127.0.0.1", port: 20101 });
+  assert.equal(hostAndPort("http://127.0.0.1:1"), null);
+  const settings = grpcSnippet({ unit: bankA, audience: env.audience, user: "alice-app", token: null });
+  assert.match(settings, /^Host {6}127\.0\.0\.1$/m);
+  assert.match(settings, /^Port {6}20101$/m);
+  assert.match(settings, /^Audience {2}https:\/\/canton\.network\.global$/m);
+  assert.match(settings, /^Signed {4}HS256 with upstream's public secret "unsafe"$/m);
+  assert.match(settings, /^Token {5}mint one above, or: npx sandtable token alice-app --on bank-a$/m);
+  assert.match(grpcSnippet({ unit: bankA, audience: "a", user: "alice-app", token: "eyJ.t" }), /^Token {5}eyJ\.t$/m);
+  assert.equal(snippet("grpc", { unit: sv, audience: "a", user: "x", token: null }), "global publishes no gRPC Ledger API.");
+  assert.equal(snippet("curl", { unit: bankA, audience: "a", user: "x", token: null }), curlSnippet({ unit: bankA, audience: "a", user: "x", token: null }));
+});
+
+test("downloads are the dotenv file and the contract the CLI writes, or why the dotenv file cannot be", () => {
+  const files = downloads(env);
+  assert.ok("text" in files.dotenv);
+  assert.equal(files.dotenv.name, "demo.env");
+  assert.match(files.dotenv.text, /^SANDTABLE_BANK_A_PARTY_ALICE=alice::1220aa$/m);
+  assert.equal(files.json.name, "env.json");
+  assert.deepEqual(JSON.parse(files.json.text), env);
+  const clash = downloads({ ...env, units: [{ ...bankA, parties: { "a-b": "x::1", a_b: "y::2" } }] });
+  assert.ok("problem" in clash.dotenv && /SANDTABLE_BANK_A_PARTY_A_B/.test(clash.dotenv.problem));
+});

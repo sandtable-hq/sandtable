@@ -18,11 +18,24 @@ Takes no arguments.
 
 ### `network_env`
 
-What an application needs to reach the network: each unit's endpoints, its parties' ids by alias, and admin tokens. The tokens are signed with upstream's public demo secret: this network never holds real value.
+What an application needs to reach the network, the connection contract without its secrets: each unit's kind, endpoints, its parties' ids by alias, and the ledger users the spec seeds on it. As JSON, or as the dotenv file or shell export lines \`sandtable env --format\` writes, with SANDTABLE\_<UNIT>\_<ENDPOINT> and SANDTABLE\_<UNIT>\_PARTY\_<ALIAS> variables. For a token, use mint\_token, which needs operate access.
 
 Who may call it: any agent.
 
-Takes no arguments.
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `format` | no | one of `json`, `dotenv`, `shell` | json (the default), dotenv, or shell. |
+
+### `mint_token`
+
+A Ledger API token for a ledger user on a unit, to send as \`Authorization: Bearer <token>\` to that unit's JSON or gRPC Ledger API (network\_env lists the endpoints and the users the spec seeds). It carries that user's rights. Tokens are HS256 JWTs signed with upstream's public demo secret, for a local network that never holds real value.
+
+Who may call it: agents with operate access.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `unit` | yes | text | The unit whose participant the token is for, such as bank-a. |
+| `user` | yes | text | The ledger user id, such as alice-app, or ledger-api-user for the participant admin. |
 
 ### `list_plans`
 
@@ -116,6 +129,26 @@ Who may call it: agents with operate access.
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `plan` | no | text | The plan's id, as list\_plans and change\_network give it. |
+
+## Apps tools
+
+One for each command of the apps feature. Each answers with the daemon's JSON.
+
+### `apps`
+
+List the example's apps, each with its address, its gateway's status, and whether the example is approved. The same as [`sandtable apps`](../cli/reference.md#sandtable-apps).
+
+Who may call it: any agent.
+
+Takes no arguments.
+
+### `apps_review`
+
+Show what the example brings before anything of it is served: units, DARs with their checksums and main packages, apps with their UI files, parties, users, the guide, and the fingerprint to approve. The same as [`sandtable apps review`](../cli/reference.md#sandtable-apps-review).
+
+Who may call it: any agent.
+
+Takes no arguments.
 
 ## Deploy tools
 

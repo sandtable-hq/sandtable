@@ -6,7 +6,8 @@ import type { z } from "zod";
 import type { AgentAccess, ApiErrorCode, RouteAccess, RouteDef } from "./api.ts";
 import type { CollectorStatus, UpdateHeader } from "./ledger.ts";
 import type { Lock } from "./lock.ts";
-import type { Env, NetworkSnapshot } from "./network.ts";
+import type { Env, LedgerToken, TokenRequest } from "./env.ts";
+import type { NetworkSnapshot } from "./network.ts";
 import type { NodeAccess } from "./nodes.ts";
 import type { ChangeRequest, Plan } from "./plan.ts";
 import type { NetworkSpec } from "./spec.ts";
@@ -30,7 +31,12 @@ export interface NetworkService {
   // DAR's checksum and main package. Null before the first plan writes it. A lock that cannot be
   // read or is not valid throws, so a reader reports unknown, never an empty lock.
   lock(): Promise<Lock | null>;
+  // The connection contract (env.ts), with each unit's admin token.
   env(): Promise<Env>;
+  // A Ledger API token for a user on a unit that hosts a participant, as `POST /api/tokens` answers.
+  // The user need not exist: the node refuses a token for a user it does not know when it is used.
+  // Throws for a unit that does not exist yet or hosts no participant.
+  token(request: TokenRequest): Promise<LedgerToken>;
   // Writes the changes into the spec and returns the plan for the new revision.
   change(request: ChangeRequest): Promise<Plan>;
 }
@@ -150,11 +156,23 @@ export interface Credentials {
   verify(token: string): { name: string; access: AgentAccess } | null;
 }
 
+// A long-lived service of a feature that is not a collector, such as listeners of its own. The
+// daemon starts every service once, when it starts listening, after the collectors, and aborts the
+// signal when it stops. `start` returns once the service runs, and the service keeps working in the
+// background until the signal aborts. It may return a promise that settles once it has stopped after
+// the abort, such as when its listeners have closed: the daemon's stop waits for it, so ports are
+// free once the daemon has stopped. A start that throws is logged, and that service does not run.
+export interface ServiceDef {
+  name: string;
+  start(ctx: ServerContext, signal: AbortSignal): Promise<{ stopped: Promise<void> } | void>;
+}
+
 // What `features/<name>/server` exports.
 export interface ServerModule {
   name: string;
   routes: RegisteredRoute[];
   collectors?: CollectorDef[];
+  services?: ServiceDef[];
   credentials?: Credentials;
   init?(ctx: ServerContext): Promise<void>;
 }

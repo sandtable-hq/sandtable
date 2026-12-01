@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -289,6 +289,77 @@ test("logs and env", async () => {
   const env = JSON.parse((await run("env")).out) as { network: string; units: unknown[] };
   assert.equal(env.network, "demo");
   assert.equal(env.units.length, 3);
+});
+
+test("env prints the contract as JSON, a dotenv file, or shell lines, and refuses other formats", async () => {
+  const { run } = await session();
+  assert.equal((await run("up", "--yes")).code, EXIT.ok);
+  const json = JSON.parse((await run("env", "--format", "json")).out) as { version: number };
+  assert.equal(json.version, 1);
+  const dotenv = await run("env", "--format", "dotenv");
+  assert.equal(dotenv.code, EXIT.ok, dotenv.err);
+  assert.match(dotenv.out, /^SANDTABLE_NETWORK=demo$/m);
+  assert.match(dotenv.out, /^SANDTABLE_BANK_A_JSON_API=http:\/\/127\.0\.0\.1:\d+$/m);
+  assert.match(dotenv.out, /^SANDTABLE_BANK_A_ADMIN_TOKEN=token-for-ledger-api-user$/m);
+  assert.match((await run("env", "shell")).out, /^export SANDTABLE_AUDIENCE=https:\/\/canton\.network\.global$/m, "the format may be given in place");
+  const unknown = await run("env", "--format", "yaml");
+  assert.equal(unknown.code, EXIT.usage);
+  assert.match(unknown.err, /--format is one of json, dotenv, shell/);
+});
+
+test("env fills a template, minting the tokens it asks for, and writes it owner-only", async () => {
+  const { run, h } = await session();
+  assert.equal((await run("up", "--yes")).code, EXIT.ok);
+  await writeFile(
+    join(h.dir, "app.env.tmpl"),
+    "LEDGER={{ units.bank-a.endpoints.json-api }}\nTOKEN={{ token bank-a alice-app }}\nRAW=\\{{ network }}\nNET={{network}}\n",
+  );
+  const printed = await run("env", "--template", "app.env.tmpl");
+  assert.equal(printed.code, EXIT.ok, printed.err);
+  assert.match(printed.out, /^LEDGER=http:\/\/127\.0\.0\.1:\d+\nTOKEN=token-for-alice-app\nRAW=\{\{ network \}\}\nNET=demo$/);
+
+  const written = await run("env", "--template", "app.env.tmpl", "--out", "out/.env");
+  assert.equal(written.code, EXIT.failed, "a folder that does not exist is not made");
+  assert.match(written.err, /cannot be written/);
+  await mkdir(join(h.dir, "out"));
+  const again = await run("env", "--template", "app.env.tmpl", "--out", "out/.env");
+  assert.equal(again.code, EXIT.ok, again.err);
+  assert.match(again.out, /Wrote .*out\/\.env, readable by you only/);
+  assert.match(await readFile(join(h.dir, "out", ".env"), "utf8"), /^TOKEN=token-for-alice-app$/m);
+  assert.equal((await stat(join(h.dir, "out", ".env"))).mode & 0o777, 0o600);
+  const dotenv = await run("env", "--format", "dotenv", "--out", "out/.env");
+  assert.equal(dotenv.code, EXIT.ok);
+  assert.match(await readFile(join(h.dir, "out", ".env"), "utf8"), /^SANDTABLE_NETWORK=demo$/m);
+
+  await writeFile(join(h.dir, "bad.tmpl"), "ok {{ network }}\n{{ units.bank-z.endpoints.json-api }}\n{{ nonsense }}\n");
+  const bad = await run("env", "--template", "bad.tmpl");
+  assert.equal(bad.code, EXIT.failed);
+  assert.match(bad.err, /bad\.tmpl cannot be filled in:\n {2}line 2: .*network demo has no unit bank-z.*\n {2}line 3: unknown placeholder \{\{ nonsense \}\}/);
+  assert.equal((await run("env", "--template", "missing.tmpl")).code, EXIT.failed);
+  assert.equal((await run("env", "--template", "app.env.tmpl", "--format", "dotenv")).code, EXIT.usage);
+});
+
+test("token prints a token for a user on a unit, and only the token, for scripts", async () => {
+  const { run } = await session();
+  const early = await run("token", "alice-app", "--on", "bank-a");
+  assert.equal(early.code, EXIT.failed);
+  assert.match(early.err, /error not-found: unit bank-a has not been created yet/);
+  assert.equal((await run("up", "--yes")).code, EXIT.ok);
+  const plain = await run("token", "alice-app", "--on", "bank-a");
+  assert.equal(plain.code, EXIT.ok, plain.err);
+  assert.equal(plain.out, "token-for-alice-app");
+  assert.deepEqual(JSON.parse((await run("token", "alice-app", "--on", "bank-a", "--json")).out), {
+    unit: "bank-a",
+    user: "alice-app",
+    audience: "https://canton.network.global",
+    token: "token-for-alice-app",
+  });
+  const missing = await run("token", "alice-app");
+  assert.equal(missing.code, EXIT.usage);
+  assert.match(missing.err, /"token" needs <on>/);
+  const invalid = await run("token", "Alice", "--on", "bank-a");
+  assert.equal(invalid.code, EXIT.failed);
+  assert.match(invalid.err, /error invalid-request/);
 });
 
 test("a feature's command calls its route without the CLI knowing the feature", async () => {

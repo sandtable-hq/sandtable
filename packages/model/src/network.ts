@@ -118,7 +118,7 @@ export interface MemoryUse {
 // screen reads it. Each parses to exactly the interface above it (model.test.ts checks that the
 // types are equal). Unknown fields are dropped, and a field a newer daemon adds is ignored until
 // the model names it.
-const EndpointSchema = z.object({
+export const EndpointSchema = z.object({
   name: z.string(),
   address: z.string(),
   protocol: z.enum(["http", "grpc"]),
@@ -162,14 +162,6 @@ export const NetworkSnapshotSchema = z.object({
   departed: z.array(z.object({ id: z.string(), instanceId: z.string(), participantId: z.string().nullable(), removedAt: z.string() })),
   memory: z.object({ usedMiB: z.number(), dockerMiB: z.number() }).nullable(),
 });
-
-// `sandtable env` and `/api/env`: what an application needs to talk to the network. Tokens are
-// signed with upstream's public "unsafe" secret, so they separate users, they do not keep anyone out.
-export interface Env {
-  network: string;
-  audience: string;
-  units: { id: string; endpoints: Endpoint[]; parties: Record<string, string>; adminToken: string }[];
-}
 
 export interface LogLine {
   at: string;

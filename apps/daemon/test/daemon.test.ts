@@ -188,6 +188,11 @@ test("agents a module lets in are held to their access, and never reach routes f
 
   // Read access: GET routes and POSTs that only read.
   assert.equal((await as("reader-token", "/api/network")).status, 200);
+  // The env's admin tokens act with every right on their participants: read agents get the public part.
+  assert.equal((await as("reader-token", "/api/env")).status, 403);
+  const shared = await json<{ units: Record<string, unknown>[] }>(await as("reader-token", "/api/env/public"));
+  assert.ok(shared.units.every((unit) => !("adminToken" in unit)));
+  assert.equal((await as("operator-token", "/api/env")).status, 200);
   assert.deepEqual(await json(await as("reader-token", "/api/keys/search", post({ q: "a" }))), { q: "a" });
   const refused = await as("reader-token", "/api/keys/touch", post({ q: "b" }));
   assert.equal(refused.status, 403);
@@ -338,6 +343,78 @@ test("the event stream starts with the network snapshot and carries plan events"
   await making;
 });
 
+// Makes the network from the spec, approves every step that waits, and waits for the plan to finish.
+async function bringUp(api: Running["api"]): Promise<Plan> {
+  let current = await json<Plan>(await api("/api/plans/from-spec", { method: "POST" }));
+  for (let i = 0; i < 400 && current.state !== "done" && current.state !== "failed"; i++) {
+    const waiting = current.steps.filter((step) => step.state === "awaiting-approval").map((step) => step.id);
+    if (current.state === "awaiting-approval" && waiting.length > 0)
+      await api(`/api/plans/${current.id}/approve`, post({ specRevision: current.specRevision, steps: waiting }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    current = await json<Plan>(await api(`/api/plans/${current.id}`));
+  }
+  assert.equal(current.state, "done");
+  return current;
+}
+
+test("tokens are minted for a user on a unit, for the session and agents with operate access only", async () => {
+  const agents: ServerModule = {
+    name: "keys",
+    credentials: {
+      verify: (token) =>
+        token === "reader-token" ? { name: "reader", access: "read" } : token === "operator-token" ? { name: "operator", access: "operate" } : null,
+    },
+    routes: [],
+  };
+  const logs: string[] = [];
+  const { url, api } = await start({ modules: [agents], log: (message) => logs.push(message) });
+  const as = (token: string, body: unknown) =>
+    fetch(`${url}/api/tokens`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  const early = await api("/api/tokens", post({ unit: "bank-a", user: "alice-app" }));
+  assert.equal(early.status, 404);
+  assert.match((await json<ApiErrorBody>(early)).error.message, /has not been created yet/);
+  await bringUp(api);
+
+  const minted = await api("/api/tokens", post({ unit: "bank-a", user: "alice-app" }));
+  assert.equal(minted.status, 200);
+  assert.deepEqual(await json(minted), { unit: "bank-a", user: "alice-app", audience: "https://canton.network.global", token: "token-for-alice-app" });
+  assert.equal((await api("/api/tokens", post({ unit: "nowhere", user: "alice-app" }))).status, 404);
+  const invalid = await api("/api/tokens", post({ unit: "bank-a", user: "Alice App" }));
+  assert.equal(invalid.status, 400);
+  assert.equal((await json<ApiErrorBody>(invalid)).error.code, "invalid-request");
+
+  // It hands out the user's rights: an agent that may only read gets none.
+  const refused = await as("reader-token", { unit: "bank-a", user: "alice-app" });
+  assert.equal(refused.status, 403);
+  assert.equal((await json<ApiErrorBody>(refused)).error.code, "forbidden");
+  assert.equal((await as("operator-token", { unit: "bank-a", user: "alice-app" })).status, 200);
+  assert.ok(logs.includes("agent operator: POST /api/tokens"));
+});
+
+test("the daemon keeps env.json, owner-only, and says on the env topic when it changes", async () => {
+  const { h, api } = await start();
+  const file = networkPaths(h.dir, "demo").env;
+  await assert.rejects(stat(file), /ENOENT/, "nothing before the network exists");
+  const response = await api("/api/events");
+  const coming = readEvents(response, (seen) => seen.some((item) => item.event === "env"));
+  await bringUp(api);
+  const events = await coming;
+  const published = events.find((item) => item.event === "env")?.data as { version: number; units: { id: string }[] } | undefined;
+  assert.equal(published?.version, 1);
+  for (let i = 0; i < 200; i++) {
+    const text = await readFile(file, "utf8").catch(() => "");
+    if (text !== "" && JSON.parse(text).units.length === 3) break;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.equal((await stat(file)).mode & 0o777, 0o600);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), await json(await api("/api/env")));
+});
+
 test("feature modules are mounted under /api/<name>, with validated bodies, their own errors, and their own topics", async () => {
   const echo = route<{ id: string }, { text: string }, { id: string; text: string; network: string }>("POST", "/api/demo/echo/:id");
   const missing = route("GET", "/api/demo/missing");
@@ -461,6 +538,55 @@ test("collectors start with the daemon, follow the network, report into the shar
   assert.ok(seen.length > 1, `plan ${plan.id} changed the network the collector follows`);
   await daemon.stop();
   assert.ok(stopped);
+});
+
+test("a module's services start once the daemon listens, and the daemon's stop waits for theirs", async () => {
+  const events: string[] = [];
+  const serving: ServerModule = {
+    name: "listener",
+    routes: [],
+    services: [
+      {
+        name: "port",
+        async start(ctx, signal) {
+          events.push(`started for ${(await ctx.network.spec()).name}`);
+          const stopped = new Promise<void>((resolve) => {
+            signal.addEventListener("abort", () => {
+              setTimeout(() => {
+                events.push("closed");
+                resolve();
+              }, 30);
+            });
+          });
+          return { stopped };
+        },
+      },
+      {
+        name: "quiet",
+        async start() {
+          events.push("quiet started");
+        },
+      },
+    ],
+  };
+  const failing: ServerModule = {
+    name: "broken",
+    routes: [],
+    services: [
+      {
+        name: "never",
+        async start() {
+          throw new Error("port taken");
+        },
+      },
+    ],
+  };
+  const logs: string[] = [];
+  const { daemon } = await start({ modules: [failing, serving], log: (message) => logs.push(message) });
+  assert.deepEqual(events, ["started for demo", "quiet started"]);
+  assert.ok(logs.some((line) => /\[broken\] service never did not start: port taken/.test(line)));
+  await daemon.stop();
+  assert.deepEqual(events.at(-1), "closed", "the stop waited for the service to close");
 });
 
 test("a module that does not keep to its prefix, or clashes, stops the daemon from starting", async () => {

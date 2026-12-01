@@ -1,0 +1,234 @@
+.screen {
+  display: grid;
+  gap: var(--st-space-4);
+  min-width: 0;
+}
+
+.loading {
+  display: grid;
+  gap: var(--st-space-3);
+}
+
+.muted {
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+  line-height: var(--st-leading);
+}
+
+.small {
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+  line-height: var(--st-leading);
+}
+
+.inline {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  color: var(--st-color-text);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Apps ------------------------------------------------------------------------------- */
+
+.apps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app {
+  display: grid;
+  gap: var(--st-space-3);
+  padding: var(--st-space-4) 20px;
+  border-top: 1px solid var(--st-color-border);
+  min-width: 0;
+}
+
+.app:first-child {
+  border-top: 0;
+}
+
+.appHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-space-2) var(--st-space-3);
+}
+
+.appName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+  min-width: 0;
+}
+
+.appTitle {
+  margin: 0;
+  font-size: var(--st-text-md);
+  font-weight: var(--st-weight-semibold);
+}
+
+.appId {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  color: var(--st-color-text-muted);
+}
+
+.address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+  min-width: 0;
+}
+
+.url {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+  color: var(--st-color-text);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+  line-height: var(--st-leading);
+}
+
+.facts {
+  min-width: 0;
+}
+
+.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-1);
+}
+
+.chip {
+  padding: 1px var(--st-space-2);
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-color-surface-sunken);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+}
+
+/* ---- Review ----------------------------------------------------------------------------- */
+
+.review {
+  display: grid;
+  gap: var(--st-space-5);
+  min-width: 0;
+}
+
+.section {
+  display: grid;
+  gap: var(--st-space-2);
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-semibold);
+  color: var(--st-color-text);
+}
+
+.rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row,
+.pair {
+  display: grid;
+  gap: 2px;
+  padding: var(--st-space-2) 0;
+  border-top: 1px solid var(--st-color-border);
+  font-size: var(--st-text-sm);
+  min-width: 0;
+}
+
+.pair {
+  grid-template-columns: minmax(6rem, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--st-space-3);
+}
+
+.row:first-child,
+.pair:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rowName {
+  font-weight: var(--st-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+/* Parties and users side by side; one column below 900px. */
+.twoColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--st-space-6);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .twoColumns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--st-space-5);
+  }
+
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+.problems {
+  margin: 0;
+  padding-inline-start: 1.1em;
+  display: grid;
+  gap: var(--st-space-1);
+}
+
+.problems code {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+}
+
+.approve {
+  display: grid;
+  gap: var(--st-space-3);
+  padding-top: var(--st-space-4);
+  border-top: 1px solid var(--st-color-border);
+}
+
+.statementList {
+  margin: 0;
+  padding-inline-start: 1.1em;
+  display: grid;
+  gap: var(--st-space-1);
+}
+
+.approveRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-3);
+}

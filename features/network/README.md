@@ -47,7 +47,7 @@ Status with the daemon's reason, intent ("stopped (parked)" for a validator in t
 
 ### What it reads
 
-Only core routes: `network`, `plans`, `plan`, `changeNetwork`, `approvePlan`, `cancelPlan`, `planFromSpec`, `env`, and `unitLogs`. The network and the plans are read under the model's `CORE_QUERY_KEYS`, which the shell keeps current from the event stream. Env and logs are cached under `network/env` and `network/logs/<id>`. The network and the plans are checked in full with the model's `NetworkSnapshotSchema` and `PlanSchema`; env and logs for the shape the screen reads. A failed read shows the last known state with the error, never an empty network.
+Only core routes: `network`, `plans`, `plan`, `changeNetwork`, `approvePlan`, `cancelPlan`, `planFromSpec`, `env`, and `unitLogs`. The network and the plans are read under the model's `CORE_QUERY_KEYS`, which the shell keeps current from the event stream. Env and logs are cached under `network/env` and `network/logs/<id>`. The network, the plans, and the env are checked in full with the model's `NetworkSnapshotSchema`, `PlanSchema`, and `EnvSchema`; logs for the shape the screen reads. A failed read shows the last known state with the error, never an empty network.
 
 ### Without a daemon
 

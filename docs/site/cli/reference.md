@@ -4,6 +4,34 @@
 
 Every command of `sandtable`, with its arguments. This page is generated from the command table the CLI builds: the core's commands in `apps/cli/src/commands.ts` and the `cliCommands` that each feature declares in `features/<name>/shared`. [Using the CLI](guide.md) explains how to give arguments, the flags every command takes, and the exit codes.
 
+## Examples
+
+These commands run without a daemon to call first. `open` starts one for the example's folder and stays in the foreground; `check` needs none. They read the folder they are given, not `--root`. See [Open an example](../apps/open.md).
+
+### `sandtable open`
+
+Open an example: start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways.
+
+```sh
+sandtable open <folder>
+```
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `folder` | yes | The example's folder, with its sandtable.json, or the spec file itself. |
+
+### `sandtable check`
+
+Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide), and every app's users are seeded on its units. Prints every problem with its path.
+
+```sh
+sandtable check [folder]
+```
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `folder` | no | The example's folder, or its spec file (default: the current directory). |
+
 ## Core commands
 
 These commands come with the CLI. `up`, `down`, `approve`, and `plan` print what a plan interrupts or loses before anything is approved.
@@ -100,13 +128,34 @@ Calls `GET /api/units/:id/logs`.
 
 ### `sandtable env`
 
-Print endpoints, party ids, and admin tokens for applications, as JSON.
+Print what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token. As JSON (the connection contract), a dotenv file, or shell export lines, or filled into a template of your own.
 
 ```sh
-sandtable env
+sandtable env [format] [template] [out]
 ```
 
-Takes no arguments. Calls `GET /api/env`.
+Calls `GET /api/env`.
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `format` | no | json (the default), dotenv, or shell. |
+| `template` | no | A file to fill in instead, with placeholders such as {{ units.bank-a.endpoints.json-api }}, {{ units.bank-a.parties.alice }}, or {{ token bank-a alice-app }}, which mints a token. |
+| `out` | no | Write to this file, readable by you only, instead of printing. |
+
+### `sandtable token`
+
+Print a Ledger API token for a user on a unit, as in: sandtable token alice-app --on bank-a. Send it as Authorization: Bearer <token>.
+
+```sh
+sandtable token <user> <on>
+```
+
+Calls `POST /api/tokens`.
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `user` | yes | The ledger user id, such as alice-app, or ledger-api-user for the participant admin. |
+| `on` | yes | The unit whose participant the token is for, such as bank-a. |
 
 ### `sandtable up`
 
@@ -170,6 +219,30 @@ Calls `DELETE /api/agents/:name`.
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
 | `name` | yes | text | path | The agent. |
+
+## Apps commands
+
+From the apps feature, in `features/apps/shared`. Each prints the daemon's answer as JSON.
+
+### `sandtable apps`
+
+List the example's apps, each with its address, its gateway's status, and whether the example is approved.
+
+```sh
+sandtable apps
+```
+
+Takes no arguments. Calls `GET /api/apps`.
+
+### `sandtable apps review`
+
+Show what the example brings before anything of it is served: units, DARs with their checksums and main packages, apps with their UI files, parties, users, the guide, and the fingerprint to approve.
+
+```sh
+sandtable apps review
+```
+
+Takes no arguments. Calls `GET /api/apps/review`.
 
 ## Deploy commands
 
@@ -740,6 +813,10 @@ Takes no arguments. Calls `POST /api/topology/admin/refresh`.
 ```text
 Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 
+Examples, without a daemon to start first
+  open <folder>   Open an example: start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways
+  check [folder]  Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide), and every app's users are seeded on its units. Prints every problem with its path
+
 Commands
   status                         Show hosts and units, with their observed status
   plan                           Make a plan from sandtable.json as it is on disk. Safe steps start; the rest wait for approval
@@ -748,7 +825,8 @@ Commands
   decide <id> <step> <decision>  Decide what happens to a step that ended uncertain: rerun, mark-done (you checked its effect is there), or reset (its unit's seed is applied from the start by the next plan)
   cancel [id]                    Cancel a plan. Without a plan, the one that is not finished
   logs <id> [tail]               Show a unit's log lines from the hosts it runs in
-  env                            Print endpoints, party ids, and admin tokens for applications, as JSON
+  env [format] [template] [out]  Print what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token. As JSON (the connection contract), a dotenv file, or shell export lines, or filled into a template of your own
+  token <user> <on>              Print a Ledger API token for a user on a unit, as in: sandtable token alice-app --on bank-a. Send it as Authorization: Bearer <token>
   up                             Apply the spec and start every unit. Prints what is interrupted or lost, then approves the disruptive steps
   down                           Stop every unit, keeping their data. Prints what is interrupted, then approves
 
@@ -756,6 +834,10 @@ Commands from the agents feature
   agents                      List the agents that may use Sandtable through MCP, with their access and when each was last let in
   agents add <name> [access]  Give an agent its own token. Prints the token once, with the command that connects Claude Code and the JSON other MCP clients take
   agents revoke <name>        Revoke an agent's token. It loses access at once, and its MCP server stops working until it is added again
+
+Commands from the apps feature
+  apps         List the example's apps, each with its address, its gateway's status, and whether the example is approved
+  apps review  Show what the example brings before anything of it is served: units, DARs with their checksums and main packages, apps with their UI files, parties, users, the guide, and the fingerprint to approve
 
 Commands from the deploy feature
   deploy dar <path> <on> [--vetAllPackages] [synchronizerId]                                                 Upload a DAR to validators and vet its packages. Adds packages, interrupts nothing, and leaves the spec as it is
@@ -809,8 +891,8 @@ Flags
   --json                   print what the daemon answered
   --<argument> <value>     give an argument by name
   --wait, --no-wait        follow a plan until it finishes (approve: off by default; up and down: on)
-  --approve-destructive    approve and up: also approve steps that delete data, and uncertain steps
-  --yes                    up and down: approve without asking. Needed when nobody can be asked
+  --approve-destructive    approve, up, and open: also approve steps that delete data, and uncertain steps
+  --yes                    up, down, and open: approve without asking. Needed when nobody can be asked
 
 Exit codes: 0 done, 1 failed, 2 usage, 3 a plan waits for an approval this command did not give.
 ```

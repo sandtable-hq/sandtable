@@ -27,6 +27,9 @@ export interface NetworkPaths {
   guard: string;
   // The running daemon's port and session token, for the CLI. Owner-only.
   daemon: string;
+  // The connection contract (model env.ts), as GET /api/env answers it, written by the daemon each
+  // time it changes. Owner-only: it holds admin tokens.
+  env: string;
 }
 
 export function projectPaths(root: string): ProjectPaths {
@@ -42,6 +45,7 @@ export function networkPaths(root: string, network: string): NetworkPaths {
     plans: join(dir, "plans.json"),
     guard: join(dir, "daemon.lock"),
     daemon: join(dir, "daemon.json"),
+    env: join(dir, "env.json"),
   };
 }
 

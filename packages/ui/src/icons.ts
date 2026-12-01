@@ -23,6 +23,14 @@ const ICONS = {
     },
   ],
   topology: [{ d: "M8 1.75l6 3.25l-6 3.25l-6-3.25zM2 8.25l6 3.25l6-3.25M2 11.25l6 3.25l6-3.25" }],
+  // A plug with its cord: connecting an application to the network.
+  plug: [{ d: "M6 1.75v3M10 1.75v3M3.75 4.75h8.5v2a4.25 4.25 0 0 1-8.5 0zM8 11v3.25" }],
+  // A window with its title bar and content: an app's own UI.
+  apps: [
+    {
+      d: "M3.75 2.25h8.5a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-8.5a1.5 1.5 0 0 1-1.5-1.5v-8.5a1.5 1.5 0 0 1 1.5-1.5zM2.25 5.5h11.5M5 8.5h6M5 11h3.5",
+    },
+  ],
   permissions: [{ d: "M8 1.75l5 1.75v4c0 3.1-2.1 5.5-5 6.75c-2.9-1.25-5-3.65-5-6.75v-4zM5.75 8l1.5 1.5l3-3" }],
   kit: [
     {

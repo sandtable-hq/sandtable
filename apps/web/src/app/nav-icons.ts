@@ -7,6 +7,8 @@ import type { IconName } from "@sandtable/ui/icons";
 
 const BY_NAME: Readonly<Record<string, IconName>> = {
   network: "network",
+  connect: "plug",
+  apps: "apps",
   deploy: "deploy",
   ledger: "ledger",
   topology: "topology",

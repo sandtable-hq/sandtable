@@ -93,6 +93,7 @@ export function harness(options: HarnessOptions = {}): Harness {
       env: async () => {
         throw new Error("not used");
       },
+      token: () => Promise.reject(new Error("not used")),
       change: async (request) => {
         changes.push(request);
         return buildPlan({ title: "Add to the spec", state: "done" });

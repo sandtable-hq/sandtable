@@ -1,0 +1,9 @@
+# The hello example's Daml package. Build it with `dpm build -o sandtable-hello-0.1.0.dar` in this
+# folder; the spec seeds that file. See ../README.md.
+sdk-version: 3.4.11
+name: sandtable-hello
+version: 0.1.0
+source: src
+dependencies:
+  - daml-prim
+  - daml-stdlib

@@ -267,6 +267,62 @@
         }
       },
       "additionalProperties": false
+    },
+    "apps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,19}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "ui": {
+            "type": "object",
+            "properties": {
+              "dir": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "dir"
+            ],
+            "additionalProperties": false
+          },
+          "on": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,19}$"
+            }
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9@^$.!`\\-#+'~_|:]{1,128}$"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "ui",
+          "on",
+          "users"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "guide": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [

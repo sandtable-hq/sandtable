@@ -1,0 +1,98 @@
+-- The hello workflow in Daml Script, with what each party may do and see. Run with `dpm test` in
+-- this folder, after building the model's DAR in the folder above.
+module HelloTest where
+
+import Daml.Script
+import DA.Optional (isNone, isSome)
+import Hello
+
+data Parties = Parties with
+  issuer : Party
+  alice : Party
+  bob : Party
+
+setup : Script Parties
+setup = do
+  issuer <- allocateParty "issuer"
+  alice <- allocateParty "alice"
+  bob <- allocateParty "bob"
+  pure Parties with ..
+
+-- Issue, offer, accept, as the example's UI does it.
+workflow : Script ()
+workflow = do
+  Parties {..} <- setup
+
+  -- 1. The issuer gives alice a token. bob does not see it.
+  token <- submit issuer do
+    createCmd Token with issuer; owner = alice; description = "A ticket to the hello concert"
+  aliceToken <- queryContractId alice token
+  assertMsg "alice sees her token" (isSome aliceToken)
+  bobToken <- queryContractId bob token
+  assertMsg "bob does not see alice's token" (isNone bobToken)
+
+  -- 2. alice offers it to bob. Her token is archived; bob sees the offer.
+  offer <- submit alice do
+    exerciseCmd token Offer with newOwner = bob
+  archived <- queryContractId alice token
+  assertMsg "alice's token is archived" (isNone archived)
+  bobOffer <- queryContractId bob offer
+  assertMsg "bob sees the offer" (isSome bobOffer)
+
+  -- 3. bob accepts. The new token is bob's, signed by the issuer, and not among alice's contracts.
+  bobsToken <- submit bob do
+    exerciseCmd offer Accept
+  Some accepted <- queryContractId bob bobsToken
+  assertMsg "the token is bob's" (accepted.owner == bob && accepted.issuer == issuer)
+  aliceView <- queryContractId alice bobsToken
+  assertMsg "alice does not hold bob's token" (isNone aliceView)
+  issuerView <- queryContractId issuer bobsToken
+  assertMsg "the issuer sees bob's token" (isSome issuerView)
+
+-- What each party may not do.
+refusals : Script ()
+refusals = do
+  Parties {..} <- setup
+
+  -- alice cannot issue a token: the issuer must sign it.
+  submitMustFail alice do
+    createCmd Token with issuer; owner = alice; description = "Forged"
+
+  token <- submit issuer do
+    createCmd Token with issuer; owner = alice; description = "A ticket"
+
+  -- Only the owner offers the token, and not to herself.
+  submitMustFail bob do
+    exerciseCmd token Offer with newOwner = bob
+  submitMustFail alice do
+    exerciseCmd token Offer with newOwner = alice
+
+  offer <- submit alice do
+    exerciseCmd token Offer with newOwner = bob
+
+  -- Only bob accepts or declines, and only alice withdraws.
+  submitMustFail alice do
+    exerciseCmd offer Accept
+  submitMustFail bob do
+    exerciseCmd offer Withdraw
+
+  -- alice withdraws and has her token back.
+  back <- submit alice do
+    exerciseCmd offer Withdraw
+  Some returned <- queryContractId alice back
+  assertMsg "alice has her token back" (returned.owner == alice)
+
+-- bob declines, and alice has her token back.
+declining : Script ()
+declining = do
+  Parties {..} <- setup
+  token <- submit issuer do
+    createCmd Token with issuer; owner = alice; description = "A ticket"
+  offer <- submit alice do
+    exerciseCmd token Offer with newOwner = bob
+  back <- submit bob do
+    exerciseCmd offer Decline
+  Some returned <- queryContractId alice back
+  assertMsg "alice has her token back" (returned.owner == alice)
+  bobView <- queryContractId bob back
+  assertMsg "bob no longer sees it" (isNone bobView)

@@ -330,7 +330,7 @@ export class FakeContext implements ServerContext {
   // How often `network.snapshot()` was read.
   snapshotReads = 0;
   private readonly followers = new Set<(snapshot: NetworkSnapshot) => void>();
-  envValue: Env = { network: "demo", audience: "aud", units: [] };
+  envValue: Env = { version: 1, network: "demo", audience: "aud", units: [] };
   envError: Error | null = null;
   readonly published: { topic: string; data: unknown }[] = [];
   readonly logs: string[] = [];
@@ -364,6 +364,7 @@ export class FakeContext implements ServerContext {
         if (this.envError) throw this.envError;
         return this.envValue;
       },
+      token: () => Promise.reject(new Error("not used")),
       change: () => Promise.reject(new Error("not used")),
     };
     this.events = { publish: (topic, data) => void this.published.push({ topic, data }) };

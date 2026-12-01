@@ -79,7 +79,17 @@ Or open the address the daemon printed. The [Network screen](../ui/network.md) s
 npx sandtable env --root my-net
 ```
 
-`env` prints, as JSON, every unit's endpoints, the party ids your aliases resolved to, and an admin token for each participant. Party ids differ on every network, so read them from here rather than writing them into your application. Every endpoint listens on 127.0.0.1.
+`env` prints, as JSON, every unit's endpoints, the party ids your aliases resolved to, the users the spec seeds, and an admin token for each participant. Party ids differ on every network, so read them from here rather than writing them into your application. Every endpoint listens on 127.0.0.1.
+
+The same values come as a `.env` file, or filled into a config file of your own, and a token for any ledger user is one command away:
+
+```sh
+npx sandtable env --format dotenv --out .env --root my-net
+npx sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
+npx sandtable token ledger-api-user --on validator-1 --root my-net
+```
+
+The **Connect** screen shows them per validator, with snippets. [Connect your app](../apps/connect.md) walks through it, for a backend and for a browser UI.
 
 ## 6. Change it
 

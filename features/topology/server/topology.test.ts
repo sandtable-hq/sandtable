@@ -263,6 +263,7 @@ function harness(options: HarnessOptions = {}): Harness {
         return state;
       },
       env: () => Promise.reject(new Error("not used")),
+      token: () => Promise.reject(new Error("not used")),
       change: () => Promise.reject(new Error("not used")),
     },
     nodes,

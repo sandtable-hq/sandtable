@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Hello, Canton</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="page-head">
+        <div>
+          <h1 id="title">Hello, Canton</h1>
+          <p class="lede muted">
+            An issuer gives alice a token on bank-a. alice offers it to bob on bank-b, and bob accepts. Act as each of them, and see what each one's validator
+            holds.
+          </p>
+          <p class="facts" id="facts">Connecting to Sandtable…</p>
+        </div>
+        <div class="switcher" id="switcher" hidden>
+          <span class="switcher-label" id="switcher-label">You are</span>
+          <div class="segments" role="radiogroup" aria-labelledby="switcher-label" id="users"></div>
+        </div>
+      </header>
+
+      <div id="alert"></div>
+
+      <div class="grid" id="main">
+        <section class="card" aria-labelledby="steps-title">
+          <div class="card-head">
+            <div>
+              <h2 id="steps-title">Steps</h2>
+              <p class="muted small">Each step is one transaction. Act as the party it names, then look at it in Sandtable.</p>
+            </div>
+          </div>
+          <ol class="steps" id="steps"></ol>
+        </section>
+
+        <section class="card" aria-labelledby="view-title">
+          <div class="card-head">
+            <div>
+              <h2 id="view-title">What you see</h2>
+              <p class="muted small" id="view-meta">Active contracts</p>
+            </div>
+            <button class="button ghost small" id="refresh" type="button">Refresh</button>
+          </div>
+          <div id="view-note"></div>
+          <ul class="contracts" id="contracts">
+            <li class="skeleton" aria-hidden="true"></li>
+            <li class="skeleton" aria-hidden="true"></li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="card" id="last" aria-labelledby="last-title" hidden>
+        <div class="card-head">
+          <div>
+            <h2 id="last-title">Last transaction</h2>
+            <p class="muted small" id="last-what"></p>
+          </div>
+        </div>
+        <dl class="kv" id="last-facts"></dl>
+        <p class="small" id="last-look"></p>
+      </section>
+
+      <section class="card" id="parties-card" aria-labelledby="parties-title">
+        <div class="card-head">
+          <div>
+            <h2 id="parties-title">Parties</h2>
+            <p class="muted small">Party ids differ on every network. The app reads them from Sandtable by alias, and never holds a token.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Alias</th>
+                <th scope="col">Validator</th>
+                <th scope="col">Party id</th>
+              </tr>
+            </thead>
+            <tbody id="parties"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>
