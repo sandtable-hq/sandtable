@@ -4,7 +4,18 @@
 // until the example is approved as it is now.
 
 import { join } from "node:path";
-import { appsOf, canonicalJson, ENDPOINT_NAMES, type AppSpec, type Lock, type NetworkSnapshot, type NetworkSpec, type ServerContext } from "@sandtable/model";
+import {
+  appsOf,
+  canonicalJson,
+  ENDPOINT_NAMES,
+  guideNameOf,
+  uiDirOf,
+  type AppSpec,
+  type Lock,
+  type NetworkSnapshot,
+  type NetworkSpec,
+  type ServerContext,
+} from "@sandtable/model";
 import { appUrl } from "../shared/gateway.ts";
 import { APPS_TOPICS } from "../shared/routes.ts";
 import type { AppInfo, AppList, ApprovalInfo, ApprovalState, ApproveAnswer, Review } from "../shared/types.ts";
@@ -12,7 +23,7 @@ import { appJsonOf } from "./app-json.ts";
 import { CallLog } from "./calls.ts";
 import { HashCache } from "./files.ts";
 import { createGateway, type Gateway, type GatewaySource } from "./gateway.ts";
-import { changedEntries, readExample, uiKey, type Example } from "./review.ts";
+import { approvalFrom, readExample, uiKey, type Example } from "./review.ts";
 import { TrustStore } from "./trust.ts";
 
 export interface AppsOptions {
@@ -102,13 +113,7 @@ export class AppsService {
   }
 
   approvalOf(example: Example): ApprovalInfo {
-    const problem = this.#trust.problem;
-    const trust = this.#trust.trust;
-    const base = { fingerprint: example.fingerprint, approvedAt: trust?.approvedAt ?? null, approvedFingerprint: trust?.fingerprint ?? null };
-    if (problem !== null) return { ...base, state: "unknown", changed: [], problem };
-    if (trust === null) return { ...base, state: "not-approved", changed: [], problem: null };
-    if (example.fingerprint !== null && example.fingerprint === trust.fingerprint) return { ...base, state: "approved", changed: [], problem: null };
-    return { ...base, state: "changed", changed: changedEntries(trust.entries, example.entries), problem: null };
+    return approvalFrom(this.#trust, example);
   }
 
   async review(): Promise<Review> {
@@ -143,7 +148,7 @@ export class AppsService {
       network: spec.name,
       apps: appsOf(spec).map((app) => this.#info(app, approval.state === "approved")),
       approval,
-      guide: spec.guide ?? null,
+      guide: guideNameOf(spec) ?? null,
     };
   }
 
@@ -167,7 +172,7 @@ export class AppsService {
       title: app.title ?? app.id,
       url: port === null ? null : appUrl(port),
       port,
-      uiDir: app.ui.dir,
+      uiDir: uiDirOf(app),
       units: [...app.on],
       users: [...app.users],
     };
@@ -192,7 +197,7 @@ export class AppsService {
       detail:
         down.length > 0
           ? `${down.join(", ")}: its ledger calls there fail until it runs.`
-          : `Serving ${app.ui.dir} and passing its ledger calls to ${app.on.join(", ")}.`,
+          : `Serving ${uiDirOf(app)} and passing its ledger calls to ${app.on.join(", ")}.`,
     };
   }
 
@@ -309,7 +314,7 @@ export class AppsService {
       app: appNow,
       uiRoot: () => {
         const app = appNow();
-        return app === null ? null : join(this.#ctx.paths.specDir, app.ui.dir);
+        return app === null ? null : join(this.#ctx.paths.specDir, uiDirOf(app));
       },
       approved: async () => {
         try {
@@ -322,7 +327,7 @@ export class AppsService {
       },
       approvedFile: (path) => {
         const app = appNow();
-        return app === null ? undefined : this.#trust.trust?.entries[uiKey(app.ui.dir, path)];
+        return app === null ? undefined : this.#trust.trust?.entries[uiKey(uiDirOf(app), path)];
       },
       ledger: (unit) => {
         const known = this.#snapshot?.units.find((candidate) => candidate.id === unit);

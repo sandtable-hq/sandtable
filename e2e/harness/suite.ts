@@ -34,6 +34,14 @@ export async function openSuite(name: string, spec: SpecOptions): Promise<Suite>
   validSpec(input);
   const specPath = join(ctx.workdir, "sandtable.json");
   await writeFile(specPath, `${JSON.stringify(input, null, 2)}\n`);
+  return openSuiteAt(name, specPath);
+}
+
+// Starts the daemon on a spec file the suite has written itself, such as a copy of an example with
+// its own network name and port base. Nothing is brought up yet.
+export async function openSuiteAt(name: string, specPath: string): Promise<Suite> {
+  const ctx = qualificationContext(name);
+  await mkdir(ctx.workdir, { recursive: true });
   const daemon = new DaemonProcess({
     command: ctx.daemonCommand,
     cwd: ctx.root,

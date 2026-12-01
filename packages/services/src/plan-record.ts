@@ -103,6 +103,9 @@ export const PlanSchema = z.strictObject({
       loses: z.string().nullable(),
       state: z.enum(PLAN_STEP_STATES),
       detail: z.string().nullable(),
+      // Added later: plans saved before have neither.
+      startedAt: z.string().nullable().optional(),
+      progress: z.string().nullable().optional(),
     }),
   ),
   restart: z.strictObject({ hosts: z.array(z.string()), expectedSeconds: z.number(), stepId: z.string() }).nullable(),

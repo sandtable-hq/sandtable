@@ -340,3 +340,10 @@
   padding: var(--st-space-2) 20px var(--st-space-3);
   border-top: 1px solid var(--st-color-border);
 }
+
+/* A file and where it came from, in the review's DAR table. */
+.source {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}

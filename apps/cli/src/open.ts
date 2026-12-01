@@ -1,21 +1,56 @@
-// `sandtable open <folder>` and `sandtable check [folder]`: the two commands the CLI runs itself,
-// without a daemon to call first (PLAN.md section 18, phase A2).
+// `sandtable open`, `sandtable check`, and `sandtable examples`: the commands the CLI runs itself,
+// without a daemon to call first (PLAN.md section 18, phases A2 and A4).
 //
-// open   checks the example, starts the daemon for its folder as a child process and stays in the
-//        foreground, shows the review, asks (or takes --yes), approves, brings the network up as
-//        `sandtable up` does, and prints Sandtable's address and each app's. Ctrl-C stops the daemon,
-//        and with it the app gateways.
-// check  for example authors: the spec is valid, every file it names exists, and every app's users
-//        are seeded on its units. Then the checks features declare (model ExampleCheck), such as the
-//        apps feature's check of the guide's links, whose findings are warnings. No daemon.
+// open      gets the example's folder (packages/home fetchExample): a folder in place, a git URL
+//           cloned into the home, a spec URL downloaded into it, or an example that ships with
+//           Sandtable, such as hello, copied into it, and the files its spec names by URL, each
+//           checked against its sha256. Then it checks the example, records it in the
+//           recent list, starts the daemon for its folder as a child process and stays in the
+//           foreground, shows the review, asks (or takes --yes), approves, brings the network up as
+//           `sandtable up` does, and prints Sandtable's address and each app's. Ctrl-C stops the
+//           daemon, and with it the app gateways. Without an argument it offers the recent list.
+// check     for example authors: the spec is valid, every file it names exists (a file named by URL
+//           is downloaded and checked first), every DAR has the sha256 its entry gives, and every
+//           app's users are seeded on its units. Then the checks features declare (model
+//           ExampleCheck), such as the apps feature's check of the guide's links, whose findings are
+//           warnings. No daemon.
+// examples  the recent list.
 //
 // open reads the apps feature's routes, GET /api/apps/review, POST /api/apps/approve, and GET
 // /api/apps. A daemon without that feature answers 404, which open reports as such.
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { TOKEN_FRAGMENT_PARAM, TOKEN_HEADER, appsOf, tokenHeaderValue, type ExampleCheck, type NetworkSpec, type Problem } from "@sandtable/model";
+import {
+  TOKEN_FRAGMENT_PARAM,
+  TOKEN_HEADER,
+  appsOf,
+  darFieldOf,
+  darFileOf,
+  darKeyOf,
+  guideFileOf,
+  guideNameOf,
+  tokenHeaderValue,
+  uiArchiveOf,
+  uiDirOf,
+  type ExampleCheck,
+  type NetworkSpec,
+  type Problem,
+} from "@sandtable/model";
+import {
+  HomeError,
+  RecentUnreadable,
+  classifySource,
+  ensureDownloads,
+  fetchExample,
+  homePaths,
+  openCommand,
+  readRecent,
+  recordRecent,
+  type GitRunner,
+  type RecentExample,
+} from "@sandtable/home";
 import { SPEC_FILE, networkPaths, readDaemonInfo, readSpec, type DaemonInfo } from "@sandtable/store";
 import { ApiFailure, CliError, connect, type DaemonClient, type FetchLike } from "./client.ts";
 
@@ -66,24 +101,56 @@ async function kindOf(path: string): Promise<"file" | "folder" | "link" | "other
   }
 }
 
-// What the spec names that is not where it says. Paths are relative to the spec's folder.
+// What a problem says of a file named by URL whose checked copy is not in the example's folder.
+function notDownloaded(url: string): string {
+  return `${url} has not been downloaded yet: sandtable open and sandtable check download it and check its sha256`;
+}
+
+// What the spec names that is not where it says, and a DAR whose sha256 is not the one its entry
+// gives. Paths are relative to the spec's folder; a file named by URL is looked for as its checked
+// copy (model darFileOf, uiDirOf, guideFileOf).
 export async function fileProblems(spec: NetworkSpec, root: string): Promise<Problem[]> {
   const problems: Problem[] = [];
-  const file = async (path: string, at: string): Promise<void> => {
+  const file = async (path: string, shown: string, at: string, byUrl: boolean): Promise<boolean> => {
     const kind = await kindOf(join(root, path));
-    if (kind === null) problems.push({ path: at, message: `${path} does not exist` });
-    else if (kind !== "file") problems.push({ path: at, message: `${path} is not a file` });
+    if (kind === null) problems.push({ path: at, message: byUrl ? notDownloaded(shown) : `${shown} does not exist` });
+    else if (kind !== "file") problems.push({ path: at, message: `${shown} is not a file` });
+    return kind === "file";
   };
-  for (const [index, dar] of spec.seed.dars.entries()) await file(dar.path, `seed.dars.${index}.path`);
-  for (const [index, app] of appsOf(spec).entries()) {
-    const kind = await kindOf(join(root, app.ui.dir));
-    if (kind === null) problems.push({ path: `apps.${index}.ui.dir`, message: `${app.ui.dir} does not exist` });
-    else if (kind !== "folder") problems.push({ path: `apps.${index}.ui.dir`, message: `${app.ui.dir} is not a folder` });
-    else if ((await kindOf(join(root, app.ui.dir, "index.html"))) !== "file")
-      problems.push({ path: `apps.${index}.ui.dir`, message: `${app.ui.dir} has no index.html` });
+  for (const [index, dar] of spec.seed.dars.entries()) {
+    const key = darKeyOf(dar);
+    const found = await file(darFileOf(dar), key, `seed.dars.${index}.${darFieldOf(dar)}`, "url" in dar);
+    if (!found || dar.sha256 === undefined) continue;
+    const actual = await sha256OfFile(join(root, darFileOf(dar)));
+    if (actual !== dar.sha256) problems.push({ path: `seed.dars.${index}.sha256`, message: `${key} has sha256 ${actual}, but the spec says ${dar.sha256}` });
   }
-  if (spec.guide !== undefined) await file(spec.guide, "guide");
+  for (const [index, app] of appsOf(spec).entries()) {
+    const dir = uiDirOf(app);
+    const archive = uiArchiveOf(app);
+    const at = archive === null ? `apps.${index}.ui.dir` : `apps.${index}.ui.archive`;
+    const shown = archive === null ? dir : archive.url;
+    const kind = await kindOf(join(root, dir));
+    if (kind === null) problems.push({ path: at, message: archive === null ? `${dir} does not exist` : notDownloaded(archive.url) });
+    else if (kind !== "folder") problems.push({ path: at, message: `${shown} is not a folder` });
+    else if ((await kindOf(join(root, dir, "index.html"))) !== "file")
+      problems.push({
+        path: at,
+        message:
+          archive === null
+            ? `${dir} has no index.html`
+            : `the archive ${archive.url} has no index.html at its root: zip the files inside the UI folder, not the folder itself`,
+      });
+  }
+  const guide = guideFileOf(spec);
+  const guideName = guideNameOf(spec);
+  if (guide !== undefined && guideName !== undefined) await file(guide, guideName, guide === guideName ? "guide" : "guide.url", guide !== guideName);
   return problems;
+}
+
+async function sha256OfFile(path: string): Promise<string> {
+  return createHash("sha256")
+    .update(await readFile(path))
+    .digest("hex");
 }
 
 export interface CheckResult {
@@ -108,11 +175,37 @@ export async function readExampleText(root: string, path: string): Promise<strin
   }
 }
 
-// The spec's own rules first; the files only once it is valid, since its paths mean nothing before;
-// then the features' checks.
-export async function checkExample(root: string, specPath: string, checks: readonly ExampleCheck[] = []): Promise<CheckResult> {
+// Where files named by URL are cached, and how they are fetched. Absent: a spec that names a file by
+// URL cannot be checked or opened, and says so.
+export interface DownloadIo {
+  home?: string | undefined;
+  fetch?: FetchLike;
+  say?: (line: string) => void;
+}
+
+// Puts the files the spec names by URL in the example's folder (packages/home ensureDownloads).
+async function downloadProblems(spec: NetworkSpec, root: string, io: DownloadIo): Promise<Problem[]> {
+  const needed =
+    spec.seed.dars.some((dar) => "url" in dar) ||
+    appsOf(spec).some((app) => uiArchiveOf(app) !== null) ||
+    (spec.guide !== undefined && typeof spec.guide !== "string");
+  if (!needed) return [];
+  if (io.home === undefined) return [{ path: "", message: "the spec names files by URL, and this CLI has no Sandtable home to keep them in" }];
+  const result = await ensureDownloads(spec, root, {
+    cacheDir: homePaths(io.home).cache,
+    ...(io.fetch === undefined ? {} : { fetch: io.fetch }),
+    ...(io.say === undefined ? {} : { say: io.say }),
+  });
+  return result.problems;
+}
+
+// The spec's own rules first; then the files it names by URL, downloaded and checked; the files only
+// once it is valid, since its paths mean nothing before; then the features' checks.
+export async function checkExample(root: string, specPath: string, checks: readonly ExampleCheck[] = [], downloads: DownloadIo = {}): Promise<CheckResult> {
   const read = await readSpec(specPath);
   if (!read.ok) return { spec: null, problems: read.problems, warnings: [] };
+  const fetched = await downloadProblems(read.spec, root, downloads);
+  if (fetched.length > 0) return { spec: read.spec, problems: fetched, warnings: [] };
   const warnings: Problem[] = [];
   for (const check of checks) {
     try {
@@ -130,11 +223,12 @@ function problemLines(file: string, problems: readonly Problem[]): string[] {
 
 function summaryOf(spec: NetworkSpec): string {
   const apps = appsOf(spec);
+  const guide = guideNameOf(spec);
   const parts = [
     `${spec.units.length} unit${spec.units.length === 1 ? "" : "s"}`,
     `${spec.seed.dars.length} DAR${spec.seed.dars.length === 1 ? "" : "s"}`,
     `${apps.length} app${apps.length === 1 ? "" : "s"}`,
-    spec.guide === undefined ? "no guide" : `guide ${spec.guide}`,
+    guide === undefined ? "no guide" : `guide ${guide}`,
   ];
   return parts.join(", ");
 }
@@ -143,11 +237,19 @@ export interface LocalIo {
   cwd: string;
   out(text: string): void;
   err(text: string): void;
+  // The Sandtable home (packages/home sandtableHome): examples fetched from URLs, the download cache,
+  // and the recent list. Absent: nothing is fetched and nothing is recorded.
+  home?: string | undefined;
+  // The person's git, for a git URL. Default: the git on the PATH.
+  git?: GitRunner;
+  // The examples that ship with Sandtable (packages/install): the folder that holds them, the names
+  // `open` takes for them, such as hello, and the template `new` copies. Absent: neither works.
+  bundled?: { dir: string; names: readonly string[]; template: string } | undefined;
 }
 
-export async function runCheck(io: LocalIo, folder: string | undefined, checks: readonly ExampleCheck[] = []): Promise<number> {
+export async function runCheck(io: LocalIo & { fetch?: FetchLike }, folder: string | undefined, checks: readonly ExampleCheck[] = []): Promise<number> {
   const { root, spec } = await specOf(io.cwd, folder);
-  const result = await checkExample(root, spec, checks);
+  const result = await checkExample(root, spec, checks, { home: io.home, ...(io.fetch === undefined ? {} : { fetch: io.fetch }), say: (line) => io.out(line) });
   const shown = basename(spec);
   const warn = (): void => {
     if (result.warnings.length === 0) return;
@@ -175,12 +277,24 @@ interface ReviewView {
   units: { id: string; kind: string }[];
   dars: {
     path: string;
+    url?: string | null;
+    expectedSha256?: string | null;
     on: string[];
     sha256: string | null;
     bytes: number | null;
     mainPackage: { name: string; version: string | null; id: string | null } | null;
   }[];
-  apps: { id: string; title: string; uiDir: string; files: number | null; bytes: number | null; links: number; on: string[]; users: string[] }[];
+  apps: {
+    id: string;
+    title: string;
+    uiDir: string;
+    archive?: { url: string; sha256: string } | null;
+    files: number | null;
+    bytes: number | null;
+    links: number;
+    on: string[];
+    users: string[];
+  }[];
   parties: { alias: string; on: string }[];
   users: { id: string; on: string; rights: string[]; primaryParty: string | null }[];
   guide: { path: string; sha256: string | null; bytes: number | null } | null;
@@ -207,15 +321,15 @@ export function formatReview(review: ReviewView): string {
     const main =
       dar.mainPackage === null ? "no main package named" : `${dar.mainPackage.name}${dar.mainPackage.version === null ? "" : ` ${dar.mainPackage.version}`}`;
     lines.push(`  ${dar.path}  ${main}${dar.bytes === null ? "" : `, ${size(dar.bytes)}`}, to ${dar.on.join(", ")}`);
-    if (dar.sha256 !== null) lines.push(`    sha256 ${dar.sha256}`);
+    if (dar.sha256 !== null) lines.push(`    sha256 ${dar.sha256}${dar.expectedSha256 === dar.sha256 ? ", as the spec says" : ""}`);
   }
   lines.push("", "Apps");
   if (review.apps.length === 0) lines.push("  none");
   for (const app of review.apps) {
     const files = app.files === null || app.bytes === null ? "cannot be read" : `${app.files} file${app.files === 1 ? "" : "s"}, ${size(app.bytes)}`;
-    lines.push(
-      `  ${app.id}${app.title === app.id ? "" : ` (${app.title})`}  UI ${app.uiDir}: ${files}${app.links > 0 ? `, ${app.links} links never served` : ""}`,
-    );
+    const ui = app.archive === undefined || app.archive === null ? `UI ${app.uiDir}` : `UI from the archive ${app.archive.url}`;
+    lines.push(`  ${app.id}${app.title === app.id ? "" : ` (${app.title})`}  ${ui}: ${files}${app.links > 0 ? `, ${app.links} links never served` : ""}`);
+    if (app.archive !== undefined && app.archive !== null) lines.push(`    sha256 ${app.archive.sha256}, unpacked into ${app.uiDir}`);
     lines.push(`    reaches ${app.on.join(", ")}; acts as ${app.users.length === 0 ? "no user" : app.users.join(", ")}`);
   }
   lines.push("", "Parties");
@@ -264,6 +378,10 @@ export interface OpenIo extends LocalIo {
 
 export interface OpenFlags {
   yes: boolean;
+  // A git URL or a spec URL: the folder to clone or download into, instead of the home.
+  into?: string | undefined;
+  // A git URL or a spec URL that was fetched before: pull it, or download the spec again.
+  update?: boolean | undefined;
 }
 
 // The network up, as `sandtable up` does it. Given by run.ts, which owns the plan runners.
@@ -271,10 +389,34 @@ export type BringUp = (client: DaemonClient) => Promise<number>;
 
 const INTERRUPTED = 130;
 
-export async function runOpen(io: OpenIo, folder: string | undefined, flags: OpenFlags, bringUp: BringUp): Promise<number> {
-  if (folder === undefined) throw new CliError('"open" needs <folder>: the example\'s folder, with its sandtable.json', 2);
-  const { root, spec } = await specOf(io.cwd, folder);
-  const checked = await checkExample(root, spec);
+export async function runOpen(io: OpenIo, given: string | undefined, flags: OpenFlags, bringUp: BringUp): Promise<number> {
+  let source = given;
+  if (source === undefined) {
+    const picked = await pickRecent(io);
+    if (typeof picked === "number") return picked;
+    source = picked;
+  }
+  let fetched;
+  try {
+    if (io.home === undefined && classifySource(source, io.cwd).kind !== "folder")
+      throw new CliError("this CLI has no Sandtable home to fetch an example into");
+    fetched = await fetchExample(source, {
+      cwd: io.cwd,
+      home: io.home ?? io.cwd,
+      into: flags.into,
+      update: flags.update,
+      // `open hello` copies the hello example into the home, when no folder named hello is here.
+      ...(io.home === undefined || io.bundled === undefined ? {} : { bundled: { dir: io.bundled.dir, names: io.bundled.names } }),
+      ...(io.git === undefined ? {} : { git: io.git }),
+      fetch: io.fetch,
+      say: (line) => io.out(line),
+    });
+  } catch (error) {
+    if (error instanceof HomeError) throw new CliError(error.message, error.kind === "usage" ? 2 : 1);
+    throw error;
+  }
+  const { folder: root, spec } = fetched;
+  const checked = await checkExample(root, spec, [], { home: io.home, fetch: io.fetch, say: (line) => io.out(line) });
   if (checked.spec === null || checked.problems.length > 0) {
     io.err(`${spec} cannot be opened:`);
     for (const line of problemLines(basename(spec), checked.problems)) io.err(line);
@@ -282,6 +424,13 @@ export async function runOpen(io: OpenIo, folder: string | undefined, flags: Ope
     return 1;
   }
   const network = checked.spec.name;
+  if (io.home !== undefined) {
+    try {
+      await recordRecent(io.home, { folder: root, source: fetched.source.kind === "folder" ? root : fetched.source.text, network, event: "opened" });
+    } catch (error) {
+      io.err(`It is not added to your recent examples: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
 
   // A daemon that already runs for this network is used as it is, and keeps running afterwards.
   let child: DaemonProcess | null = null;
@@ -316,6 +465,9 @@ export async function runOpen(io: OpenIo, folder: string | undefined, flags: Ope
       for (const line of early) io.err(`  daemon: ${line}`);
       throw error;
     }
+    // Printed at once, so the person can watch the network come up in Sandtable while this runs.
+    io.out(`Sandtable is at ${sessionUrlOf(client.info)}`);
+    io.out("Open it to watch the network come up. The example's apps are served once it is up.");
     const review = await call<ReviewView>(client, "GET", APPS_PATHS.review);
     io.out("");
     io.out(formatReview(review));
@@ -352,9 +504,11 @@ export async function runOpen(io: OpenIo, folder: string | undefined, flags: Ope
     return code;
   };
 
-  const interrupted = io.untilInterrupted?.().then(() => "interrupted" as const);
+  // Inside the try: once the daemon has started, anything that fails stops it again.
+  let interrupted: Promise<"interrupted"> | undefined;
   let code: number;
   try {
+    interrupted = io.untilInterrupted?.().then(() => "interrupted" as const);
     const result = await (interrupted === undefined ? flow() : Promise.race([flow(), interrupted]));
     if (result === "interrupted") {
       io.out("Stopping.");
@@ -385,6 +539,102 @@ export async function runOpen(io: OpenIo, folder: string | undefined, flags: Ope
   }
   io.err(`The daemon ended by itself, with exit code ${ended.exit ?? "unknown"}.`);
   return 1;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The recent list
+
+// "just now", "5 minutes ago", "3 hours ago", "on 2026-12-01".
+export function ago(iso: string, now: number): string {
+  const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (!Number.isFinite(seconds)) return `at ${iso}`;
+  if (seconds < 45) return "just now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  return `on ${iso.slice(0, 10)}`;
+}
+
+async function folderExists(folder: string): Promise<boolean> {
+  try {
+    return (await lstat(folder)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+// The list as the person reads it: a number, the network, when, the folder, and where it came from.
+export function formatRecent(examples: readonly (RecentExample & { exists: boolean })[], now: number): string {
+  const lines: string[] = [];
+  examples.forEach((example, index) => {
+    const name = example.network ?? basename(example.folder);
+    const when = `${example.event === "opened" ? "opened" : "fetched, not opened yet,"} ${ago(example.at, now)}`;
+    lines.push(`  ${String(index + 1).padStart(2)}. ${name}  ${when}${example.exists ? "" : "  (its folder is gone)"}`);
+    lines.push(`      ${openCommand(example.folder)}`);
+    if (example.source !== example.folder) lines.push(`      from ${example.source}`);
+  });
+  return lines.join("\n");
+}
+
+async function recentWithFolders(home: string): Promise<(RecentExample & { exists: boolean })[]> {
+  const examples = await readRecent(home);
+  return Promise.all(examples.map(async (example) => ({ ...example, exists: await folderExists(example.folder) })));
+}
+
+// `sandtable open` without an argument: the recent list, and at a terminal, a question. The folder
+// picked, or the exit code to end with.
+async function pickRecent(io: OpenIo): Promise<string | number> {
+  const usage = '"open" needs a folder, a git URL, or a spec URL: sandtable open <folder | git URL | spec URL>';
+  if (io.home === undefined) throw new CliError(usage, 2);
+  let examples;
+  try {
+    examples = await recentWithFolders(io.home);
+  } catch (error) {
+    if (error instanceof RecentUnreadable) throw new CliError(`${usage}. Your recent examples are unknown: ${error.message}`, 2);
+    throw error;
+  }
+  if (examples.length === 0) throw new CliError(`${usage}. You have opened no example yet.`, 2);
+  io.out("Your recent examples, newest first:");
+  io.out(formatRecent(examples, Date.now()));
+  if (io.ask === undefined) {
+    io.err(`${usage}. Run one of the commands above.`);
+    return 2;
+  }
+  for (;;) {
+    const answer = (await io.ask(`Open which one? A number from 1 to ${examples.length}, or Enter for none: `)).trim();
+    if (answer === "") {
+      io.out("Nothing was opened.");
+      return 0;
+    }
+    const chosen = /^\d+$/.test(answer) ? examples[Number(answer) - 1] : undefined;
+    if (chosen === undefined) io.out(`${answer} is not a number from 1 to ${examples.length}.`);
+    else if (!chosen.exists) io.out(`${chosen.folder} is gone. Open it again from its source: sandtable open ${chosen.source}`);
+    else return chosen.folder;
+  }
+}
+
+// `sandtable examples`: the recent list, for people or, with --json, as recent.json holds it.
+export async function runExamples(io: LocalIo, json: boolean): Promise<number> {
+  if (io.home === undefined) throw new CliError("this CLI has no Sandtable home, so it keeps no recent examples");
+  let examples;
+  try {
+    examples = await recentWithFolders(io.home);
+  } catch (error) {
+    if (error instanceof RecentUnreadable) throw new CliError(`Your recent examples are unknown: ${error.message}`);
+    throw error;
+  }
+  if (json) {
+    io.out(JSON.stringify({ home: io.home, examples }, null, 2));
+    return 0;
+  }
+  if (examples.length === 0) {
+    io.out(`You have opened no example yet. Open one with: sandtable open <folder | git URL | spec URL>. They are kept in ${io.home}.`);
+    return 0;
+  }
+  io.out("Your recent examples, newest first:");
+  io.out(formatRecent(examples, Date.now()));
+  return 0;
 }
 
 async function call<T>(client: DaemonClient, method: "GET" | "POST", path: string, body?: unknown): Promise<T> {

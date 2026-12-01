@@ -15,10 +15,16 @@ const EXAMPLES = join(import.meta.dirname, "..");
 const ROOT = join(EXAMPLES, "..");
 const CLIENT = join(EXAMPLES, "template", "ui", "sandtable.js");
 
+// A file named by URL, as a spec published on its own names it (phase A4).
+interface Download {
+  url: string;
+  sha256: string;
+}
+
 interface App {
   id: string;
   title?: string;
-  ui: { dir: string };
+  ui: { dir: string } | { archive: Download };
   on: string[];
   users: string[];
 }
@@ -27,10 +33,28 @@ interface ExampleSpec {
   name: string;
   stack: string;
   units: { id: string; kind: string }[];
-  seed: { parties: { alias: string; on: string }[]; users: { id: string; on: string }[]; dars: { path: string; on: string[] }[] };
+  seed: {
+    parties: { alias: string; on: string }[];
+    users: { id: string; on: string }[];
+    dars: (({ path: string; sha256?: string } | Download) & { on: string[] })[];
+  };
   apps?: App[];
-  guide?: string;
+  guide?: string | Download;
   [field: string]: unknown;
+}
+
+// The examples here keep every file in their folder. A file named by URL is checked by sandtable
+// check, which downloads it (published.test.ts).
+function localDars(spec: ExampleSpec): { path: string; sha256?: string; on: string[] }[] {
+  return spec.seed.dars.flatMap((dar) => ("path" in dar ? [dar] : []));
+}
+
+function uiDirOf(app: App): string | null {
+  return "dir" in app.ui ? app.ui.dir : null;
+}
+
+function guidePathOf(spec: ExampleSpec): string | null {
+  return typeof spec.guide === "string" ? spec.guide : null;
 }
 
 const examples = readdirSync(EXAMPLES).filter((name) => existsSync(join(EXAMPLES, name, "sandtable.json")));
@@ -60,17 +84,31 @@ for (const example of examples) {
       // The rules across fields too: app units are validators, and every app user is seeded on one.
       assert.deepEqual(specProblems(result.value), []);
       assert.equal(result.value.apps?.length, spec.apps?.length);
-      assert.equal(result.value.guide, spec.guide);
+      assert.deepEqual(result.value.guide, spec.guide);
     });
 
     test("names a stack that exists", () => {
       assert.ok(existsSync(join(ROOT, "stacks", `${spec.stack}.json`)), `stacks/${spec.stack}.json`);
     });
 
-    test("every file it names exists", () => {
-      for (const dar of spec.seed.dars) assert.ok(existsSync(join(dir, dar.path)), dar.path);
-      assert.ok(spec.guide !== undefined && existsSync(join(dir, spec.guide)), `guide ${spec.guide}`);
-      for (const app of spec.apps ?? []) assert.ok(existsSync(join(dir, app.ui.dir, "index.html")), `${app.ui.dir}/index.html`);
+    test("every file it names exists, with the sha256 its entry gives", () => {
+      for (const dar of localDars(spec)) {
+        assert.ok(existsSync(join(dir, dar.path)), dar.path);
+        if (dar.sha256 !== undefined)
+          assert.equal(
+            createHash("sha256")
+              .update(readFileSync(join(dir, dar.path)))
+              .digest("hex"),
+            dar.sha256,
+            dar.path,
+          );
+      }
+      const guide = guidePathOf(spec);
+      assert.ok(guide !== null && existsSync(join(dir, guide)), `guide ${guide}`);
+      for (const app of spec.apps ?? []) {
+        const ui = uiDirOf(app);
+        assert.ok(ui !== null && existsSync(join(dir, ui, "index.html")), `${ui}/index.html`);
+      }
       assert.ok(existsSync(join(dir, "README.md")), "README.md");
     });
 
@@ -93,7 +131,7 @@ for (const example of examples) {
 
     test("its UI loads nothing from elsewhere and copies the canonical client module", () => {
       for (const app of spec.apps ?? []) {
-        const ui = join(dir, app.ui.dir);
+        const ui = join(dir, uiDirOf(app) ?? "ui");
         assert.equal(readFileSync(join(ui, "sandtable.js"), "utf8"), readFileSync(CLIENT, "utf8"), "ui/sandtable.js matches examples/template/ui/sandtable.js");
         for (const file of filesUnder(ui)) {
           const text = readFileSync(file, "utf8");
@@ -104,7 +142,7 @@ for (const example of examples) {
     });
 
     test("its guide's sandtable: links lead to screens, apps, units, and parties it has", () => {
-      const source = readFileSync(join(dir, spec.guide ?? "GUIDE.md"), "utf8");
+      const source = readFileSync(join(dir, guidePathOf(spec) ?? "GUIDE.md"), "utf8");
       const problems = guideLinkProblems(source, {
         units: spec.units.map((unit) => unit.id),
         apps: (spec.apps ?? []).map((app) => app.id),
@@ -114,7 +152,7 @@ for (const example of examples) {
     });
 
     test("every step that acts in the app links to the transaction it made and the contracts it changed (phase A3's exit)", () => {
-      const guide = parseGuide(readFileSync(join(dir, spec.guide ?? "GUIDE.md"), "utf8"));
+      const guide = parseGuide(readFileSync(join(dir, guidePathOf(spec) ?? "GUIDE.md"), "utf8"));
       const acting = guide.steps.filter((step) => /^\d+\./.test(step.title) && linksOf(step.blocks).some((href) => href.startsWith("sandtable:app/")));
       assert.ok(acting.length >= 2, "the guide has steps that act in the app");
       for (const step of acting) {
@@ -132,7 +170,7 @@ for (const example of examples) {
 
     test("its README records each DAR's sha256", () => {
       const readme = readFileSync(join(dir, "README.md"), "utf8");
-      for (const dar of spec.seed.dars) {
+      for (const dar of localDars(spec)) {
         const sha256 = createHash("sha256")
           .update(readFileSync(join(dir, dar.path)))
           .digest("hex");
@@ -146,7 +184,7 @@ for (const example of examples) {
       const version = /^version:\s*(\S+)/m.exec(yaml)?.[1];
       assert.ok(name && version, "daml.yaml has a name and a version");
       assert.deepEqual(
-        spec.seed.dars.map((dar) => dar.path),
+        localDars(spec).map((dar) => dar.path),
         [`./daml/${name}-${version}.dar`],
       );
       const app = readFileSync(join(dir, "ui", "app.js"), "utf8");

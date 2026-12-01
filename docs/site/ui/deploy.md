@@ -1,8 +1,8 @@
 # Deploy
 
-The Deploy screen puts code and data on the running network: upload DARs, allocate parties, create users, and submit commands. What you make here is not written into the spec. It shows as "not in spec", with an **Add to spec** action.
+The Deploy screen puts code and data on the running network: upload DARs, allocate parties, create users, submit commands, and rebuild your Daml as you edit it. What you make here is not written into the spec. It shows as "not in spec", with an **Add to spec** action.
 
-It has four tabs: **DARs**, **Parties**, **Users**, and **Submit**. On the first three, the header's main button opens the tab's form in a dialog: **Upload DAR**, **Allocate party**, or **Create user**. Every form says what it changes above its button, before it runs.
+It has five tabs: **DARs**, **Parties**, **Users**, **Submit**, and **Watch**. On the first three, the header's main button opens the tab's form in a dialog: **Upload DAR**, **Allocate party**, or **Create user**. Every form says what it changes above its button, before it runs.
 
 ## DARs
 
@@ -61,6 +61,24 @@ The forms are built from DARs Sandtable already has: those it stored and those t
 | `TextMap a` | An object |
 | `Map k v` | An array of `[key, value]` pairs |
 
+## Watch
+
+Watch mode rebuilds a seed DAR from its Daml sources whenever you save one, and uploads it, so you edit Daml in your own editor and see it on the network.
+
+- **What it watches.** Each DAR in the spec's `seed.dars`, and the Daml project it is built from: the nearest folder at or above the DAR, inside the spec's folder, whose `daml.yaml` names the same package as the DAR. The spec needs no new field. A DAR built elsewhere, such as a dependency, shows as **no project** and is left alone.
+- **What counts as a change.** `daml.yaml`, and the `.daml` files in the folder its `source` names. dpm's `.daml/` folder, the DAR itself, hidden and editor files, and a Daml project inside the project, such as a test package, are ignored. Changes within a moment of each other make one build.
+- **A build.** Sandtable runs your `dpm build` in the project's folder, the one on the daemon's `PATH`, or else `~/.dpm/bin/dpm`. When it works, the new DAR replaces the file the spec names, so the spec stays as it is, and is uploaded and vetted on the validators the seed entry names, the same way **Upload DAR** does. A build that fails uploads nothing, and the DAR on disk stays as it was. One build runs at a time; a change during a build makes one more.
+- **Turn on watch mode** says what will run before it starts. Only your own session can turn it on, build, or change `daml.yaml`, because it runs a build tool on your machine: an agent can read what it does, never start it. It is off again when Sandtable stops.
+- **Build now** builds every watched project without waiting for a change.
+
+**Last builds** keeps the last 20: what started each, when, how long it took, the new main package with a link to who vetted it on the Topology screen, and what each validator answered. A failed build shows dpm's output.
+
+### A changed package needs a new version
+
+A participant never replaces a package it has with a different one of the same name and version: the upload is refused. Watch mode says so beside the build, from the node's error code, and offers **Use version 0.1.1**, the next patch version in `daml.yaml`. It never changes the version by itself. The button shows exactly what it writes, then watch mode sees `daml.yaml` change, builds, and uploads the new version. The DAR keeps its file name, so the spec still names it.
+
+> **Note** Which error code the stack's participant answers with, `KNOWN_DAR_VERSION` or `KNOWN_PACKAGE_VERSION`, and whether a refused upload leaves anything behind, is still to be checked against a live network, with the qualification scenario `e2e/deploy/watch.qual.ts`. A new version that is not a valid upgrade of the one already there (`NOT_VALID_UPGRADE_PACKAGE`) is refused too, and a new version does not help: keep the templates and choices compatible, or give the package a new name.
+
 ## Adding to the spec
 
 **Add to spec** on a party, user, or DAR shows the exact changes to `sandtable.json` before it writes them, then makes a plan for the new revision. A user brings along the parties its rights name. See [Seed](../concepts/seed.md#adding-what-you-made-to-the-spec).
@@ -75,5 +93,6 @@ The forms are built from DARs Sandtable already has: those it stored and those t
 | Create user, users | `sandtable user add <id> --on <validator> --actAs alice`, `sandtable user list` |
 | Submit | `sandtable submit create ...`, `sandtable submit exercise ...` |
 | Add to spec | `sandtable spec add party\|user\|dar --id <id> --on <validator>` |
+| Watch | `sandtable deploy watch`, `deploy watch start`, `deploy watch stop`, `deploy watch build [dar]`, `deploy watch bump <dar>` |
 
 The CLI sends a DAR's path, made absolute against the directory you run it in, and the daemon reads the file itself. See the [command reference](../cli/reference.md#deploy-commands).

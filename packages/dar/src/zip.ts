@@ -18,6 +18,17 @@ export interface ZipEntry {
   crc32: number;
   // Offset of the entry's local header.
   offset: number;
+  // "Version made by": its high byte is the system that wrote the entry, 3 for Unix.
+  madeBy: number;
+  // The external file attributes. From Unix, the high 16 bits are the file's mode, which says
+  // whether the entry is a regular file, a folder, or a symbolic link (unixModeOf).
+  externalAttributes: number;
+}
+
+// The Unix mode an entry carries, file type included, or null when no Unix system wrote it.
+export function unixModeOf(entry: Pick<ZipEntry, "madeBy" | "externalAttributes">): number | null {
+  if (entry.madeBy >>> 8 !== 3) return null;
+  return (entry.externalAttributes >>> 16) & 0xffff;
 }
 
 export interface ZipOptions {
@@ -124,6 +135,7 @@ export class ZipArchive {
     let at = offset;
     for (let index = 0; index < count; index++) {
       if (at + 46 > eocd || view.getUint32(at, true) !== CENTRAL) throw new ZipError(`central directory entry ${index} is damaged`);
+      const madeBy = view.getUint16(at + 4, true);
       const flags = view.getUint16(at + 8, true);
       const method = view.getUint16(at + 10, true);
       const crc = view.getUint32(at + 16, true);
@@ -132,13 +144,14 @@ export class ZipArchive {
       const nameLength = view.getUint16(at + 28, true);
       const extraLength = view.getUint16(at + 30, true);
       const commentLength = view.getUint16(at + 32, true);
+      const externalAttributes = view.getUint32(at + 38, true);
       const localOffset = view.getUint32(at + 42, true);
       if (at + 46 + nameLength > eocd) throw new ZipError(`central directory entry ${index} is damaged`);
       const name = names.decode(bytes.subarray(at + 46, at + 46 + nameLength));
       if (flags & 1) throw new ZipError(`${name} is encrypted`);
       if (compressedSize === 0xffffffff || uncompressedSize === 0xffffffff || localOffset === 0xffffffff)
         throw new ZipError("ZIP64 archives are not supported");
-      entries.push({ name, method, compressedSize, size: uncompressedSize, crc32: crc, offset: localOffset });
+      entries.push({ name, method, compressedSize, size: uncompressedSize, crc32: crc, offset: localOffset, madeBy, externalAttributes });
       at += 46 + nameLength + extraLength + commentLength;
     }
     return entries;

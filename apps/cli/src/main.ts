@@ -5,20 +5,26 @@
 //
 // The command table is the core's commands plus every features/<name>/shared/index.ts that exports
 // `cliCommands`. `sandtable help` lists them. `open` starts the daemon itself, as a child process
-// running apps/daemon/src/main.ts with this same Node.
+// running the daemon's entry with this same Node: apps/daemon/src/main.ts in a checkout, its
+// compiled .js in the installed package (packages/install).
 
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { createInterface as createPromptInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
+import { sandtableHome } from "@sandtable/home";
+import { BUNDLED_EXAMPLES, TEMPLATE_EXAMPLE, install } from "@sandtable/install";
 import { discoverCliCommands } from "./commands.ts";
+import { interruptWaiter } from "./interrupt.ts";
 import type { DaemonProcess, StartDaemonOptions } from "./open.ts";
 import { runCli } from "./run.ts";
 
-const DAEMON_MAIN = resolve(import.meta.dirname, "../../daemon/src/main.ts");
-
-const features = await discoverCliCommands(resolve(import.meta.dirname, "../../../features"));
+// Everything the command uses is declared above the await below: a `let` or `const` declared after
+// it is not initialized while the command runs (main.test.ts checks this).
+// Ctrl-C reaches the daemon too, which stops itself; open waits for it.
+const untilInterrupted = interruptWaiter();
+const features = await discoverCliCommands(install.features, install.moduleExtension);
 const argv = process.argv.slice(2);
 const opening = argv[0] === "open";
 process.exitCode = await runCli(argv, {
@@ -28,12 +34,39 @@ process.exitCode = await runCli(argv, {
   fetch: (url, init) => fetch(url, init),
   features,
   sleep: (ms) => sleep(ms),
+  // ~/Sandtable, or SANDTABLE_HOME: where open fetches examples to, and the recent list.
+  home: sandtableHome(process.env),
+  // The examples that ship with Sandtable: `open hello` copies one into the home, `new` the template.
+  bundled: { dir: install.examples, names: BUNDLED_EXAMPLES, template: TEMPLATE_EXAMPLE },
   // A person can be asked only at a terminal.
   ...(process.stdin.isTTY === true ? { ask: (question: string) => askAtTerminal(question) } : {}),
   ...(opening ? { startDaemon, untilInterrupted } : {}),
+  runDaemon,
 });
 // `open` may leave a follow loop waiting on a daemon it stopped: it is done.
 if (opening) process.exit();
+
+// `sandtable daemon`: the daemon's entry with this same Node, its output on this terminal, and
+// Ctrl-C passed on to it, which stops itself.
+function runDaemon(args: string[]): Promise<number> {
+  const child = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", install.daemonMain, ...args], { stdio: "inherit" });
+  const forward = (signal: NodeJS.Signals) => () => child.kill(signal);
+  const onInt = forward("SIGINT");
+  const onTerm = forward("SIGTERM");
+  process.on("SIGINT", onInt);
+  process.on("SIGTERM", onTerm);
+  return new Promise((resolveExit) => {
+    child.once("exit", (code, signal) => {
+      process.off("SIGINT", onInt);
+      process.off("SIGTERM", onTerm);
+      resolveExit(code ?? (signal === null ? 1 : 0));
+    });
+    child.once("error", (error) => {
+      process.stderr.write(`the daemon could not start: ${error.message}\n`);
+      resolveExit(1);
+    });
+  });
+}
 
 async function askAtTerminal(question: string): Promise<string> {
   const prompt = createPromptInterface({ input: process.stdin, output: process.stdout });
@@ -51,20 +84,10 @@ async function askAtTerminal(question: string): Promise<string> {
   }
 }
 
-// Ctrl-C reaches the daemon too, which stops itself; open waits for it.
-let interrupt: () => void = () => undefined;
-const interrupted = new Promise<void>((resolveInterrupt) => {
-  interrupt = resolveInterrupt;
-});
-function untilInterrupted(): Promise<void> {
-  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => interrupt());
-  return interrupted;
-}
-
 async function startDaemon(options: StartDaemonOptions): Promise<DaemonProcess> {
   const args = [
     "--disable-warning=ExperimentalWarning",
-    DAEMON_MAIN,
+    install.daemonMain,
     ...(options.spec === resolve(options.root, "sandtable.json") ? ["--root", options.root] : ["--spec", options.spec]),
   ];
   const child = spawn(process.execPath, args, {

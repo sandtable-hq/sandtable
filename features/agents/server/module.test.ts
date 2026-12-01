@@ -96,7 +96,10 @@ test("without the MCP server next to it, agents are still added, and the setup s
   assert.equal(added.agent.access, "operate");
 });
 
-test("the MCP server is found next to this feature", async () => {
+test("the MCP server is the one of the repository or installed package this daemon runs from, and a missing one is none", async () => {
   const { findMcpEntry } = await import("./launch.ts");
+  const { install } = await import("@sandtable/install");
+  assert.equal(await findMcpEntry(), install.mcpMain);
   assert.match((await findMcpEntry()) ?? "", /apps\/mcp\/src\/main\.ts$/);
+  assert.equal(await findMcpEntry(join(install.root, "apps", "mcp", "src", "main.js")), null, "a checkout holds no compiled entry");
 });

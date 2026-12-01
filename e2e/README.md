@@ -16,6 +16,12 @@ One suite per capability. A stack is qualified for a capability only when its su
 | `multiSync` | A second synchronizer is added, two validators link to it, a contract is created there and reassigned | M4 |
 | `traffic` | Paid cost is present, member totals move by at least that, a top-up happens when configured | M5 |
 | `examples` | `sandtable open --yes` opens `examples/hello` with its app served and connected. Driven through the app gateway with the example's client module, the issuer, alice, and bob run its three steps, and each step is checked on the ledger and in the privacy view. Not a capability: reported, not recorded | A2. Written, not run yet |
+| `deploy` | `deploy.qual.ts`: a DAR uploads and is vetted on two validators, parties are allocated once, a create commits and is idempotent. `watch.qual.ts`: watch mode refuses a changed package with an unchanged version and takes the next patch version. Both attach to a running daemon. Not a capability | Written, not run yet |
+| `topology` | `topology.qual.ts`: party hosting and vetting agree with the nodes. `admin.qual.ts`: the Admin API, and taking a validator offline (E13). Both attach to a running daemon. Not a capability | Written, not run yet |
+| `network` | `network.qual.ts`: the network screen's changes through the daemon's routes. `offline.qual.ts`: taking a validator offline through a plan (E13). Both attach to a running daemon. Not a capability | Written, not run yet |
+| `runtime` | The runtime driver against a real Docker, with a throwaway Compose project it removes. Not a capability | Written, not run yet |
+| `shared-layout` | Each preset renders against the pinned upstream files and `docker compose config` resolves it. Starts nothing. Not a capability | Written, not run yet |
+| `experiments` | Phase A0's experiments, one file each, listed in `experiments/catalog.ts`: E15, the JSON Ledger API behind the app gateway, streams included; E16, containers reaching loopback ports through `host.docker.internal`; E17, wallets and Canton Coin per validator; E18, PQS on a shared-layout participant; E19, what CN Quickstart's licensing app needs; E20, reading command completions. All run on one network, `qual-a0` at port base 36000 (`experiments/network.ts`), and record their answers as findings (`harness/findings.ts`). An experiment passes when it answered its questions. Not a capability | A0. Being written |
 
 These need Docker and several gigabytes of memory, and `apps/daemon`. They are kept out of `npm test` and CI: suite files are named `*.qual.ts`, which the test glob does not match.
 
@@ -95,6 +101,41 @@ The harness has unit tests (`harness/*.test.ts`) that run in `npm test` without 
 2. Open the suite with `openSuite` from `harness/suite.ts` in `before`, close it in `after`, and give it its own network name and port base.
 3. Drive the network through the control API only. Use the helpers in `harness/control.ts`.
 4. Never skip a scenario silently: a skipped test leaves the capability unqualified, which is the point.
+
+## Phase A0 in one command
+
+```
+npm run a0 -- --list      # every step, with estimates, needs, downloads, and what is disruptive
+npm run a0 -- --dry-run   # the read-only checks and the plan; asks and runs nothing
+npm run a0                # checks, shows the plan, asks, runs, and writes one report
+```
+
+`npm run a0` runs phase A0 of PLAN.md section 18: `prepare`, the experiments in catalog order on `qual-a0` with `SANDTABLE_QUAL_KEEP=1` and then `a0-stop`, which stops `qual-a0` keeping its data, and then every suite above, one step per file where a suite has independent files, cheapest and least disruptive first and `recovery` last. It writes `.sandtable/a0/<run id>/report.md` for the maintainer to hand back. The maintainer's guide is `docs/site/contributing/live-checks.md`: what it runs, how long, what it asks, what it never does, how to resume.
+
+How it runs each step:
+
+- In a child process of its own process group (`a0/child.ts` runs `a0/run-step.ts`), with `node:test` and the harness's verdict (`harness/run.ts`), the harness's variables (`QUAL_ENV`, `FINDINGS_ENV`), and the run folder's `findings/`. Ctrl-C reaches only the runner, which stops the step's whole group, the daemon it started included, and then stops the step's network keeping its data through `a0/steps/stop-network.step.ts`.
+- Each suite keeps its usual folder, `.sandtable/qualification/<suite>`, so a later run, or `npm run qualify`, finds the network and its daemon state.
+- The suites that attach to a running daemon get one: `a0/host.ts` holds `qual-a0` (opened with `openA0Network`, as the experiments open it) for `topology`, `deploy`, `ledger`, `admin`, `watch`, and `offline`, and `qual-net` at port base 34000 for `network`, which leaves validators behind and so gets a network whose spec nothing rewrites. The session token reaches those steps in their environment only.
+- It fills what the suite headers ask for: the privacy DAR, built by `prepare` with dpm in the run folder next to the `daml.yaml` the privacy suite describes; for `permissions` and `deploy`, the hello example's committed DAR and its `Token` template, whose only signatory is the issuer (`{{a}}` as issuer and owner for permissions, `{{b}}` as owner for deploy, which makes the two-party transaction `ledger` needs); `SANDTABLE_QUAL_OFFLINE=bank-b`; the watch DAR and spec folder of the `qual-a0` copy; `SANDTABLE_UPSTREAM_DIR` for `shared-layout`; and the Docker restart command only after a yes at the prompt. Every other `SANDTABLE_` variable of the shell is dropped, except `SANDTABLE_DAEMON_COMMAND`, `SANDTABLE_QUAL_CLI`, `SANDTABLE_QUAL_OFFLINE_MINUTES`, `SANDTABLE_CATCH_UP_MS`, and `SANDTABLE_QUAL_PROTOS`, and what an experiment's catalog entry declares.
+- Before each step it checks that Docker answers, that the disk stays above 2 GB with room for the step's network, and that no network an earlier step left running holds the memory; after each, it records a capability's result in `stacks/<stack>.qualification.json` and a report in `.sandtable/qualification/reports/`, as `harness/main.ts` does, and rewrites the run's report.
+
+| File | Holds |
+| --- | --- |
+| `a0/main.ts` | `npm run a0`: flags, preflight, the plan and the prompt, the run folder, and the wiring |
+| `a0/steps.ts` | The catalog of steps and networks, with their estimates |
+| `a0/select.ts` | `--only`, `--skip`, `--resume`, and requirements |
+| `a0/machine.ts`, `a0/images.ts`, `a0/upstream.ts` | What it reads about Docker, the disk, the stack's images, and the upstream files, never keeping another project's names |
+| `a0/preflight.ts`, `a0/between.ts` | The checks before the run and before each step |
+| `a0/plan.ts`, `a0/prompt.ts` | `--list`, the plan, and the questions |
+| `a0/env.ts`, `a0/prepared.ts` | Each step's environment, and what `prepare` leaves for later steps |
+| `a0/runner.ts`, `a0/child.ts`, `a0/collect.ts`, `a0/run-step.ts` | Running the steps, Ctrl-C, and stopping what is left |
+| `a0/host.ts`, `a0/hosts.ts` | Holding a network open for the steps that attach to a daemon |
+| `a0/run-folder.ts`, `a0/report.ts`, `a0/cleanup.ts` | The run folder, the report, and the commands it prints to free disk or remove a network |
+| `a0/docker-restart.ts` | The built-in Docker Desktop restart on macOS |
+| `a0/steps/*.step.ts` | The `prepare` and stop steps, run with `node:test` like the suites |
+
+Its tests (`a0/*.test.ts`) run in `npm test` without Docker: selection, the plan and the prompt with a fake terminal, every preflight check with a fake command runner, steps made of small test files run end to end into a temporary run folder, Ctrl-C, and the report.
 
 ## Spike scripts
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -181,13 +182,25 @@ test("the review says what the example brings: units, DARs with checksums and ma
   );
   const dar = review.dars[0];
   assert.equal(dar?.path, "./dars/app.dar");
+  assert.equal(dar?.url, null);
+  assert.equal(dar?.expectedSha256, null);
   assert.match(dar?.sha256 ?? "", /^[0-9a-f]{64}$/);
   assert.equal(dar?.bytes, (await stat(join(w.dir, "dars", "app.dar"))).size);
   assert.equal(dar?.mainPackage?.name, "splice-api-token-transfer-instruction-v1");
   assert.equal(dar?.mainPackage?.version, "1.0.0");
   assert.match(dar?.mainPackage?.id ?? "", /^[0-9a-f]{64}$/);
   assert.deepEqual(review.apps, [
-    { id: "hello", title: "Hello, Canton", uiDir: "ui", files: 2, bytes: 50, links: 0, on: ["bank-a", "bank-b"], users: ["alice-app", "bob-app"] },
+    {
+      id: "hello",
+      title: "Hello, Canton",
+      uiDir: "ui",
+      archive: null,
+      files: 2,
+      bytes: 50,
+      links: 0,
+      on: ["bank-a", "bank-b"],
+      users: ["alice-app", "bob-app"],
+    },
   ]);
   assert.deepEqual(review.parties, [
     { alias: "alice", on: "bank-a" },
@@ -195,6 +208,7 @@ test("the review says what the example brings: units, DARs with checksums and ma
   ]);
   assert.deepEqual(review.users[0], { id: "alice-app", on: "bank-a", rights: ["act as alice", "read as any party"], primaryParty: "alice" });
   assert.equal(review.guide?.path, "GUIDE.md");
+  assert.equal(review.guide?.url, null);
   assert.deepEqual(review.problems, []);
   assert.equal(review.approval.state, "not-approved");
   assert.match(review.approval.fingerprint ?? "", /^[0-9a-f]{64}$/);
@@ -227,6 +241,69 @@ test("the fingerprint covers the spec, every DAR, every UI file, and the guide, 
   const guideChanged = await again();
   w.spec = parsed({ ...SPEC, apps: [{ ...SPEC.apps?.[0], title: "Renamed" }] });
   assert.notEqual(await again(), guideChanged, "the spec");
+});
+
+test("files named by URL are read from their checked copies, show where they come from, and enter the fingerprint by URL", async () => {
+  const w = await world();
+  const darBytes = await readFile(await fixtureDar());
+  const darSha = createHash("sha256").update(darBytes).digest("hex");
+  const guideSha = "e".repeat(64);
+  const archiveSha = "d".repeat(64);
+  const darUrl = "https://example.com/app.dar";
+  const byUrl = (overrides: Partial<NetworkSpecInput> = {}): NetworkSpec =>
+    parsed({
+      ...SPEC,
+      seed: { ...SPEC.seed, dars: [{ url: darUrl, sha256: darSha, on: ["bank-a"] }] },
+      apps: [{ ...SPEC.apps?.[0], ui: { archive: { url: "https://example.com/ui.zip", sha256: archiveSha } } }],
+      guide: { url: "https://example.com/GUIDE.md", sha256: guideSha },
+      ...overrides,
+    });
+  w.spec = byUrl();
+  const apps = new AppsService(w.ctx);
+  await apps.load();
+  const missing = await apps.review();
+  assert.deepEqual(
+    missing.problems.map((problem) => problem.path),
+    ["seed.dars.0.url", "apps.0.ui.archive", "guide.url"],
+  );
+  assert.match(missing.problems[0]?.message ?? "", /^https:\/\/example.com\/app.dar has not been downloaded yet: open the example with sandtable open/);
+
+  const downloads = join(w.dir, ".sandtable", "_downloads");
+  await mkdir(join(downloads, archiveSha), { recursive: true });
+  await writeFile(join(downloads, `${darSha}.dar`), darBytes);
+  await writeFile(join(downloads, archiveSha, "index.html"), "<!doctype html><title>Packed</title>");
+  await writeFile(join(downloads, `${guideSha}.md`), "# Packed\n");
+  const review = await apps.review();
+  assert.deepEqual(review.problems, []);
+  assert.equal(review.dars[0]?.path, darUrl);
+  assert.equal(review.dars[0]?.url, darUrl);
+  assert.equal(review.dars[0]?.expectedSha256, darSha);
+  assert.equal(review.dars[0]?.sha256, darSha);
+  assert.equal(review.dars[0]?.mainPackage?.name, "splice-api-token-transfer-instruction-v1");
+  assert.deepEqual(review.apps[0]?.archive, { url: "https://example.com/ui.zip", sha256: archiveSha });
+  assert.equal(review.apps[0]?.uiDir, `.sandtable/_downloads/${archiveSha}`);
+  assert.equal(review.apps[0]?.files, 1);
+  assert.deepEqual(review.guide && { path: review.guide.path, url: review.guide.url }, {
+    path: "https://example.com/GUIDE.md",
+    url: "https://example.com/GUIDE.md",
+  });
+  assert.match(review.approval.fingerprint ?? "", /^[0-9a-f]{64}$/);
+  await apps.approve(review.approval.fingerprint ?? "");
+
+  // A file of the unpacked archive that changes asks again, and is named as a file of the archive.
+  await writeFile(join(downloads, archiveSha, "index.html"), "changed");
+  const changed = await apps.review();
+  assert.equal(changed.approval.state, "changed");
+  assert.deepEqual(changed.approval.changed, ["UI file index.html of an archive"]);
+
+  // A DAR by path whose bytes are not the sha256 its entry gives is a problem, and cannot be approved.
+  w.spec = byUrl({ seed: { ...SPEC.seed, dars: [{ path: "./dars/app.dar", sha256: "f".repeat(64), on: ["bank-a"] }] } });
+  const wrong = await apps.review();
+  assert.deepEqual(
+    wrong.problems.map((problem) => `${problem.path}: ${problem.message}`),
+    [`seed.dars.0.sha256: ./dars/app.dar has sha256 ${darSha}, but the spec says ${"f".repeat(64)}`],
+  );
+  assert.equal(wrong.approval.fingerprint, null);
 });
 
 test("files the spec names that are missing are problems with their paths, and block approval", async () => {

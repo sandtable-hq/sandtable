@@ -82,3 +82,21 @@ export function formatLogs(lines: LogLine[]): string {
 }
 
 export const waitingSteps = (plan: Plan): PlanStep[] => plan.steps.filter((step) => step.state === "awaiting-approval" || step.state === "uncertain");
+
+// "45s", "2m 05s", "1h 02m".
+export function formatDuration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+}
+
+// A running step's line: how long it has run, what it says it waits for or does, and, for the step
+// that restarts the shared hosts, how long the plan expects the nodes to be away.
+export function formatProgress(step: PlanStep, plan: Plan, startedAt: number, now: number): string {
+  const parts = [`  ${"running".padEnd(10)} ${step.id}, ${formatDuration(now - startedAt)} so far`];
+  if (step.progress) parts.push(`: ${step.progress}`);
+  if (plan.restart?.stepId === step.id) parts.push(` (the nodes are usually back after about ${formatDuration(plan.restart.expectedSeconds * 1000)})`);
+  return parts.join("");
+}

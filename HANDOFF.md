@@ -4,8 +4,8 @@ A working note for the maintainer, not a project document. Delete it once everyt
 
 ## Where things stand (2026-12-01)
 
-- The main working tree holds everything below, uncommitted, identical to `wb/integration` (163 commits on top of `main`). `npm run check` passes: 1485 tests, 30 skipped (they replay live recordings or need the upstream cache).
-- New since your last look: agent access through MCP (commits 116 to 119), the documentation site, MCP pages included (commits 120 to 126), the rename to **Sandtable** (commit 127, see "The rename to Sandtable" below), and PLAN v5 with milestone A, apps and examples (commit 128). phase A1, Connect (commits 129 to 136), phase A2, Apps (commits 137 to 148), and phase A3, Understand (commits 149 to 163).
+- The main working tree holds everything below, uncommitted, identical to `wb/integration` (199 commits on top of `main`). `npm run check` passes: 1761 tests, 30 skipped (they replay live recordings or need the upstream cache).
+- New since your last look: agent access through MCP (commits 116 to 119), the documentation site, MCP pages included (commits 120 to 126), the rename to **Sandtable** (commit 127, see "The rename to Sandtable" below), and PLAN v5 with milestone A, apps and examples (commit 128). phase A1, Connect (commits 129 to 136), phase A2, Apps (commits 137 to 148), phase A3, Understand (commits 149 to 163), phase A4, Open from anywhere (commits 164 to 180), and the published package from A5 (commits 181 to 185).
 - Built and tested on fakes and recorded output: M1 (lifecycle in the shared layout), M2 (seed, deploy, ledger, topology from the Ledger API), most of M3 (privacy view, rights management, the Admin API with topology members and timelines, forms from DAR types, taking a validator offline), the stack upgrade tool, and the UI redesign. Nothing has run against a live network yet: the qualification suites in `e2e/` are written and wait for Docker.
 - No agent is running. Every branch listed below is integrated.
 - Not built: seed scripts and watch mode (M3, they need `dpm`), synchronizers (M4, opens with E9), traffic (M5, opens with E8), the desktop app, the isolated layout. Smaller gaps the docs agent found while checking every claim, and the docs describe as not done: the lock's `images` field is always empty, pre-flight does not check disk space, and the UI has no button to start or stop the whole network (the CLI's `up` and `down` do).
@@ -28,6 +28,23 @@ A working note for the maintainer, not a project document. Delete it once everyt
 4. **Docker.** Docker Desktop failed at 20:41 (its VM went away while ten agents and `wb-e12` shared the machine) and you restarted it at about 22:15. Nothing of `wb-e12` started by itself: that is E3's observation, recorded as F20 (commit 26). `wb-e12` is stopped with its volumes intact.
 5. Your `quickstart-dex` project came back with the Docker restart and its `canton` and `nginx` containers are restart-looping (exit 1); `splice` is up. I left it alone. It shares Docker's 7.65 GiB with anything Sandtable starts.
 6. The runtime driver's real-output recordings are done (commit 27). The Canton client's still need a running network: `node packages/canton-client/scripts/record-testdata.ts` (read-only probes).
+
+## Publishing the package (yours to do)
+
+- `npm run package` writes `release/sandtable-<version>.tgz`. Nothing has been published.
+- Decide the name first: `PACKAGE_NAME` in `tools/package/src/manifest.ts` (unscoped `sandtable`, or a scoped name such as your organisation's). The docs say `npx sandtable` in many places.
+- Add a license: the package.json has no `license` or `repository` field, and the repository has no LICENSE file (PLAN.md section 22, question 4).
+- The allowlist's "use" text for `typescript` could mention that `tools/package` uses its parser.
+- Then `npm publish release/sandtable-<version>.tgz`.
+
+## Phase A0: running it (yours to do)
+
+- Your run of `npx sandtable open examples/hello` left `examples/hello/sandtable.lock.json` (untracked, not ignored) and `examples/hello/.sandtable/` (ignored), and a stopped `st-hello-postgres` container with an empty volume. Leave the lock file out of your commits, or delete it.
+- `npm run a0 -- --dry-run` checks the machine (read-only) and prints the plan. `npm run a0` checks, shows the plan, asks, and runs: 22 steps, about 3 h 48 min, one network at a time, peak about 6 GiB. Page: `docs/site/contributing/live-checks.md`.
+- It asks: building the privacy DAR with dpm's newest SDK, 3.5.8, since dpm has no 3.7.3; E18 pulling Digital Asset's PQS image, about 305 MB; and, only with `--restart-docker`, restarting Docker for recovery's last test. That restart stops every container on this machine.
+- Disk: on my dry run Docker had 9.3 GiB free and the run adds about 7.3 GiB. It stops before a step when less than 2 GiB would be left, and says what to free. Freeing space is yours to do: `docker system df` showed about 6.7 GiB of build cache and 7.6 GiB of images it can reclaim.
+- It leaves seven networks stopped with their data (qual-a0, qual-perm, qual-hello, qual-privacy, qual-net, qual-life, qual-recovery). The report lists how to remove each.
+- `--resume` reruns what did not pass. When it ends, give me `.sandtable/a0/latest` (its `report.md`). I then write `docs/spike-findings.md`, resolve the `[A0]` tags, and fix what broke.
 
 ## The rename to Sandtable
 
@@ -149,6 +166,42 @@ What it means for you:
 | 161 | Ledger: a transaction's privacy view and workflow are links, and its changed contracts are listed | `features/ledger/web` | What a guide's "latest" link lands on |
 | 162 | Ledger screen: readable on a phone | `features/ledger/web` | |
 | 163 | package-lock: both A3 branches' workspace dependencies | `package-lock.json` | |
+| 164 | Model: files named by URL, with their sha256 | `packages/model/src/{spec,plan}.ts`, schema | **Model change, please review.** A seed DAR is `{path, sha256?}` or `{url, sha256}`; an app UI is `{dir}` or `{archive: {url, sha256}}`; `guide` is a path or `{url, sha256}`. URLs are https, or http on loopback only. Specs without URLs parse and hash as before. Checked copies live in `.sandtable/_downloads/<sha256>` |
+| 165 | Seed, lock, deploy, and ledger: read DARs named by URL from their checked copy | `packages/services`, `units/validator`, `features/{deploy,ledger}` | The planner and the upload step refuse a DAR whose sha256 differs from its entry's |
+| 166 | Docs: the spec reference shows fields with more than one form | `apps/docs/scripts` | |
+| 167 | Apps review and check: files named by URL | `features/apps`, `apps/cli` | |
+| 168 | Zip reader: each entry's system and external attributes | `packages/dar` | For safe unzipping: no symbolic links |
+| 169 | packages/home: open examples from git and spec URLs, with checksummed downloads | `packages/home/` (new) | `~/Sandtable` (or `SANDTABLE_HOME`): `examples/`, a checksum cache, `recent.json`. `git clone --depth 1 --no-recurse-submodules`, `GIT_TERMINAL_PROMPT=0`. Unzip limits: 5,000 entries, 256 MiB |
+| 170 | Apps: the recent examples, and preparing another example without starting it | `features/apps/server` | Session-only routes |
+| 171 | CLI: open a git URL or a spec URL, pick a recent example, and list them | `apps/cli` | `sandtable open [folder|git URL|spec URL] [--into] [--update] [--yes]`, `sandtable examples` |
+| 172 | Apps screen: an Examples view, and the review shows where each file came from | `features/apps/web` | |
+| 173 | Examples: test the URL forms, and hello published as one spec URL | `examples/test/` | |
+| 174 | Docs: open from a git URL or a spec URL, publish as either, and question 5 | `docs/site/apps/`, PLAN.md section 22 | Question 5 answered by default, pending you: `~/Sandtable/examples/<name>` |
+| 175 | Deploy: watch mode on the server | `features/deploy/server` | Off until you turn it on; agents read only. Finds each seed DAR's Daml project by its daml.yaml, builds with your dpm into the state folder, replaces the DAR only after a build that worked, uploads, keeps 20 builds |
+| 176 | Deploy: a Watch tab, and a demo with a Daml project | `features/deploy/web`, `apps/daemon/testing` | |
+| 177 | Watch mode: path entries only, docs, references, and a live check | `features/deploy`, docs, `e2e/deploy/watch.qual.ts` | What a participant answers to a re-upload is to be checked live |
+| 178 | Watch mode: turn on and off one request at a time | `features/deploy/server` | |
+| 179 | Watch mode: stopping a build stops the compiler dpm started | `features/deploy/server` | dpm runs in its own process group |
+| 180 | Open tests: stop waits for the in-process start; status lists A3's views and watch mode | `apps/cli/test/`, `docs/site/start/status.md` | From integration: under full load an in-process daemon could finish starting after it was stopped and hang `npm test`. Fixed in the test helper; the daemon itself could also make `stop()` wait for an in-flight `start()` |
+| 181 | Find Sandtable's own files through packages/install; add open hello and new | `packages/install/` (new), `packages/home`, `features/{apps,agents}`, `apps/{cli,daemon,mcp}` | One module knows whether it runs from a checkout (`.ts`) or the package (`.js`) and where the features, daemon, MCP entry, web build, stacks, presets, and bundled examples are. `sandtable open hello` copies the bundled example into the home; `sandtable new <folder>` starts one from the template |
+| 182 | Build the npm package from the repository with npm run package | `tools/package/` (new) | **Release build, please review.** Every runtime module compiled in place to `.js` with Node's own type stripper, imports rewritten; features still found by folder; decision 7 stands for the repository. Refuses test code, web code, or packages outside the allowlist. 331 files, 1.46 MB packed; dependencies zod and the two gRPC packages only. An end-to-end test packs, installs, and runs it (`SANDTABLE_SKIP_PACKAGE_TEST=1` skips it) |
+| 183 | Name the daemon by its full path where the CLI and MCP server say how to start it | `apps/cli`, `apps/mcp` | |
+| 184 | Docs: install with npx or npm, open hello and new, and building the package | `docs/site/start/install.md` and others, PLAN.md sections 11 and 13 | |
+| 185 | CLI: sandtable daemon runs the daemon in the foreground | `apps/cli`, docs | From my review: from the package there was no command to start the daemon by itself. I installed the packed tarball in a clean folder and ran `help`, `new`, `check`, `daemon --offline`, `status`, and Ctrl-C |
+| 186 | e2e: a shared network and findings for the phase A0 experiments | `e2e/harness/findings.ts`, `e2e/harness/suite.ts`, `e2e/experiments/{network,catalog}.ts` | qual-a0 is a copy of examples/hello on port base 36000, approved through the control API. Findings are JSON lines with tokens redacted, kept apart from pass/fail |
+| 187 | e2e: experiments E17, E18, E19 | `e2e/experiments/e17-*`, `e18-*`, `e19-*`, `services-*` | Wallets and Canton Coin, PQS, and what CN Quickstart's licensing app needs (35 needs, each with its source). Throwaway containers only, labeled and named `st-qual-a0-e<NN>-*`; nothing pulled without a yes |
+| 188 | e2e: experiments E15, E16, E20 | `e2e/experiments/e15-*`, `e16-*`, `e20-*`, `ws-client.ts`, `ledger-wire.ts` | The JSON Ledger API behind the gateway, streams included; containers reaching loopback ports; completions and rights. E20 makes three users per run and leaves them |
+| 189 | e2e/a0: npm run a0 runs phase A0 in one command | `e2e/a0/` (new), `package.json` | Preflight (read-only), plan, prompt, steps in child processes, Ctrl-C, resume, run folder `.sandtable/a0/<run>/` with `report.md`. Never deletes; never names other projects |
+| 190 | Docs: checking against live nodes with npm run a0 | `docs/site/contributing/live-checks.md`, nav, `e2e/README.md` | |
+| 191 | e2e/a0: say what the whole run adds when preflight warns about the disk | `e2e/a0/` | |
+| 192 | e2e/a0: preflight counts step files not written yet | `e2e/a0/` | |
+| 193 | npm run a0 asks before E18 pulls the PQS image; the catalog's corrected estimates | `e2e/experiments/catalog.ts`, `e2e/a0/`, docs | From my review: a catalog download names the variable that allows it, asked at the prompt |
+| 194 | Docs: phase A0 in the findings, PLAN, and status, with what the sources say before the run | `docs/spike-findings.md`, PLAN.md, `docs/site/start/status.md` | Facts read from sources, marked as not yet seen live |
+| 195 | CLI: open no longer fails at start with "Cannot access 'interrupted' before initialization" | `apps/cli/src/{main,interrupt,open}.ts`, `apps/cli/test/` | Found by you running `npx sandtable open examples/hello`: main.ts declared the Ctrl-C promise below its top-level await, and the tests inject their own. Fixed, with a test that main.ts declares nothing but functions after the await, and open now stops the daemon on any failure after starting it. I then ran the real `open` up to the approval question |
+| 196 | CLI: a plan that fails while you read it names the failed step, not a refused approval | `apps/cli/src/run.ts`, `apps/cli/test/cli.test.ts` | Found by your run: Postgres failed before your `y`, and the CLI printed `invalid-request: plan ... is failed` |
+| 197 | Check Docker's own free disk before Postgres starts or the hosts restart; quote what Postgres said when it exits | `packages/model/src/runtime.ts`, `packages/runtime`, `packages/services/src/driver.ts`, `layouts/shared`, `e2e/a0`, `docs/site/reference/troubleshooting.md`, `docs/site/contributing/live-checks.md` | **Model change for review:** optional `RuntimeDriver.freeDiskMiB`, read with `df` in a throwaway container of a local image (`--rm --pull never --network none`). Refuses under 1 GiB; unknown refuses nothing. `npm run a0` now reads the same number. On your machine: 0 available of 61.2 GB inside Docker |
+| 198 | Show a long step moving: elapsed time and what it waits for, in the CLI and the UI; open prints Sandtable's address first | `packages/model/src/{plan,units}.ts`, `packages/services/src/{engine,plan-record}.ts`, `layouts/shared`, `units/{sv,validator}`, `apps/cli`, `packages/ui/src/PlanView.tsx`, docs | Asked for by you after your first start looked hung. **Model change for review:** optional `PlanStep.startedAt`, `PlanStep.progress`, and `StepContext.progress`. Checked in the browser on the UI kit page: "Running for 1m 39s: starting the shared processes…" ticks |
+| 199 | Tests: resume.test.ts waits with a deadline in time | `packages/services/test/resume.test.ts` | A timing flake under the full suite |
 
 ## Workstreams
 
@@ -182,11 +235,18 @@ What it means for you:
 | `wb/a2-example` | Phase A2, example side: `examples/template`, the client module `sandtable.js`, `examples/hello` with a DAR built by dpm, `e2e/examples` | Integrated (commits 143 to 147) |
 | `wb/a3-guide` | Phase A3: the guide panel, `packages/markdown`, the call log, the examples' guides | Integrated (commits 149 to 156) |
 | `wb/a3-views` | Phase A3: ledger deep links and views | Integrated (commits 157 to 162) |
+| `wb/a4-open` | Phase A4: open from git and spec URLs, the Sandtable home, recent examples, the Examples screen | Integrated (commits 164 to 174) |
+| `wb/a4-watch` | Phase A4: watch mode | Integrated (commits 175 to 179) |
+| `wb/a5-package` | Phase A5: the published package, `sandtable open hello`, `sandtable new` | Integrated (commits 181 to 184) |
 | `wb/f-web-model` | `apps/web`, `packages/ui` | Integrated (commits 4 and 5) |
 | `wb/g-ledger` | `features/ledger`, `e2e/ledger/` | Integrated (commit 13) |
 | `wb/g-deploy` | `features/deploy`, `e2e/deploy/` | Integrated (commit 11) |
 | `wb/g-topology` | `features/topology`, `e2e/topology/` | Integrated (commit 8) |
 | `wb/g-network` | `features/network`, `e2e/network/`, and the handover of `apps/web/src/demo/network/` | Integrated (commit 19) |
+| `wb/a0-runbook` | Phase A0: the shared base, then the integration of the three below | Integrated (commits 186 to 194) |
+| `wb/a0-proxy` | `e2e/experiments` E15, E16, E20 | Integrated (commit 188) |
+| `wb/a0-services` | `e2e/experiments` E17, E18, E19 | Integrated (commit 187) |
+| `wb/a0-runner` | `e2e/a0/`, `docs/site/contributing/live-checks.md` | Integrated (commits 189 to 192) |
 
 
 Rules every agent was given: AGENTS.md, plus no edits to `packages/model` (proposals come back to the lead), no new dependencies, no Docker changes (read-only commands only, and only for B), no downloads, `npm run check` before each commit, qualification suites written as `e2e/<suite>/*.qual.ts` but not run.

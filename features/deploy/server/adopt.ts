@@ -4,7 +4,7 @@
 // answers with the plan for the new revision. Nothing on the network changes here. With `preview`,
 // it answers with the changes and writes nothing.
 
-import { linksOf, type NetworkChange, type NetworkSpec, type SeedDar, type ServerContext, type ValidatorUnitSpec } from "@sandtable/model";
+import { isDarByPath, linksOf, type NetworkChange, type NetworkSpec, type SeedDarPath, type ServerContext, type ValidatorUnitSpec } from "@sandtable/model";
 import { flagOf, hintOf, isPartyId, listOf, type AdoptRequest } from "../shared/requests.ts";
 import type { AdoptResponse, PartyRow } from "../shared/types.ts";
 import { adminLedger, requireValidator, type DeployDeps } from "./context.ts";
@@ -109,12 +109,13 @@ async function adoptDar(body: AdoptRequest, spec: NetworkSpec, ctx: ServerContex
   if (units.length === 0) throw invalid(`${record.fileName} was not uploaded to any validator of the spec. Name the validators`);
   for (const unit of units) requireValidator(spec, unit);
 
-  const existing = spec.seed.dars.find((entry) => samePath(paths.specDir, entry.path, record.specPath));
+  // A DAR named by URL is never one Sandtable stored, so only entries by path can match.
+  const existing = spec.seed.dars.filter(isDarByPath).find((entry) => samePath(paths.specDir, entry.path, record.specPath));
   const on = [...new Set([...(existing?.on ?? []), ...units])];
   if (existing !== undefined && on.length === existing.on.length) {
     return { changes: [], summary: [`${existing.path} is already in the spec on ${existing.on.join(", ")}`] };
   }
-  const dar: SeedDar = { path: existing?.path ?? record.specPath, on };
+  const dar: SeedDarPath = { path: existing?.path ?? record.specPath, on };
   const summary = [
     existing === undefined
       ? `Adds ${dar.path} on ${on.join(", ")} to seed.dars`

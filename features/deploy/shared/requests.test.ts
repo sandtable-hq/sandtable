@@ -4,6 +4,7 @@ import { CreateUserRequestSchema, AdoptRequestSchema, AllocatePartyRequestSchema
 import { flagOf, hintForAlias, hintOf, isPartyId, jsonObjectOf, listOf, templateIdProblem } from "./requests.ts";
 import { cliCommands } from "./cli.ts";
 import { DEPLOY_FEATURE, deployRoutes } from "./routes.ts";
+import { WatchBuildRequestSchema, WatchBumpRequestSchema } from "./watch.ts";
 
 test("lists come from arrays or comma-separated text, without blanks or repeats", () => {
   assert.deepEqual(listOf(" bank-a, bank-b ,,bank-a"), ["bank-a", "bank-b"]);
@@ -84,6 +85,8 @@ test("every CLI command names a deploy route, and every argument has a place in 
     [deployRoutes.createUser.path + deployRoutes.createUser.method, Object.keys(CreateUserRequestSchema.shape)],
     [deployRoutes.submit.path + deployRoutes.submit.method, Object.keys(SubmitRequestSchema.shape)],
     [deployRoutes.adopt.path + deployRoutes.adopt.method, Object.keys(AdoptRequestSchema.shape)],
+    [deployRoutes.watchBuild.path + deployRoutes.watchBuild.method, Object.keys(WatchBuildRequestSchema.unwrap().shape)],
+    [deployRoutes.watchBump.path + deployRoutes.watchBump.method, Object.keys(WatchBumpRequestSchema.shape)],
   ]);
   const names = new Set<string>();
   for (const command of cliCommands) {

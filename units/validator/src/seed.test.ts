@@ -247,3 +247,26 @@ test("a DAR that cannot be read makes the probe unknown and the step fail", asyn
   assert.equal(await seedDarsStep("bank-a").probe(contextOf(spec, state, nodes)), "unknown");
   await assert.rejects(seedDarsStep("bank-a").act(contextOf(spec, state, nodes)), /1 of bank-a's DARs failed/);
 });
+
+test("a DAR named by URL is read from its checked copy and keyed by its URL; one whose sha256 differs from the spec's is not uploaded", async () => {
+  const nodes = world();
+  const state = stateOf();
+  const specDir = await mkdtemp(join(tmpdir(), "st-seed-project-"));
+  dirs.push(specDir);
+  const bytes = new TextEncoder().encode("downloaded build");
+  const sha256 = darFingerprint(bytes);
+  await mkdir(join(specDir, ".sandtable", "_downloads"), { recursive: true });
+  await writeFile(join(specDir, ".sandtable", "_downloads", `${sha256}.dar`), bytes);
+  const url = "https://example.com/app-1.0.0.dar";
+  const spec = specWith({ dars: [{ url, sha256, on: ["bank-a"] }] });
+  assert.equal(await run(seedDarsStep("bank-a"), contextOf(spec, state, nodes, specDir)), "acted");
+  assert.deepEqual(Object.keys(state.units["bank-a"]?.seed ?? {}), [`dar:${url}`]);
+  const ledger = nodes.ledger("bank-a", { userId: "ledger-api-user" });
+  assert.equal((await ledger.packages()).length, 1);
+
+  await writeFile(join(specDir, "app.dar"), "another build");
+  const wrong = specWith({ dars: [{ path: "./app.dar", sha256: "f".repeat(64), on: ["bank-a"] }] });
+  await assert.rejects(seedDarsStep("bank-a").act(contextOf(wrong, state, nodes, specDir)), /1 of bank-a's DARs failed/);
+  assert.match(state.units["bank-a"]?.seed["dar:./app.dar"]?.detail ?? "", /but the spec says f{64}\. It was not uploaded/);
+  assert.equal((await ledger.packages()).length, 1, "not uploaded");
+});

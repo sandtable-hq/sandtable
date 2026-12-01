@@ -517,6 +517,8 @@ export class OperationEngine {
     await this.#append({ event: "step-started", stepId: step.id }, op);
     planStep.state = "running";
     planStep.detail = null;
+    planStep.startedAt = this.#ctx.now().toISOString();
+    planStep.progress = null;
     if (step.restart) op.restarting = [...(op.record.decisions.rounds[step.round ?? 0]?.cost.restarts ?? [])];
     this.#events.plan(structuredClone(op.record.plan));
     this.#events.changed();
@@ -526,7 +528,7 @@ export class OperationEngine {
     op.current = index;
     try {
       if ((step.phase === "apply" || step.phase === "settle" || step.phase === "release") && step.round !== null) this.#renderRound(op, step.round);
-      const contextFor = this.#contexts(op, step.phase === "apply" || step.phase === "settle" || step.phase === "release");
+      const contextFor = this.#contexts(op, step.phase === "apply" || step.phase === "settle" || step.phase === "release", planStep);
       const before = await this.#probe(step.def, contextFor, controller.signal);
       if (before === "unknown" && resumed && !step.repeatable) {
         planStep.state = "uncertain";
@@ -552,6 +554,7 @@ export class OperationEngine {
     } finally {
       op.abort = null;
       op.current = null;
+      planStep.progress = null;
     }
 
     planStep.state = "done";
@@ -593,11 +596,12 @@ export class OperationEngine {
 
   // Contexts for one step: each probe and the act get their own signal and deadline, which the
   // driver passes on to every Docker call.
-  #contexts(op: Operation, withRendering: boolean): ContextFor {
-    return (signal, deadlineAt) => this.#stepContext(op, signal, deadlineAt, withRendering);
+  // Rollback steps are not steps of the plan, so they have no plan step to report progress on.
+  #contexts(op: Operation, withRendering: boolean, planStep: PlanStep | null = null): ContextFor {
+    return (signal, deadlineAt) => this.#stepContext(op, signal, deadlineAt, withRendering, planStep);
   }
 
-  #stepContext(op: Operation, signal: AbortSignal, deadlineAt: number, withRendering: boolean): StepContext {
+  #stepContext(op: Operation, signal: AbortSignal, deadlineAt: number, withRendering: boolean, planStep: PlanStep | null): StepContext {
     const state = this.#state;
     if (state === null) throw new ServiceError("internal", "no state to run a step against");
     return {
@@ -612,6 +616,13 @@ export class OperationEngine {
       operationId: op.record.operationId ?? "",
       signal,
       log: (message) => this.#ctx.log(`[${op.record.plan.id}] ${message}`),
+      // Published only when it changes, and only while the step runs: a probe that says it after
+      // the step ended is dropped.
+      progress: (message) => {
+        if (planStep === null || planStep.state !== "running" || planStep.progress === message || signal.aborted) return;
+        planStep.progress = message;
+        this.#events.plan(structuredClone(op.record.plan));
+      },
     };
   }
 

@@ -17,7 +17,7 @@ import { rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { LOCALNET_AUDIENCE, signToken } from "@sandtable/canton-client";
 import { sharedLayout } from "@sandtable/layout-shared";
-import { ADMIN_USER, type NetworkSnapshot, type Plan } from "@sandtable/model";
+import { ADMIN_USER, NodeError, type NetworkSnapshot, type NodeAccess, type PackageRef, type Plan } from "@sandtable/model";
 import { svKind } from "@sandtable/unit-sv";
 import { validatorKind } from "@sandtable/unit-validator";
 import { createDaemon, discoverServerModules, sessionUrl, type Daemon } from "../src/index.ts";
@@ -47,6 +47,10 @@ export interface DemoOptions {
   appUi?: string | null;
   // A Markdown file to copy into the project as the spec's guide.
   guide?: string | null;
+  // A Daml project's folder, such as examples/hello/daml, to copy into the project as daml/, with its
+  // DAR in the seed, for watch mode. Uploads of DARs built from it reach the fake nodes with their
+  // real packages.
+  daml?: string | null;
   log?: (message: string) => void;
 }
 
@@ -85,6 +89,48 @@ async function isDirectory(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// Node access whose uploads first tell the fake nodes what a DAR holds, so a DAR built while the demo
+// runs, as watch mode builds one, is listed with its real packages. A DAR that cannot be read is
+// uploaded as the fake nodes take any bytes. Like a participant, as the smart contract upgrade guide
+// on docs.canton.network describes it, an upload whose main package has the name and version of a
+// package the node has, with other contents, is refused with KNOWN_DAR_VERSION, so the Watch tab's
+// refusal and its version bump can be tried. The real participant's answer is checked live.
+function withDarsRead(
+  access: NodeAccess,
+  packagesOf: (bytes: Uint8Array) => PackageRef[],
+  register: (bytes: Uint8Array, packages: PackageRef[]) => void,
+): NodeAccess {
+  return {
+    ...access,
+    ledger: (unit, actor) => {
+      const ledger = access.ledger(unit, actor);
+      return {
+        ...ledger,
+        uploadDar: async (dar, upload, options) => {
+          let packages: PackageRef[] = [];
+          try {
+            packages = packagesOf(dar);
+          } catch {
+            // Not readable: the fake lists it as one package named by its checksum.
+          }
+          const [main] = packages;
+          if (main !== undefined && main.name !== null) {
+            const clash = (await ledger.packages()).find((ref) => ref.name === main.name && ref.version === main.version && ref.packageId !== main.packageId);
+            if (clash !== undefined)
+              throw new NodeError(
+                "rejected",
+                `KNOWN_DAR_VERSION: ${unit} already has ${main.name} ${main.version} as package ${clash.packageId.slice(0, 12)}…, and the uploaded DAR's main package ${main.packageId.slice(0, 12)}… has the same name and version (the demo's fake node, as a participant does)`,
+                "KNOWN_DAR_VERSION",
+              );
+          }
+          if (packages.length > 0) register(dar, packages);
+          return ledger.uploadDar(dar, upload, options);
+        },
+      };
+    },
+  };
 }
 
 // The control API as a client sees it.
@@ -126,7 +172,7 @@ function client(url: string, token: string) {
 export async function startDemo(options: DemoOptions = {}): Promise<DemoHandle> {
   const scenario = options.scenario ?? "default";
   const log = options.log ?? ((message: string) => console.error(message));
-  const project = await makeProject({ appUi: options.appUi ?? null, guide: options.guide ?? null });
+  const project = await makeProject({ appUi: options.appUi ?? null, guide: options.guide ?? null, daml: options.daml ?? null });
   const timers: ReturnType<typeof setInterval>[] = [];
   let daemon: Daemon | null = null;
   const stop = async (): Promise<void> => {
@@ -145,6 +191,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<DemoHandle> 
     const trade = tradeDar();
     for (const dar of project.dars) nodes.registerDar(dar.bytes, dar.packages);
     nodes.registerDar(trade.bytes, trade.packages);
+    if (project.damlDar !== null) nodes.registerDar(project.damlDar.bytes, project.damlDar.packages);
     // The SV holds Splice's own DARs before anything starts.
     for (const dar of project.dars) await nodes.ledger(SV, admin).uploadDar(dar.bytes, { vetAllPackages: true });
     nodes.setAllStatus("down");
@@ -160,7 +207,10 @@ export async function startDemo(options: DemoOptions = {}): Promise<DemoHandle> 
       layout: sharedLayout,
       kinds: { sv: svKind, validator: validatorKind },
       driver: world.daemonDriver,
-      nodes: world.daemonNodes,
+      nodes:
+        project.damlDar === null
+          ? world.daemonNodes
+          : withDarsRead(world.daemonNodes, project.packagesOf, (bytes, packages) => nodes.registerDar(bytes, packages)),
       tokens: { audience: LOCALNET_AUDIENCE, token: (user) => signToken(user) },
       stack: async () => project.stack,
       upstreamDir: () => join(project.dir, ".sandtable", "cache", "upstream", project.stack.manifest.id),

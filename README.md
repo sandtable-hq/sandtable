@@ -11,6 +11,18 @@ Status: M1 and M2 are built and M3 mostly, on fakes and recorded output: the dae
 - [dependency-allowlist.json](dependency-allowlist.json): the complete set of packages this project may depend on.
 - [docs/site](docs/site/start/overview.md): the user documentation, including how to [connect your app](docs/site/apps/connect.md), how to [open an example](docs/site/apps/open.md), and how to [connect a coding agent over MCP](docs/site/agents/mcp.md). `npm run docs` serves it at http://127.0.0.1:5180, and `npm run build -w apps/docs` builds it into `apps/docs/dist`.
 
+## Try it
+
+With Docker running and Node 22.18 or newer, no checkout needed:
+
+```
+npx sandtable open hello                               # the hello example: two validators, a Daml model, an app, and a guide
+npx sandtable open https://github.com/<org>/<example>  # an example from its repository
+npx sandtable new my-example                           # an example of your own, from the template
+```
+
+`open` shows what the example brings, asks before anything runs, brings the network up, and prints the address of Sandtable's UI and of each app. See [Install](docs/site/start/install.md). The package is built from this repository with `npm run package`, which writes `release/sandtable-<version>.tgz`; it is not published yet, so until then install that tarball, or run from the repository as below.
+
 ## Run it
 
 With Docker running and Node 22.18 or newer, from the repository:
@@ -69,13 +81,13 @@ and open `http://127.0.0.1:5173/#token=<token>`. The CLI works too, with the `--
 | `examples/` | The template for an example repository, with the client module its UI uses, and the hello example |
 | `fixtures/` | Recorded API responses per stack, used by tests |
 | `e2e/` | Qualification suites that run against a real network, and the M0 experiment scripts |
-| `tools/` | Maintenance scripts: upgrade automation and repository checks |
+| `tools/` | Maintenance scripts: upgrade automation, repository checks, and the npm package's build |
 | `docs/` | Findings, and the user documentation in `docs/site` |
 
 Each directory has a README describing what belongs in it and who owns it.
 
 ## Requirements
 
-- Node 22.18 or newer. Node code runs from TypeScript sources without a build step.
+- Node 22.18 or newer. Node code runs from TypeScript sources without a build step; the npm package is a release artifact compiled from them (`npm run package`, see `tools/package/README.md`).
 - Docker with Compose 2.26 or newer.
 - Memory: an SV and ten validators measured 6.9 GB at idle. See the budgets in PLAN.md.

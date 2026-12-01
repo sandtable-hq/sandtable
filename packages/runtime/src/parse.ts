@@ -318,3 +318,17 @@ export function splitLogLine(line: string): { at: string | null; text: string } 
   const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})) ?(.*)$/s.exec(line);
   return match === null ? { at: null, text: line } : { at: match[1] ?? null, text: match[2] ?? "" };
 }
+
+// The available space of the one filesystem `df -Pk <path>` reports, in MiB. POSIX output: a header,
+// then "Filesystem 1024-blocks Used Available Capacity Mounted-on". Null when it is not that.
+export function parseDfAvailableMiB(stdout: string): number | null {
+  const lines = stdout
+    .trim()
+    .split("\n")
+    .filter((line) => line.trim() !== "");
+  if (lines.length < 2 || !/^Filesystem\s/.test(lines[0] ?? "")) return null;
+  const fields = (lines[lines.length - 1] ?? "").trim().split(/\s+/);
+  // The filesystem's name may hold spaces, so the numbers are read from the end.
+  const available = fields.length >= 6 ? Number(fields[fields.length - 3]) : Number.NaN;
+  return Number.isFinite(available) && available >= 0 ? Math.floor(available / 1024) : null;
+}

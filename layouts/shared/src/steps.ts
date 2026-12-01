@@ -71,6 +71,45 @@ async function pause(ctx: StepContext, pollMs: number, reason: () => string): Pr
 }
 
 // ---------------------------------------------------------------------------------------------
+// Docker's disk
+
+// Room a start needs on Docker's disk: Postgres keeps every node's data there, and the hosts their
+// logs. A network's Postgres volume grew to 0.8 to 0.9 GB in the spike; this is the floor to start.
+export const MIN_FREE_DISK_MIB = 1024;
+
+// The Postgres image of the merged configuration: on this machine once the network ran, and pulled
+// by the first start otherwise.
+export function postgresImageOf(merged: unknown): string | null {
+  const services = (merged as { services?: Record<string, { image?: unknown }> } | null)?.services;
+  const image = services?.["postgres"]?.image;
+  return typeof image === "string" && image !== "" ? image : null;
+}
+
+export function diskMessage(freeMiB: number): string {
+  return (
+    `Docker's disk has ${freeMiB} MiB free, and starting the network needs at least ${MIN_FREE_DISK_MIB} MiB: Postgres keeps every node's data there. ` +
+    "Docker Desktop keeps everything in one virtual disk, whose free space your computer's free space does not show. " +
+    "Free space in it, then try again: docker builder prune deletes Docker's build cache, for every project on this machine, and docker image prune deletes untagged images no container uses. " +
+    "Or raise the disk limit in Docker Desktop's settings, if your computer has the room. Nothing was started"
+  );
+}
+
+// Null when there is room, or when the free space cannot be read: an unknown is not a refusal.
+async function diskProblem(ctx: StepContext, project: ComposeProject): Promise<string | null> {
+  const read = ctx.driver.freeDiskMiB;
+  if (read === undefined) return null;
+  let image: string | null;
+  try {
+    image = postgresImageOf(await ctx.driver.mergedConfig(project));
+  } catch {
+    return null;
+  }
+  if (image === null) return null;
+  const free = await read.call(ctx.driver, image);
+  return free !== null && free < MIN_FREE_DISK_MIB ? diskMessage(free) : null;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Hosts
 
 interface HostState {
@@ -78,6 +117,23 @@ interface HostState {
   healthy: boolean;
   // Set when the host is not running and a container of it exited.
   exitCode: number | null;
+}
+
+// The last line a host's exited container wrote, such as Postgres's "No space left on device", so a
+// failed step says why. Null when there is none or the logs cannot be read.
+async function lastLogLine(ctx: StepContext, project: string, service: string): Promise<string | null> {
+  try {
+    const container = (await ctx.driver.snapshot(project)).find((run) => run.service === service && run.state !== "running");
+    if (container === undefined) return null;
+    const lines = await ctx.driver.logs(container.name, { tail: 20 });
+    const said = lines
+      .map((line) => line.replace(/^\S+Z\s+/, "").trim())
+      .filter((line) => line !== "")
+      .pop();
+    return said === undefined ? null : said.slice(0, 300);
+  } catch {
+    return null;
+  }
 }
 
 function hostState(runs: ContainerRun[], service: string): HostState {
@@ -212,12 +268,19 @@ export function startPostgresStep(pollMs = POLL_MS): StepDef {
     },
     async act(ctx) {
       const { project } = targetOf(ctx);
+      const disk = await diskProblem(ctx, project);
+      if (disk !== null) throw new Error(disk);
       // Postgres's definition does not depend on the units, so this never restarts a running one.
+      ctx.progress?.("starting Postgres");
       await ctx.driver.up(project, { services: ["postgres"], signal: ctx.signal });
+      ctx.progress?.("waiting for Postgres to report healthy");
       for (;;) {
         const postgres = (await hostStates(ctx, project.project)).postgres;
         if (postgres?.running === true && postgres.healthy) return;
-        if (postgres?.exitCode !== null && postgres?.exitCode !== undefined) throw new Error(`Postgres exited with code ${postgres.exitCode}`);
+        if (postgres?.exitCode !== null && postgres?.exitCode !== undefined) {
+          const said = await lastLogLine(ctx, project.project, "postgres");
+          throw new Error(`Postgres exited with code ${postgres.exitCode}${said === null ? "" : `. It said: ${said}`}`);
+        }
         await pause(ctx, pollMs, () => "Postgres did not become healthy in time");
       }
     },
@@ -292,6 +355,11 @@ export function restartHostsStep(): StepDef {
     },
     async act(ctx) {
       const target = targetOf(ctx);
+      const disk = await diskProblem(ctx, target.project);
+      if (disk !== null) throw new Error(disk);
+      // Upstream's Compose file starts Splice only once Canton reports healthy, so this takes a minute
+      // or two on a first start.
+      ctx.progress?.("starting the shared processes. Compose starts Splice once Canton reports healthy");
       await ctx.driver.up(target.project, { signal: ctx.signal });
       // The merged configuration holds machine paths and onboarding secrets: local state, owner-only.
       const merged = await ctx.driver.mergedConfig(target.project);
@@ -335,6 +403,7 @@ export function waitReadyStep(pollMs = POLL_MS): StepDef {
           throw new Error(`the shared processes were stopped from outside, not crashed: ${now.stopped.join(", ")}. Docker may have restarted`);
         if (now.ready) break;
         waitingFor = now.waitingFor;
+        ctx.progress?.(`waiting for ${waitingFor.join(", ")}`);
         await pause(ctx, pollMs, () => `not ready in time, still waiting for ${waitingFor.join(", ")}`);
       }
       ctx.log(`configuration ${target.rendered.configHash} is ready`);

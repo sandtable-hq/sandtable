@@ -39,8 +39,11 @@ async function approveAll(network: NetworkController, id: string): Promise<Plan>
   return network.plan(id);
 }
 
-async function until(check: () => boolean): Promise<void> {
-  for (let i = 0; i < 400 && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 5));
+// A deadline in time, not a count of polls: with every test file running at once, a plan can take a
+// few seconds to reach a step.
+async function until(check: () => boolean, timeoutMs = 20_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!check() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
   assert.ok(check(), "timed out waiting");
 }
 

@@ -2,6 +2,7 @@
 // every call so a restarted daemon is found, and the agent's own token, never the session token
 // that file also holds.
 
+import { daemonCommand } from "@sandtable/install";
 import { NETWORK_NAME, TOKEN_HEADER, tokenHeaderValue, type ApiErrorBody, type HttpMethod } from "@sandtable/model";
 import { networkPaths, projectPaths, readDaemonInfo, readTextIfExists } from "@sandtable/store";
 
@@ -73,7 +74,7 @@ export function agentClient(project: Project, token: string, fetchImpl: FetchLik
       });
       if (info === null)
         throw new DaemonUnavailable(
-          `No Sandtable daemon is running for network ${network} in ${project.root}. Ask the person to start it: node apps/daemon/src/main.ts --root ${project.root}`,
+          `No Sandtable daemon is running for network ${network} in ${project.root}. Ask the person to start it with: sandtable daemon --root ${project.root} (or: ${daemonCommand(project.root)})`,
         );
       let response: Response;
       try {

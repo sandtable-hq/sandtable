@@ -11,3 +11,12 @@ export function truncateMiddle(value: string, head = 10, tail = 6): string {
   if (value.length <= keep + 2) return value;
   return `${value.slice(0, Math.max(0, Math.floor(head)))}…${tail > 0 ? value.slice(-Math.floor(tail)) : ""}`;
 }
+
+/** "45s", "2m 05s", "1h 02m": how long something has run. */
+export function formatElapsed(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+}

@@ -12,6 +12,8 @@ Shared libraries. Each is an npm workspace that exports its TypeScript sources.
 | `dar/` | Reads a DAR: its manifest, and the templates, choices, interfaces, and data types of each Daml-LF package, as the model's `DarContents`. Its own protobuf decoder and zip reader | M3 forms |
 | `markdown/` | The Markdown parser the docs site and the guide panel share: text to a tree, never HTML. Pure, no Node or browser imports | Shared by the docs site and the apps feature |
 | `ui/` | In-house UI components, network canvas, and charts on native elements and SVG. Its `Markdown` component renders the parser's tree | F |
+| `home/` | The Sandtable home: examples cloned, downloaded, or copied from the ones that ship with Sandtable, files named by URL checked against their sha256, and the recent list | A4, A5 |
+| `install/` | Where Sandtable's own files are, in a checkout or in the npm package: the features, the entries of the daemon and MCP server, the web UI, stacks, presets, the bundled examples, and the version | A5 |
 | `testkit/` | Fixture daemon, fake Compose driver, fake adapters, fixture recorder | H |
 
-Import direction: `model` is imported by all. `markdown` imports nothing. `runtime`, `canton-client`, `store`, `dar`, and `ui` do not import each other; `ui` imports `markdown`. `services` may import `canton-client`, `store`, and `runtime`. `testkit` may import anything and is imported only by tests.
+Import direction: `model` is imported by all. `markdown` and `install` import nothing. `runtime`, `canton-client`, `store`, `dar`, and `ui` do not import each other; `ui` imports `markdown`. `services` may import `canton-client`, `store`, and `runtime`. `testkit` may import anything and is imported only by tests.

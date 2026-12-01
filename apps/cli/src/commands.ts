@@ -4,8 +4,8 @@
 // path, query arguments the query string, and body arguments a JSON body.
 
 import { readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { featureEntry, install, type Install } from "@sandtable/install";
 import { coreRoutes, type CliArgument, type CliCommand, type ExampleCheck } from "@sandtable/model";
 
 export const CORE_COMMANDS: CliCommand[] = [
@@ -100,26 +100,66 @@ export const CORE_COMMANDS: CliCommand[] = [
   },
 ];
 
-// Commands the CLI runs itself, without a daemon to call first: `open` starts one, and `check`
-// needs none. Their arguments are positional words.
+// Commands the CLI runs itself, without a daemon to call first: `open` and `daemon` start one, and
+// `check`, `examples`, and `new` need none. Their arguments are positional words, and their flags are their own.
 export interface LocalCommand {
   name: string;
   summary: string;
   arguments: Pick<CliArgument, "name" | "description" | "required">[];
+  // Written --name, or --name <value> when the flag takes one.
+  flags?: { name: string; value?: string; description: string }[];
 }
 
 export const LOCAL_COMMANDS: LocalCommand[] = [
   {
     name: "open",
     summary:
-      "Open an example: start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways",
-    arguments: [{ name: "folder", description: "The example's folder, with its sandtable.json, or the spec file itself", required: true }],
+      "Open an example: a folder where it is, a git URL cloned with your git into your Sandtable home, a spec URL downloaded into it, or hello, the example that ships with Sandtable, copied into it, with the files it names by URL checked against their sha256. Then start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways. Without an argument, pick one of your recent examples",
+    arguments: [
+      {
+        name: "source",
+        description:
+          "The example's folder or spec file; a git URL (https, ssh, file, or user@host:path), where #<ref> picks a branch or tag; an https or file URL of its sandtable.json; or hello, when no folder of that name is here. Default: pick from your recent examples",
+        required: false,
+      },
+    ],
+    flags: [
+      { name: "into", value: "folder", description: "Clone or download into this folder instead of the home's examples/<name>" },
+      { name: "update", description: "Pull a clone already there, fast-forward only, or download the spec again" },
+      { name: "yes", description: "Approve without asking" },
+    ],
+  },
+  {
+    name: "daemon",
+    summary:
+      "Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. open starts one for you; this is for running one by itself",
+    arguments: [],
+    flags: [
+      { name: "root", value: "folder", description: "The project folder, whose sandtable.json is the spec (default: the current directory)" },
+      { name: "spec", value: "file", description: "The spec file, when it is not sandtable.json; its folder is the project folder" },
+      { name: "port", value: "port", description: "The port to listen on. Default 0: any free port" },
+      { name: "dev-origin", value: "origin", description: "The one extra origin allowed, such as the web dev server's" },
+      { name: "offline", description: "Only check the upstream files and protos already in the cache, never fetch or copy them" },
+      { name: "frozen", description: "Refuse a plan whose seed DARs differ from the lock, instead of updating the lock" },
+    ],
   },
   {
     name: "check",
     summary:
-      "Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide), and every app's users are seeded on its units. Prints every problem with its path",
+      "Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide; a file named by URL is downloaded and checked against its sha256 first), every DAR has the sha256 its entry gives, and every app's users are seeded on its units. Prints every problem with its path",
     arguments: [{ name: "folder", description: "The example's folder, or its spec file (default: the current directory)", required: false }],
+  },
+  {
+    name: "examples",
+    summary: "List your recent examples, newest first: each one's network, when you opened it, the command that opens it, and where it came from",
+    arguments: [],
+    flags: [{ name: "json", description: "Print the list as JSON" }],
+  },
+  {
+    name: "new",
+    summary:
+      "Start an example of your own from the template that ships with Sandtable: a spec with an SV, two validators, two parties, and their users, a Daml model and its DAR, a static UI with the client module, and a guide, copied into a new folder. The network is named after the folder when the folder's name is a network name. Check it with check, and open it with open",
+    arguments: [{ name: "folder", description: "The folder to make. It must not exist yet, or be empty", required: true }],
   },
 ];
 
@@ -154,7 +194,8 @@ export interface FeatureCli {
 }
 
 // Every features/<name>/shared/index.ts that exports `cliCommands` or `exampleChecks`, in folder order.
-export async function discoverCliCommands(featuresDir: string): Promise<FeatureCli[]> {
+// In the installed package each one is index.js (packages/install).
+export async function discoverCliCommands(featuresDir: string, moduleExtension: Install["moduleExtension"] = install.moduleExtension): Promise<FeatureCli[]> {
   let names: string[];
   try {
     names = (await readdir(featuresDir, { withFileTypes: true }))
@@ -166,7 +207,7 @@ export async function discoverCliCommands(featuresDir: string): Promise<FeatureC
   }
   const found: FeatureCli[] = [];
   for (const name of names) {
-    const entry = join(featuresDir, name, "shared", "index.ts");
+    const entry = featureEntry({ features: featuresDir, moduleExtension }, name, "shared");
     try {
       if (!(await stat(entry)).isFile()) continue;
     } catch {

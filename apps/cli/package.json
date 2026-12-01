@@ -11,6 +11,8 @@
     "sandtable": "src/main.ts"
   },
   "dependencies": {
+    "@sandtable/home": "0.0.0",
+    "@sandtable/install": "0.0.0",
     "@sandtable/model": "0.0.0",
     "@sandtable/store": "0.0.0",
     "zod": "4.6.7"

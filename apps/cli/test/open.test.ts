@@ -3,13 +3,10 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { networkPaths, readDaemonInfo } from "@sandtable/store";
-import { EXIT, buildTable, helpText, runCli, type CliIo, type DaemonProcess, type StartDaemonOptions } from "../src/index.ts";
-// TODO(testkit): use packages/testkit's fixture daemon once it exists.
-import { createDaemon, type Daemon } from "../../daemon/src/index.ts";
+import { EXIT, buildTable, helpText, runCli, type CliIo } from "../src/index.ts";
 import { SPEC, harness, type Harness } from "../../../packages/services/test/fakes.ts";
-import { createAppsModule } from "../../../features/apps/server/index.ts";
-import type { Gateway } from "../../../features/apps/server/index.ts";
 import { cliCommands as appsCommands, exampleChecks as appsChecks } from "../../../features/apps/shared/index.ts";
+import { open } from "./opening.ts";
 
 const cleanups: (() => Promise<void>)[] = [];
 after(async () => {
@@ -39,75 +36,6 @@ async function example(spec: unknown = EXAMPLE): Promise<Harness> {
   await writeFile(join(h.dir, "ui", "index.html"), "<!doctype html><title>Hello</title>");
   await writeFile(join(h.dir, "GUIDE.md"), "# Hello\n");
   return h;
-}
-
-interface Run {
-  code: number;
-  out: string;
-  err: string;
-  started: number;
-  stopped: number;
-}
-
-// `open` against an in-process daemon on the services' fakes, with the apps feature whose gateways
-// only record their ports, so no port of this machine is taken.
-async function open(h: Harness, argv: string[], options: { ask?: string } = {}): Promise<Run> {
-  const out: string[] = [];
-  const err: string[] = [];
-  let started = 0;
-  let stopped = 0;
-  let finished: () => void = () => undefined;
-  const done = new Promise<void>((resolve) => (finished = resolve));
-  const gateway = (port: number): Gateway => ({ port, listen: async () => undefined, close: async () => undefined });
-  const io: CliIo = {
-    cwd: h.dir,
-    out: (text) => {
-      out.push(text);
-      // What open prints once it waits for Ctrl-C: the test presses it.
-      if (text.startsWith("Sandtable runs until you press Ctrl-C")) finished();
-    },
-    err: (text) => err.push(text),
-    fetch: (url, init) => fetch(url, init),
-    features: [{ feature: "apps", commands: appsCommands }],
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    pollMs: 5,
-    waitLimitMs: 10_000,
-    daemonStartMs: 10_000,
-    ...(options.ask === undefined ? {} : { ask: async () => options.ask ?? "" }),
-    startDaemon: async (start: StartDaemonOptions): Promise<DaemonProcess> => {
-      started++;
-      const daemon: Daemon = createDaemon({
-        root: start.root,
-        layout: h.ctx.layout,
-        kinds: h.ctx.kinds,
-        driver: h.ctx.driver,
-        nodes: h.ctx.nodes,
-        tokens: h.ctx.tokens,
-        stack: async () => h.ctx.stack,
-        upstreamDir: () => "/upstream",
-        webDist: null,
-        token: start.token,
-        modules: [createAppsModule({ gateway })],
-        network: { engine: { probeTimeoutMs: 2_000 }, publishDelayMs: 1 },
-        log: (line) => start.log(line),
-      });
-      // The child process would write its daemon file a moment later.
-      setTimeout(() => void daemon.start(), 20);
-      let ended: (code: number | null) => void = () => undefined;
-      const exited = new Promise<number | null>((resolve) => (ended = resolve));
-      return {
-        exited,
-        stop: async () => {
-          stopped++;
-          await daemon.stop();
-          ended(0);
-        },
-      };
-    },
-    untilInterrupted: () => done,
-  };
-  const code = await runCli(argv, io);
-  return { code, out: out.join("\n"), err: err.join("\n"), started, stopped };
 }
 
 test("check: a valid example with every file in place", async () => {
@@ -181,35 +109,52 @@ test("check: every problem with its path, the spec's rules first, then the files
   assert.equal((await run(["check", "a", "b"])).code, EXIT.usage);
 });
 
-test("open: starts Sandtable, shows the review, approves with --yes, brings the network up, prints every address, and stops on Ctrl-C", async () => {
-  const h = await example();
-  const opened = await open(h, ["open", h.dir, "--yes"]);
-  assert.equal(opened.code, EXIT.ok, `${opened.out}\n${opened.err}`);
-  assert.equal(opened.started, 1);
-  assert.match(opened.out, /Starting Sandtable for network demo/);
-  assert.match(opened.out, /Units\n {2}global {2}super validator\n {2}bank-a {2}validator/);
-  assert.match(opened.out, /Apps\n {2}hello \(Hello, Canton\) {2}UI ui: 1 file, \d+ B\n {4}reaches bank-a, bank-b; acts as alice-app, bob-app/);
-  assert.match(opened.out, /Users\n {2}alice-app on bank-a: act as alice/);
-  assert.match(opened.out, /Fingerprint: [0-9a-f]{64}/);
-  assert.match(opened.out, /Approved\./);
-  // The plan says what it interrupts before it is approved.
-  assert.ok(opened.out.indexOf("This interrupts or loses") < opened.out.indexOf("is done."));
-  assert.match(opened.out, /Sandtable: http:\/\/127\.0\.0\.1:\d+\/#token=/);
-  assert.match(opened.out, /Hello, Canton: http:\/\/127\.0\.0\.1:20300\/ \(serving\)/);
-  assert.equal(opened.stopped, 1, "Ctrl-C stopped the daemon");
-  assert.equal(await readDaemonInfo(networkPaths(h.dir, "demo").daemon), null);
-  const trust = join(h.dir, ".sandtable", "demo", "trust.json");
-  assert.equal((await stat(trust)).mode & 0o777, 0o600);
-  assert.match(await readFile(join(h.dir, "sandtable.lock.json"), "utf8"), /"hello": \{\s+"port": 20300/);
+test(
+  "open: starts Sandtable, shows the review, approves with --yes, brings the network up, prints every address, and stops on Ctrl-C",
+  { timeout: 120_000 },
+  async () => {
+    const h = await example();
+    const opened = await open(h, ["open", h.dir, "--yes"]);
+    assert.equal(opened.code, EXIT.ok, `${opened.out}\n${opened.err}`);
+    assert.equal(opened.started, 1);
+    assert.match(opened.out, /Starting Sandtable for network demo/);
+    assert.match(opened.out, /Units\n {2}global {2}super validator\n {2}bank-a {2}validator/);
+    assert.match(opened.out, /Apps\n {2}hello \(Hello, Canton\) {2}UI ui: 1 file, \d+ B\n {4}reaches bank-a, bank-b; acts as alice-app, bob-app/);
+    assert.match(opened.out, /Users\n {2}alice-app on bank-a: act as alice/);
+    assert.match(opened.out, /Fingerprint: [0-9a-f]{64}/);
+    assert.match(opened.out, /Approved\./);
+    // The plan says what it interrupts before it is approved.
+    assert.ok(opened.out.indexOf("This interrupts or loses") < opened.out.indexOf("is done."));
+    assert.match(opened.out, /Sandtable: http:\/\/127\.0\.0\.1:\d+\/#token=/);
+    assert.match(opened.out, /Hello, Canton: http:\/\/127\.0\.0\.1:20300\/ \(serving\)/);
+    assert.equal(opened.stopped, 1, "Ctrl-C stopped the daemon");
+    assert.equal(await readDaemonInfo(networkPaths(h.dir, "demo").daemon), null);
+    const trust = join(h.dir, ".sandtable", "demo", "trust.json");
+    assert.equal((await stat(trust)).mode & 0o777, 0o600);
+    assert.match(await readFile(join(h.dir, "sandtable.lock.json"), "utf8"), /"hello": \{\s+"port": 20300/);
 
-  // Opened again, unchanged: no question, nothing to do.
-  const again = await open(h, ["open", h.dir]);
-  assert.equal(again.code, EXIT.ok, again.err);
-  assert.match(again.out, /You approved this example on .*, and it has not changed since/);
-  assert.match(again.out, /Nothing to do: the network already matches the spec/);
+    // Opened again, unchanged: no question, nothing to do.
+    const again = await open(h, ["open", h.dir]);
+    assert.equal(again.code, EXIT.ok, again.err);
+    assert.match(again.out, /You approved this example on .*, and it has not changed since/);
+    assert.match(again.out, /Nothing to do: the network already matches the spec/);
+  },
+);
+
+test("open: a failure once the daemon has started stops it again", { timeout: 120_000 }, async () => {
+  const h = await example();
+  const failed = await open(h, ["open", h.dir, "--yes"], {
+    untilInterrupted: () => {
+      throw new Error("Cannot access 'interrupted' before initialization");
+    },
+  });
+  assert.equal(failed.started, 1);
+  assert.notEqual(failed.code, EXIT.ok);
+  assert.match(failed.err, /Cannot access 'interrupted' before initialization/);
+  assert.equal(failed.stopped, 1, "the daemon it started is stopped");
 });
 
-test("open: no approval, no network; a changed example asks again; a broken one starts nothing", async () => {
+test("open: no approval, no network; a changed example asks again; a broken one starts nothing", { timeout: 120_000 }, async () => {
   const h = await example();
   const declined = await open(h, ["open", h.dir], { ask: "n" });
   assert.equal(declined.code, EXIT.waiting);
@@ -236,12 +181,43 @@ test("open: no approval, no network; a changed example asks again; a broken one 
   assert.equal((await open(h, ["open"])).code, EXIT.usage);
 });
 
-test("open and check are listed first in help, and no feature may take their names", () => {
+test("open, check, and examples are listed first in help, and no feature may take their names", () => {
   const help = helpText(buildTable([]));
-  assert.match(help, /Examples, without a daemon to start first\n {2}open <folder> +Open an example/);
+  assert.match(help, /Examples and the daemon, with no daemon to call first\n {2}open \[source\] +Open an example: a folder where it is, a git URL cloned/);
   assert.match(help, / {2}check \[folder\] +Check an example without a daemon/);
+  assert.match(help, / {2}examples +List your recent examples/);
+  assert.match(help, /--into <folder> +open: clone or download/);
   assert.throws(
     () => buildTable([{ feature: "check", commands: [{ name: "check", summary: "x", route: { method: "GET", path: "/api/check" }, arguments: [] }] }]),
     /already taken/,
   );
+});
+
+test("daemon passes every argument through to the daemon and ends with its exit code", async () => {
+  const given: string[][] = [];
+  const code = await runCli(["daemon", "--root", "/p/net", "--offline", "--port", "0"], {
+    cwd: "/p",
+    out: () => undefined,
+    err: () => undefined,
+    fetch: async () => new Response(null, { status: 500 }),
+    features: [],
+    sleep: async () => undefined,
+    runDaemon: async (args) => {
+      given.push(args);
+      return 3;
+    },
+  });
+  assert.equal(code, 3);
+  assert.deepEqual(given, [["--root", "/p/net", "--offline", "--port", "0"]]);
+  const errors: string[] = [];
+  const missing = await runCli(["daemon"], {
+    cwd: "/p",
+    out: () => undefined,
+    err: (text) => errors.push(text),
+    fetch: async () => new Response(null, { status: 500 }),
+    features: [],
+    sleep: async () => undefined,
+  });
+  assert.equal(missing, 1);
+  assert.match(errors.join("\n"), /cannot start the daemon here/);
 });

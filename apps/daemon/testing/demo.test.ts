@@ -3,9 +3,11 @@
 
 import assert from "node:assert/strict";
 import { stat } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { NetworkSnapshot, Plan } from "@sandtable/model";
 import { PARKED, startDemo, WAITING, type DemoHandle } from "./demo-daemon.ts";
+import { REPO_ROOT } from "./project.ts";
 
 interface Header {
   updateId: string;
@@ -160,6 +162,26 @@ test("the busy demo: a parked validator keeps its history, and a plan waits for 
     );
     assert.ok(settle !== undefined);
     assert.equal((await cells(settle.updateId))[PARKED], "unknown");
+  } finally {
+    await demo.stop();
+  }
+});
+
+test("the demo with a Daml project: its DAR is seeded with its real packages, and watch mode finds the project", async () => {
+  const daml = join(REPO_ROOT, "examples", "hello", "daml");
+  const demo = await startDemo({ port: 0, trickleMs: null, webDist: null, daml, log: () => undefined });
+  try {
+    const { call } = client(demo);
+    const watch = await call<{ on: boolean; dars: { dar: string; on: string[]; project: { dir: string; name: string } | null }[] }>("/api/deploy/watch");
+    assert.equal(watch.on, false);
+    const hello = watch.dars.find((dar) => dar.dar === "./daml/sandtable-hello-0.1.0.dar");
+    assert.deepEqual(hello?.on, ["bank-a", "bank-b"]);
+    assert.deepEqual([hello?.project?.dir, hello?.project?.name], ["./daml", "sandtable-hello"]);
+    // The fake nodes list the DAR's packages by their real ids, as a participant would.
+    const packages = await call<{ packages: { packageId: string; name: string | null }[] }>("/api/deploy/units/bank-b/packages");
+    assert.ok(
+      packages.packages.some((ref) => ref.name === "sandtable-hello" && ref.packageId === "07279af7560762b2492f00b12595decf093b00df9975da134d51a316047647d5"),
+    );
   } finally {
     await demo.stop();
   }

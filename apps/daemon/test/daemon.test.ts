@@ -646,3 +646,23 @@ test("server modules are discovered from features/<name>/server/index.ts", async
   await assert.rejects(discoverServerModules(features), /its folder is "gamma"/);
   assert.deepEqual(await discoverServerModules(join(features, "none")), []);
 });
+
+test("in the installed package, server modules are discovered from features/<name>/server/index.js", async () => {
+  const root = await mkdtemp(join(tmpdir(), "st-features-js-"));
+  cleanups.push(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "package.json"), '{ "type": "module" }\n');
+  const features = join(root, "features");
+  await mkdir(join(features, "alpha", "server"), { recursive: true });
+  await writeFile(join(features, "alpha", "server", "index.js"), 'export default { name: "alpha", routes: [] };\n');
+  // A source left next to it is not what the package runs.
+  await mkdir(join(features, "beta", "server"), { recursive: true });
+  await writeFile(join(features, "beta", "server", "index.ts"), 'export default { name: "beta", routes: [] };\n');
+  assert.deepEqual(
+    (await discoverServerModules(features, ".js")).map((module) => module.name),
+    ["alpha"],
+  );
+  assert.deepEqual(
+    (await discoverServerModules(features, ".ts")).map((module) => module.name),
+    ["beta"],
+  );
+});

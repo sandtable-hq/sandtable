@@ -46,7 +46,7 @@ When you ask for a change, the screen sends it with the spec revision it was sho
 
 1. **Review.** The plan lists its steps, with the class of each, what each interrupts or loses, the restart with its expected time, and the memory estimate.
 2. **Approve.** **Review and approve** opens a dialog that lists exactly the step ids it approves and the spec revision they belong to. A plan with a destructive step needs a box ticked first: "I understand that what the destructive steps list is deleted, and cannot be brought back."
-3. **Follow.** While it runs, the panel shows how many steps ended, the step that runs, and, during the restart, a clock against the expected time. Failed and uncertain steps are named with their reasons.
+3. **Follow.** While it runs, the panel shows how many steps ended, the step that runs with how long it has run and what it waits for (such as "waiting for Scan, the SV's validator app"), and, during the restart, a clock against the expected time. Failed and uncertain steps are named with their reasons.
 4. **Cancel.** **Cancel plan** says what stops, what finishes anyway, and what happens to the change in `sandtable.json` before it cancels.
 
 A plan made for an older revision cannot be approved. The screen offers a plan from the spec instead.

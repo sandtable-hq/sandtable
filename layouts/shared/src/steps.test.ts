@@ -249,3 +249,37 @@ test("release's probe is unknown, not done, when Postgres does not run", async (
 test("steps refuse to run without a rendering", async () => {
   await assert.rejects(sharedLayout.apply()[0]!.act(contextOf(spec, stack, null, new FakeDriver(), new FakeNodes())), /need the rendered configuration/);
 });
+
+test("a start is refused when Docker's disk is nearly full, and a Postgres that exits says why", async () => {
+  const dir = await networkDir();
+  const nodes = new FakeNodes();
+  const first = render(spec, stack, {}, dir);
+  const driver = driverFor(first);
+  const services = (driver.merged as { services: Record<string, Record<string, unknown>> }).services;
+  if (services["postgres"] !== undefined) services["postgres"]["image"] = "postgres:18-test";
+
+  driver.freeDisk = 12;
+  await assert.rejects(
+    runSteps(sharedLayout.apply(), contextOf(spec, stack, first, driver, nodes, emptyState())),
+    /Docker's disk has 12 MiB free, and starting the network needs at least 1024 MiB.*docker builder prune.*Nothing was started/s,
+  );
+  assert.ok(driver.calls.includes("df postgres:18-test"), "read with the network's own Postgres image");
+  assert.deepEqual(
+    driver.calls.filter((call) => call.startsWith("up")),
+    [],
+    "nothing started",
+  );
+
+  // When the free space cannot be read, nothing is refused. A Postgres that exits says its last line.
+  driver.freeDisk = null;
+  const up = driver.up.bind(driver);
+  driver.up = async (project, options) => {
+    await up(project, options);
+    if (options?.services?.includes("postgres") === true) driver.set("postgres", { state: "exited", exitCode: 1, health: null });
+  };
+  driver.logLines["fake-postgres"] = ["2026-12-01T20:40:18.908Z mkdir: cannot create directory '/var/lib/postgresql/18': No space left on device", ""];
+  await assert.rejects(
+    runSteps(sharedLayout.apply(), contextOf(spec, stack, first, driver, nodes, emptyState())),
+    /Postgres exited with code 1\. It said: mkdir: cannot create directory '\/var\/lib\/postgresql\/18': No space left on device$/,
+  );
+});

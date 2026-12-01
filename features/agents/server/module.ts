@@ -10,7 +10,7 @@ import { findMcpEntry, launchFor } from "./launch.ts";
 import { AgentStore, AgentStoreError } from "./store.ts";
 
 export interface AgentsModuleOptions {
-  // The MCP server's entry file. Found next to this feature when not given; null for none.
+  // The MCP server's entry file. Found through packages/install when not given; null for none.
   mcpEntry?: string | null;
   node?: string;
   now?: () => Date;

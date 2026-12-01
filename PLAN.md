@@ -805,6 +805,7 @@ Our own stable types, independent of upstream wire formats. For M1 and M2: `netw
 | Need | Approach |
 | --- | --- |
 | Running TypeScript | Node 22.18 and newer run `.ts` files directly. Daemon, CLI, tools, and tests need no build step. Code is limited to syntax Node can strip `[V]` |
+| The npm package | A release artifact built from the sources, because Node does not strip types under `node_modules` `[V]`: Node 22.18 refuses a `.ts` module there with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`, checked on 2026-12-01. `tools/package` (`npm run package`) compiles every runtime module to `.js` at its own path with Node's own type stripper, rewrites `.ts` and `@sandtable/*` imports to relative `.js` ones (TypeScript's parser finds them), adds the web UI built by Vite, stacks, presets, the template, and the hello example, and packs it with `npm pack`. Its dependencies are only the runtime packages the compiled code imports. Code finds Sandtable's own files through `packages/install`, which works in both trees. The repository itself still has no build step |
 | Unit tests | `node:test` `[V]` |
 | Monorepo | npm workspaces, packages exporting their `.ts` sources `[V]` |
 | HTTP server and routing | `node:http` with a small router |
@@ -843,6 +844,7 @@ apps/
   cli/               thin client over the control API
 packages/
   model/             schemas, domain model, interfaces
+  install/           where Sandtable's own files are, in a checkout or the npm package
   runtime/           Compose driver, pre-flight, discovery
   canton-client/     transports and adapters for Ledger API, Admin API, Splice APIs
   services/          operation engine and shared application services
@@ -871,9 +873,12 @@ e2e/                 qualification suites and the spike's experiment scripts
 tools/
   stack-bump/        upgrade automation
   checks/            dependency allowlist and import boundary checks
+  package/           builds the npm package into release/, which git ignores
 docs/
 AGENTS.md
 ```
+
+The npm package is this tree's runtime part compiled to JavaScript at the same paths: `apps/cli`, `apps/daemon`, `apps/mcp`, `packages/*/src`, `units/`, `layouts/`, each feature's `server/` and `shared/`, the built `apps/web/dist`, `stacks/`, `presets/`, `examples/template`, and `examples/hello`. No tests, testkit, fixtures, docs, or tools. Because the layout is the same, features are discovered by folder in both.
 
 A feature has three entry points. `shared/` holds route types and has no Node or browser imports. `server/` exports a `ServerModule` and is the only part the daemon loads. `web/` exports a `WebModule` and is the only part the web app loads. A check fails the build if `web/` imports `server/` or the reverse.
 
@@ -1053,7 +1058,7 @@ So an example UI uses relative URLs and needs no configuration, no CORS, and no 
 
 | Phase | Builds | Exit |
 | --- | --- | --- |
-| A0. Proof | Needs Docker, run by the maintainer. The M1 to M3 qualification suites on a live network. E15: the JSON Ledger API behind a proxy, streams included. E16: containers reaching ports published on 127.0.0.1 through `host.docker.internal`. E17: a wallet UI and wallet API per generated validator, and funding parties with Canton Coin. E18: PQS on a shared-layout participant: image, license, token auth. E19: what CN Quickstart's licensing app needs in shared-secret mode. E20: reading command completions, and with which rights | Findings written. Every `[A0]` tag resolved or moved |
+| A0. Proof | Needs Docker, run by the maintainer. The M1 to M3 qualification suites on a live network. E15: the JSON Ledger API behind a proxy, streams included. E16: containers reaching ports published on 127.0.0.1 through `host.docker.internal`. E17: a wallet UI and wallet API per generated validator, and funding parties with Canton Coin. E18: PQS on a shared-layout participant: image, license, token auth. E19: what CN Quickstart's licensing app needs in shared-secret mode. E20: reading command completions, and with which rights. `npm run a0` runs all of it in one command and writes one report (`e2e/a0`, `e2e/experiments`) | Findings written. Every `[A0]` tag resolved or moved |
 | A1. Connect | The connection contract: `sandtable env` as a versioned schema, in JSON, dotenv, shell, or rendered into any config file from a template, and written to `.sandtable/<network>/env.json` after every apply. `sandtable token <user> --on <unit>`. A Connect screen per validator: endpoints, a token for a chosen user, snippets, `.env` download. A docs guide for connecting an app | A script and a backend get every value they need from `env` or a template, with nothing copied by hand |
 | A2. Apps | `apps` in the spec, the app gateway, `sandtable open <folder>` with its review step, an example template repository (static UI, the client module, spec, guide), `sandtable check` for example authors, and a hello example | A person opens the hello example with one command, approves it, acts as two parties in its UI, and sees each step in Sandtable. Its qualification suite passes on a live network |
 | A3. Understand | The guide panel with links and "changed since". Contracts by template with fields decoded through the DAR types, a contract's lifecycle, a workflow followed across transactions and validators, a command log with readable rejection reasons, a live tail | In the hello example, every guide step leads to its transaction, its tree, who saw it, and the contracts it changed |
@@ -1204,7 +1209,7 @@ Still open, none blocking:
 2. **Restarts on change.** Adding a validator takes every node away for one to two minutes. If that is too disruptive in practice, spare participant slots would limit the restart to the Splice host. Should the spike measure that before M1, or after the first release?
 3. **Unauthenticated Admin API.** The Ledger API needs tokens in the default layout, but the Admin API of every node is open on loopback, as upstream ships it. Acceptable for a local tool?
 4. **License** for this repository.
-5. **Where opened examples live.** A git URL is cloned into a folder the person chooses. Should the default be a folder in their home, such as `~/Sandtable/examples/<name>`, or the current directory?
+5. **Where opened examples live.** Answered by default in phase A4, pending the maintainer: a git URL or spec URL is cloned or downloaded into the Sandtable home, `~/Sandtable/examples/<name>` (the repository's name, with `-<ref>` for a `#<ref>`), next to the download cache by sha256 and the recent list. `SANDTABLE_HOME` moves the home, and `--into <folder>` picks the folder for one example. A folder is always opened where it is. Changing the default later only moves where new clones go.
 6. **Reusing CN Quickstart.** Its license decides whether the licensing example may reuse its code, or only point at it.
 
 ## Appendix A: evidence log

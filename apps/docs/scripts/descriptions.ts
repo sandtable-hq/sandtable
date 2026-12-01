@@ -36,7 +36,19 @@ export const ROUTE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "GET /api/deploy/packages/:packageId/types": "The same for one package, from whichever stored or spec DAR holds it",
   "POST /api/deploy/submit":
     "Submits one create or exercise command through a validator and waits for the transaction. A committed transaction cannot be undone",
+  "GET /api/deploy/watch":
+    "Watch mode: whether it is on, whether dpm was found and where, each seed DAR with the Daml project it is built from and what watch mode is doing with it, and the last 20 builds with their trigger, duration, outcome, main package, each validator's answer, and dpm's output when a build failed. Any agent may read it",
+  "POST /api/deploy/watch/start":
+    "Turns watch mode on: after every change to a seed DAR's Daml sources, Sandtable builds it with your dpm, writes the DAR the spec names, and uploads and vets it on the validators the seed entry names. Refused with `invalid-request` when dpm is not found or no seed DAR has a Daml project. For your session only: it runs a build tool on your machine, so an agent never starts it",
+  "POST /api/deploy/watch/build":
+    "Builds now, without waiting for a change, while watch mode is on. The body is `{ dar }`, the seed DAR's path as the spec writes it, or empty for every watched one. For your session only",
+  "POST /api/deploy/watch/bump":
+    "Writes the next patch version into the `daml.yaml` that builds a seed DAR, so a validator takes a changed package. The body is `{ dar, from }`: the seed DAR's path, and optionally the version you expect, so nothing is written if the file says another. Watch mode never does this by itself. For your session only",
   "POST /api/topology/refresh": "Reads party hosting and package vetting from the nodes now, instead of from the cache of the last few seconds",
+  "GET /api/apps/examples":
+    "The examples you opened or prepared, newest first, from the recent list in your Sandtable home: each one's folder, where it came from, its network, when, whether it is the one this daemon serves, whether its folder is still there, and the command that opens it. For your session only",
+  "POST /api/apps/examples/prepare":
+    "Takes a folder, a git URL, or a spec URL, as `sandtable open` does: clones it with your git or downloads it into your Sandtable home, downloads and checks the files its spec names by URL, adds it to the recent list, and answers its review and the command that opens it. Starts nothing. For your session only",
   "POST /api/apps/approve":
     "Approves the example as the review showed it. The body is `{ fingerprint }`, the review's fingerprint; if the example changed since, the answer is `stale-revision` and nothing is approved. Records it in `.sandtable/<network>/trust.json`, after which the app gateways serve. For your session only: an agent never approves an example",
 };
@@ -50,6 +62,8 @@ export const TOPIC_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "deploy/parties": "After a party is allocated: the unit and the party",
   "deploy/users": "After a user is created or given rights through the deploy feature: the unit and the user id",
   "deploy/submissions": "After a command is submitted: the unit, the command id, and the outcome",
+  "deploy/watch":
+    "Watch mode's status, the same as `GET /api/deploy/watch`, each time it changes: turned on or off, a change seen, a build that starts, uploads, or ends, or a new version in `daml.yaml`",
   "ledger/collectors": "Each unit's update collector status, the same list as `GET /api/ledger/collectors`, when a collector changes state or stores updates",
   "ledger/updates":
     "The updates a live collector stored, as they arrive: `{ unit, instanceId, headers, dropped }`, at most 100 headers per unit, with `dropped` counting the rest. History read while a collector catches up is not sent. The Live view follows it",
@@ -118,16 +132,36 @@ export const SPEC_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "seed.users[].rights[].participantAdmin": "Manage users, rights, parties, and packages. It does not let the user act or read as a party",
   "seed.users[].primaryParty": "The party the user acts and reads as by default, as an alias hosted on the user's validator",
   "seed.dars": "DARs to upload, and the validators that get each one",
-  "seed.dars[].path": "The DAR file, relative to `sandtable.json`. The lock records its checksum and main package",
-  "seed.dars[].on": "The validators to upload it to",
+  "seed.dars[path]": "A DAR file of the example",
+  "seed.dars[path].path": "The DAR file, relative to `sandtable.json`. The lock records its checksum and main package",
+  "seed.dars[path].sha256":
+    "The sha256 the file must have. When given, `sandtable check`, `sandtable open`, the review, and the seed refuse a file with any other",
+  "seed.dars[path].on": "The validators to upload it to",
+  "seed.dars[url]":
+    "A DAR fetched from a URL, for a spec published on its own. Sandtable downloads it, checks it against its sha256 before it is used, keeps it by checksum, and puts the checked copy in the example's `.sandtable/_downloads/` folder",
+  "seed.dars[url].url":
+    "Where to fetch the DAR: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]` while you write the example. No user name or password",
+  "seed.dars[url].sha256": "The sha256 the DAR must have. A download with any other stops `sandtable open` and names both",
+  "seed.dars[url].on": "The validators to upload it to",
   apps: "The example's apps. Sandtable serves each app's UI on its own loopback port, the app gateway, and passes its ledger calls to its validators with a token for the user it acts as, once you approve the example. See [Open an example](../apps/open.md)",
   "apps[].id": "The app's id: lowercase letters, digits, and hyphens, starting with a letter, at most 20. Unique among the apps",
   "apps[].title": "The app's name in Sandtable. Defaults to the id",
-  "apps[].ui": "The app's UI",
-  "apps[].ui.dir":
+  "apps[].ui": "The app's UI: a folder of the example, or a zip archive of its files named by URL",
+  "apps[].ui[dir]": "A folder of the example",
+  "apps[].ui[dir].dir":
     "The folder of static files to serve, relative to `sandtable.json` and inside its folder. It must hold `index.html`. Point it at built files, not at a project with its dependencies",
+  "apps[].ui[archive]":
+    "A zip archive of the UI's files, fetched from a URL and unpacked into the example's `.sandtable/_downloads/` folder once it matches its sha256. `index.html` is at the archive's root. An archive holds at most 5,000 files and 256 MiB, and no symbolic link or path outside it",
+  "apps[].ui[archive].archive": "The archive",
+  "apps[].ui[archive].archive.url":
+    "Where to fetch the zip archive: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]`. No user name or password",
+  "apps[].ui[archive].archive.sha256": "The sha256 the archive must have",
   "apps[].on": "The validators whose JSON Ledger API the app reaches, by unit id",
   "apps[].users":
     "The ledger users the app may act as. Each is seeded (`seed.users`) on at least one of the app's validators. The gateway refuses any other user",
-  guide: "The example's walkthrough, a Markdown file relative to `sandtable.json` and inside its folder",
+  guide: "The example's walkthrough, in Markdown: a file of the example, or one named by URL",
+  "guide[path]": "A Markdown file relative to `sandtable.json` and inside its folder",
+  "guide[url]": "A Markdown file fetched from a URL, checked against its sha256 before it is shown",
+  "guide[url].url": "Where to fetch the guide: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]`. No user name or password",
+  "guide[url].sha256": "The sha256 the guide must have",
 };

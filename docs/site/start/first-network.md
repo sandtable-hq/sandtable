@@ -11,6 +11,8 @@ mkdir -p my-net
 cp presets/minimal.json my-net/sandtable.json
 ```
 
+The commands on this page run from a checkout of the repository. With Sandtable installed in a project (see [Install](install.md#in-a-project)), the preset is `node_modules/sandtable/presets/minimal.json` and the daemon starts with `npx sandtable daemon --root my-net`.
+
 It names the network `minimal`, an SV called `global`, and one validator, `validator-1`. In your own application's repository, put `sandtable.json` next to your code and commit it. [The spec](../concepts/spec.md) explains every part.
 
 ## 2. Start the daemon
@@ -18,10 +20,10 @@ It names the network `minimal`, an SV called `global`, and one validator, `valid
 The daemon owns the network. Start it for your project and leave it running:
 
 ```sh
-node apps/daemon/src/main.ts --root my-net
+npx sandtable daemon --root my-net
 ```
 
-It prints the address of the web UI, with a token:
+That is the same as `node apps/daemon/src/main.ts --root my-net` from a checkout. It prints the address of the web UI, with a token:
 
 ```text
 Sandtable, network minimal. Env tokens are signed for ledger-api-user.

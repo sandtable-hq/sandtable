@@ -10,7 +10,7 @@
     "./web": "./web/index.tsx"
   },
   "dependencies": {
-    "@sandtable/mcp": "0.0.0",
+    "@sandtable/install": "0.0.0",
     "@sandtable/model": "0.0.0",
     "@sandtable/ui": "0.0.0",
     "react": "19.3.1",

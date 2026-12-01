@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { MemoryEstimate, PlanStepState, StepClass } from "@sandtable/model";
 import { Badge, StatusGlyph } from "./Badge.tsx";
 import { Callout } from "./Callout.tsx";
 import { cx } from "./cx.ts";
+import { formatElapsed } from "./format.ts";
 import { Icon } from "./Icon.tsx";
 import { formatMiB } from "./memory.ts";
 import { Meter } from "./Meter.tsx";
@@ -33,6 +34,21 @@ export interface PlanViewStep {
   state?: PlanStepState | undefined;
   /** Why the step failed, or why it is uncertain. */
   detail?: string | null | undefined;
+  /** When it last started running. */
+  startedAt?: string | null | undefined;
+  /** While it runs: what it waits for or does now. */
+  progress?: string | null | undefined;
+}
+
+/** The time now, ticking every second while `active`. */
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+  return now;
 }
 
 export interface PlanViewProps {
@@ -136,6 +152,9 @@ export function PlanView({ title, steps, restart, memory, meta, actions, foldDon
 function Step({ step, number }: { step: PlanViewStep; number: number }) {
   const cls = presentClass(step.class);
   const state = step.state ? presentStepState(step.state) : null;
+  const running = step.state === "running";
+  const now = useNow(running);
+  const started = step.startedAt ? Date.parse(step.startedAt) : Number.NaN;
   return (
     <li className={cx(styles.step, step.state === "running" && styles.current)}>
       <StepMarker index={number} state={step.state} />
@@ -162,6 +181,12 @@ function Step({ step, number }: { step: PlanViewStep; number: number }) {
         {step.loses ? (
           <p className={cx(styles.effect, tones.danger)}>
             <strong>Loses</strong> {step.loses}
+          </p>
+        ) : null}
+        {running && (Number.isFinite(started) || step.progress) ? (
+          <p className={styles.effect} aria-live="polite">
+            <strong>{Number.isFinite(started) ? `Running for ${formatElapsed(now - started)}` : "Running"}</strong>
+            {step.progress ? `: ${step.progress}` : null}
           </p>
         ) : null}
         {step.detail ? (

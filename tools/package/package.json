@@ -1,0 +1,10 @@
+{
+  "name": "@sandtable/package",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Builds Sandtable's npm package from the repository: the runtime modules compiled to JavaScript in place of their TypeScript, the built web app, stacks, presets, and the bundled examples, packed with npm pack.",
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

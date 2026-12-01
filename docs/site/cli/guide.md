@@ -6,9 +6,34 @@
 npx sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 ```
 
-From the repository, `npx sandtable` runs `apps/cli/src/main.ts`. `npx sandtable help` lists every command. The [command reference](reference.md) has each one with its arguments.
+`npx sandtable` runs the published package without installing it, or the one installed in your project with `npm install sandtable`. From a checkout of the repository, it runs `apps/cli/src/main.ts`. Both behave the same; see [Install](../start/install.md). `npx sandtable help` lists every command. The [command reference](reference.md) has each one with its arguments.
 
-Two commands need no daemon to call first: `sandtable open <folder>` starts one for an example's folder and stays in the foreground, and `sandtable check [folder]` checks an example without one. Both take the folder as their argument, not `--root`. See [Open an example](../apps/open.md).
+Four commands need no daemon to call first. They take a folder or URL as their argument, not `--root`:
+
+- `sandtable open <folder | git URL | spec URL | hello>` gets an example's folder, clones or downloads it into your Sandtable home when it is a URL, starts Sandtable for it, and stays in the foreground. `--into <folder>` clones or downloads elsewhere, and `--update` fetches what is new. See [Open an example](../apps/open.md).
+- `sandtable check [folder]` checks an example without starting anything.
+- `sandtable examples` lists the examples you opened.
+- `sandtable new <folder>` starts an example of your own from the template.
+
+## Start with the examples that ship with Sandtable
+
+Sandtable carries two examples, in the package and in the repository's `examples/` folder. Neither is changed when you use it: each is copied first.
+
+```sh
+npx sandtable open hello        # the hello example: two validators, a Daml model, an app, and a guide
+npx sandtable new my-example    # an example of your own, from the template
+```
+
+`open hello` copies the hello example into your Sandtable home, `~/Sandtable/examples/hello` (or `SANDTABLE_HOME`), says so before it copies, and opens the copy as it opens any folder: it shows what the example brings, asks before approving it, and brings the network up. The next `open hello` uses your copy as it is, changes included. To start again from the one that ships with Sandtable, copy it elsewhere with `--into <folder>`. A folder named `hello` in the directory you run it in is what you mean instead, and is opened where it is.
+
+`new <folder>` copies the template into a folder that does not exist yet, or an empty one: a spec with an SV, two validators, two parties and their users, a Daml model and its built DAR, a static UI with the client module, and a guide. The network is named after the folder when the folder's name is a network name (1 to 16 lowercase letters, digits, or hyphens, starting with a letter); otherwise it keeps the template's name, `my-example`, and says so. Then:
+
+```sh
+npx sandtable check my-example  # checks it, without starting anything
+npx sandtable open my-example   # shows what it brings, asks, and brings the network up
+```
+
+The folder's `README.md` says how to make it yours: the model, the UI, the guide, and publishing it. See [Write an example](../apps/write.md).
 
 ## Finding the daemon
 
@@ -24,10 +49,10 @@ The core's commands come with the CLI and print for people. Each feature adds it
 | Group | Commands |
 | --- | --- |
 | The network and its plans | `status`, `plan`, `plans`, `approve`, `decide`, `cancel`, `up`, `down`, `logs` |
-| Examples | `open`, `check`: see [Open an example](../apps/open.md) |
+| Examples and the daemon | `open`, `check`, `examples`, `new`: see [Open an example](../apps/open.md) and [above](#start-with-the-examples-that-ship-with-sandtable). `daemon` runs the daemon for a project in the foreground, with the daemon's own flags |
 | Your application | `env`, `token`: see [Connect your app](../apps/connect.md) |
 | Network changes | `add`, `park`, `resume`, `offline`, `online`, `remove`, `estimate` |
-| Deploy | `deploy dar`, `deploy dars`, `deploy packages`, `party add`, `party list`, `user add`, `user list`, `submit create`, `submit exercise`, `spec add` |
+| Deploy | `deploy dar`, `deploy dars`, `deploy packages`, `party add`, `party list`, `user add`, `user list`, `submit create`, `submit exercise`, `spec add`, `deploy watch`, `deploy watch start`, `deploy watch stop`, `deploy watch build`, `deploy watch bump`: see [Watch](../ui/deploy.md#watch) |
 | Ledger | `updates`, `tx`, `acs`, `contract`, `workflow`, `privacy`, `ledger collectors`, `ledger parties`, `ledger types`, `ledger recent` |
 | Permissions | `users`, `user create`, `grant`, `revoke`, `user delete`, `can`, `party access`, `user adopt` |
 | Topology | `parties`, `vetting`, `topology members`, `topology transactions`, `topology admin refresh` |
@@ -67,6 +92,15 @@ Commands that change the network make a plan, and the plan's disruptive and dest
 - **`plan`** makes a plan from `sandtable.json` as it is on disk, after you edit it by hand. Safe steps start; it prints the command that approves the rest.
 - **`approve <plan> [steps...]`** prints what the steps interrupt or lose, then approves them for the plan's spec revision. Without step ids it approves the disruptive steps that wait. A plan with steps that delete data, or with uncertain steps, is approved only by naming them, or with `--approve-destructive`; otherwise it prints the command that names them. `--wait` follows the plan until it finishes.
 - **`up`** sets every unit's intent to running, prints the plan and what it interrupts or loses, asks before approving, and follows the plan. `down` does the same to stop every unit, keeping their data.
+
+While it follows a plan, the CLI prints each step as it starts and ends. A step that runs for a while gets a line every 15 seconds, and whenever what it waits for changes, so you can see it move:
+
+```text
+  running    apply-1/shared:restart-hosts, 1m 30s so far: starting the shared processes. Compose starts Splice once Canton reports healthy (the nodes are usually back after about 1m 50s)
+  running    global:wait-ready, 20s so far: waiting for Scan, the SV's validator app
+```
+
+Long steps have deadlines, from one to fifteen minutes, after which they fail and say why, so a plan never waits forever. If a plan fails while you are still reading it, the command says so and names the step that failed, instead of approving it.
 - **`offline <id>`** without `--confirm` prints what going offline interrupts and changes nothing. With it, the plan runs at once, since every step is safe.
 - **`revoke`** and **`user delete`** without `--confirm true` say what would stop working and change nothing.
 - **`decide <plan> <step> rerun|mark-done|reset`** settles a step that ended uncertain. See [Plans and approvals](../concepts/plans.md#uncertain-steps).

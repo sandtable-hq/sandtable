@@ -18,6 +18,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createNodeAccess, LOCALNET_AUDIENCE, signToken } from "@sandtable/canton-client";
+import { install } from "@sandtable/install";
 import { sharedLayout } from "@sandtable/layout-shared";
 import { ADMIN_USER, StackManifestSchema, type StackManifest, type UnitKind } from "@sandtable/model";
 import { checkProtoFiles, checkStackFiles, createComposeDriver, ensureProtoFiles, ensureStackFiles, protoCacheDir, stackCacheDir } from "@sandtable/runtime";
@@ -27,8 +28,6 @@ import { validatorKind } from "@sandtable/unit-validator";
 import { createDaemon } from "./daemon.ts";
 import { discoverServerModules } from "./modules.ts";
 import { sessionUrl } from "./security.ts";
-
-const repoRoot = resolve(import.meta.dirname, "../../..");
 
 const { values } = parseArgs({
   options: {
@@ -81,11 +80,11 @@ async function adminProtos(): Promise<string> {
   return (await ensureProtoFiles(manifest, protoRoot)).dir;
 }
 
-// The manifest from stacks/<id>.json, and the upstream files it pins in the cache. A file that
-// cannot be fetched now is reported, and the daemon starts anyway: applying a change needs the
-// files, reading status does not.
+// The manifest from stacks/<id>.json, in the repository or the installed package (packages/install),
+// and the upstream files it pins in the cache. A file that cannot be fetched now is reported, and the
+// daemon starts anyway: applying a change needs the files, reading status does not.
 async function loadStack(id: string): Promise<StackInput> {
-  const path = join(repoRoot, "stacks", `${id}.json`);
+  const path = join(install.stacks, `${id}.json`);
   const text = await readFile(path, "utf8");
   const manifest = StackManifestSchema.parse(JSON.parse(text));
   if (manifest.id !== id) throw new Error(`${path} describes stack ${manifest.id}, not ${id}`);
@@ -141,7 +140,7 @@ const daemon = createDaemon({
   tokens: { audience: LOCALNET_AUDIENCE, token: (user) => signToken(user) },
   stack: loadStack,
   upstreamDir: (stack) => stackCacheDir(stack.manifest, cacheRoot),
-  modules: await discoverServerModules(join(repoRoot, "features")),
+  modules: await discoverServerModules(install.features, install.moduleExtension),
   devOrigin: values["dev-origin"] ?? null,
   network: { frozen: values.frozen },
   port,

@@ -2,6 +2,7 @@
 // daemon for the project's network in .sandtable/<network>/daemon.json and calls its API with the
 // session token.
 
+import { daemonCommand } from "@sandtable/install";
 import { NETWORK_NAME, TOKEN_HEADER, tokenHeaderValue, type ApiErrorBody, type HttpMethod } from "@sandtable/model";
 import { networkPaths, projectPaths, readDaemonInfo, readTextIfExists, type DaemonInfo } from "@sandtable/store";
 
@@ -62,7 +63,9 @@ export async function connect(root: string, fetchImpl: FetchLike, spec?: string)
     throw new CliError(`${file} cannot be read: ${error instanceof Error ? error.message : String(error)}`);
   }
   if (info === null) {
-    throw new CliError(`no daemon is running for network ${name}. Start one with:\n  node apps/daemon/src/main.ts --root ${root}`);
+    throw new CliError(
+      `no daemon is running for network ${name}. Start one with:\n  sandtable daemon --root ${root}\nor, with this Node:\n  ${daemonCommand(root)}`,
+    );
   }
   const daemon = info;
   return {

@@ -17,6 +17,7 @@ import {
   repositoryOf,
   splitLogLine,
   toMiB,
+  parseDfAvailableMiB,
 } from "./parse.ts";
 
 test("memory sizes in binary and decimal units", () => {
@@ -192,4 +193,13 @@ test("a log line splits into Docker's timestamp and the text", () => {
   assert.deepEqual(splitLogLine("2026-11-30T17:28:44.000120511Z Starting  up"), { at: "2026-11-30T17:28:44.000120511Z", text: "Starting  up" });
   assert.deepEqual(splitLogLine("2026-11-30T17:28:44Z"), { at: "2026-11-30T17:28:44Z", text: "" });
   assert.deepEqual(splitLogLine("no timestamp here"), { at: null, text: "no timestamp here" });
+});
+
+test("df -Pk: the available space in MiB, read from the end so a filesystem name may hold spaces", () => {
+  const out = "Filesystem     1024-blocks     Used Available Capacity Mounted on\noverlay           61255492 58123456   3132036      95% /\n";
+  assert.equal(parseDfAvailableMiB(out), 3058);
+  assert.equal(parseDfAvailableMiB("Filesystem 1024-blocks Used Available Capacity Mounted on\nmy disk 100 50 2048 3% /\n"), 2);
+  assert.equal(parseDfAvailableMiB(""), null);
+  assert.equal(parseDfAvailableMiB("df: /: No such file or directory\n"), null);
+  assert.equal(parseDfAvailableMiB("Filesystem 1024-blocks Used Available Capacity Mounted on\noverlay x y z 1% /\n"), null);
 });

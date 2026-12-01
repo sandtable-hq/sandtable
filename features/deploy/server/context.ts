@@ -7,6 +7,7 @@ import type { LedgerApi, NetworkSpec, ServerContext } from "@sandtable/model";
 import { SANDTABLE_USER } from "../shared/types.ts";
 import { createFileDarStore, type DarStore } from "./dar-store.ts";
 import { invalid, notFound } from "./errors.ts";
+import type { WatchOptions } from "./watch.ts";
 
 export interface DeployPaths {
   // The directory of sandtable.json. Spec paths, such as a DAR's, are relative to it.
@@ -21,6 +22,8 @@ export interface DeployOptions {
   store?: (paths: DeployPaths) => DarStore;
   now?: () => Date;
   newCommandId?: () => string;
+  // Watch mode's runner, watcher, and timers. Tests replace them.
+  watch?: WatchOptions;
 }
 
 export interface DeployDeps {

@@ -8,10 +8,10 @@
 // project's daemon on every call, through .sandtable/<network>/daemon.json, and offers the tools
 // the agent's access allows. MCP clients start it themselves: see the Agents screen for the setup.
 
-import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { buildTable, discoverCliCommands } from "@sandtable/cli";
+import { install, versionOf } from "@sandtable/install";
 import { AGENT_TOKEN_ENV, NETWORK_NAME } from "@sandtable/model";
 import { agentClient } from "./daemon.ts";
 import { createSandtableServer } from "./server.ts";
@@ -44,11 +44,12 @@ if (values.network !== undefined && !NETWORK_NAME.test(values.network)) {
 
 const spec = values.spec === undefined ? undefined : resolve(values.spec);
 const root = spec !== undefined ? dirname(spec) : resolve(values.root ?? process.cwd());
-const features = await discoverCliCommands(resolve(import.meta.dirname, "../../../features"));
+// The features of the repository or the installed package this server runs from (packages/install).
+const features = await discoverCliCommands(install.features, install.moduleExtension);
 // The same checks the CLI makes, so a clash is found here too.
 buildTable(features);
 const tools = buildTools(features);
-const version = (JSON.parse(await readFile(resolve(import.meta.dirname, "../package.json"), "utf8")) as { version: string }).version;
+const version = await versionOf(install);
 const server = createSandtableServer({ client: agentClient({ root, network: values.network, spec }, token), tools, version });
 
 await serveStdio(server, process.stdin, process.stdout, log);

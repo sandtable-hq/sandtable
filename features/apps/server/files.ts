@@ -27,9 +27,9 @@ function codeOf(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | undefined)?.code;
 }
 
-function reason(error: unknown, path: string): string {
+function reason(error: unknown, path: string, missing = `${path} does not exist`): string {
   const code = codeOf(error);
-  if (code === "ENOENT") return `${path} does not exist`;
+  if (code === "ENOENT") return missing;
   if (code === "EACCES" || code === "EPERM") return `${path} cannot be read: permission denied`;
   if (code === "EISDIR") return `${path} is a folder, not a file`;
   return `${path} cannot be read: ${error instanceof Error ? error.message : String(error)}`;
@@ -45,13 +45,14 @@ export class HashCache {
   readonly #entries = new Map<string, Hashed>();
 
   // The file's sha256 and size. Throws FileProblem when it is missing, is not a regular file, or
-  // cannot be read. `shown` is the path to name in the problem.
-  async hash(path: string, shown = path): Promise<{ sha256: string; bytes: number }> {
+  // cannot be read. `shown` is the path to name in the problem, and `missing` what to say when there
+  // is no file.
+  async hash(path: string, shown = path, missing?: string): Promise<{ sha256: string; bytes: number }> {
     let info;
     try {
       info = await lstat(path);
     } catch (error) {
-      throw new FileProblem(reason(error, shown));
+      throw new FileProblem(reason(error, shown, missing));
     }
     if (info.isSymbolicLink()) throw new FileProblem(`${shown} is a symbolic link: name the file itself`);
     if (!info.isFile()) throw new FileProblem(`${shown} is not a file`);
@@ -84,13 +85,13 @@ export interface UiFolder {
 }
 
 // Every regular file under the folder, hashed, in path order. Throws FileProblem when the folder is
-// missing, is not a folder, or is larger than UI_LIMITS.
-export async function walkUi(root: string, shown: string, cache: HashCache): Promise<UiFolder> {
+// missing, is not a folder, or is larger than UI_LIMITS. `missing` is what to say when it is missing.
+export async function walkUi(root: string, shown: string, cache: HashCache, missing?: string): Promise<UiFolder> {
   let info;
   try {
     info = await lstat(root);
   } catch (error) {
-    throw new FileProblem(reason(error, shown));
+    throw new FileProblem(reason(error, shown, missing));
   }
   if (!info.isDirectory()) throw new FileProblem(`${shown} is not a folder`);
   const files: UiFile[] = [];

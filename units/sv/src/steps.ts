@@ -55,6 +55,7 @@ export function waitReadyStep(id: string, pollMs = POLL_MS): StepDef {
       for (;;) {
         const answer = await svReady(ctx, id);
         if (answer.ready) return;
+        ctx.progress?.(`waiting for ${answer.waitingFor.join(", ")}`);
         try {
           await sleep(pollMs, undefined, { signal: ctx.signal });
         } catch {

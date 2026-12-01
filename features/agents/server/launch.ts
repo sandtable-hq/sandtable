@@ -2,16 +2,16 @@
 // runs this daemon (an MCP client started from a desktop app may not have node on its PATH).
 
 import { stat } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { install } from "@sandtable/install";
 import { AGENT_TOKEN_ENV } from "@sandtable/model";
 import { MCP_SERVER_NAME } from "../shared/connect.ts";
 import type { McpLaunch } from "../shared/types.ts";
 
-// The MCP server's entry file, or null when it is not installed next to this feature.
-export async function findMcpEntry(): Promise<string | null> {
+// The MCP server's entry file, or null when it is not there: apps/mcp/src/main.ts in a checkout, its
+// compiled main.js in the installed package (packages/install). `entry` is for tests.
+export async function findMcpEntry(entry: string = install.mcpMain): Promise<string | null> {
   try {
-    const path = fileURLToPath(import.meta.resolve("@sandtable/mcp/main"));
-    return (await stat(path)).isFile() ? path : null;
+    return (await stat(entry)).isFile() ? entry : null;
   } catch {
     return null;
   }

@@ -1,11 +1,11 @@
 // The module registry (PLAN.md section 9). Each feature's `features/<name>/server/index.ts`
 // default-exports a ServerModule whose name is the folder name and whose routes are all under
 // `/api/<name>`. Discovery finds them; mounting checks them and is given the list, so tests pass
-// modules in directly.
+// modules in directly. In the installed package each entry is index.js (packages/install).
 
 import { readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { featureEntry, install, type Install } from "@sandtable/install";
 import type { ServerModule } from "@sandtable/model";
 import type { Router } from "./router.ts";
 
@@ -26,7 +26,10 @@ function isServerModule(value: unknown): value is ServerModule {
 }
 
 // Imports every features/<name>/server/index.ts and returns its default export, in folder order.
-export async function discoverServerModules(featuresDir: string): Promise<ServerModule[]> {
+export async function discoverServerModules(
+  featuresDir: string,
+  moduleExtension: Install["moduleExtension"] = install.moduleExtension,
+): Promise<ServerModule[]> {
   let names: string[];
   try {
     names = (await readdir(featuresDir, { withFileTypes: true }))
@@ -38,7 +41,7 @@ export async function discoverServerModules(featuresDir: string): Promise<Server
   }
   const modules: ServerModule[] = [];
   for (const name of names) {
-    const entry = join(featuresDir, name, "server", "index.ts");
+    const entry = featureEntry({ features: featuresDir, moduleExtension }, name, "server");
     if (!(await exists(entry))) continue;
     const loaded = (await import(pathToFileURL(entry).href)) as { default?: unknown };
     if (!isServerModule(loaded.default)) throw new Error(`${entry} must default-export a ServerModule`);

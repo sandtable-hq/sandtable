@@ -378,6 +378,21 @@ test("imageDigests: the local digest, null for an image that is not pulled, an e
   );
 });
 
+test("freeDiskMiB: df in a throwaway container that is never pulled and has no network; null when it cannot be read", async () => {
+  const image = "postgres:18-test";
+  const df = "Filesystem     1024-blocks     Used Available Capacity Mounted on\noverlay           61255492 58123456   3132036      95% /\n";
+  const { driver, calls } = driverWith([{ startsWith: ["run"], answer: ok(df) }]);
+  assert.equal(await driver.freeDiskMiB?.(image), 3058);
+  assert.deepEqual(calls[0]?.argv.slice(1), ["run", "--rm", "--pull", "never", "--network", "none", "--entrypoint", "df", image, "-Pk", "/"]);
+
+  const absent = driverWith([{ startsWith: ["run"], answer: failed(125, "Unable to find image 'postgres:18-test' locally\n") }]);
+  assert.equal(await absent.driver.freeDiskMiB?.(image), null, "an image that is not here: unknown, not a refusal");
+  await assert.rejects(
+    Promise.resolve().then(() => driver.freeDiskMiB?.("-v /:/host alpine")),
+    /image reference/,
+  );
+});
+
 test("no command any test made carries a flag that answers a prompt or removes orphans", () => {
   assert.ok(everyCall.length > 10);
   for (const call of everyCall) {

@@ -11,7 +11,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createDarReader, DarError, type DarReader } from "@sandtable/dar";
-import type { DamlDataType, DamlPackage, DamlType, DamlTypeName, DarContents, ServerContext } from "@sandtable/model";
+import { darFileOf, type DamlDataType, type DamlPackage, type DamlType, type DamlTypeName, type DarContents, type ServerContext } from "@sandtable/model";
 import { splitTemplateId, typeKey, type TemplateTypesResponse } from "../shared/index.ts";
 import { describe } from "./collector.ts";
 
@@ -99,7 +99,7 @@ export function createTemplateTypes(options: TemplateTypesOptions = {}): Templat
       } catch (error) {
         throw new Unknown(`The spec could not be read, so Sandtable does not know which DARs to read: ${describe(error)}`);
       }
-      const paths = spec.seed.dars.map((dar) => dar.path);
+      const paths = spec.seed.dars.map(darFileOf);
       if (paths.length === 0)
         return {
           status: "no-dar",

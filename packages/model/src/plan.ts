@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 import { UNIT_ID } from "./names.ts";
-import { SeedDarSchema, SeedPartySchema, SeedUserSchema } from "./spec.ts";
+import { SeedDarPathSchema, SeedPartySchema, SeedUserSchema } from "./spec.ts";
 import { PLAN_STATES, PLAN_STEP_STATES, RUN_INTENTS, STEP_CLASSES, type PlanState, type PlanStepState, type StepClass } from "./status.ts";
 
 export interface Plan {
@@ -34,6 +34,12 @@ export interface PlanStep {
   state: PlanStepState;
   // Why it failed, or why it is uncertain.
   detail: string | null;
+  // When it last started running, so a client can say how long it has been running. Absent from
+  // plans made before this field.
+  startedAt?: string | null | undefined;
+  // While it runs: what it waits for or does now, in a short phrase, such as "waiting for the SV
+  // app, Scan". Null when it says nothing, and once it ends.
+  progress?: string | null | undefined;
 }
 
 export interface PlanRestart {
@@ -61,6 +67,8 @@ export const PlanStepSchema = z.object({
   loses: z.string().nullable(),
   state: z.enum(PLAN_STEP_STATES),
   detail: z.string().nullable(),
+  startedAt: z.string().nullable().optional(),
+  progress: z.string().nullable().optional(),
 });
 
 export const PlanSchema = z.object({
@@ -113,7 +121,8 @@ export const NetworkChangeSchema = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("set-intent"), id: unitId, intent: z.enum(RUN_INTENTS) }),
   z.strictObject({ op: z.literal("adopt-party"), party: SeedPartySchema }),
   z.strictObject({ op: z.literal("adopt-user"), user: SeedUserSchema }),
-  z.strictObject({ op: z.literal("adopt-dar"), dar: SeedDarSchema }),
+  // A DAR is adopted from a file Sandtable stored, so always by path.
+  z.strictObject({ op: z.literal("adopt-dar"), dar: SeedDarPathSchema }),
 ]);
 export type NetworkChange = z.infer<typeof NetworkChangeSchema>;
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { truncateMiddle } from "./format.ts";
+import { formatElapsed, truncateMiddle } from "./format.ts";
 import { ICON_NAMES, iconParts, isIconName } from "./icons.ts";
 
 test("truncateMiddle keeps both ends of a long value", () => {
@@ -32,4 +32,11 @@ test("isIconName knows the set and nothing else", () => {
   assert.ok(!isIconName("toString"));
   assert.ok(!isIconName("logo"));
   assert.ok(!isIconName(3));
+});
+
+test("elapsed time reads as seconds, minutes, or hours", () => {
+  assert.equal(formatElapsed(4_400), "4s");
+  assert.equal(formatElapsed(125_000), "2m 05s");
+  assert.equal(formatElapsed(3_720_000), "1h 02m");
+  assert.equal(formatElapsed(-5), "0s");
 });

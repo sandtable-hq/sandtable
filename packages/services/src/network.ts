@@ -8,6 +8,8 @@ import {
   ENV_VERSION,
   appsOf,
   canonicalJson,
+  darFieldOf,
+  darKeyOf,
   hostsLedgerApi,
   type Approval,
   type ChangeRequest,
@@ -686,11 +688,13 @@ export class NetworkController implements NetworkService {
     }
     const problems: { path: string; message: string }[] = [];
     spec.seed.dars.forEach((dar, index) => {
-      const locked = lock?.dars[dar.path];
-      const now = dars[dar.path];
-      if (locked === undefined) problems.push({ path: `seed.dars.${index}.path`, message: `${dar.path} is not in the lock` });
+      const key = darKeyOf(dar);
+      const at = `seed.dars.${index}.${darFieldOf(dar)}`;
+      const locked = lock?.dars[key];
+      const now = dars[key];
+      if (locked === undefined) problems.push({ path: at, message: `${key} is not in the lock` });
       else if (now !== undefined && now.sha256 !== locked.sha256)
-        problems.push({ path: `seed.dars.${index}.path`, message: `${dar.path} has sha256 ${now.sha256}, and the lock pins ${locked.sha256}` });
+        problems.push({ path: at, message: `${key} has sha256 ${now.sha256}, and the lock pins ${locked.sha256}` });
     });
     if (problems.length > 0) throw new ServiceError("invalid-spec", "with --frozen, every DAR must match the lock", problems);
   }

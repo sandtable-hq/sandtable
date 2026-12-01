@@ -132,6 +132,49 @@ export const cliCommands: CliCommand[] = [
     ],
   },
   {
+    name: "deploy watch",
+    summary: "Show watch mode: whether it is on, which Daml projects it watches for which seed DARs, whether dpm was found, and the last builds",
+    route: deployRoutes.watch,
+    arguments: [],
+  },
+  {
+    name: "deploy watch start",
+    summary:
+      "Turn watch mode on: after every change to a seed DAR's Daml sources, build it with your dpm, write the DAR the spec names, and upload and vet it on the validators the spec names. For your session only",
+    route: deployRoutes.watchStart,
+    arguments: [],
+  },
+  {
+    name: "deploy watch stop",
+    summary: "Turn watch mode off. A build that runs is stopped, and nothing more is uploaded",
+    route: deployRoutes.watchStop,
+    arguments: [],
+  },
+  {
+    name: "deploy watch build",
+    summary: "Build and upload now, without waiting for a change, while watch mode is on. For your session only",
+    route: deployRoutes.watchBuild,
+    arguments: [
+      { name: "dar", description: "The seed DAR's path as the spec writes it. Every watched one when left out", required: false, in: "body", kind: "string" },
+    ],
+  },
+  {
+    name: "deploy watch bump",
+    summary:
+      "Change the version in the daml.yaml that builds a seed DAR to the next patch version, so a validator takes a changed package. Watch mode never does this by itself. For your session only",
+    route: deployRoutes.watchBump,
+    arguments: [
+      { name: "dar", description: "The seed DAR's path as the spec writes it", required: true, in: "body", kind: "string" },
+      {
+        name: "from",
+        description: "The version you expect daml.yaml to say. Nothing is written when it says another",
+        required: false,
+        in: "body",
+        kind: "string",
+      },
+    ],
+  },
+  {
     name: "spec add",
     summary: "Add a party, user, or DAR made through Sandtable to the spec's seed, and show the plan for the new revision",
     route: deployRoutes.adopt,

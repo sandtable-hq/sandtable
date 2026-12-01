@@ -4,7 +4,9 @@
 //
 // Frozen for M1 and M2: an `sv` unit, `validator` units, the shared layout, and a seed of parties,
 // users, and DARs. Synchronizer units (M4), the isolated layout, and seed scripts (M3) extend it
-// through a reviewed change to this file. Phase A2 added `apps` and `guide`, both optional.
+// through a reviewed change to this file. Phase A2 added `apps` and `guide`, both optional. Phase A4
+// added files named by URL with their sha256: a seed DAR, an app's UI as a zip archive, and the
+// guide (see "Files named by URL" below).
 
 import { z } from "zod";
 import {
@@ -76,11 +78,90 @@ export const SeedUserSchema = z.strictObject({
   primaryParty: alias.optional(),
 });
 
-export const SeedDarSchema = z.strictObject({
-  // Relative to the spec file. The lock records its checksum.
-  path: z.string().min(1),
-  on: z.array(unitId).min(1),
+// ---------------------------------------------------------------------------------------------
+// Files named by URL (PLAN.md section 12, "Examples are code"; phase A4)
+//
+// A spec published on its own names the files it brings by URL, each with its sha256. Sandtable
+// fetches each one, checks it against its sha256 before it is used, keeps it by checksum, and puts a
+// copy in the example's folder under DOWNLOADS_DIR, named by that checksum. Everything that reads the
+// file reads that copy: `darFileOf`, `uiDirOf`, and `guideFileOf` say where it is.
+
+export const SHA256_HEX = /^[0-9a-f]{64}$/;
+export const SHA256_RULE = "the file's sha256, as 64 lowercase hexadecimal digits";
+
+// https anywhere, and http only on this machine, for a server of the author's own while they write.
+export const DOWNLOAD_URL_RULE = "an https URL, or an http URL on 127.0.0.1, localhost, or [::1], without a user name or password";
+const LOOPBACK_HOSTS: readonly string[] = ["127.0.0.1", "localhost", "[::1]"];
+
+export function isLoopbackHost(hostname: string): boolean {
+  return LOOPBACK_HOSTS.includes(hostname.toLowerCase());
+}
+
+export function isDownloadUrl(text: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return false;
+  }
+  if (url.username !== "" || url.password !== "" || url.hostname === "") return false;
+  if (url.protocol === "https:") return true;
+  return url.protocol === "http:" && isLoopbackHost(url.hostname);
+}
+
+// Where the checked copies are, relative to the spec's folder: inside its .sandtable folder, which
+// git ignores, in a folder no network's own folder can be called (a network name starts with a
+// letter).
+export const DOWNLOADS_DIR = ".sandtable/_downloads";
+
+export type DownloadKind = "dar" | "ui-archive" | "guide";
+
+// The copy of a downloaded file in the example's folder, relative to the spec. A UI archive is a
+// folder: its files, unpacked.
+export function downloadedPath(kind: DownloadKind, sha256: string): string {
+  if (kind === "dar") return `${DOWNLOADS_DIR}/${sha256}.dar`;
+  if (kind === "guide") return `${DOWNLOADS_DIR}/${sha256}.md`;
+  return `${DOWNLOADS_DIR}/${sha256}`;
+}
+
+const sha256Field = z.string().regex(SHA256_HEX, { error: `a sha256 is ${SHA256_RULE}` });
+const downloadUrl = z
+  .string()
+  .max(2048)
+  .refine(isDownloadUrl, { error: `use ${DOWNLOAD_URL_RULE}` });
+
+// A file named by URL, with the sha256 it must have.
+export const DownloadSchema = z.strictObject({ url: downloadUrl, sha256: sha256Field });
+
+const pathOrUrl = (what: string) => ({
+  error: (issue: { code?: string; keys?: string[] }) =>
+    issue.code === "unrecognized_keys" && (issue.keys?.includes("url") || issue.keys?.includes("path"))
+      ? `${what} names its file by path or by url, not both`
+      : undefined,
 });
+
+// A DAR in the folder. With a sha256, Sandtable checks the file against it before it is used.
+export const SeedDarPathSchema = z.strictObject(
+  {
+    // Relative to the spec file. The lock records its checksum.
+    path: z.string().min(1),
+    sha256: sha256Field.optional(),
+    on: z.array(unitId).min(1),
+  },
+  pathOrUrl("a DAR"),
+);
+
+// A DAR fetched from a URL, checked against its sha256.
+export const SeedDarUrlSchema = z.strictObject(
+  {
+    url: downloadUrl,
+    sha256: sha256Field,
+    on: z.array(unitId).min(1),
+  },
+  pathOrUrl("a DAR"),
+);
+
+export const SeedDarSchema = z.union([SeedDarPathSchema, SeedDarUrlSchema]);
 
 // A path inside the spec's folder, written relative to it with forward slashes: "ui/dist",
 // "GUIDE.md". Not absolute, and never through "..", so everything an example brings is in its folder.
@@ -94,6 +175,19 @@ const relativePath = z
   .min(1)
   .refine(isRelativeInside, { error: `use ${RELATIVE_PATH_RULE}` });
 
+// An app's UI: a folder of the example, or a zip archive of its files fetched from a URL, unpacked
+// into the example's folder once it matches its sha256. `index.html` is at the archive's root.
+export const AppUiSchema = z.union([
+  z.strictObject({
+    // The folder of static files, relative to the spec. It must hold index.html.
+    dir: relativePath,
+  }),
+  z.strictObject({ archive: DownloadSchema }),
+]);
+
+// The guide: a Markdown file of the example, or one fetched from a URL.
+export const GuideSchema = z.union([relativePath, DownloadSchema]);
+
 // An app (PLAN.md section 18, phase A2): a UI as static files that Sandtable serves on its own
 // loopback port, the app gateway, with its ledger calls proxied to the validators it names, acting as
 // the users it declares. The UI never holds a token.
@@ -101,10 +195,7 @@ export const AppSpecSchema = z.strictObject({
   id: z.string().regex(APP_ID, { error: `an app id is ${APP_ID_RULE}` }),
   // Shown in Sandtable. Defaults to the id.
   title: z.string().min(1).max(80).optional(),
-  ui: z.strictObject({
-    // The folder of static files, relative to the spec. It must hold index.html.
-    dir: relativePath,
-  }),
+  ui: AppUiSchema,
   // The validators whose JSON Ledger API the app reaches, by unit id.
   on: z.array(unitId).min(1),
   // The ledger users the app may act as. Each is seeded (seed.users) on at least one unit in `on`.
@@ -136,8 +227,8 @@ export const NetworkSpecShape = z.strictObject({
   seed: SeedSpecSchema,
   // Optional and without defaults, so a spec that does not use them parses, and hashes, as before.
   apps: z.array(AppSpecSchema).optional(),
-  // The example's walkthrough, a Markdown file relative to the spec.
-  guide: relativePath.optional(),
+  // The example's walkthrough, a Markdown file relative to the spec, or named by URL.
+  guide: GuideSchema.optional(),
 });
 
 export type SvUnitSpec = z.infer<typeof SvUnitSpecSchema>;
@@ -146,7 +237,12 @@ export type UnitSpec = z.infer<typeof UnitSpecSchema>;
 export type SpecRight = z.infer<typeof SpecRightSchema>;
 export type SeedParty = z.infer<typeof SeedPartySchema>;
 export type SeedUser = z.infer<typeof SeedUserSchema>;
+export type SeedDarPath = z.infer<typeof SeedDarPathSchema>;
+export type SeedDarUrl = z.infer<typeof SeedDarUrlSchema>;
 export type SeedDar = z.infer<typeof SeedDarSchema>;
+export type Download = z.infer<typeof DownloadSchema>;
+export type AppUi = z.infer<typeof AppUiSchema>;
+export type Guide = z.infer<typeof GuideSchema>;
 export type AppSpec = z.infer<typeof AppSpecSchema>;
 // After parsing: defaults filled in.
 export type NetworkSpec = z.infer<typeof NetworkSpecShape>;
@@ -268,6 +364,80 @@ export function appsOf(spec: Pick<NetworkSpec, "apps">): AppSpec[] {
   return spec.apps ?? [];
 }
 
+// ---------------------------------------------------------------------------------------------
+// Where the files the spec names are
+
+export function isDarByPath(dar: SeedDar): dar is SeedDarPath {
+  return !("url" in dar);
+}
+
+// How a DAR is known: its path as the spec writes it, or its URL. Seed keys ("dar:<key>"), the lock's
+// `dars`, and the review use it.
+export function darKeyOf(dar: SeedDar): string {
+  return "url" in dar ? dar.url : dar.path;
+}
+
+// The DAR's file, relative to the spec: its path, or the checked copy of its download.
+export function darFileOf(dar: SeedDar): string {
+  return "url" in dar ? downloadedPath("dar", dar.sha256) : dar.path;
+}
+
+// The field of a DAR entry that names its file, for a problem's path: "path" or "url".
+export function darFieldOf(dar: SeedDar): "path" | "url" {
+  return "url" in dar ? "url" : "path";
+}
+
+// The folder an app's UI is served from, relative to the spec: its `dir`, or where its archive is
+// unpacked.
+export function uiDirOf(app: Pick<AppSpec, "ui">): string {
+  return "archive" in app.ui ? downloadedPath("ui-archive", app.ui.archive.sha256) : app.ui.dir;
+}
+
+// The archive an app's UI comes from, or null for a folder of the example.
+export function uiArchiveOf(app: Pick<AppSpec, "ui">): Download | null {
+  return "archive" in app.ui ? app.ui.archive : null;
+}
+
+// The guide's file, relative to the spec, or undefined when the spec names none.
+export function guideFileOf(spec: Pick<NetworkSpec, "guide">): string | undefined {
+  const guide = spec.guide;
+  if (guide === undefined) return undefined;
+  return typeof guide === "string" ? guide : downloadedPath("guide", guide.sha256);
+}
+
+// How the guide is named: its path, or its URL.
+export function guideNameOf(spec: Pick<NetworkSpec, "guide">): string | undefined {
+  const guide = spec.guide;
+  return guide === undefined || typeof guide === "string" ? guide : guide.url;
+}
+
+// One file the spec names by URL.
+export interface SpecDownload {
+  kind: DownloadKind;
+  url: string;
+  sha256: string;
+  // Where it is named in the spec, dotted: "seed.dars.0", "apps.1.ui.archive", "guide".
+  at: string;
+  // Its checked copy, relative to the spec: a file, or for a UI archive the folder it is unpacked into.
+  local: string;
+}
+
+// Every file the spec names by URL, in the order the spec names them: DARs, apps' UI archives, the
+// guide.
+export function downloadsOf(spec: Pick<NetworkSpec, "seed" | "apps" | "guide">): SpecDownload[] {
+  const found: SpecDownload[] = [];
+  spec.seed.dars.forEach((dar, index) => {
+    if ("url" in dar) found.push({ kind: "dar", url: dar.url, sha256: dar.sha256, at: `seed.dars.${index}`, local: darFileOf(dar) });
+  });
+  appsOf(spec).forEach((app, index) => {
+    const archive = uiArchiveOf(app);
+    if (archive !== null) found.push({ kind: "ui-archive", ...archive, at: `apps.${index}.ui.archive`, local: uiDirOf(app) });
+  });
+  if (spec.guide !== undefined && typeof spec.guide !== "string")
+    found.push({ kind: "guide", ...spec.guide, at: "guide", local: downloadedPath("guide", spec.guide.sha256) });
+  return found;
+}
+
 export const NetworkSpecSchema = NetworkSpecShape.superRefine((spec, ctx) => {
   for (const problem of specProblems(spec)) {
     ctx.addIssue({
@@ -284,7 +454,27 @@ export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: Pro
 export function parseSpec(input: unknown): ParseResult<NetworkSpec> {
   const result = NetworkSpecSchema.safeParse(input);
   if (result.success) return { ok: true, value: result.data };
-  return { ok: false, problems: result.error.issues.map((issue) => ({ path: issue.path.map(String).join("."), message: issue.message })) };
+  return { ok: false, problems: result.error.issues.flatMap((issue) => problemsOf(issue, [])) };
+}
+
+interface IssueLike {
+  code: string;
+  path: PropertyKey[];
+  message: string;
+  errors?: IssueLike[][];
+}
+
+// A field with more than one form, such as a DAR by path or by URL, fails as a whole when no form
+// fits. The problems reported are those of the form it comes closest to: the one whose own type it
+// has, with the fewest problems.
+function problemsOf(issue: IssueLike, prefix: PropertyKey[]): Problem[] {
+  const path = [...prefix, ...issue.path];
+  if (issue.code === "invalid_union" && issue.errors !== undefined && issue.errors.length > 0) {
+    const score = (branch: IssueLike[]): number => branch.filter((inner) => inner.path.length === 0).length * 1000 + branch.length;
+    const closest = issue.errors.reduce((best, branch) => (score(branch) < score(best) ? branch : best));
+    if (closest.length > 0) return closest.flatMap((inner) => problemsOf(inner, path));
+  }
+  return [{ path: path.map(String).join("."), message: issue.message }];
 }
 
 // The synchronizers a validator is linked to: its `connects`, or the sv unit.

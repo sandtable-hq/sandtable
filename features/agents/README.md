@@ -21,7 +21,7 @@ The daemon enforces it (model `callerMay`), from the access each route declares 
 
 - Tokens are `sta_` and 32 random bytes. The feature keeps `.sandtable/<network>/agents.json`, owner-only, with each agent's name, access, creation time, and the sha256 of its token, never the token.
 - The module's `credentials.verify` answers the daemon from memory for every request whose token is not the session's. A file that cannot be read lets nobody in and is never overwritten.
-- The setup starts `apps/mcp/src/main.ts` with the Node that runs the daemon, `--root` the project directory and `--network` its name, and the token in `SANDTABLE_AGENT_TOKEN`. The feature finds the MCP server through its package, `@sandtable/mcp`.
+- The setup starts the MCP server's entry with the Node that runs the daemon, `--root` the project directory and `--network` its name, and the token in `SANDTABLE_AGENT_TOKEN`. The feature finds the MCP server through `@sandtable/install`: `apps/mcp/src/main.ts` in a checkout, and the compiled `apps/mcp/src/main.js` of the installed npm package when the daemon runs from it.
 - The daemon logs every change an agent makes: `agent <name>: <method> <path>`.
 
 Tokens keep a well-behaved agent to what the person allowed. Any program running as the person can read Sandtable's files, so they are no boundary against the person's own programs.

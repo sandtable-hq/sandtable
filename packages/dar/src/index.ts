@@ -6,4 +6,4 @@ export { classifyDar, darOutcome, type DarOutcome } from "./outcome.ts";
 export { parseManifest, ManifestError, type DarManifest } from "./manifest.ts";
 export { findArchiveRoot, loadDamlLfSchema, SchemaError } from "./schema.ts";
 export { ProtoDecoder, ProtoDecodeError, type DecodedMessage, type ProtoSchema } from "./protobuf.ts";
-export { ZipArchive, ZipError, type ZipEntry } from "./zip.ts";
+export { ZipArchive, ZipError, unixModeOf, type ZipEntry } from "./zip.ts";

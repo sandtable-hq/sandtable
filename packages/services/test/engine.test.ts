@@ -834,3 +834,28 @@ test("hosts stopped from outside, as by a Docker restart, are not started again 
   h.world.hostsExitCode = 1;
   assert.equal(await network.supervise(), null);
 });
+
+test("a running step says when it started and what it waits for, and stops saying it once it ends", async () => {
+  const { h, network, bus } = await startedNetwork();
+  const published: Plan[] = [];
+  bus.subscribe((topic, data) => {
+    if (topic === "plan") published.push(data as Plan);
+  });
+  let release!: () => void;
+  h.world.holdWait = new Promise((resolve) => (release = resolve));
+  const plan = await network.change({ baseRevision: await revision(h), changes: [{ op: "add-validator", id: "issuer" }] });
+  const approving = approveAll(network, plan);
+  const waitStep = (): Plan["steps"][number] | undefined => network.plan(plan.id).steps.find((step) => step.id === "apply/wait");
+  await waitUntil(() => waitStep()?.progress === "waiting for the fake hosts");
+  assert.equal(waitStep()?.state, "running");
+  assert.ok(Number.isFinite(Date.parse(waitStep()?.startedAt ?? "")), "it says when it started");
+  assert.ok(
+    published.some((item) => item.steps.find((step) => step.id === "apply/wait")?.progress === "waiting for the fake hosts"),
+    "the progress is published with the plan",
+  );
+  h.world.holdWait = null;
+  release();
+  const done = await approving;
+  assert.equal(done.state, "done");
+  assert.equal(done.steps.find((step) => step.id === "apply/wait")?.progress, null);
+});

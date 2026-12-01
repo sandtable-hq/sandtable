@@ -55,7 +55,7 @@
     },
     {
       "title": "Contributing",
-      "pages": ["contributing/repository", "contributing/docs"]
+      "pages": ["contributing/repository", "contributing/docs", "contributing/live-checks"]
     }
   ]
 }

@@ -24,6 +24,9 @@ export function boundDriver(driver: RuntimeDriver, signal: AbortSignal, deadline
     logs: (container, options) => driver.logs(container, { ...options, ...call(options) }),
     imageDigests: (images, options) => driver.imageDigests(images, call(options)),
     listProjects: (prefix, options) => driver.listProjects(prefix, call(options)),
+    ...(driver.freeDiskMiB === undefined
+      ? {}
+      : { freeDiskMiB: (image: string, options?: CallOptions) => driver.freeDiskMiB?.(image, call(options)) ?? Promise.resolve(null) }),
   };
 }
 

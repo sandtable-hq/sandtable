@@ -30,8 +30,10 @@ import {
 import { PRIVATE_FILE_MODE, writeFileAtomic } from "@sandtable/store";
 import { ApiFailure, CliError, connect, type DaemonClient, type FetchLike } from "./client.ts";
 import { LOCAL_COMMANDS, buildTable, findCommand, type CommandTable, type LocalCommand } from "./commands.ts";
-import { runCheck, runOpen, type DaemonProcess, type StartDaemonOptions } from "./open.ts";
-import { formatLogs, formatPlan, formatRisks, formatStatus, waitingSteps } from "./format.ts";
+import { runNew } from "./new.ts";
+import { runCheck, runExamples, runOpen, type DaemonProcess, type StartDaemonOptions } from "./open.ts";
+import type { GitRunner } from "@sandtable/home";
+import { formatLogs, formatPlan, formatProgress, formatRisks, formatStatus, waitingSteps } from "./format.ts";
 
 export interface CliIo {
   cwd: string;
@@ -44,6 +46,8 @@ export interface CliIo {
   // How often a followed plan is read, and for how long at most.
   pollMs?: number;
   waitLimitMs?: number;
+  // How often a running step's progress line is printed while it says nothing new. Default 15 s.
+  progressEveryMs?: number;
   // Asks the person at the terminal, and returns the answer. Absent when nobody can be asked: then
   // a command that would ask needs --yes instead.
   ask?: (question: string) => Promise<string>;
@@ -51,14 +55,25 @@ export interface CliIo {
   // stop with Ctrl-C. Absent where nothing can be started or waited for.
   startDaemon?: (options: StartDaemonOptions) => Promise<DaemonProcess>;
   untilInterrupted?: () => Promise<void>;
+  // Runs the daemon in the foreground with these arguments, and resolves with its exit code. Absent
+  // where no process can be started, such as in tests that do not need one.
+  runDaemon?: (args: string[]) => Promise<number>;
   // How long `open` waits for the daemon it started to answer.
   daemonStartMs?: number;
+  // The Sandtable home (packages/home sandtableHome), where `open` fetches examples to and keeps the
+  // recent list. Absent: `open` takes folders only, and records nothing.
+  home?: string;
+  // The person's git, for `open <git URL>`. Default: the git on the PATH.
+  git?: GitRunner;
+  // The examples that ship with Sandtable (packages/install): `open hello` copies one into the home,
+  // and `new` copies the template. Absent: neither works.
+  bundled?: { dir: string; names: readonly string[]; template: string };
 }
 
 // Exit codes: 0 done, 1 failed, 2 usage, 3 waiting for an approval this command did not give.
 export const EXIT = { ok: 0, failed: 1, usage: 2, waiting: 3 } as const;
 
-const BOOLEAN_FLAGS = new Set(["json", "wait", "no-wait", "approve-destructive", "yes", "help"]);
+const BOOLEAN_FLAGS = new Set(["json", "wait", "no-wait", "approve-destructive", "yes", "help", "update"]);
 
 export interface ParsedArgs {
   words: string[];
@@ -127,7 +142,7 @@ export function helpText(table: CommandTable): string {
     const width = Math.max(...usages.map((usage) => usage.length));
     return items.map((item, index) => `  ${(usages[index] ?? "").padEnd(width)}  ${item.command.summary}`);
   };
-  const lines = ["Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]", "", "Examples, without a daemon to start first"];
+  const lines = ["Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]", "", "Examples and the daemon, with no daemon to call first"];
   lines.push(...rows(LOCAL_COMMANDS.map((command) => ({ command }))));
   lines.push("", "Commands");
   lines.push(...rows(table.commands.filter((item) => item.feature === null)));
@@ -146,6 +161,8 @@ export function helpText(table: CommandTable): string {
     "  --wait, --no-wait        follow a plan until it finishes (approve: off by default; up and down: on)",
     "  --approve-destructive    approve, up, and open: also approve steps that delete data, and uncertain steps",
     "  --yes                    up, down, and open: approve without asking. Needed when nobody can be asked",
+    "  --into <folder>          open: clone or download a git URL or spec URL into this folder instead of the home",
+    "  --update                 open: pull a clone already there, fast-forward only, or download the spec again",
     "",
     "Exit codes: 0 done, 1 failed, 2 usage, 3 a plan waits for an approval this command did not give.",
   );
@@ -308,11 +325,32 @@ async function approveSteps(ctx: Context, made: Plan, steps: string[]): Promise<
   return ctx.client.call<Plan>("POST", pathOf(coreRoutes.approvePlan, { id: made.id }), { specRevision: made.specRevision, steps });
 }
 
+// Approves, unless the plan finished while the person read it: its safe steps run at once, and one
+// of them can fail before the approval arrives. Then the plan as it ended, so the caller shows which
+// step failed and why instead of the refused approval.
+async function approveUnlessEnded(ctx: Context, made: Plan, steps: string[]): Promise<{ approved: Plan } | { ended: Plan }> {
+  try {
+    return { approved: await approveSteps(ctx, made, steps) };
+  } catch (error) {
+    if (!(error instanceof ApiFailure)) throw error;
+    const current = await ctx.client.call<Plan>("GET", pathOf(coreRoutes.plan, { id: made.id }));
+    if (current.state !== "failed" && current.state !== "cancelled" && current.state !== "done") throw error;
+    if (!ctx.json)
+      ctx.io.out(`\nPlan ${made.id} ${current.state === "done" ? "finished" : current.state} before the approval reached it, so nothing was approved.`);
+    return { ended: current };
+  }
+}
+
 // Reads the plan until it finishes, or until it waits for an approval nobody gave. Prints each step
 // as it moves.
 async function follow(ctx: Context, id: string): Promise<Plan> {
   const seen = new Map<string, string>();
   const deadline = Date.now() + (ctx.io.waitLimitMs ?? 60 * 60 * 1000);
+  const every = ctx.io.progressEveryMs ?? 15_000;
+  // While a step runs: a line when what it says changes, and otherwise every `every`, with how long
+  // it has run, so a long step is seen to move.
+  let shown: { step: string; progress: string | null; at: number } | null = null;
+  const firstSeen = new Map<string, number>();
   for (;;) {
     const current = await ctx.client.call<Plan>("GET", pathOf(coreRoutes.plan, { id }));
     for (const step of current.steps) {
@@ -320,6 +358,18 @@ async function follow(ctx: Context, id: string): Promise<Plan> {
       seen.set(step.id, step.state);
       if (step.state === "pending" || step.state === "awaiting-approval") continue;
       if (!ctx.json) ctx.io.out(`  ${step.state.padEnd(10)} ${step.id}${step.detail === null ? "" : `: ${step.detail}`}`);
+    }
+    const running = current.steps.find((step) => step.state === "running");
+    if (running !== undefined && !ctx.json) {
+      const now = Date.now();
+      if (!firstSeen.has(running.id)) firstSeen.set(running.id, now);
+      const progress = running.progress ?? null;
+      if (shown === null || shown.step !== running.id) shown = { step: running.id, progress, at: now };
+      else if (shown.progress !== progress || now - shown.at >= every) {
+        const started = running.startedAt ? Date.parse(running.startedAt) : Number.NaN;
+        ctx.io.out(formatProgress(running, current, Number.isFinite(started) ? started : (firstSeen.get(running.id) ?? now), now));
+        shown = { step: running.id, progress, at: now };
+      }
     }
     if (current.state === "done" || current.state === "failed" || current.state === "cancelled") return current;
     const next = current.steps.find((step) => step.state !== "done");
@@ -345,7 +395,12 @@ function outcome(ctx: Context, finished: Plan): number {
     return EXIT.waiting;
   }
   if (finished.state === "running") return EXIT.ok;
-  if (!ctx.json) ctx.io.err(`Plan ${finished.id} ${finished.state}.`);
+  if (!ctx.json) {
+    // Which step failed and why: the step's error as the daemon recorded it.
+    const failed = finished.steps.filter((step) => step.state === "failed");
+    for (const step of failed) ctx.io.err(`${step.id} failed: ${step.detail ?? "no reason was recorded"}`);
+    ctx.io.err(`Plan ${finished.id} ${finished.state}.`);
+  }
   return EXIT.failed;
 }
 
@@ -372,7 +427,9 @@ const approve: Runner = async (ctx, command, rest) => {
     ctx.io.out(`Approving in plan ${id}, ${current.title}:`);
     ctx.io.out(formatRisks(current.steps.filter((step) => steps.includes(step.id))).join("\n"));
   }
-  const approved = await approveSteps(ctx, current, steps);
+  const answer = await approveUnlessEnded(ctx, current, steps);
+  if ("ended" in answer) return outcome(ctx, answer.ended);
+  const approved = answer.approved;
   if (ctx.flags["wait"] === true) return outcome(ctx, await follow(ctx, id));
   ctx.io.out(ctx.json ? JSON.stringify(approved, null, 2) : `Approved. Plan ${id} is ${approved.state}.`);
   return EXIT.ok;
@@ -532,11 +589,12 @@ function intentConvenience(intent: "running" | "stopped"): Runner {
         }
         return EXIT.waiting;
       }
-      await approveSteps(
+      const answer = await approveUnlessEnded(
         ctx,
         made,
         waiting.map((step) => step.id),
       );
+      if ("ended" in answer) return outcome(ctx, answer.ended);
     }
     if (ctx.flags["no-wait"] === true) {
       if (!ctx.json) ctx.io.out(`Plan ${made.id} is running. Follow it with: sandtable plans`);
@@ -617,8 +675,15 @@ function reported(io: CliIo, error: unknown): number {
   throw error;
 }
 
-// `open` and `check`: they find their project from the folder they are given, not from --root.
+// `open`, `check`, `examples`, and `new`: they find their project from the folder or URL they are
+// given, not from --root.
 async function runLocal(command: LocalCommand, argv: string[], io: CliIo): Promise<number> {
+  // The daemon reads its own flags: they pass through untouched.
+  if (command.name === "daemon") {
+    if (io.runDaemon === undefined) return reported(io, new CliError("this CLI cannot start the daemon here"));
+    const index = argv.indexOf("daemon");
+    return await io.runDaemon(argv.slice(index + 1));
+  }
   try {
     const { words, flags } = parseArgv(argv);
     const given = words.slice(1);
@@ -630,10 +695,16 @@ async function runLocal(command: LocalCommand, argv: string[], io: CliIo): Promi
         given[0],
         io.features.flatMap((feature) => feature.exampleChecks ?? []),
       );
+    if (command.name === "examples") return await runExamples(io, flags["json"] === true);
+    if (command.name === "new") return await runNew(io, given[0]);
+    const into = flags["into"];
+    if (into === true) throw new CliError("--into needs a folder", EXIT.usage);
     const up = CORE_RUNNERS["up"];
     const upCommand = buildTable([]).commands.find((item) => item.command.name === "up")?.command;
     if (up === undefined || upCommand === undefined) throw new CliError("this CLI has no up command");
-    return await runOpen(io, given[0], { yes: flags["yes"] === true }, (client) => up({ client, io, flags, json: false }, upCommand, []));
+    return await runOpen(io, given[0], { yes: flags["yes"] === true, into, update: flags["update"] === true }, (client) =>
+      up({ client, io, flags, json: false }, upCommand, []),
+    );
   } catch (error) {
     return reported(io, error);
   }

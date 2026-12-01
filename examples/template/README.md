@@ -56,8 +56,6 @@ Sandtable serves each app on its own address. The page reads `/sandtable/app.jso
    It reports every problem with its path: the spec, the files it names (DARs, the UI folder with `index.html`, the guide), and app users that are not seeded on one of the app's validators. It also warns about a `sandtable:` link in the guide that leads nowhere.
 8. **Open it**: `sandtable open .`
 
-`sandtable check` and `sandtable open` arrive with phase A2 of Sandtable.
-
 ## The DAR
 
 | | |
@@ -117,11 +115,11 @@ Build your UI into a folder and name that folder in `apps[].ui.dir`, such as `ui
 
 ## Publish it
 
-Push the folder to a repository of its own, with the DAR and the built UI committed. People clone it and open it:
+Push the folder to a repository of its own, with the DAR and the built UI committed. People open it by its URL, and a tag opens that release:
 
 ```sh
-git clone <your repository> my-example
-sandtable open my-example
+sandtable open https://github.com/you/my-example
+sandtable open https://github.com/you/my-example#v0.1.0
 ```
 
-Opening it straight from a git URL is planned for phase A4.
+Sandtable clones it with their git into their Sandtable home and shows them what it brings before anything runs. To publish it as a single `sandtable.json` instead, with the DAR, the UI as a zip archive, and the guide named by URL with their sha256, see Sandtable's guide, Write an example.

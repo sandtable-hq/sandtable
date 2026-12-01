@@ -6,10 +6,12 @@ What to do when something does not work, starting from what you see.
 
 ```text
 no daemon is running for network minimal. Start one with:
-  node apps/daemon/src/main.ts --root /path/to/my-net
+  sandtable daemon --root /path/to/my-net
+or, with this Node:
+  node /path/to/sandtable/apps/daemon/src/main.ts --root /path/to/my-net
 ```
 
-The CLI looks for `.sandtable/<network>/daemon.json` in the project directory, which the daemon writes while it runs. Start the daemon for that project, or pass the right `--root`. If the file exists but the daemon does not answer, it stopped without cleaning up: start it again.
+`sandtable daemon` runs the daemon that comes with the CLI you ran, in the foreground. The second command names the same daemon by its full path: `apps/daemon/src/main.ts` in a checkout, `apps/daemon/src/main.js` in the installed package. The CLI looks for `.sandtable/<network>/daemon.json` in the project directory, which the daemon writes while it runs. Start the daemon for that project, or pass the right `--root`. If the file exists but the daemon does not answer, it stopped without cleaning up: start it again.
 
 ## The daemon mentions a .workbench/ folder
 
@@ -47,6 +49,23 @@ Before anything starts containers, the daemon checks Docker, Compose, memory, an
 | Host ports in use | See [A port is taken](#a-port-is-taken) |
 
 `sandtable estimate <validators>` shows the estimate before you add validators.
+
+## Docker's disk is full
+
+Before Postgres starts, and before the shared processes restart, Sandtable reads how much space is free inside Docker's own disk. It runs `df` in a throwaway container of the network's Postgres image, which is never pulled and is removed when it ends. With less than 1 GiB free, the step fails with `Docker's disk has N MiB free` and nothing starts. When the image is not on this machine yet, the space cannot be read and nothing is refused.
+
+Docker Desktop keeps images, containers, and volumes in one virtual disk with a size limit. It can be full while your computer still has room, and `docker system df` does not show everything in it. Free space in it, then run the command again:
+
+| Command | What it deletes |
+| --- | --- |
+| `docker builder prune` | Docker's build cache, for every project on this machine. Later image builds start from scratch |
+| `docker image prune` | Untagged images that no container uses |
+
+Or raise the disk limit in Docker Desktop's settings, if your computer has the room. When Postgres stops for any reason, the failed step quotes the last line it wrote, such as `No space left on device`.
+
+## A plan fails while you read it
+
+A plan's safe steps run at once, while it waits for you to approve the disruptive ones. When one of them fails before your answer arrives, `sandtable up` and `sandtable open` say `failed before the approval reached it, so nothing was approved`, then name the step that failed and why. Fix the cause and run the command again.
 
 ## The daemon cannot fetch upstream files
 

@@ -22,7 +22,9 @@ export type NodeErrorReason = NodeError["reason"];
 // "file-name": a package whose name and version match the file name, as dpm names its output.
 // "only-new-package": the upload added exactly one package to a node.
 // "lock": the lock file records it for a DAR in the spec.
-export type MainPackageBasis = "file-name" | "only-new-package" | "lock";
+// "dar": read from the DAR itself, for a DAR watch mode built: its manifest names the main package's
+// archive, whose name carries the package's name, version, and id.
+export type MainPackageBasis = "file-name" | "only-new-package" | "lock" | "dar";
 
 export interface MainPackage {
   packageId: string;

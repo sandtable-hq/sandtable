@@ -43,6 +43,7 @@ Every 20 seconds a little more trading happens, so the screens move.
 | `--port <n>` | The daemon's port. 4600 by default; `0` picks any free port |
 | `--still` | No new activity after the start |
 | `--dev-origin <origin>` | The web dev server's origin the daemon accepts. `http://127.0.0.1:5173` by default; `none` for none |
+| `--daml <dir>` | Also a Daml project, such as `examples/hello/daml`: the folder is copied into the demo's project folder as `daml/`, and its DAR is seeded on `bank-a` and `bank-b`, so the Deploy screen's **Watch** tab has a project to rebuild with your `dpm`. Edit the copy, under the project folder the demo prints. Like a participant, the demo's fake nodes refuse a changed package whose version did not change |
 
 Pass options after `--`:
 

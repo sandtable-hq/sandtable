@@ -4,7 +4,7 @@ Sandtable was called Canton Workbench when these experiments ran. The names the 
 
 Results of the experiments in the Milestones section of [PLAN.md](../PLAN.md). Scripts are in [e2e/spike](../e2e/spike). Raw results of each run are written to `.workbench/spike/results/`, which is not committed.
 
-Last updated 2026-11-30.
+Last updated 2026-12-01.
 
 ## Status
 
@@ -24,6 +24,12 @@ Last updated 2026-11-30.
 | E12 | Every validator generated | Passed. See F14 |
 | E13 | Park, bring back, take offline | Parking passed. See F16. Taking offline is built over the Admin API, with its scenario in `e2e/network/offline.qual.ts`; not run yet |
 | E14 | Postgres connections (added after E13) | Passed. See F18 |
+| E15 | The JSON Ledger API behind the app gateway (phase A0) | Written, not run. `npm run a0`. What the sources say is below |
+| E16 | Containers reaching loopback ports through `host.docker.internal` (phase A0) | Written, not run |
+| E17 | Wallets and Canton Coin per validator (phase A0) | Written, not run. What the sources say is below |
+| E18 | PQS on a shared-layout participant (phase A0) | Written, not run. What the sources say is below |
+| E19 | What CN Quickstart's licensing app needs (phase A0) | Written, not run. What the sources say is below |
+| E20 | Command completions, and with which rights (phase A0) | Written, not run. What the sources say is below |
 
 ## Findings so far
 
@@ -437,6 +443,39 @@ What `docker inspect` showed afterwards:
 Still to do for E3: a deliberate Docker restart with a network whose intent is stopped, to see it stay stopped, and the label test.
 
 Also learned: the reference machine cannot run ten agents and a ten-validator network at once. Agents' work alone (TypeScript, tests, Vite) used enough memory to take the Docker VM down. Keep parallel agent work and live networks apart.
+
+## Phase A0: what the sources say before the live run
+
+Read from the pinned sources while the experiments were written, not yet seen on a live network. Each experiment in `e2e/experiments` records what the run shows as findings, and `npm run a0` gathers them into its report. Sources are named in each file's header.
+
+**E15, the JSON Ledger API behind a proxy.** From Canton's source at the stack's tag (`community/ledger/ledger-json-api`) and the AsyncAPI reference:
+
+- WebSocket channels: `/v2/updates`, `/v2/state/active-contracts`, `/v2/commands/command-completions`, and the deprecated `/v2/commands/completions`.
+- WebSocket auth: the token is the first `jwt.token.` subprotocol, and an `Authorization` header wins when both are sent. The node always answers with the subprotocol `daml.ws.auth`, so a page that connects directly must offer it. The gateway sends both and removes that answer.
+- Errors on a stream come as a JSON message, not as a close frame.
+- List endpoints answer 413 past 200 elements by default, and take `?limit`.
+- The request timeout is 20 s, and request bodies are capped at 10 MiB.
+
+**E17, wallets.** The shared layout runs one wallet UI, the SV's, behind nginx for the host `wallet.localhost`. Every generated validator serves the wallet API under `/api/validator` with Sandtable's tokens. Its one wallet user is the unit id.
+
+- Onboarding another user is `POST /api/validator/v0/admin/users` in `validator-internal.yaml`, with the operator's admin token.
+- Tap, balance, and accepting an offer are in `wallet-internal.yaml`. Internal APIs may change without notice, so product code reaches them only through adapters marked unstable.
+- The wallet UI image derives the validator's URL from the page's own origin plus `/api/validator`, so one wallet UI per validator needs that path routed on its own origin.
+
+**E18, PQS.** PQS images follow Canton releases: `europe-docker.pkg.dev/da-images/public/docker/participant-query-store:<Canton version>`, about 305 MB compressed. Anyone can read the manifest, so it pulls without credentials.
+
+- It authenticates with OAuth client credentials or a static token (`--pipeline-oauth-accesstoken`). CN Quickstart runs it with a static HS256 token in shared-secret mode, as a user with ReadAs on the provider party.
+- Postgres credentials are mandatory since 3.6.1.
+- No page found states its license terms or asks for a key.
+
+**E19, CN Quickstart's licensing app**, read at commit `2cf01ce` of its default branch:
+
+- It pins its own Splice and SDK versions, older than the stack's.
+- Its DAR depends only on the four `splice-api-token-*-v1` 1.0.0 packages, which the stack's Splice ships.
+- Its backend needs gRPC to the provider's Ledger API, the token registry at Scan, and PQS's Postgres. It needs no validator API.
+- Of 35 needs: 16 are provided, 13 are provided differently, and 6 are missing. The missing ones are its backend and one-time setup steps, PQS, its own Postgres, and a wallet UI per validator. They are phase A5's scope.
+
+**E20, completions.** `GetCompletions` takes no user id, and leaving out the parties is allowed only for a user who can read as any party. The deprecated `CompletionStream` uses the token's user when no user id is given. Upstream LocalNet's configuration (`localnet/conf/canton/app.conf`) deduplicates commands for 30 s and prunes nothing. `packages/canton-client` has no gRPC Ledger API client, so E20 reads completions over the JSON API only.
 
 ## First guesses that the experiments will replace
 

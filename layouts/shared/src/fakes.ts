@@ -103,6 +103,10 @@ export class FakeDriver implements RuntimeDriver {
   databases = new Set<string>(UPSTREAM_DATABASES);
   merged: unknown = null;
   calls: string[] = [];
+  // Free space on Docker's disk, as freeDiskMiB reads it. Null: it cannot be read.
+  freeDisk: number | null = null;
+  // What each container wrote, by container name, for logs.
+  logLines: Record<string, string[]> = {};
   // How containers end up after a full `up`. Tests replace it to make a host crash.
   afterUp: (driver: FakeDriver) => void = (driver) => {
     for (const service of SERVICES) driver.set(service, { state: "running", health: "healthy" });
@@ -181,8 +185,13 @@ export class FakeDriver implements RuntimeDriver {
     return { code: 1, stdout: "", stderr: `unexpected statement ${sql}` };
   }
 
-  async logs(): Promise<string[]> {
-    return [];
+  async logs(container: string): Promise<string[]> {
+    return this.logLines[container] ?? [];
+  }
+
+  async freeDiskMiB(image: string): Promise<number | null> {
+    this.calls.push(`df ${image}`);
+    return this.freeDisk;
   }
 
   async imageDigests(): Promise<Record<string, string | null>> {

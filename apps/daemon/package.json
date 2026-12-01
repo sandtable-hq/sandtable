@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@sandtable/canton-client": "0.0.0",
+    "@sandtable/install": "0.0.0",
     "@sandtable/layout-shared": "0.0.0",
     "@sandtable/model": "0.0.0",
     "@sandtable/runtime": "0.0.0",

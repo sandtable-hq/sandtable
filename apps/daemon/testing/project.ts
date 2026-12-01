@@ -41,6 +41,11 @@ export interface DemoProject {
   seedDar: FixtureDar;
   // A DAR uploaded through the deploy feature after the network is up, so it shows as not in the spec.
   extraDar: FixtureDar | null;
+  // With `daml`: the DAR in the copied daml/ folder, which the seed also uploads and watch mode
+  // rebuilds.
+  damlDar: FixtureDar | null;
+  // The packages in a DAR's bytes, read with the fixtures' protos, for the fake nodes to list.
+  packagesOf(bytes: Uint8Array): PackageRef[];
 }
 
 async function exists(dir: string): Promise<boolean> {
@@ -60,10 +65,22 @@ async function fixtureStack(): Promise<{ manifest: StackManifest; sha256: string
   throw new Error("no stack in stacks/ has DARs and protos under fixtures/<stack>/");
 }
 
+function packagesIn(contents: DarContents): PackageRef[] {
+  return contents.archives.flatMap((archive) =>
+    archive.status === "decoded"
+      ? [{ packageId: archive.package.packageId, name: archive.package.name, version: archive.package.version }]
+      : archive.packageId === null
+        ? []
+        : [{ packageId: archive.packageId, name: null, version: null }],
+  );
+}
+
 // With `appUi`, the folder is copied into the project as ui/, and the spec declares an app that
 // serves it, acting as alice-app on bank-a and bob-app on bank-b (phase A2). With `guide`, the file
-// is copied in as GUIDE.md and the spec names it as its guide (phase A3).
-export async function makeProject(options: { appUi?: string | null; guide?: string | null } = {}): Promise<DemoProject> {
+// is copied in as GUIDE.md and the spec names it as its guide (phase A3). With `daml`, a Daml
+// project's folder, such as examples/hello/daml, is copied in as daml/, and the seed also uploads the
+// DAR in it to bank-a and bank-b, so watch mode has a project to rebuild (phase A4).
+export async function makeProject(options: { appUi?: string | null; guide?: string | null; daml?: string | null } = {}): Promise<DemoProject> {
   const stack = await fixtureStack();
   const dir = await mkdtemp(join(tmpdir(), "st-demo-"));
   await mkdir(join(dir, "dars"));
@@ -76,13 +93,7 @@ export async function makeProject(options: { appUi?: string | null; guide?: stri
     const bytes = new Uint8Array(await readFile(join(stack.fixtures, "dars", fileName)));
     await writeFile(join(dir, "dars", fileName), bytes);
     const contents = reader.read(bytes);
-    const packages: PackageRef[] = contents.archives.flatMap((archive) =>
-      archive.status === "decoded"
-        ? [{ packageId: archive.package.packageId, name: archive.package.name, version: archive.package.version }]
-        : archive.packageId === null
-          ? []
-          : [{ packageId: archive.packageId, name: null, version: null }],
-    );
+    const packages = packagesIn(contents);
     const main = contents.archives[0];
     const hasTemplates = main?.status === "decoded" && main.package.modules.some((module) => module.templates.length > 0);
     dars.push({ fileName, path: `./dars/${fileName}`, bytes, contents, packages, hasTemplates });
@@ -90,6 +101,17 @@ export async function makeProject(options: { appUi?: string | null; guide?: stri
   const seedDar = dars.find((dar) => dar.hasTemplates) ?? dars[0];
   if (seedDar === undefined) throw new Error(`fixtures/${stack.manifest.id}/dars holds no DAR`);
   const extraDar = dars.find((dar) => dar !== seedDar) ?? null;
+
+  let damlDar: FixtureDar | null = null;
+  if (options.daml != null) {
+    // The project's sources and its DAR, without dpm's build state.
+    await cp(options.daml, join(dir, "daml"), { recursive: true, filter: (source) => !source.split(/[\\/]/).includes(".daml") });
+    const fileName = (await readdir(join(dir, "daml"))).filter((name) => name.endsWith(".dar")).sort()[0];
+    if (fileName === undefined) throw new Error(`${options.daml} holds no .dar file next to its daml.yaml: build it with dpm first`);
+    const bytes = new Uint8Array(await readFile(join(dir, "daml", fileName)));
+    const contents = reader.read(bytes);
+    damlDar = { fileName, path: `./daml/${fileName}`, bytes, contents, packages: packagesIn(contents), hasTemplates: true };
+  }
 
   const spec = {
     apiVersion: "sandtable/v1",
@@ -107,7 +129,7 @@ export async function makeProject(options: { appUi?: string | null; guide?: stri
         { id: "carol-app", on: "issuer", rights: [{ actAs: "carol" }], primaryParty: "carol" },
         { id: "auditor", on: "issuer", rights: [{ readAs: "carol" }] },
       ],
-      dars: [{ path: seedDar.path, on: [...VALIDATORS] }],
+      dars: [{ path: seedDar.path, on: [...VALIDATORS] }, ...(damlDar === null ? [] : [{ path: damlDar.path, on: ["bank-a", "bank-b"] }])],
     },
     ...(options.appUi == null
       ? {}
@@ -118,7 +140,8 @@ export async function makeProject(options: { appUi?: string | null; guide?: stri
   if (options.guide != null) await cp(options.guide, join(dir, "GUIDE.md"));
   const specPath = join(dir, "sandtable.json");
   await writeFile(specPath, `${JSON.stringify(spec, null, 2)}\n`);
-  return { dir, specPath, stack: { manifest: stack.manifest, sha256: stack.sha256 }, dars, seedDar, extraDar };
+  const packagesOf = (bytes: Uint8Array): PackageRef[] => packagesIn(reader.read(bytes));
+  return { dir, specPath, stack: { manifest: stack.manifest, sha256: stack.sha256 }, dars, seedDar, extraDar, damlDar, packagesOf };
 }
 
 // A template of a DAR by its entity name, as "<package id>:<module>:<entity>".

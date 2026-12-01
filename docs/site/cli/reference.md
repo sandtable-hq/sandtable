@@ -6,23 +6,48 @@ Every command of `sandtable`, with its arguments. This page is generated from th
 
 ## Examples
 
-These commands run without a daemon to call first. `open` starts one for the example's folder and stays in the foreground; `check` needs none. They read the folder they are given, not `--root`. See [Open an example](../apps/open.md).
+These commands run without a daemon to call first. `open` starts one for the example's folder and stays in the foreground; `check` and `examples` need none. They read the folder or URL they are given, not `--root`. See [Open an example](../apps/open.md).
 
 ### `sandtable open`
 
-Open an example: start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways.
+Open an example: a folder where it is, a git URL cloned with your git into your Sandtable home, a spec URL downloaded into it, or hello, the example that ships with Sandtable, copied into it, with the files it names by URL checked against their sha256. Then start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways. Without an argument, pick one of your recent examples.
 
 ```sh
-sandtable open <folder>
+sandtable open [source]
 ```
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `folder` | yes | The example's folder, with its sandtable.json, or the spec file itself. |
+| `source` | no | The example's folder or spec file; a git URL (https, ssh, file, or user@host:path), where #<ref> picks a branch or tag; an https or file URL of its sandtable.json; or hello, when no folder of that name is here. Default: pick from your recent examples. |
+
+| Flag | Description |
+| --- | --- |
+| `--into <folder>` | Clone or download into this folder instead of the home's examples/<name>. |
+| `--update` | Pull a clone already there, fast-forward only, or download the spec again. |
+| `--yes` | Approve without asking. |
+
+### `sandtable daemon`
+
+Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. open starts one for you; this is for running one by itself.
+
+```sh
+sandtable daemon
+```
+
+Takes no arguments.
+
+| Flag | Description |
+| --- | --- |
+| `--root <folder>` | The project folder, whose sandtable.json is the spec (default: the current directory). |
+| `--spec <file>` | The spec file, when it is not sandtable.json; its folder is the project folder. |
+| `--port <port>` | The port to listen on. Default 0: any free port. |
+| `--dev-origin <origin>` | The one extra origin allowed, such as the web dev server's. |
+| `--offline` | Only check the upstream files and protos already in the cache, never fetch or copy them. |
+| `--frozen` | Refuse a plan whose seed DARs differ from the lock, instead of updating the lock. |
 
 ### `sandtable check`
 
-Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide), and every app's users are seeded on its units. Prints every problem with its path.
+Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide; a file named by URL is downloaded and checked against its sha256 first), every DAR has the sha256 its entry gives, and every app's users are seeded on its units. Prints every problem with its path.
 
 ```sh
 sandtable check [folder]
@@ -31,6 +56,32 @@ sandtable check [folder]
 | Argument | Required | Description |
 | --- | --- | --- |
 | `folder` | no | The example's folder, or its spec file (default: the current directory). |
+
+### `sandtable examples`
+
+List your recent examples, newest first: each one's network, when you opened it, the command that opens it, and where it came from.
+
+```sh
+sandtable examples
+```
+
+Takes no arguments.
+
+| Flag | Description |
+| --- | --- |
+| `--json` | Print the list as JSON. |
+
+### `sandtable new`
+
+Start an example of your own from the template that ships with Sandtable: a spec with an SV, two validators, two parties, and their users, a Daml model and its DAR, a static UI with the client module, and a guide, copied into a new folder. The network is named after the folder when the folder's name is a network name. Check it with check, and open it with open.
+
+```sh
+sandtable new <folder>
+```
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `folder` | yes | The folder to make. It must not exist yet, or be empty. |
 
 ## Core commands
 
@@ -422,6 +473,65 @@ Calls `POST /api/deploy/submit`.
 | `readAs` | no | a comma-separated list | body | Aliases or party ids, comma-separated. |
 | `userId` | no | text | body | The user to act as. Defaults to Sandtable's own user. |
 | `commandId` | no | text | body | Reuse one to get an earlier submission's outcome without submitting twice. |
+
+### `sandtable deploy watch`
+
+Show watch mode: whether it is on, which Daml projects it watches for which seed DARs, whether dpm was found, and the last builds.
+
+```sh
+sandtable deploy watch
+```
+
+Takes no arguments. Calls `GET /api/deploy/watch`.
+
+### `sandtable deploy watch start`
+
+Turn watch mode on: after every change to a seed DAR's Daml sources, build it with your dpm, write the DAR the spec names, and upload and vet it on the validators the spec names. For your session only.
+
+```sh
+sandtable deploy watch start
+```
+
+Takes no arguments. Calls `POST /api/deploy/watch/start`.
+
+### `sandtable deploy watch stop`
+
+Turn watch mode off. A build that runs is stopped, and nothing more is uploaded.
+
+```sh
+sandtable deploy watch stop
+```
+
+Takes no arguments. Calls `POST /api/deploy/watch/stop`.
+
+### `sandtable deploy watch build`
+
+Build and upload now, without waiting for a change, while watch mode is on. For your session only.
+
+```sh
+sandtable deploy watch build [dar]
+```
+
+Calls `POST /api/deploy/watch/build`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `dar` | no | text | body | The seed DAR's path as the spec writes it. Every watched one when left out. |
+
+### `sandtable deploy watch bump`
+
+Change the version in the daml.yaml that builds a seed DAR to the next patch version, so a validator takes a changed package. Watch mode never does this by itself. For your session only.
+
+```sh
+sandtable deploy watch bump <dar> [from]
+```
+
+Calls `POST /api/deploy/watch/bump`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `dar` | yes | text | body | The seed DAR's path as the spec writes it. |
+| `from` | no | text | body | The version you expect daml.yaml to say. Nothing is written when it says another. |
 
 ### `sandtable spec add`
 
@@ -917,9 +1027,12 @@ Takes no arguments. Calls `POST /api/topology/admin/refresh`.
 ```text
 Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 
-Examples, without a daemon to start first
-  open <folder>   Open an example: start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways
-  check [folder]  Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide), and every app's users are seeded on its units. Prints every problem with its path
+Examples and the daemon, with no daemon to call first
+  open [source]   Open an example: a folder where it is, a git URL cloned with your git into your Sandtable home, a spec URL downloaded into it, or hello, the example that ships with Sandtable, copied into it, with the files it names by URL checked against their sha256. Then start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways. Without an argument, pick one of your recent examples
+  daemon          Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. open starts one for you; this is for running one by itself
+  check [folder]  Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide; a file named by URL is downloaded and checked against its sha256 first), every DAR has the sha256 its entry gives, and every app's users are seeded on its units. Prints every problem with its path
+  examples        List your recent examples, newest first: each one's network, when you opened it, the command that opens it, and where it came from
+  new <folder>    Start an example of your own from the template that ships with Sandtable: a spec with an SV, two validators, two parties, and their users, a Daml model and its DAR, a static UI with the client module, and a guide, copied into a new folder. The network is named after the folder when the folder's name is a network name. Check it with check, and open it with open
 
 Commands
   status                         Show hosts and units, with their observed status
@@ -956,6 +1069,11 @@ Commands from the deploy feature
   user list                                                                                                  List the users of every validator with their rights, and whether each is in the spec
   submit create <on> <actAs> <templateId> <arguments> [readAs] [userId] [commandId]                          Create a contract and wait for the transaction. A committed transaction cannot be undone
   submit exercise <on> <actAs> <templateId> <contractId> <choice> [arguments] [readAs] [userId] [commandId]  Exercise a choice on a contract and wait for the transaction. A committed transaction cannot be undone
+  deploy watch                                                                                               Show watch mode: whether it is on, which Daml projects it watches for which seed DARs, whether dpm was found, and the last builds
+  deploy watch start                                                                                         Turn watch mode on: after every change to a seed DAR's Daml sources, build it with your dpm, write the DAR the spec names, and upload and vet it on the validators the spec names. For your session only
+  deploy watch stop                                                                                          Turn watch mode off. A build that runs is stopped, and nothing more is uploaded
+  deploy watch build [dar]                                                                                   Build and upload now, without waiting for a change, while watch mode is on. For your session only
+  deploy watch bump <dar> [from]                                                                             Change the version in the daml.yaml that builds a seed DAR to the next patch version, so a validator takes a changed package. Watch mode never does this by itself. For your session only
   spec add <kind> <id> [on] [--preview]                                                                      Add a party, user, or DAR made through Sandtable to the spec's seed, and show the plan for the new revision
 
 Commands from the ledger feature
@@ -1004,6 +1122,8 @@ Flags
   --wait, --no-wait        follow a plan until it finishes (approve: off by default; up and down: on)
   --approve-destructive    approve, up, and open: also approve steps that delete data, and uncertain steps
   --yes                    up, down, and open: approve without asking. Needed when nobody can be asked
+  --into <folder>          open: clone or download a git URL or spec URL into this folder instead of the home
+  --update                 open: pull a clone already there, fast-forward only, or download the spec again
 
 Exit codes: 0 done, 1 failed, 2 usage, 3 a plan waits for an approval this command did not give.
 ```

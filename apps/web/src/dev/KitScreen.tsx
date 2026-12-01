@@ -81,7 +81,15 @@ const LONG_STEPS: PlanViewStep[] = [
     "Pull nothing new",
     "Validate the configuration",
   ].map((title, i): PlanViewStep => ({ id: `l${i + 1}`, class: "safe", title, state: "done" })),
-  { id: "l7", class: "disruptive", title: "Restart the shared processes", state: "running", interrupts: "every node, for about 90 seconds" },
+  {
+    id: "l7",
+    class: "disruptive",
+    title: "Restart the shared processes",
+    state: "running",
+    interrupts: "every node, for about 90 seconds",
+    startedAt: new Date(Date.now() - 95_000).toISOString(),
+    progress: "starting the shared processes. Compose starts Splice once Canton reports healthy",
+  },
   { id: "l8", class: "safe", title: "Wait until every node is ready", state: "pending" },
   {
     id: "l9",

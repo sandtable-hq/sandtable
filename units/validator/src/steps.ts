@@ -93,6 +93,8 @@ export function waitReadyStep(id: string, pollMs = POLL_MS): StepDef {
       }
     },
     async act(ctx) {
+      // Ready once it has onboarded and connected to its synchronizer.
+      ctx.progress?.(`waiting for ${id}'s validator app to onboard and connect`);
       await waitUntil(() => ctx.nodes.validatorApp(id).ready(), ctx.signal, `${id}'s validator app`, pollMs);
     },
   };

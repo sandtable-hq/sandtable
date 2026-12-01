@@ -87,13 +87,23 @@ function commandSection(command: CliCommand, core: boolean): string {
   return page([`### ${code(`sandtable ${command.name}`)}`, text(sentence(command.summary)), fence("sh", usage(command)), args]).trimEnd();
 }
 
-// A command the CLI runs itself: its arguments are words, in order.
+// A command the CLI runs itself: its arguments are words, in order, and its flags its own.
 function localSection(command: LocalCommand): string {
-  const args = table(
-    ["Argument", "Required", "Description"],
-    command.arguments.map((argument) => [code(argument.name), argument.required ? "yes" : "no", text(sentence(argument.description))]),
-  );
-  return page([`### ${code(`sandtable ${command.name}`)}`, text(sentence(command.summary)), fence("sh", usage(command)), args]).trimEnd();
+  const args =
+    command.arguments.length === 0
+      ? "Takes no arguments."
+      : table(
+          ["Argument", "Required", "Description"],
+          command.arguments.map((argument) => [code(argument.name), argument.required ? "yes" : "no", text(sentence(argument.description))]),
+        );
+  const flags =
+    command.flags === undefined || command.flags.length === 0
+      ? null
+      : table(
+          ["Flag", "Description"],
+          command.flags.map((flag) => [code(flag.value === undefined ? `--${flag.name}` : `--${flag.name} <${flag.value}>`), text(sentence(flag.description))]),
+        );
+  return page([`### ${code(`sandtable ${command.name}`)}`, text(sentence(command.summary)), fence("sh", usage(command)), args, flags]).trimEnd();
 }
 
 export async function cliReferencePage(ctx: GeneratorContext): Promise<string> {
@@ -104,7 +114,7 @@ export async function cliReferencePage(ctx: GeneratorContext): Promise<string> {
     "# Command reference",
     `Every command of ${code("sandtable")}, with its arguments. This page is generated from the command table the CLI builds: the core's commands in ${code("apps/cli/src/commands.ts")} and the ${code("cliCommands")} that each feature declares in ${code("features/<name>/shared")}. [Using the CLI](guide.md) explains how to give arguments, the flags every command takes, and the exit codes.`,
     "## Examples",
-    `These commands run without a daemon to call first. ${code("open")} starts one for the example's folder and stays in the foreground; ${code("check")} needs none. They read the folder they are given, not ${code("--root")}. See [Open an example](../apps/open.md).`,
+    `These commands run without a daemon to call first. ${code("open")} starts one for the example's folder and stays in the foreground; ${code("check")} and ${code("examples")} need none. They read the folder or URL they are given, not ${code("--root")}. See [Open an example](../apps/open.md).`,
     ...LOCAL_COMMANDS.map(localSection),
     "## Core commands",
     `These commands come with the CLI. ${code("up")}, ${code("down")}, ${code("approve")}, and ${code("plan")} print what a plan interrupts or loses before anything is approved.`,

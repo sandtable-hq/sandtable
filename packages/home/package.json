@@ -1,0 +1,16 @@
+{
+  "name": "@sandtable/home",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Sandtable home: examples cloned with git or downloaded from a spec URL, files named by URL checked against their sha256 and kept by checksum, archives unpacked safely, and the list of examples opened.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sandtable/dar": "0.0.0",
+    "@sandtable/model": "0.0.0",
+    "@sandtable/store": "0.0.0",
+    "zod": "4.6.7"
+  }
+}

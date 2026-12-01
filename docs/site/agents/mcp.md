@@ -65,7 +65,7 @@ Most clients read an `mcpServers` object from a JSON file, such as `~/.cursor/mc
 
 > **Note** A file that holds a token is a secret. Keep it out of version control.
 
-The setup names the Node that runs your daemon, so a client started from a desktop app finds it even when `node` is not on its path.
+The setup names the Node that runs your daemon, so a client started from a desktop app finds it even when `node` is not on its path. It names the MCP server that comes with that daemon by its full path: `apps/mcp/src/main.ts` in a checkout, and `apps/mcp/src/main.js` inside the npm package when you run Sandtable with `npx` or from `node_modules`. The package also installs the server as the command `sandtable-mcp`.
 
 ## 3. Try it
 

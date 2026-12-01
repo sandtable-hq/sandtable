@@ -1,8 +1,9 @@
 // The Apps screen under /apps: each app of the example with its address and its gateway's status,
 // the calls each app made through its gateway, and the review of what the example brings, with the
-// one action that approves it. Approving is the person's: the route is for the session only.
+// one action that approves it. Approving is the person's: the route is for the session only. Its
+// second view, /apps/examples, is the Examples screen (ExamplesScreen.tsx).
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ScreenProps, WebContext } from "@sandtable/model";
 import {
   Badge,
@@ -16,13 +17,16 @@ import {
   PageHeader,
   Skeleton,
   Statement,
-  Table,
+  Tabs,
   truncateMiddle,
   useToast,
   VisuallyHidden,
 } from "@sandtable/ui";
 import { appRoutes, APPS_TOPICS } from "../shared/routes.ts";
-import type { AppCall, AppInfo, AppList, CallLogAnswer, Review, ReviewDar } from "../shared/types.ts";
+import type { AppCall, AppInfo, AppList, CallLogAnswer, Review } from "../shared/types.ts";
+import { APPS_VIEWS, viewOf, type AppsView } from "./examples-view.ts";
+import { ExamplesScreen } from "./ExamplesScreen.tsx";
+import { ReviewBody } from "./ReviewBody.tsx";
 import {
   approvalSummary,
   approveStatement,
@@ -31,12 +35,9 @@ import {
   callTime,
   canOpen,
   commandsText,
-  formatBytes,
   formatDuration,
   needsReview,
-  plural,
   statusText,
-  uiSummary,
   updatePath,
   withCall,
 } from "./view.ts";
@@ -51,7 +52,21 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function AppsScreen({ ctx }: ScreenProps) {
+export function AppsScreen({ ctx, route }: ScreenProps) {
+  const view = viewOf(route.rest);
+  const tabs = (
+    <Tabs<AppsView>
+      label="Apps views"
+      current={view}
+      onSelect={(id) => ctx.navigate(`${route.base}${APPS_VIEWS.find((item) => item.id === id)?.path ?? ""}`)}
+      items={APPS_VIEWS.map((item) => ({ id: item.id, label: item.label, href: `${route.base}${item.path}` }))}
+    />
+  );
+  if (view === "examples") return <ExamplesScreen ctx={ctx} tabs={tabs} />;
+  return <ExampleView ctx={ctx} tabs={tabs} />;
+}
+
+function ExampleView({ ctx, tabs }: { ctx: WebContext; tabs: ReactNode }) {
   const { events, cache } = ctx;
   const list = ctx.useQuery(KEYS.list, (signal) => ctx.api.call(appRoutes.list, { signal }));
   const review = ctx.useQuery(KEYS.review, (signal) => ctx.api.call(appRoutes.review, { signal }));
@@ -91,6 +106,7 @@ export function AppsScreen({ ctx }: ScreenProps) {
             Refresh
           </Button>
         }
+        tabs={tabs}
       />
       {list.status === "error" ? (
         <Callout
@@ -291,163 +307,14 @@ function ReviewCard({
       description={approved ? "What this example brings, as you approved it." : "What this example brings. Nothing of it is served before you approve it."}
       footer={approved ? <p className={styles.small}>Approved. A change to any file it names asks for your approval again.</p> : undefined}
     >
-      <div className={styles.review}>
-        {review.problems.length > 0 ? (
-          <Callout tone="danger" title={`${plural(review.problems.length, "problem")} to fix before it can be approved`}>
-            <ul className={styles.problems}>
-              {review.problems.map((problem) => (
-                <li key={`${problem.path}:${problem.message}`}>
-                  {problem.path === "" ? null : <code>{problem.path}</code>} {problem.message}
-                </li>
-              ))}
-            </ul>
-          </Callout>
-        ) : null}
-        {review.approval.state === "unknown" && review.approval.problem !== null ? (
-          <Callout tone="unknown" title="The approval on record cannot be read">
-            {review.approval.problem}
-          </Callout>
-        ) : null}
-
-        <section className={styles.section} aria-label="Validators">
-          <h3 className={styles.heading}>Validators</h3>
-          <p className={styles.muted}>
-            {plural(review.units.length, "unit")}:{" "}
-            {review.units.map((unit, index) => (
-              <span key={unit.id}>
-                {index === 0 ? "" : ", "}
-                <code className={styles.inline}>{unit.id}</code>
-                {unit.kind === "sv" ? " (super validator)" : ""}
-              </span>
-            ))}
-          </p>
-        </section>
-
-        <section className={styles.section} aria-label="DARs">
-          <h3 className={styles.heading}>DARs</h3>
-          {review.dars.length === 0 ? (
-            <p className={styles.muted}>None: the example uploads no Daml code.</p>
-          ) : (
-            <Table<ReviewDar>
-              caption="DARs the seed uploads"
-              hideCaption
-              dense
-              rows={review.dars}
-              rowKey={(dar) => dar.path}
-              columns={[
-                { id: "file", header: "File", minWidth: "10rem", cell: (dar) => <code className={styles.inline}>{dar.path}</code> },
-                {
-                  id: "package",
-                  header: "Main package",
-                  minWidth: "10rem",
-                  cell: (dar) =>
-                    dar.problem !== null ? (
-                      <Badge tone="danger" glyph="cross" size="sm">
-                        cannot be read
-                      </Badge>
-                    ) : dar.mainPackage === null ? (
-                      <span className={styles.muted}>not named</span>
-                    ) : (
-                      <span>
-                        {dar.mainPackage.name}
-                        {dar.mainPackage.version === null ? "" : ` ${dar.mainPackage.version}`}
-                      </span>
-                    ),
-                },
-                {
-                  id: "sha256",
-                  header: "sha256",
-                  minWidth: "9rem",
-                  cell: (dar) =>
-                    dar.sha256 === null ? <span className={styles.muted}>unknown</span> : <Id value={dar.sha256} head={8} tail={6} what="the DAR's sha256" />,
-                },
-                { id: "size", header: "Size", numeric: true, dropWhenNarrow: true, cell: (dar) => (dar.bytes === null ? "" : formatBytes(dar.bytes)) },
-                { id: "on", header: "Uploaded to", dropWhenNarrow: true, cell: (dar) => dar.on.join(", ") },
-              ]}
-            />
-          )}
-        </section>
-
-        <section className={styles.section} aria-label="Apps in the review">
-          <h3 className={styles.heading}>Apps</h3>
-          {review.apps.length === 0 ? (
-            <p className={styles.muted}>None.</p>
-          ) : (
-            <ul className={styles.rows}>
-              {review.apps.map((app) => (
-                <li key={app.id} className={styles.row}>
-                  <span className={styles.rowName}>{app.title}</span>
-                  <span className={styles.muted}>
-                    UI <code className={styles.inline}>{app.uiDir}</code>, {uiSummary(app.files, app.bytes, app.links)}. Reaches {app.on.join(", ")}; acts as{" "}
-                    {app.users.length === 0 ? "no user" : app.users.join(", ")}.
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <div className={styles.twoColumns}>
-          <section className={styles.section} aria-label="Parties">
-            <h3 className={styles.heading}>Parties</h3>
-            {review.parties.length === 0 ? (
-              <p className={styles.muted}>None.</p>
-            ) : (
-              <ul className={styles.rows}>
-                {review.parties.map((party) => (
-                  <li key={party.alias} className={styles.pair}>
-                    <span className={styles.rowName}>{party.alias}</span>
-                    <span className={styles.muted}>on {party.on}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <section className={styles.section} aria-label="Users">
-            <h3 className={styles.heading}>Users</h3>
-            {review.users.length === 0 ? (
-              <p className={styles.muted}>None.</p>
-            ) : (
-              <ul className={styles.rows}>
-                {review.users.map((user) => (
-                  <li key={`${user.on}/${user.id}`} className={styles.pair}>
-                    <code className={styles.inline}>{user.id}</code>
-                    <span className={styles.muted}>
-                      on {user.on}: {user.rights.length === 0 ? "no rights" : user.rights.join(", ")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
-
-        <section className={styles.section} aria-label="Guide and fingerprint">
-          <h3 className={styles.heading}>Guide and fingerprint</h3>
-          <KeyValue
-            layout="columns"
-            items={[
-              {
-                label: "Guide",
-                value:
-                  review.guide === null ? (
-                    "none"
-                  ) : (
-                    <span>
-                      <code className={styles.inline}>{review.guide.path}</code>
-                      {review.guide.bytes === null ? "" : `, ${formatBytes(review.guide.bytes)}`}. Open it with <strong>Guide</strong> in the sidebar: it stays
-                      beside every screen.
-                    </span>
-                  ),
-              },
-              {
-                label: "Fingerprint",
-                value: fingerprint === null ? "unknown while files cannot be read" : <Id value={fingerprint} head={12} tail={8} what="the fingerprint" />,
-              },
-            ]}
-          />
-        </section>
-
+      <ReviewBody
+        review={review}
+        guideNote={
+          <>
+            Open it with <strong>Guide</strong> in the sidebar: it stays beside every screen.
+          </>
+        }
+      >
         {approved ? null : (
           <section className={styles.approve} aria-label="Approve">
             <Statement title="Approving">
@@ -465,7 +332,7 @@ function ReviewCard({
             </div>
           </section>
         )}
-      </div>
+      </ReviewBody>
     </Card>
   );
 }

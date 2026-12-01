@@ -1,6 +1,6 @@
 # features/deploy
 
-Puts code and data on a running network: upload DARs, allocate parties, create users, and submit commands. What you make here is not written into the spec. It is shown as not in the spec, with one action that adds it (PLAN.md sections 7.6 and 18, M2). Seed scripts and watch mode arrive in M3.
+Puts code and data on a running network: upload DARs, allocate parties, create users, submit commands, and rebuild a seed DAR from its Daml sources as they change (watch mode). What you make here is not written into the spec. It is shown as not in the spec, with one action that adds it (PLAN.md sections 7.6 and 18, M2, and A4 for watch mode).
 
 ## Control API
 
@@ -19,10 +19,14 @@ Every route is under `/api/deploy` and declared once in `shared/routes.ts`. Requ
 | `POST /api/deploy/users` | Creates a user with act-as and read-as rights, or grants the missing ones to a user that exists |
 | `POST /api/deploy/submit` | Submits one create or exercise command and waits for the transaction |
 | `POST /api/deploy/adopt` | Adds a party, user, or DAR to the spec's seed, or previews the change with `preview` |
+| `GET /api/deploy/watch` | Watch mode: on or off, dpm, each seed DAR with its Daml project, and the last builds. Any agent may read it |
+| `POST /api/deploy/watch/start`, `.../stop` | Turns watch mode on or off. Session only |
+| `POST /api/deploy/watch/build` | Builds now: `{ dar }`, or every watched project. Session only |
+| `POST /api/deploy/watch/bump` | Writes the next patch version into a project's `daml.yaml`: `{ dar, from }`. Session only |
 
 Lists are read from each validator separately. A validator that cannot be read is reported as unknown with the reason, never as one with nothing on it.
 
-Events, published after a change: `deploy/dars`, `deploy/parties`, `deploy/users`, and `deploy/submissions`. The screen refetches on them, so a change made from the CLI shows up in an open browser. It also refetches its users on the permissions feature's `permissions/users` topic, named by string (`web/events.ts`), so a user created, changed, or deleted there shows up here.
+Events, published after a change: `deploy/dars`, `deploy/parties`, `deploy/users`, `deploy/submissions`, and `deploy/watch`, which carries watch mode's whole status each time it changes. The screen refetches on them, so a change made from the CLI shows up in an open browser. It also refetches its users on the permissions feature's `permissions/users` topic, named by string (`web/events.ts`), so a user created, changed, or deleted there shows up here.
 
 ## CLI
 
@@ -38,15 +42,20 @@ sandtable user add alice-app --on bank-a --actAs alice
 sandtable submit create --on bank-a --actAs alice --templateId '#app:Main:Iou' --arguments '{"owner": "alice::1220…"}'
 sandtable submit exercise --on bank-a --actAs alice --templateId '#app:Main:Iou' --contractId 00ab… --choice Archive
 sandtable spec add party --id alice --on bank-a --preview
+sandtable deploy watch start
+sandtable deploy watch
+sandtable deploy watch bump ./daml/app-1.0.0.dar --from 1.0.0
 ```
 
 ## Screen
 
-`/deploy` has four tabs. Every action states what it changes above its button, before it runs. On the first three, the page header's primary button opens the tab's form in a dialog: Upload DAR, Allocate party, Create user.
+`/deploy` has five tabs. Every action states what it changes above its button, before it runs. On the first three, the page header's primary button opens the tab's form in a dialog: Upload DAR, Allocate party, Create user.
 
 - **DARs.** Choose or drop a file, choose validators, and upload. The list has one column per validator, with whether the node has the DAR and whether the spec lists it there. The result shows the checksum, the main package, the packages each node added, and how many of them each participant has vetted on each synchronizer.
 - **Parties** and **Users.** Allocate and create, and see each validator's list.
 - **Submit.** Template id, choice and contract id for an exercise, JSON arguments checked as you type, act-as and read-as parties by alias or id, the user, and the command id. The package can be picked from what the validator lists. When Sandtable has the package's DAR, its templates, interfaces, and choices can be picked too, and the arguments are filled in as a form generated from their types, with the JSON editor one switch away. A created contract has a button that fills the form to exercise a choice on it.
+
+- **Watch.** Turn watch mode on or off, after a statement of what runs on this machine and what it changes. Each seed DAR with its Daml project, sources, validators, and the package on disk. The last builds, followed live from the `deploy/watch` topic: trigger, time, duration, outcome, the new main package with a link to the topology screen's vetting view filtered to it, each validator's answer, a refusal explained once with the version bump behind a confirmation, what the nodes said, and dpm's output when a build failed.
 
 Rows not in the spec have an "Add to spec" button. It shows the exact `adopt-*` changes before writing them.
 
@@ -87,15 +96,26 @@ All but the last row are stated on docs.canton.network: the Daml-LF reference's 
 
 **Adding to the spec.** The handler turns the object into `adopt-party`, `adopt-user`, or `adopt-dar` changes and calls `ctx.network.change`, which writes the spec and returns the plan for the new revision. A user brings the parties its rights and its primary party name, and its primary party, as an alias, when the spec can hold it. A DAR is recorded under its source path when the CLI uploaded it from inside the project, and under the stored copy otherwise. The stored copy is under `.sandtable/`, which is not committed, and the summary says so.
 
+**Watch mode** (`server/watch.ts`, PLAN.md section 18, A4). A service on the module's `services` hook, off until the person's own session turns it on: it runs a build tool on the machine, so its start, stop, build, and bump routes are `session`, and agents only read its status. It is off again after a daemon restart, and the daemon's stop ends it and waits for a running dpm.
+
+- *Finding the project* (`watch-project.ts`). For each seed DAR given by a path, the project is the nearest folder at or above the DAR, inside the spec's folder, whose `daml.yaml` names the DAR's main package. The main package comes from the DAR's manifest: damlc names it `<name>-<version>`, and its archive `<name>-<version>-<package id>.dalf`, read with `packages/dar`'s zip reader and manifest parser, so no protos are needed. Before a first build, the file name says it, as dpm names its output. `daml.yaml` is read for its top-level `name`, `version`, `sdk-version`, and `source` only.
+- *Watching* (`watch-files.ts`). `node:fs.watch`, recursive, on the project's folder. A change counts when it is `daml.yaml` or a `.daml` file in the source folder; hidden paths (dpm's `.daml/`, editors' files), `node_modules`, nested Daml projects such as a test package, and the DAR are ignored. Changes are debounced, 300 ms.
+- *Building* (`watch-runner.ts`). dpm from the daemon's `PATH`, else `~/.dpm/bin/dpm`, with a clear message when neither has it. `dpm build -o <state folder>/watch/<hash>.dar` in the project's folder, stopped after 10 minutes or when watch mode stops. One build at a time; a change during a build makes one more. A failed build uploads nothing; a good one replaces the DAR the spec names in one rename, so the spec stays as it is.
+- *Uploading.* Through `uploadDar`, to the validators the current spec's entries for that path name, with the main package read from the DAR (basis `dar`): the DAR keeps the spec's file name, which may name an earlier version.
+- *Refusals.* A participant refuses a changed package with a name and version it has: `KNOWN_DAR_VERSION` per the smart contract upgrade guide, `KNOWN_PACKAGE_VERSION` per the error code reference, both on docs.canton.network. Either is explained, and the next patch version is offered; `bump` writes it into `daml.yaml` only on request, after checking the file still says the version the person saw. `NOT_VALID_UPGRADE_PACKAGE` is explained without an offer. **To check live** (`e2e/deploy/watch.qual.ts`, not run yet): which code the stack's participant answers through the JSON Ledger API, and that a refused upload leaves nothing behind.
+- *History.* The last 20 builds, in memory: trigger, duration, outcome, summary, dpm's output on failure, the DAR's checksum and main package, each validator's answer, and the bump offer.
+
 **Paths.** The model's `ServerContext` does not say where the spec or the state directory is. Until it does, the module takes the daemon's working directory as the spec's directory and `.sandtable/<network>` under it as the state directory. `createDeployModule({ paths })` overrides both.
 
 ## Code
 
 ```
 shared/   routes, request schemas, response types, CLI commands, base64, the screens' pure logic (view.ts),
-          and forms from DAR types (daml-forms.ts, daml-json.ts, dar-types.ts)
-server/   the ServerModule, one file per area, the DAR store, the types routes (dar-types.ts), and fakes for
-          the tests (testing.ts)
+          forms from DAR types (daml-forms.ts, daml-json.ts, dar-types.ts), and watch mode's shapes and
+          words (watch.ts, watch-view.ts)
+server/   the ServerModule, one file per area, the DAR store, the types routes (dar-types.ts), watch mode
+          (watch.ts, watch-project.ts, watch-files.ts, watch-runner.ts), and fakes for the tests (testing.ts,
+          watch-testing.ts)
 web/      the WebModule and the screen, one component per tab, and the generated form (GeneratedForm.tsx)
 ```
 
@@ -107,4 +127,4 @@ The screens' logic is in `shared/view.ts` rather than `web/`, so its tests typec
 node --test features/deploy/**/*.test.ts
 ```
 
-Handlers run against a fake `ServerContext` and fake node access. The forms and the types routes are tested against two DARs from the stack's images, committed unmodified in `fixtures/<stack>/dars`. The qualification suite in `e2e/deploy/deploy.qual.ts` runs against a live daemon and network, and its header says how.
+Handlers run against a fake `ServerContext` and fake node access. The forms and the types routes are tested against two DARs from the stack's images, committed unmodified in `fixtures/<stack>/dars`. Watch mode is tested with dpm, the folder watcher, and the timers faked, against copies of `examples/hello/daml`. One test runs the real dpm on such a copy when dpm is installed, and is skipped otherwise. The qualification suite in `e2e/deploy/deploy.qual.ts` runs against a live daemon and network, and its header says how. `e2e/deploy/watch.qual.ts` checks watch mode live on an opened example: that every validator refuses a changed package with an unchanged version as one it knows, which code it answers with, and that the next patch version is then taken.

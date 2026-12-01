@@ -5,7 +5,7 @@
 import type { ComposeProject, ContainerRun, ContainerStats, DiscoveredProject, ExecResult, PreflightResult, RuntimeDriver } from "@sandtable/model";
 import { checkOperand, checkProjectName, checkService, createDockerCli, DEFAULT_TIMEOUTS, type CallOptions, type DockerCli, type Timeouts } from "./cli.ts";
 import { byServiceThenName, listProjects } from "./discovery.ts";
-import { compareStrings, IMAGE_INSPECT_FORMAT, mergeLogStreams, parseImageDigest, parseJson, parseStats, PROJECT_LABEL } from "./parse.ts";
+import { compareStrings, IMAGE_INSPECT_FORMAT, mergeLogStreams, parseDfAvailableMiB, parseImageDigest, parseJson, parseStats, PROJECT_LABEL } from "./parse.ts";
 import { probeLoopbackPort, runPreflight, type PortProbe, type PreflightInput } from "./preflight.ts";
 import { createProcessRunner, DockerError, minimalEnv, type RunResult, type Runner } from "./run.ts";
 
@@ -186,6 +186,19 @@ export function createComposeDriver(options: ComposeDriverOptions = {}): Compose
         }
       }
       return digests;
+    },
+
+    // `df` inside a throwaway container: its root is on the disk Docker stores everything on. The
+    // container has no network, is removed when it exits, and its image is never pulled.
+    async freeDiskMiB(image, call = {}) {
+      checkOperand(image, "image reference");
+      const args = ["run", "--rm", "--pull", "never", "--network", "none", "--entrypoint", "df", image, "-Pk", "/"];
+      try {
+        const result = await cli.run(args, { ...call, kind: "exec" });
+        return result.code === 0 ? parseDfAvailableMiB(result.stdout) : null;
+      } catch {
+        return null;
+      }
     },
 
     listProjects: (prefix = DEFAULT_PROJECT_PREFIX, call = {}) => listProjects(cli, prefix, call),

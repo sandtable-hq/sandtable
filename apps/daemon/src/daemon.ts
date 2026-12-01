@@ -25,6 +25,7 @@ import {
   type ServerContext,
   type ServerModule,
 } from "@sandtable/model";
+import { install } from "@sandtable/install";
 import {
   CollectorRegistry,
   EventBus,
@@ -71,7 +72,8 @@ export interface DaemonDeps {
   upstreamDir: (stack: StackInput) => string;
   // Feature server modules, from discoverServerModules or given by a test.
   modules?: ServerModule[];
-  // The built web app. Defaults to apps/web/dist next to this app. Null serves no web app.
+  // The built web app. Defaults to apps/web/dist in the repository or the installed package
+  // (packages/install). Null serves no web app.
   webDist?: string | null;
   // The one extra origin allowed, such as the web dev server's.
   devOrigin?: string | null;
@@ -106,8 +108,6 @@ export interface Daemon {
   readonly collectors: CollectorService;
 }
 
-const DEFAULT_WEB_DIST = resolve(import.meta.dirname, "../../web/dist");
-
 // DARs travel base64 in JSON until binary bodies exist.
 export const DEFAULT_BODY_LIMITS: Readonly<Record<string, number>> = { "POST /api/deploy/dars": 48 * 1024 * 1024 };
 
@@ -123,7 +123,7 @@ export function createDaemon(deps: DaemonDeps): Daemon {
   const log = deps.log ?? ((message: string) => console.error(message));
   const token = deps.token ?? newSessionToken();
   const devOrigin = deps.devOrigin === undefined || deps.devOrigin === null ? null : normalizeOrigin(deps.devOrigin);
-  const webDist = deps.webDist === undefined ? DEFAULT_WEB_DIST : deps.webDist;
+  const webDist = deps.webDist === undefined ? install.webDist : deps.webDist;
   const maxBodyBytes = deps.maxBodyBytes ?? 1024 * 1024;
   const project = { ...projectPaths(deps.root), ...(deps.spec !== undefined ? { spec: resolve(deps.spec) } : {}) };
   const modules = deps.modules ?? [];

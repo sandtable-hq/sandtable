@@ -65,6 +65,9 @@ export interface ZipInput {
   // Sizes and CRC after the data, in a data descriptor, with zeros in the local header.
   dataDescriptor?: boolean;
   flags?: number;
+  // A Unix mode, file type included, as a Unix zip tool records it: 0o100644 for a file, 0o120777
+  // for a symbolic link. Without it, the entry says nothing of the system that wrote it.
+  unixMode?: number;
 }
 
 export function makeZip(inputs: ZipInput[], comment = ""): Uint8Array {
@@ -99,7 +102,7 @@ export function makeZip(inputs: ZipInput[], comment = ""): Uint8Array {
     const central = new Uint8Array(46 + name.length);
     const cv = new DataView(central.buffer);
     cv.setUint32(0, 0x02014b50, true);
-    cv.setUint16(4, 20, true);
+    cv.setUint16(4, input.unixMode === undefined ? 20 : (3 << 8) | 20, true);
     cv.setUint16(6, 20, true);
     cv.setUint16(8, flags, true);
     cv.setUint16(10, method, true);
@@ -107,6 +110,7 @@ export function makeZip(inputs: ZipInput[], comment = ""): Uint8Array {
     cv.setUint32(20, body.length, true);
     cv.setUint32(24, input.data.length, true);
     cv.setUint16(28, name.length, true);
+    if (input.unixMode !== undefined) cv.setUint32(38, (input.unixMode << 16) >>> 0, true);
     cv.setUint32(42, offset, true);
     central.set(name, 46);
     locals.push(local, body, descriptor);

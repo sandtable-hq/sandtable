@@ -29,3 +29,6 @@ export async function darFixture(fileName: string): Promise<Uint8Array> {
 // The two committed DARs.
 export const LIFECYCLE_DAR = "splice-validator-lifecycle-0.1.0.dar";
 export const TRANSFER_INSTRUCTION_DAR = "splice-api-token-transfer-instruction-v1-1.0.0.dar";
+
+// Builds zip archives for tests elsewhere, such as the safe unpacking of an app's UI archive.
+export { makeZip, type ZipInput } from "./wire.ts";

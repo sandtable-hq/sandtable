@@ -102,6 +102,7 @@ export function describeUpload(fileName: string, size: number, units: readonly s
 }
 
 function mainPackageBasis(main: MainPackage): string {
+  if (main.basis === "dar") return "read from the DAR";
   return main.basis === "file-name" ? "matched by file name" : main.basis === "only-new-package" ? "the one package the upload added" : "from the lock";
 }
 

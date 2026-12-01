@@ -100,6 +100,12 @@ export interface RuntimeDriver {
   // Image reference to the digest of the local copy, for the lock. Null when the image is not
   // pulled.
   imageDigests(images: string[], options?: CallOptions): Promise<Record<string, string | null>>;
+  // Free space, in MiB, on the disk Docker keeps images, containers, and volumes on, read inside a
+  // throwaway container of `image` that is already on this machine (never pulled). On Docker Desktop
+  // that is its virtual disk, whose free space the host's does not show. Null when it cannot be
+  // read, such as when the image is not here: then nothing is known. Optional: a driver without it
+  // checks nothing.
+  freeDiskMiB?(image: string, options?: CallOptions): Promise<number | null>;
   // Every Compose project whose name starts with `prefix`, found by label, with its containers and
   // their labels, its networks, and its volumes. Used to refuse a plan that would take over another
   // network's project, and by `gc` to list leftovers.

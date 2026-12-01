@@ -1,4 +1,5 @@
-// The deploy screen: DARs, parties, users, and command submission, one tab each, under /deploy.
+// The deploy screen: DARs, parties, users, command submission, and watch mode, one tab each, under
+// /deploy.
 
 import { useState } from "react";
 import { coreRoutes, type ScreenProps } from "@sandtable/model";
@@ -10,6 +11,7 @@ import { DarsTab } from "./DarsTab.tsx";
 import { PartiesTab } from "./PartiesTab.tsx";
 import { SubmitTab } from "./SubmitTab.tsx";
 import { UsersTab } from "./UsersTab.tsx";
+import { WatchTab } from "./WatchTab.tsx";
 import styles from "./Deploy.module.css";
 
 const TABS = [
@@ -17,6 +19,7 @@ const TABS = [
   { path: "/parties", label: "Parties" },
   { path: "/users", label: "Users" },
   { path: "/submit", label: "Submit" },
+  { path: "/watch", label: "Watch" },
 ] as const;
 
 type TabPath = (typeof TABS)[number]["path"];
@@ -37,14 +40,17 @@ export function DeployScreen({ ctx, route }: ScreenProps) {
     enabled: tab === "/parties" || tab === "/submit",
   });
   const users = ctx.useQuery(QUERY_KEYS.users, (signal) => ctx.api.call(deployRoutes.users, { signal }), { enabled: tab === "/users" });
+  const watch = ctx.useQuery(QUERY_KEYS.watch, (signal) => ctx.api.call(deployRoutes.watch, { signal }), { enabled: tab === "/watch" });
   const validators = validatorChoices(network.data);
-  const list = tab === "/dars" ? dars : tab === "/parties" ? parties : tab === "/users" ? users : null;
+  const list = tab === "/dars" ? dars : tab === "/parties" ? parties : tab === "/users" ? users : tab === "/watch" ? watch : null;
+  // The tabs whose header button opens a form: upload, allocate, or create.
+  const creates = tab === "/dars" || tab === "/parties" || tab === "/users";
 
   return (
     <div className={styles.screen}>
       <PageHeader
         title="Deploy"
-        description="Upload DARs, allocate parties, create users, and submit commands on the running network."
+        description="Upload DARs, allocate parties, create users, submit commands, and rebuild your Daml as you edit it."
         meta={list !== null && list.updatedAt !== null ? <span>Read at {new Date(list.updatedAt).toLocaleTimeString()}</span> : undefined}
         actions={
           list !== null ? (
@@ -54,7 +60,7 @@ export function DeployScreen({ ctx, route }: ScreenProps) {
                   Refresh
                 </Button>
               ) : null}
-              {tab !== "/submit" ? (
+              {creates ? (
                 <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
                   {tab === "/dars" ? "Upload DAR" : tab === "/parties" ? "Allocate party" : "Create user"}
                 </Button>
@@ -83,6 +89,7 @@ export function DeployScreen({ ctx, route }: ScreenProps) {
       {tab === "/parties" ? <PartiesTab ctx={ctx} validators={validators} parties={parties} allocating={creating} onAllocate={setCreating} /> : null}
       {tab === "/users" ? <UsersTab ctx={ctx} validators={validators} users={users} creating={creating} onCreate={setCreating} /> : null}
       {tab === "/submit" ? <SubmitTab ctx={ctx} validators={validators} parties={parties} dars={dars} /> : null}
+      {tab === "/watch" ? <WatchTab ctx={ctx} watch={watch} /> : null}
     </div>
   );
 }

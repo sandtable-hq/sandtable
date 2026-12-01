@@ -2,7 +2,7 @@
 
 Sandtable is built in milestones. This page says which are done, so you know what to expect.
 
-> **Note** Every part described in these docs is built and tested on fakes and on recorded node output. The qualification suites that run it against a live network are written and have not been run yet. Expect rough edges on a real network, and report what you find.
+> **Note** Every part described in these docs is built and tested on fakes and on recorded node output. The qualification suites that run it against a live network are written and have not been run yet; `npm run a0` runs them all in one command (see [Checking against live nodes](../contributing/live-checks.md)). Expect rough edges on a real network, and report what you find.
 
 ## Milestones
 
@@ -14,8 +14,10 @@ Sandtable is built in milestones. This page says which are done, so you know wha
 | | Seed scripts and the script runner | Planned |
 | A1. Connect | Connecting your own app's backend and UI by configuration: `sandtable env` as a versioned contract in JSON, dotenv, shell, or any template, `env.json`, `sandtable token`, and the Connect screen. See [Connect your app](../apps/connect.md) | Built |
 | A2. Apps | Apps declared in the spec, each UI served on its own address by the app gateway with its ledger calls proxied for the users it declares, the review and approval of an example, `sandtable open <folder>`, `sandtable check`, and the Apps screen. The example template and the hello example in `examples/`, with `sandtable.js`, the client module example UIs use. See [Open an example](../apps/open.md) and [Write an example](../apps/write.md) | Built |
-| A3. Understand | The guide panel beside every screen, with links into Sandtable and what changed since each step started, and the call log on the Apps screen. See [Follow a guide](../apps/guide.md) | Built |
-| A. Apps and examples | Opening an example from a git URL or a spec URL, and views that explain what each step did. Watch mode that rebuilds and uploads your DAR. Wallet UIs and Canton Coin for apps that charge | Planned, next |
+| A3. Understand | The guide panel beside every screen, with links into Sandtable and what changed since each step started, and the call log on the Apps screen. On the Ledger screen: the latest transaction since a step, contracts by template with decoded fields, a page per contract, the workflow around a transaction, and a live view across validators. See [Follow a guide](../apps/guide.md) and [Ledger](../ui/ledger.md) | Built |
+| A4. Open from anywhere | `sandtable open` of a git URL, cloned with your git into your Sandtable home, or of a spec URL whose DARs, UI archives, and guide are named by URL and checked against their sha256; recent examples; the Examples view of the Apps screen; and watch mode, which rebuilds your Daml with your dpm and uploads the DAR when its sources change. See [Open an example](../apps/open.md) and [Write an example](../apps/write.md) | Built |
+| A5. Services and payments | The npm package, so `npx sandtable` runs without a checkout: the CLI, the daemon, and the MCP server compiled to JavaScript with the web UI, the stacks, the presets, the template, and the hello example, with `sandtable open hello` and `sandtable new`. See [Install](install.md) | Built, not published yet |
+| | An example's own services from its Compose file, wallet UIs and Canton Coin for apps that charge, and the licensing app as an advanced example | Planned, next |
 | M4. Synchronizers | More synchronizers than the global one, drawing links between validators and synchronizers, reassignment | Planned |
 | M5. Traffic | Measured, estimated, and projected synchronizer traffic | Planned |
 | M6. Packaging | A signed macOS desktop app, and qualification across supported stacks | Planned |

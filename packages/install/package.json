@@ -1,0 +1,10 @@
+{
+  "name": "@sandtable/install",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Where Sandtable's own files are, in a checkout of the repository or in the installed npm package: the features, the daemon and MCP server entries, the built web app, stacks, presets, bundled examples, and the version.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

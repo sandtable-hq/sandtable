@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -73,6 +73,32 @@ test("seed inputs: each entry's key and fingerprint per unit, and each DAR's loc
   const missing = await seedInputs(specOf({ dars: [{ path: "./gone.dar", on: ["bank-a"] }] }), dir);
   assert.equal(missing.problems[0]?.path, "seed.dars.0.path");
   assert.match(missing.problems[0]?.message ?? "", /cannot be read/);
+});
+
+test("seed inputs: a DAR named by URL is read from its checked copy and keyed by its URL; a declared sha256 must match", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "st-seed-inputs-"));
+  dirs.push(dir);
+  const dar = fakeDar({ name: "app", version: "1.0.0", packageId: PACKAGE });
+  const sha256 = sha256Hex(dar);
+  const url = "https://example.com/app-1.0.0.dar";
+  const byUrl = specOf({ dars: [{ url, sha256, on: ["bank-a"] }] });
+
+  const notYet = await seedInputs(byUrl, dir);
+  assert.equal(notYet.problems[0]?.path, "seed.dars.0.url");
+  assert.match(notYet.problems[0]?.message ?? "", /has not been downloaded into the example's folder yet: open the example with sandtable open/);
+
+  await mkdir(join(dir, ".sandtable", "_downloads"), { recursive: true });
+  await writeFile(join(dir, ".sandtable", "_downloads", `${sha256}.dar`), dar);
+  const read = await seedInputs(byUrl, dir);
+  assert.deepEqual(read.problems, []);
+  assert.deepEqual(read.wanted, { "bank-a": { [`dar:${url}`]: sha256 } });
+  assert.deepEqual(read.dars, { [url]: { sha256, mainPackageId: PACKAGE } });
+
+  await writeFile(join(dir, "app.dar"), dar);
+  assert.deepEqual((await seedInputs(specOf({ dars: [{ path: "./app.dar", sha256, on: ["bank-a"] }] }), dir)).problems, []);
+  const wrong = await seedInputs(specOf({ dars: [{ path: "./app.dar", sha256: "f".repeat(64), on: ["bank-a"] }] }), dir);
+  assert.deepEqual(wrong.problems, [{ path: "seed.dars.0.sha256", message: `./app.dar has sha256 ${sha256}, but the spec says ${"f".repeat(64)}` }]);
+  assert.deepEqual(wrong.wanted, {}, "a DAR that does not match is never wanted");
 });
 
 test("a unit needs seeding when an entry is missing, failed, from another version, or its party is not recorded", () => {

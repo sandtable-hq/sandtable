@@ -2,9 +2,7 @@
 
 An example is a repository that someone opens with Sandtable to get a network, your Daml model on it, your UI connected to it, and a guide through what happens. You write it in your own repository, and nobody edits Sandtable to run it.
 
-Start from the template in the Sandtable repository, `examples/template/`, and look at `examples/hello/` for a finished one.
-
-> **Note** The spec's `apps` and `guide` fields, the app gateway that serves your UI, `sandtable check`, and `sandtable open` arrive with phase A2. The template, the client module, and the hello example are in the repository now.
+Start from the template: `npx sandtable new my-example` copies it into a new folder and names the network after it. It is also `examples/template/` in the Sandtable repository. Look at the hello example for a finished one: `npx sandtable open hello` opens a copy of it, and the repository has it in `examples/hello/`.
 
 ## What an example holds
 
@@ -17,7 +15,7 @@ Start from the template in the Sandtable repository, `examples/template/`, and l
 | `GUIDE.md` | The walkthrough |
 | `README.md` | What the example shows, and the DAR's checksum |
 
-Copy `examples/template/` into a new repository to start. As it is, alice on bank-a sends bob on bank-b a note, and bob acknowledges it.
+`sandtable new <folder>` starts one, or copy `examples/template/` into a new repository. As it is, alice on bank-a sends bob on bank-b a note, and bob acknowledges it.
 
 ## Declare the app and the guide
 
@@ -60,7 +58,7 @@ Pick a `runtime.portBase` that no other network running at the same time uses. T
 
 ## How the app reaches the ledger
 
-With `sandtable open`, from phase A2, Sandtable serves each app on its own address, `http://127.0.0.1:<port>/`, and on that address:
+With `sandtable open`, Sandtable serves each app on its own address, `http://127.0.0.1:<port>/`, and on that address:
 
 - `GET /sandtable/app.json` says what the app may reach: the network's name, the app's validators with their parties by alias, and its users with their rights as aliases. It holds no token.
 - `/sandtable/ledger/<validator>/<user>/<path>` is forwarded to that validator's JSON Ledger API, `<path>` and all, with a token for that user. Only the app's validators and users are allowed.
@@ -161,26 +159,46 @@ dpm build -o my-example-0.1.0.dar
 shasum -a 256 my-example-0.1.0.dar
 ```
 
-- Point `seed.dars` at the file, and record its sha256 in your README.
+- Point `seed.dars` at the file, and record its sha256 in your README. You may also give it in the entry, `{ "path": "./daml/my-example-0.1.0.dar", "sha256": "…", "on": [...] }`: then Sandtable refuses a file with any other, which catches a DAR rebuilt without a new version.
 - `daml.yaml` names the Daml SDK you build with, `sdk-version`. `dpm version` lists the SDKs you have.
 - A changed model has a new package id. Give it a new `version` in `daml.yaml` and the DAR a new name.
 - Whether the stack's Canton accepts a DAR built with your SDK shows when the seed uploads it. Open the example once before you publish it.
 
 The template's and the hello example's DARs are built with SDK 3.4.11.
 
+### Rebuild as you edit: watch mode
+
+While you change the Daml model, let Sandtable rebuild and upload it. Open the example, then turn watch mode on, on the Deploy screen's **Watch** tab or from the command line:
+
+```sh
+sandtable deploy watch start
+```
+
+From then on, saving `daml.yaml` or a `.daml` file in its `source` folder builds the package with your `dpm`, writes the DAR to the path `seed.dars` names, and uploads and vets it on the validators that entry names. Your app and Sandtable's screens see the new package within seconds. Watch mode finds `daml/` by itself: it is the nearest folder at or above the DAR whose `daml.yaml` names the DAR's package, so the spec needs nothing new. The **Watch** tab, or `sandtable deploy watch`, shows each build: what changed, how long it took, the new package id, what each validator answered, and dpm's output when the build failed. A failed build uploads nothing.
+
+A participant never replaces a package of the same name and version, so the first change to a model that is on the network is refused until the version changes. Watch mode says so and offers the next patch version: the button on the **Watch** tab, or
+
+```sh
+sandtable deploy watch bump ./daml/my-example-0.1.0.dar
+```
+
+writes `version: 0.1.1` into `daml.yaml`, and watch mode builds and uploads that version. It never changes the version by itself. The DAR keeps its file name, so the spec stays as it is while you work; before you publish, rename the DAR after its version, point `seed.dars` at it, and record its sha256. Every version you upload stays on the network's validators. A new version must also be a valid upgrade of the earlier one: keep its templates and choices compatible, or start a new network.
+
+Only you turn watch mode on: an agent connected to Sandtable can read what it does, but not start it, since it runs a build tool on your machine. It stays on until you turn it off or Sandtable stops.
+
 ## Check it
 
-`sandtable check`, from phase A2, checks an example without starting anything:
+`sandtable check` checks an example without starting anything:
 
 ```sh
 sandtable check .
 ```
 
-It reports every problem with its path: the spec's own rules, files the spec names that do not exist (DARs, a UI folder without `index.html`, the guide), and app users that are not seeded on one of the app's validators. It exits with 0 when there is none. It also warns about a `sandtable:` link in the guide that leads nowhere, which does not stop the example from opening.
+It reports every problem with its path: the spec's own rules, files the spec names that do not exist (DARs, a UI folder without `index.html`, the guide), a DAR whose sha256 is not the one its entry gives, and app users that are not seeded on one of the app's validators. Files named by URL are downloaded and checked against their sha256 first, so `check` also tells you that what you published is what the spec says. It exits with 0 when there is none. It also warns about a `sandtable:` link in the guide that leads nowhere, which does not stop the example from opening.
 
 ## Develop the UI
 
-Open the example with `sandtable open`, from phase A2, then run your own dev server and have it forward `/sandtable` to the app's address that Sandtable printed. The page keeps using relative paths. With Vite:
+Open the example with `sandtable open`, then run your own dev server and have it forward `/sandtable` to the app's address that Sandtable printed. The page keeps using relative paths. With Vite:
 
 ```js
 // vite.config.js
@@ -193,13 +211,62 @@ If your UI has a build step, name its output folder in `apps[].ui.dir`, such as 
 
 To reach a validator from a backend or a script instead, use the connection contract: see [Connect your app](connect.md).
 
-## Publish it
+## Publish it as a git repository
 
-Push the example to a repository of its own, with the DAR and the built UI committed, and the DAR's sha256 in the README. People clone it and open it:
+Push the example to a repository of its own, with `sandtable.json` at its root, the DAR and the built UI committed, and the DAR's sha256 in the README. People open it by its URL:
 
 ```sh
-git clone <your repository> my-example
-sandtable open my-example
+sandtable open https://github.com/you/my-example
 ```
 
-Before anything runs, `sandtable open`, from phase A2, shows them what the example brings, its validators, DARs, apps, users, and guide, and asks them to approve it. A change to any of those asks again. Opening an example straight from a git URL is planned for phase A4.
+Sandtable clones it with their git, `git clone --depth 1` without submodules, into their Sandtable home, `~/Sandtable/examples/my-example`, and opens it from there. Before anything runs, it shows them what the example brings, its validators, DARs, apps, users, and guide, and asks them to approve it.
+
+- **Tag your releases.** `#<tag>` at the end of the URL opens that tag, in a folder of its own: `sandtable open https://github.com/you/my-example#v1.0.0`. `#<branch>` opens a branch. Without one, the default branch.
+- **Updates are theirs to take.** Opening the same URL again uses the clone as it is. `--update` pulls what is new, fast-forward only, and since any change to a file the example names changes its fingerprint, they review and approve it again.
+- **Keep submodules out of it.** They are not cloned: commit what the example needs.
+- **A private repository** opens for people whose git can reach it on its own, with a credential helper or an ssh key. Sandtable's git never asks at the terminal.
+
+## Publish it as one spec URL
+
+An example can also be a single `sandtable.json` on the web, with every file it brings named by URL and its sha256. Nothing else of yours needs to be hosted with it, and people open it the same way:
+
+```sh
+sandtable open https://example.com/my-example/sandtable.json
+```
+
+Name each file by URL:
+
+```json
+"seed": {
+  "dars": [{ "url": "https://example.com/my-example/my-example-0.1.0.dar", "sha256": "fa677aaf…", "on": ["bank-a", "bank-b"] }]
+},
+"apps": [
+  {
+    "id": "my-example",
+    "ui": { "archive": { "url": "https://example.com/my-example/ui.zip", "sha256": "0c1e…" } },
+    "on": ["bank-a", "bank-b"],
+    "users": ["alice-app", "bob-app"]
+  }
+],
+"guide": { "url": "https://example.com/my-example/GUIDE.md", "sha256": "77d2…" }
+```
+
+| Field | Holds |
+| --- | --- |
+| `seed.dars[].url` and `sha256` | Instead of `path`: where to fetch the DAR, and its sha256 |
+| `apps[].ui.archive` | Instead of `dir`: a zip archive of the UI's files, with `index.html` at its root |
+| `guide` | `{ "url", "sha256" }` instead of a path |
+
+Make the archive from inside the UI folder, so `index.html` is at its root, and take each sha256:
+
+```sh
+(cd ui && zip -r ../ui.zip .)
+shasum -a 256 daml/my-example-0.1.0.dar ui.zip GUIDE.md
+```
+
+- **URLs are https.** `http://` is taken only on `127.0.0.1`, `localhost`, and `[::1]`, so you can try the spec against a server on your own machine first, such as `python3 -m http.server`, before you upload it. A URL never carries a user name or password.
+- **Every file is checked.** Sandtable fetches each one, checks it against its sha256 before it is used, and keeps it by checksum. One that does not match stops `sandtable open` and names both checksums. So a new build is a new sha256 in the spec, and people who open it again with `--update` review it again.
+- **Archives are unpacked safely.** Only files and folders, nothing outside the archive, at most 5,000 entries and 256 MiB. An archive with a symbolic link, or a name in it twice, is refused whole.
+- **Run `sandtable check`** on the spec before you publish it: it downloads every file it names and checks each sha256.
+
+The spec, the DAR, the archive, and the guide can each be anywhere: a release of your repository, a bucket, or your own site.

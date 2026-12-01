@@ -8,7 +8,7 @@
 
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { canonicalJson, type CollectorService, type ServerContext } from "@sandtable/model";
+import { canonicalJson, guideFileOf, guideNameOf, type CollectorService, type NetworkSpec, type ServerContext } from "@sandtable/model";
 import { GUIDE_MAX_BYTES, parseGuide } from "../shared/guide.ts";
 import { APPS_TOPICS } from "../shared/routes.ts";
 import type { ApprovalState, GuideAnswer, GuideChange, GuideMark } from "../shared/types.ts";
@@ -43,32 +43,47 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-// The guide's text, or why it cannot be read.
-export async function readGuide(specDir: string, path: string): Promise<{ source: string } | { problem: string }> {
+// The guide's text, or why it cannot be read. `spec` names it by path, or by URL: then the checked
+// copy of the download is read.
+export async function readSpecGuide(specDir: string, spec: Pick<NetworkSpec, "guide">): Promise<{ source: string } | { problem: string }> {
+  const file = guideFileOf(spec);
+  const shown = guideNameOf(spec);
+  if (file === undefined || shown === undefined) return { problem: "the spec names no guide" };
+  const byUrl = file !== shown;
+  return readGuide(specDir, file, shown, byUrl ? `${shown} has not been downloaded yet: open the example with sandtable open, which downloads it` : undefined);
+}
+
+// The text of a guide file, relative to the example's folder. `shown` names it in a problem.
+export async function readGuide(
+  specDir: string,
+  path: string,
+  shown = path,
+  missing = `${shown} does not exist`,
+): Promise<{ source: string } | { problem: string }> {
   const real = await realFolder(specDir);
   if (real === null) return { problem: `the example's folder ${specDir} cannot be read` };
   try {
     await lstat(join(specDir, path));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { problem: `${path} does not exist` };
-    return { problem: `${path} cannot be read: ${messageOf(error)}` };
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { problem: missing };
+    return { problem: `${shown} cannot be read: ${messageOf(error)}` };
   }
   const file = await fileInside(real, path);
-  if (file === null) return { problem: `${path} is not a regular file inside the example's folder, or is reached through a symbolic link` };
+  if (file === null) return { problem: `${shown} is not a regular file inside the example's folder, or is reached through a symbolic link` };
   let bytes: Buffer;
   try {
     const info = await lstat(file);
-    if (info.size > GUIDE_MAX_BYTES) return { problem: `${path} is larger than ${GUIDE_MAX_BYTES / 1024} KiB` };
+    if (info.size > GUIDE_MAX_BYTES) return { problem: `${shown} is larger than ${GUIDE_MAX_BYTES / 1024} KiB` };
     bytes = await readFile(file);
   } catch (error) {
-    return { problem: `${path} cannot be read: ${messageOf(error)}` };
+    return { problem: `${shown} cannot be read: ${messageOf(error)}` };
   }
-  if (bytes.length > GUIDE_MAX_BYTES) return { problem: `${path} is larger than ${GUIDE_MAX_BYTES / 1024} KiB` };
+  if (bytes.length > GUIDE_MAX_BYTES) return { problem: `${shown} is larger than ${GUIDE_MAX_BYTES / 1024} KiB` };
   try {
     // The decoder drops a byte order mark at the start.
     return { source: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
   } catch {
-    return { problem: `${path} is not UTF-8 text` };
+    return { problem: `${shown} is not UTF-8 text` };
   }
 }
 
@@ -121,9 +136,10 @@ export class GuideService {
     const spec = await this.#ctx.network.spec();
     const { apps, approval } = await this.#apps.facts();
     const base = { apps, approval, marksProblem: this.#marks.problem };
-    if (spec.guide === undefined) return { ...base, path: null, source: null, problem: null, steps: [], current: null, marks: {}, changes: {} };
-    const read = await readGuide(this.#ctx.paths.specDir, spec.guide);
-    if ("problem" in read) return { ...base, path: spec.guide, source: null, problem: read.problem, steps: [], current: null, marks: {}, changes: {} };
+    const path = guideNameOf(spec);
+    if (path === undefined) return { ...base, path: null, source: null, problem: null, steps: [], current: null, marks: {}, changes: {} };
+    const read = await readSpecGuide(this.#ctx.paths.specDir, spec);
+    if ("problem" in read) return { ...base, path, source: null, problem: read.problem, steps: [], current: null, marks: {}, changes: {} };
     const steps = parseGuide(read.source).steps.map((step) => ({ id: step.id, title: step.title }));
     const ids = new Set(steps.map((step) => step.id));
     const recorded = this.#marks.marks;
@@ -135,7 +151,7 @@ export class GuideService {
       changes[id] = changesSince(mark, this.#ctx.collectors);
     }
     const current = recorded.current !== null && ids.has(recorded.current) ? recorded.current : null;
-    return { ...base, path: spec.guide, source: read.source, problem: null, steps, current, marks, changes };
+    return { ...base, path, source: read.source, problem: null, steps, current, marks, changes };
   }
 
   // Records where the ledger is now as the step's mark, and makes it the current step.

@@ -49,7 +49,8 @@ export interface ApprovalInfo {
   approvedAt: string | null;
   approvedFingerprint: string | null;
   // What differs from the approval on record, as the review names it: "the spec", "DAR
-  // ./dars/x.dar", "UI file ui/app.js", "guide GUIDE.md". Empty unless the state is changed.
+  // ./dars/x.dar", "DAR https://example.com/x.dar", "UI file ui/app.js", "guide GUIDE.md". Empty unless the
+  // state is changed.
   changed: string[];
   // Why the approval file cannot be used, when it cannot. Then nothing is served.
   problem: string | null;
@@ -108,8 +109,12 @@ export interface ReviewUnit {
 }
 
 export interface ReviewDar {
-  // As the spec writes it, relative to the spec.
+  // As the spec names it: its path, relative to the spec, or its URL.
   path: string;
+  // The URL it was downloaded from, or null for a file of the example.
+  url: string | null;
+  // The sha256 the spec gives, which the file must have, or null when it gives none.
+  expectedSha256: string | null;
   on: string[];
   sha256: string | null;
   bytes: number | null;
@@ -122,7 +127,10 @@ export interface ReviewDar {
 export interface ReviewApp {
   id: string;
   title: string;
+  // The folder served, relative to the spec: the spec's ui.dir, or where its archive is unpacked.
   uiDir: string;
+  // The zip archive the UI was downloaded as, or null for a folder of the example.
+  archive: { url: string; sha256: string } | null;
   // Regular files in the UI folder, and their total size. Null when the folder cannot be read.
   files: number | null;
   bytes: number | null;
@@ -146,7 +154,10 @@ export interface ReviewUser {
 }
 
 export interface ReviewGuide {
+  // As the spec names it: its path, or its URL.
   path: string;
+  // The URL it was downloaded from, or null for a file of the example.
+  url: string | null;
   sha256: string | null;
   bytes: number | null;
 }
@@ -266,4 +277,71 @@ export interface AppCall {
 export interface CallLogAnswer {
   // Newest first, at most CALL_LOG_LIMIT per app. Kept in memory: a daemon restart starts it over.
   calls: AppCall[];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Examples (phase A4): the recent list, and preparing another example without starting it
+
+// opened: by `sandtable open`. prepared: fetched and reviewed from the Examples screen, not started.
+export const RECENT_EXAMPLE_EVENTS = ["opened", "prepared"] as const;
+export type RecentExampleEvent = (typeof RECENT_EXAMPLE_EVENTS)[number];
+
+export interface RecentExampleInfo {
+  // The example's folder, absolute.
+  folder: string;
+  // Where it came from: a git URL or spec URL as given, or the folder itself.
+  source: string;
+  // The spec's network name when it was recorded, or null.
+  network: string | null;
+  at: string;
+  event: RecentExampleEvent;
+  // The example this daemon serves now.
+  current: boolean;
+  // Whether its folder is still there.
+  exists: boolean;
+  // The command that opens it: sandtable open <folder>.
+  command: string;
+}
+
+export interface ExampleList {
+  // The Sandtable home: ~/Sandtable, or SANDTABLE_HOME.
+  home: string;
+  // The folder of the example this daemon serves.
+  current: string;
+  // Newest first. Empty and unknown while `problem` says why the list cannot be read.
+  examples: RecentExampleInfo[];
+  problem: string | null;
+}
+
+// How an example's folder was had: used where it is, cloned, downloaded, copied from the examples
+// that ship with Sandtable, found in the home as it was, or found and updated.
+export const PREPARE_HOWS = ["in-place", "cloned", "downloaded", "copied", "reused", "updated"] as const;
+export type PrepareHow = (typeof PREPARE_HOWS)[number];
+
+export const PrepareRequestSchema = z.strictObject({
+  // A folder, a git URL (#<ref> picks a branch or tag), or a spec URL, as `sandtable open` takes it.
+  source: z.string().trim().min(1, "give a folder, a git URL, or a spec URL").max(4096),
+  // Pull a clone already in the home, fast-forward only, or download the spec again.
+  update: z.boolean().optional(),
+});
+export type PrepareRequest = z.infer<typeof PrepareRequestSchema>;
+
+export interface PreparedExample {
+  source: string;
+  // What preparing said as it went, as `sandtable open` says it: each git command before it ran, and
+  // each download.
+  steps: string[];
+  // The example's folder. Null when it could not be had: `problems` says why.
+  folder: string | null;
+  how: PrepareHow | null;
+  // What the example brings, read from its folder, with the approval on record there. Null when the
+  // folder or its spec cannot be read.
+  review: Review | null;
+  // Why it cannot be opened as it is: the fetch failed, the spec is not valid, or a file it names by
+  // URL could not be downloaded or did not match its sha256. Each with its path in the spec.
+  problems: Problem[];
+  // The command that opens it: sandtable open <folder>.
+  command: string | null;
+  // Whether it is the example this daemon serves now.
+  current: boolean;
 }

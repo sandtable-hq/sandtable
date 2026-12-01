@@ -22,9 +22,11 @@
     "format:check": "prettier --check .",
     "checks": "node tools/checks/src/main.ts",
     "qualify": "node --disable-warning=ExperimentalWarning e2e/harness/main.ts",
+    "a0": "node --disable-warning=ExperimentalWarning e2e/a0/main.ts",
     "demo": "node --disable-warning=ExperimentalWarning apps/daemon/testing/demo.ts",
     "docs": "npm run dev -w apps/docs",
     "docs:generate": "node --disable-warning=ExperimentalWarning apps/docs/scripts/generate.ts",
+    "package": "node --disable-warning=ExperimentalWarning tools/package/src/main.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run checks && npm test"
   },
   "devDependencies": {

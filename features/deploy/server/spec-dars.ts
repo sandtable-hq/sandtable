@@ -6,12 +6,12 @@
 
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import type { Lock, NetworkSpec } from "@sandtable/model";
+import { darFileOf, darKeyOf, type Lock, type NetworkSpec } from "@sandtable/model";
 import { errorText } from "./context.ts";
 import { sha256Of } from "./dar-store.ts";
 
 export interface SpecDar {
-  // As the spec writes it.
+  // As the spec writes it: its path, or its URL (model darKeyOf).
   path: string;
   on: string[];
   // Null when the file could not be read and the lock does not record it.
@@ -52,18 +52,19 @@ export async function indexSpecDars(spec: NetworkSpec, specDir: string, lock: ()
   if (locked.note !== null) notes.push(locked.note);
   const dars = await Promise.all(
     spec.seed.dars.map(async (entry): Promise<SpecDar> => {
-      const recorded = locked.dars[entry.path];
+      const key = darKeyOf(entry);
+      const recorded = locked.dars[key];
       let sha256: string | null;
       try {
-        sha256 = await hashFile(resolve(specDir, entry.path));
+        sha256 = await hashFile(resolve(specDir, darFileOf(entry)));
       } catch (error) {
         sha256 = recorded?.sha256 ?? null;
         const fallback = sha256 === null ? "" : ", so the lock's checksum is used";
-        notes.push(`${entry.path} from the spec could not be read (${errorText(error)})${fallback}`);
+        notes.push(`${key} from the spec could not be read (${errorText(error)})${fallback}`);
       }
       // The lock's main package belongs to the bytes it recorded. Use it only for those bytes.
       const mainPackageId = recorded !== undefined && recorded.sha256 === sha256 ? recorded.mainPackageId : null;
-      return { path: entry.path, on: [...entry.on], sha256, mainPackageId };
+      return { path: key, on: [...entry.on], sha256, mainPackageId };
     }),
   );
   return { dars, notes };

@@ -153,7 +153,14 @@ async function vettingOn(
   }
 }
 
-export async function uploadDar(body: UploadDarRequest, ctx: ServerContext, deps: DeployDeps): Promise<UploadDarResponse> {
+export interface UploadOptions {
+  // The DAR's main package, when the caller read it from the DAR itself, as watch mode does. It wins
+  // over what the nodes' listings suggest: a DAR watch mode built keeps the file name the spec gives
+  // it, which may name an earlier version.
+  mainPackage?: MainPackage;
+}
+
+export async function uploadDar(body: UploadDarRequest, ctx: ServerContext, deps: DeployDeps, options: UploadOptions = {}): Promise<UploadDarResponse> {
   const spec = await ctx.network.spec();
   const units = listOf(body.on);
   if (units.length === 0) throw invalid("name at least one validator to upload to");
@@ -170,7 +177,7 @@ export async function uploadDar(body: UploadDarRequest, ctx: ServerContext, deps
   const added = attempts.map((attempt) => (attempt.before !== null && attempt.after !== null ? diff(attempt.after, attempt.before) : null));
   const knownAdded = added.filter((refs): refs is PackageRef[] => refs !== null);
   const listed = attempts.flatMap((attempt) => (attempt.after === null ? [] : [attempt.after]));
-  const mainPackage = earlier?.mainPackage ?? findMainPackage(dar.fileName, listed, knownAdded);
+  const mainPackage = options.mainPackage ?? earlier?.mainPackage ?? findMainPackage(dar.fileName, listed, knownAdded);
   const packages = mergePackages(earlier?.packages ?? [], ...knownAdded);
   const known = new Set([...(mainPackage ? [mainPackage.packageId] : []), ...packages.map((ref) => ref.packageId)]);
 

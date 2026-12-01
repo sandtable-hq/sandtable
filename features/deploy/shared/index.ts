@@ -10,3 +10,5 @@ export * from "./requests.ts";
 export * from "./routes.ts";
 export * from "./types.ts";
 export * from "./view.ts";
+export * from "./watch.ts";
+export * from "./watch-view.ts";

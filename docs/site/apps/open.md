@@ -2,18 +2,27 @@
 
 An example is a folder with a `sandtable.json` that declares a network, the DARs it deploys, and one or more apps: a UI as static files that acts as the example's parties. Opening it brings the network up and serves each app's UI on its own address, connected to its validators, with nothing to configure and no token in the page.
 
+Open it from a folder, a git repository, or a single spec URL, or open the hello example that ships with Sandtable:
+
 ```sh
-npx sandtable open ./hello
+npx sandtable open hello
+npx sandtable open ./my-example
+npx sandtable open https://github.com/acme/vaults
+npx sandtable open https://github.com/acme/vaults#v1.2.0
+npx sandtable open https://example.com/vaults/sandtable.json
 ```
 
 ## What opening does
 
-1. **Checks the folder.** The spec must be valid and every file it names must be there, as `sandtable check` says. If not, it prints every problem and starts nothing.
-2. **Starts Sandtable** for the folder, as a child process, and stays in the foreground. If Sandtable already runs for that network, it uses that one and leaves it running afterwards.
-3. **Shows the review**: everything the example brings, described [below](#the-review).
-4. **Asks you to approve it.** Answer `y`, or give `--yes` to approve without being asked. Without a terminal to ask at, `--yes` is needed. If you do not approve, Sandtable stops again and nothing of the example has run.
-5. **Brings the network up**, as `sandtable up` does: it prints the plan and what its steps interrupt before it approves them. Steps that delete data still need `--approve-destructive`.
-6. **Prints the addresses**: Sandtable's own, with its session token in the fragment, and each app's.
+1. **Gets the example's folder**, as described [below](#where-an-example-comes-from): a folder is used where it is, a git URL is cloned with your git, and a spec URL is downloaded. Before git runs, it says what it runs.
+2. **Downloads the files the spec names by URL**, each checked against its sha256 before it is used. A file whose checksum differs stops here, and nothing starts. See [Files named by URL](#files-named-by-url).
+3. **Checks the folder.** The spec must be valid and every file it names must be there, as `sandtable check` says. If not, it prints every problem and starts nothing.
+4. **Adds it to your recent examples.** See [Recent examples](#recent-examples).
+5. **Starts Sandtable** for the folder, as a child process, and stays in the foreground. If Sandtable already runs for that network, it uses that one and leaves it running afterwards. It prints Sandtable's address right away, so you can watch the network come up there while the command runs.
+6. **Shows the review**: everything the example brings, described [below](#the-review).
+7. **Asks you to approve it.** Answer `y`, or give `--yes` to approve without being asked. Without a terminal to ask at, `--yes` is needed. If you do not approve, Sandtable stops again and nothing of the example has run.
+8. **Brings the network up**, as `sandtable up` does: it prints the plan and what its steps interrupt before it approves them, then follows it. Steps that delete data still need `--approve-destructive`. A first start takes about five minutes.
+9. **Prints the addresses**: Sandtable's own, with its session token in the fragment, and each app's.
 
 ```text
 Sandtable: http://127.0.0.1:52817/#token=…
@@ -22,6 +31,70 @@ Sandtable: http://127.0.0.1:52817/#token=…
 
 Ctrl-C stops Sandtable and the app gateways. The network's containers keep running, as they do whenever Sandtable stops: run `sandtable down` before Ctrl-C to stop them.
 
+One network runs at a time. To switch to another example, stop this one with Ctrl-C, then open the other.
+
+## Where an example comes from
+
+| You give | Sandtable |
+| --- | --- |
+| A folder, or its `sandtable.json` | Uses it where it is |
+| A git URL: `https://…`, `ssh://…`, `file://…`, or `git@host:owner/repo.git` | Clones it with your own git: `git clone --depth 1 --no-recurse-submodules`. `#<ref>` at the end picks a branch or a tag, as in `https://github.com/acme/vaults#v1.2.0`. The repository has its `sandtable.json` at its root |
+| A spec URL: an `https://` or `file://` URL of a `.json` file | Downloads the spec, at most 1 MiB, as `sandtable.json`, then the files it names by URL |
+| `hello`, when no folder of that name is where you run it | Copies the hello example that ships with Sandtable into your Sandtable home, and uses that copy, your changes included, the next time. `--into <folder>` copies it elsewhere; `--update` is refused, since the copy is yours. The Examples view of the Apps screen takes `hello` too |
+
+Plain `http://` is taken only on `127.0.0.1`, `localhost`, and `[::1]`, for a server of your own while you write an example. A URL with a password in it is refused: give credentials to git's credential helper or ssh instead. git never asks at the terminal: a private repository needs a credential helper or an ssh key that git can use on its own.
+
+### Your Sandtable home
+
+What Sandtable clones, downloads, or copies goes into your Sandtable home, `~/Sandtable`. Set `SANDTABLE_HOME` to use another folder.
+
+| Path | Holds |
+| --- | --- |
+| `examples/<name>/` | Each example from a URL, and your copy of hello. `<name>` is the repository's name, with `-<ref>` when the URL names one (`vaults-v1.2.0`), the folder of the spec URL (`vaults` for `…/vaults/sandtable.json`), or `hello` |
+| `cache/sha256/` | Every file a spec names by URL, kept by its checksum and read-only, so the next example that names the same bytes needs no download |
+| `recent.json` | Your recent examples, readable by you only |
+
+`--into <folder>` clones or downloads into that folder instead. A folder that is empty or missing is taken; one that holds anything else stops `open`. In the home, a name taken by something else is never touched: the next free name is used, `vaults-2`.
+
+### Opening it again
+
+The same URL opens the same folder again, as it is: Sandtable does not fetch anything new on its own. `--update` fetches what is new: a clone is pulled fast-forward only, so nothing of yours is rewritten, and a spec URL is downloaded again. A clone at a tag stays where it is. When the example changed, its fingerprint changed, so `open` shows the review again and asks you to approve it before anything is served.
+
+Sandtable records where each folder came from in `.sandtable/source.json` inside it. The `.sandtable` folder of an example is ignored by git, so a clone's `git status` stays clean.
+
+## Files named by URL
+
+A spec published on its own names its files by URL, each with its sha256: a DAR, an app's UI as a zip archive, and the guide. See [Write an example](write.md#publish-it-as-one-spec-url). For each one, `open` and `check`:
+
+1. use the copy in the example's folder, `.sandtable/_downloads/<sha256>`, when its checksum is right;
+2. or take it from the cache in your home, checked again;
+3. or download it: https, or http on this machine only, also after a redirect, at most 256 MiB for a DAR or an archive and 512 KiB for a guide, within two minutes. Its sha256 is checked before anything keeps it. One that differs stops `open` and names both checksums:
+
+```text
+sandtable.json seed.dars.0.sha256: https://example.com/vaults-1.0.0.dar has sha256 9f2c…, but the spec says 41ab…. Nothing of it was kept
+Nothing was started.
+```
+
+A UI archive is unpacked into its own folder, only after it matches. An archive that holds a symbolic link, anything but files and folders, a path that leads out of it, the same name twice, more than 5,000 entries, or more than 256 MiB, is refused whole, and nothing of it is kept.
+
+A DAR named by path may carry a `sha256` too. Then `check`, `open`, the review, and the seed refuse a file with any other.
+
+## Recent examples
+
+Every example you open is added to your recent examples, with where it came from. `sandtable open` without an argument lists them and asks which one to open:
+
+```text
+Your recent examples, newest first:
+   1. vaults  opened 2 hours ago
+      sandtable open /Users/me/Sandtable/examples/vaults
+      from https://github.com/acme/vaults
+   2. hello  opened on 2026-11-30
+      sandtable open /Users/me/code/sandtable/examples/hello
+Open which one? A number from 1 to 2, or Enter for none:
+```
+
+Without a terminal to ask at, it prints the list and stops. `sandtable examples` prints the list, and `sandtable examples --json` prints it as JSON.
+
 ## The review
 
 Before anything of an example is served, Sandtable shows what it brings:
@@ -29,10 +102,10 @@ Before anything of an example is served, Sandtable shows what it brings:
 | Section | Says |
 | --- | --- |
 | Units | The super validator and each validator the network gets |
-| DARs | Each file, its sha256, its size, its main package's name and version as its manifest names them, and the validators it is uploaded to |
-| Apps | Each app's UI folder with its number of files and their size, the validators it reaches, and the users it acts as. Symbolic links in the folder are counted and never served |
+| DARs | Each file, or its URL, its sha256, whether that is the sha256 the spec gives, its size, its main package's name and version as its manifest names them, and the validators it is uploaded to |
+| Apps | Each app's UI folder, or the archive it came from, with its number of files and their size, the validators it reaches, and the users it acts as. Symbolic links in the folder are counted and never served |
 | Parties and users | The parties the seed allocates, and each user with its rights |
-| Guide | The guide's file, which Sandtable shows beside its screens: see [Follow a guide](guide.md) |
+| Guide | The guide's file, or its URL, which Sandtable shows beside its screens: see [Follow a guide](guide.md) |
 | Fingerprint | One sha256 over all of the above |
 
 `sandtable open` prints it, the **Apps** screen shows it, and `sandtable apps review` prints it as JSON. A file the spec names that is missing or cannot be read is a problem with its path in the spec, and the example cannot be approved until it is fixed.
@@ -41,9 +114,9 @@ Before anything of an example is served, Sandtable shows what it brings:
 
 Approving records the fingerprint in `.sandtable/<network>/trust.json`, readable by you only. The fingerprint covers:
 
-- the spec, as its revision: the hash of what it says, so reformatting the file changes nothing;
-- every DAR the seed names;
-- every file in every app's UI folder;
+- the spec, as its revision: the hash of what it says, so reformatting the file changes nothing. It holds every URL and sha256 the spec names;
+- every DAR the seed names, by its path or its URL;
+- every file in every app's UI folder, or unpacked from its archive;
 - the guide.
 
 Change any of them, and the example needs approval again: its app gateways answer 403 until you approve it, and the Apps screen and `sandtable open` say what changed, such as `UI file ui/app.js`. A UI file is served only when its bytes are the ones you approved.
@@ -107,7 +180,7 @@ A gateway starts once its app has a port and every validator it reaches has been
 
 ## The Apps screen
 
-**Apps**, right after **Connect** in the sidebar, shows:
+**Apps**, right after **Connect** in the sidebar, has two views: **This example** and **Examples**. This example shows:
 
 - each app with its title, its status, its address with an **Open** button, its UI folder, its validators, and its users. The status is serving, not approved, waiting for its validators, no port yet, or cannot listen;
 - whether the example is approved, and what changed since, if it did;
@@ -115,6 +188,17 @@ A gateway starts once its app has a port and every validator it reaches has been
 - the review, laid out section by section, with **Approve and serve**, which says what approving does before it runs.
 
 The guide is named in the header. **Guide** in the sidebar opens it in a panel beside every screen: see [Follow a guide](guide.md).
+
+## The Examples view
+
+**Examples**, the second view of the Apps screen, at `/apps/examples`, shows:
+
+- **Recent examples**, newest first: each one's network, when you opened it, where it came from, and the command that opens it, with a button that copies it. The one this Sandtable serves is marked, and a folder that is gone is said to be;
+- **Look at another example**: paste a git URL, a spec URL, or a folder, and **Prepare**. Sandtable clones or downloads it into your home, as `open` does, downloads and checks the files its spec names by URL, and shows its review, what it did, and any problem. Nothing of it runs. **Fetch what is new** pulls a clone that is there already, or downloads the spec again.
+
+To switch to a prepared example, stop this one with Ctrl-C in the terminal running `sandtable open`, then run the command the screen shows. One network runs at a time, so the screen never stops or starts one itself.
+
+Both are for your session only: an agent connected over MCP cannot list your examples or clone into your home. The routes are `GET /api/apps/examples` and `POST /api/apps/examples/prepare`.
 
 ## The call log
 
@@ -139,7 +223,7 @@ Sandtable keeps the last 500 calls per app in memory, so the log starts over whe
 npx sandtable check ./hello
 ```
 
-It checks that the spec is valid, that every file it names exists (each DAR, each app's UI folder with its `index.html`, the guide), and that each app's users are seeded on one of its validators. It prints every problem with its path in the spec, and exits with 0 when there is none. It also warns about a link in the guide that leads to no Sandtable screen, app, validator, or party; a warning does not stop the example from opening.
+It checks that the spec is valid, that every file it names exists (each DAR, each app's UI folder with its `index.html`, the guide), that a DAR has the sha256 its entry gives, and that each app's users are seeded on one of its validators. A file named by URL is downloaded and checked first, as `open` does. It prints every problem with its path in the spec, and exits with 0 when there is none. It also warns about a link in the guide that leads to no Sandtable screen, app, validator, or party; a warning does not stop the example from opening.
 
 ```text
 /home/me/hello/sandtable.json has 2 problems:
@@ -160,8 +244,11 @@ It checks that the spec is valid, that every file it names exists (each DAR, eac
 | `apps[].id` | The app's id, with the rule of a unit id |
 | `apps[].title` | Its name in Sandtable. Defaults to the id |
 | `apps[].ui.dir` | The folder of UI files, relative to the spec and inside its folder. It must hold `index.html` |
+| `apps[].ui.archive` | Instead of `dir`: `{ "url", "sha256" }` of a zip archive of the UI's files, with `index.html` at its root |
 | `apps[].on` | The validators whose JSON Ledger API it reaches |
 | `apps[].users` | The ledger users it may act as, each seeded on one of those validators |
-| `guide` | The walkthrough, a Markdown file relative to the spec, shown in the guide panel. See [Follow a guide](guide.md) |
+| `guide` | The walkthrough, a Markdown file relative to the spec, or `{ "url", "sha256" }`, shown in the guide panel. See [Follow a guide](guide.md) |
+
+A seed DAR may be `{ "url", "sha256", "on" }` instead of `{ "path", "on" }`, and a DAR by path may carry a `sha256`.
 
 Every field is in the [spec reference](../reference/spec-fields.md).

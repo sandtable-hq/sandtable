@@ -3,7 +3,19 @@
 // field without a description, or a description of a field that no longer exists, stops the
 // generator.
 
-import { NETWORK_NAME, NETWORK_NAME_RULE, PARTY_ALIAS, PARTY_ALIAS_RULE, UNIT_ID, UNIT_ID_RULE, USER_ID, USER_ID_RULE, specJsonSchema } from "@sandtable/model";
+import {
+  NETWORK_NAME,
+  NETWORK_NAME_RULE,
+  PARTY_ALIAS,
+  PARTY_ALIAS_RULE,
+  SHA256_HEX,
+  SHA256_RULE,
+  UNIT_ID,
+  UNIT_ID_RULE,
+  USER_ID,
+  USER_ID_RULE,
+  specJsonSchema,
+} from "@sandtable/model";
 import { slugify } from "@sandtable/markdown";
 import { SPEC_FIELD_DESCRIPTIONS } from "./descriptions.ts";
 import type { Generator } from "./generators.ts";
@@ -33,6 +45,7 @@ const RULES: ReadonlyMap<string, string> = new Map([
   [UNIT_ID.source, UNIT_ID_RULE],
   [PARTY_ALIAS.source, PARTY_ALIAS_RULE],
   [USER_ID.source, USER_ID_RULE],
+  [SHA256_HEX.source, SHA256_RULE],
 ]);
 
 interface Section {
@@ -67,7 +80,7 @@ class Walker {
   // The words in the Type column, and the section that details the field, if any.
   typeOf(path: string, schema: Schema): string {
     if (schema.const !== undefined) return code(JSON.stringify(schema.const));
-    if (schema.oneOf !== undefined || schema.anyOf !== undefined) return "one of the forms below";
+    if (schema.oneOf !== undefined || schema.anyOf !== undefined) return `one of its forms, see [${code(path)}](${this.anchorOf(code(path))})`;
     switch (schema.type) {
       case "string":
         return "string";
@@ -125,9 +138,31 @@ class Walker {
     for (const [name, field] of properties) this.nested(`${prefix}${name}`, field);
   }
 
+  // A field with more than one form, such as a DAR named by path or by URL: a section for each form,
+  // named by the field only it has. A form that is a string is named "path".
+  // `title` is the section's: `seed.dars[]` for the entries of a list, whose forms are keyed
+  // `seed.dars[path]` and `seed.dars[url]`, as a unit's are `units[sv]`.
+  forms(path: string, variants: readonly Schema[], intro: string, title = path): void {
+    this.sections.push({ level: 2, title: code(title), intro, head: [], rows: [] });
+    for (const variant of variants) {
+      const name = formName(variant, variants);
+      const key = `${path}[${name}]`;
+      if (variant.type === "object") {
+        this.object(key, variant, `By ${code(name)}`, 3, this.describe(key));
+        continue;
+      }
+      const description = [this.describe(key), this.formatOf(variant)].filter((part) => part !== "").join(" ");
+      this.sections.push({ level: 3, title: `By ${code(name)}`, intro: `A ${this.typeOf(key, variant)}. ${description}`, head: [], rows: [] });
+    }
+  }
+
   nested(path: string, schema: Schema): void {
     if (schema.type === "object" && schema.properties !== undefined) {
       this.object(path, schema, code(path), 2, null);
+      return;
+    }
+    if (schema.anyOf !== undefined) {
+      this.forms(path, schema.anyOf, "One of these forms.");
       return;
     }
     if (schema.type !== "array" || schema.items === undefined) return;
@@ -141,6 +176,11 @@ class Walker {
         const key = `${path}[${String(kind)}]`;
         this.object(key, variant, `${code(String(kind))} unit`, 3, this.describe(key));
       }
+      return;
+    }
+    if (items.anyOf !== undefined && !items.anyOf.every((variant) => Object.keys(variant.properties ?? {}).length === 1)) {
+      // Variants with fields of their own, such as a DAR by path or by URL.
+      this.forms(path, items.anyOf, "Each entry has one of these forms.", `${path}[]`);
       return;
     }
     if (items.anyOf !== undefined) {
@@ -161,6 +201,15 @@ class Walker {
     }
     if (items.type === "object") this.object(`${path}[]`, items, title, 2, null);
   }
+}
+
+// The field only this form has, which names it; "path" for a form that is a string.
+function formName(variant: Schema, variants: readonly Schema[]): string {
+  if (variant.type === "string") return "path";
+  const others = variants.filter((other) => other !== variant);
+  const own = Object.keys(variant.properties ?? {}).find((name) => others.every((other) => other.properties?.[name] === undefined));
+  if (own === undefined) throw new Error(`a form of the spec has no field of its own to name it by: ${JSON.stringify(variant)}`);
+  return own;
 }
 
 export function specReferencePage(): string {

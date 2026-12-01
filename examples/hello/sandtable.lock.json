@@ -1,0 +1,25 @@
+{
+  "lockVersion": 1,
+  "sandtable": "0.0.0",
+  "stack": {
+    "id": "splice-0.10.3",
+    "manifest": "75e531ea7953489ff8e1367dec8fe668140a8839f89e35acf38c70bf9ea3d5ac"
+  },
+  "images": {},
+  "portBlocks": {
+    "global": 0,
+    "bank-a": 1,
+    "bank-b": 2
+  },
+  "dars": {
+    "./daml/sandtable-hello-0.1.0.dar": {
+      "sha256": "e6836ad5955c99ba549147f472be5a887e870f6a79ca6573c6b7ec1418b70fde",
+      "mainPackageId": "07279af7560762b2492f00b12595decf093b00df9975da134d51a316047647d5"
+    }
+  },
+  "apps": {
+    "hello": {
+      "port": 26300
+    }
+  }
+}

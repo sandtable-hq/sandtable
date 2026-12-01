@@ -10,13 +10,17 @@
 // party. So the step first lists the participant's parties and takes one with the hint, which is
 // what a step interrupted between the allocation and saving state finds when it runs again.
 //
-// A DAR's path stays as the spec writes it, relative to the spec's folder, in its seed key. The step
-// reads the file at that path resolved against `ctx.specDir`.
+// A DAR's path stays as the spec writes it, relative to the spec's folder, in its seed key, and a DAR
+// named by URL is keyed by its URL (model darKeyOf). The step reads the file, or the checked copy of
+// the download (model darFileOf), resolved against `ctx.specDir`, and refuses one whose sha256 differs
+// from the one its entry gives.
 
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import {
+  darFileOf,
+  darKeyOf,
   partyHintForAlias,
   revisionOf,
   type LedgerApi,
@@ -257,7 +261,7 @@ export function seedDarsStep(id: string): StepDef {
       if (unit === undefined) return "not-done";
       try {
         for (const entry of darsOn(ctx.spec, id))
-          if (!current(unit, darKey(entry.path), darFingerprint(await readFile(darFile(ctx, entry.path))))) return "not-done";
+          if (!current(unit, darKey(darKeyOf(entry)), darFingerprint(await readFile(darFile(ctx, darFileOf(entry)))))) return "not-done";
       } catch {
         return "unknown";
       }
@@ -268,13 +272,16 @@ export function seedDarsStep(id: string): StepDef {
       const ledger = ctx.nodes.ledger(id, { userId: ADMIN_USER });
       const failures: string[] = [];
       for (const entry of darsOn(ctx.spec, id)) {
-        const key = darKey(entry.path);
+        const name = darKeyOf(entry);
+        const key = darKey(name);
         let fingerprint = "";
         try {
-          const bytes = new Uint8Array(await readFile(darFile(ctx, entry.path)));
+          const bytes = new Uint8Array(await readFile(darFile(ctx, darFileOf(entry))));
           fingerprint = darFingerprint(bytes);
+          if (entry.sha256 !== undefined && fingerprint !== entry.sha256)
+            throw new Error(`its sha256 is ${fingerprint}, but the spec says ${entry.sha256}. It was not uploaded`);
           if (current(unit, key, fingerprint)) continue;
-          if (adoptResolvedKey(unit, ctx, entry.path, fingerprint)) {
+          if ("path" in entry && adoptResolvedKey(unit, ctx, entry.path, fingerprint)) {
             ctx.log(`${entry.path} was already uploaded to ${id}; its record now names the path as the spec writes it`);
             continue;
           }
@@ -282,10 +289,10 @@ export function seedDarsStep(id: string): StepDef {
           // simply uploads it again.
           await ledger.uploadDar(bytes, { vetAllPackages: true });
           record(unit, key, fingerprint, null);
-          ctx.log(`uploaded and vetted ${entry.path} on ${id}`);
+          ctx.log(`uploaded and vetted ${name} on ${id}`);
         } catch (error) {
           record(unit, key, fingerprint, messageOf(error));
-          failures.push(`${entry.path}: ${messageOf(error)}`);
+          failures.push(`${name}: ${messageOf(error)}`);
         }
       }
       if (failures.length > 0) throw failedEntries(id, "DARs", failures);

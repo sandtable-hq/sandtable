@@ -289,6 +289,14 @@ Who may call it: agents with operate access.
 | `userId` | no | text | The user to act as. Defaults to Sandtable's own user. |
 | `commandId` | no | text | Reuse one to get an earlier submission's outcome without submitting twice. |
 
+### `deploy_watch`
+
+Show watch mode: whether it is on, which Daml projects it watches for which seed DARs, whether dpm was found, and the last builds. The same as [`sandtable deploy watch`](../cli/reference.md#sandtable-deploy-watch).
+
+Who may call it: any agent.
+
+Takes no arguments.
+
 ### `deploy_spec_add`
 
 Add a party, user, or DAR made through Sandtable to the spec's seed, and show the plan for the new revision. The same as [`sandtable spec add`](../cli/reference.md#sandtable-spec-add).

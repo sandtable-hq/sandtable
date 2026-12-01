@@ -43,7 +43,7 @@ const StoredDarSchema = z.strictObject({
       packageId: z.string(),
       name: z.string().nullable(),
       version: z.string().nullable(),
-      basis: z.enum(["file-name", "only-new-package", "lock"]),
+      basis: z.enum(["file-name", "only-new-package", "lock", "dar"]),
     })
     .nullable(),
   packages: z.array(packageRef),

@@ -51,6 +51,8 @@ Declared in `features/apps/shared`.
 | `GET /api/apps/guide` | Show the example's guide: its text, its steps, the step started last, each started step's mark (the offset each validator had reached), and how many updates each validator has received since. | any | [sandtable apps guide](../cli/reference.md#sandtable-apps-guide) |
 | `POST /api/apps/guide/steps/:step/start` | Start a step of the guide: record the offset each validator's collector has reached as the step's mark, and make it the current step. Starting it again moves the mark. Links in the step with since=step then show what happened after it. | operate only | [sandtable apps guide start](../cli/reference.md#sandtable-apps-guide-start) |
 | `GET /api/apps/calls` | Show the ledger calls the apps made through their gateways, newest first, the last 500 per app: user, validator, method, path, status, duration, the template and choice of a submission, its update id, and the node's error for a failure. | any | [sandtable apps calls](../cli/reference.md#sandtable-apps-calls) |
+| `GET /api/apps/examples` | The examples you opened or prepared, newest first, from the recent list in your Sandtable home: each one's folder, where it came from, its network, when, whether it is the one this daemon serves, whether its folder is still there, and the command that opens it. For your session only. | none | none |
+| `POST /api/apps/examples/prepare` | Takes a folder, a git URL, or a spec URL, as `sandtable open` does: clones it with your git or downloads it into your Sandtable home, downloads and checks the files its spec names by URL, adds it to the recent list, and answers its review and the command that opens it. Starts nothing. For your session only. | none | none |
 
 ## Deploy
 
@@ -69,6 +71,11 @@ Declared in `features/deploy/shared`.
 | `POST /api/deploy/users` | Create a ledger user with party rights, or grant the missing rights to one that exists. The spec is not changed. | operate only | [sandtable user add](../cli/reference.md#sandtable-user-add) |
 | `POST /api/deploy/submit` | Submits one create or exercise command through a validator and waits for the transaction. A committed transaction cannot be undone. | operate only | [sandtable submit create](../cli/reference.md#sandtable-submit-create), [sandtable submit exercise](../cli/reference.md#sandtable-submit-exercise) |
 | `POST /api/deploy/adopt` | Add a party, user, or DAR made through Sandtable to the spec's seed, and show the plan for the new revision. | operate only | [sandtable spec add](../cli/reference.md#sandtable-spec-add) |
+| `GET /api/deploy/watch` | Watch mode: whether it is on, whether dpm was found and where, each seed DAR with the Daml project it is built from and what watch mode is doing with it, and the last 20 builds with their trigger, duration, outcome, main package, each validator's answer, and dpm's output when a build failed. Any agent may read it. | any | [sandtable deploy watch](../cli/reference.md#sandtable-deploy-watch) |
+| `POST /api/deploy/watch/start` | Turns watch mode on: after every change to a seed DAR's Daml sources, Sandtable builds it with your dpm, writes the DAR the spec names, and uploads and vets it on the validators the seed entry names. Refused with `invalid-request` when dpm is not found or no seed DAR has a Daml project. For your session only: it runs a build tool on your machine, so an agent never starts it. | none | [sandtable deploy watch start](../cli/reference.md#sandtable-deploy-watch-start) |
+| `POST /api/deploy/watch/stop` | Turn watch mode off. A build that runs is stopped, and nothing more is uploaded. | none | [sandtable deploy watch stop](../cli/reference.md#sandtable-deploy-watch-stop) |
+| `POST /api/deploy/watch/build` | Builds now, without waiting for a change, while watch mode is on. The body is `{ dar }`, the seed DAR's path as the spec writes it, or empty for every watched one. For your session only. | none | [sandtable deploy watch build](../cli/reference.md#sandtable-deploy-watch-build) |
+| `POST /api/deploy/watch/bump` | Writes the next patch version into the `daml.yaml` that builds a seed DAR, so a validator takes a changed package. The body is `{ dar, from }`: the seed DAR's path, and optionally the version you expect, so nothing is written if the file says another. Watch mode never does this by itself. For your session only. | none | [sandtable deploy watch bump](../cli/reference.md#sandtable-deploy-watch-bump) |
 
 ## Ledger
 
@@ -145,6 +152,7 @@ The event stream at `GET /api/events` sends messages whose `event` is one of the
 | `deploy/parties` | the deploy feature | After a party is allocated: the unit and the party. |
 | `deploy/users` | the deploy feature | After a user is created or given rights through the deploy feature: the unit and the user id. |
 | `deploy/submissions` | the deploy feature | After a command is submitted: the unit, the command id, and the outcome. |
+| `deploy/watch` | the deploy feature | Watch mode's status, the same as `GET /api/deploy/watch`, each time it changes: turned on or off, a change seen, a build that starts, uploads, or ends, or a new version in `daml.yaml`. |
 | `ledger/collectors` | the ledger feature | Each unit's update collector status, the same list as `GET /api/ledger/collectors`, when a collector changes state or stores updates. |
 | `ledger/updates` | the ledger feature | The updates a live collector stored, as they arrive: `{ unit, instanceId, headers, dropped }`, at most 100 headers per unit, with `dropped` counting the rest. History read while a collector catches up is not sent. The Live view follows it. |
 | `permissions/users` | the permissions feature | After a user is created, its rights change, or it is deleted: the unit and the user id. |

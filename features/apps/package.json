@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@sandtable/dar": "0.0.0",
+    "@sandtable/home": "0.0.0",
+    "@sandtable/install": "0.0.0",
     "@sandtable/markdown": "0.0.0",
     "@sandtable/model": "0.0.0",
     "@sandtable/ui": "0.0.0",

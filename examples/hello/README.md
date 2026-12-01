@@ -12,7 +12,7 @@ From the root of the Sandtable repository:
 sandtable open examples/hello
 ```
 
-Sandtable shows what the example brings, asks you to approve it, brings up an SV and two validators, seeds them, and prints the address of Sandtable and of the app. `sandtable open` arrives with phase A2.
+Sandtable shows what the example brings, asks you to approve it, brings up an SV and two validators, seeds them, and prints the address of Sandtable and of the app.
 
 ## What is in it
 

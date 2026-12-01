@@ -1,7 +1,7 @@
 // The apps feature's CLI commands, which the MCP server also offers as tools. Approving has none of
 // its own: `sandtable open` shows the review and approves it, and so does the Apps screen.
 
-import type { CliCommand, ExampleCheck } from "@sandtable/model";
+import { guideFileOf, type CliCommand, type ExampleCheck } from "@sandtable/model";
 import { guideLinkProblems } from "./guide.ts";
 import { appRoutes } from "./routes.ts";
 
@@ -49,9 +49,10 @@ export const exampleChecks: ExampleCheck[] = [
   {
     name: "guide links",
     async run({ spec, readText }) {
-      if (spec.guide === undefined) return [];
+      const file = guideFileOf(spec);
+      if (file === undefined) return [];
       // A guide that cannot be read is a problem the check's own file rules already report.
-      const source = await readText(spec.guide);
+      const source = await readText(file);
       if (source === null) return [];
       return guideLinkProblems(source, {
         units: spec.units.map((unit) => unit.id),

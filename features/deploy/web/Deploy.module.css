@@ -382,3 +382,174 @@
     top: var(--st-space-5);
   }
 }
+
+/* ---- Watch mode ---- */
+
+.watchLead {
+  margin: 0;
+  color: var(--st-color-text);
+}
+
+.watchDpm {
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* The watched DARs and the builds: one item each, ruled, inside a flush card. */
+.watchList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.watchItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--st-space-2);
+  min-width: 0;
+  padding: var(--st-space-4) 20px;
+  border-top: 1px solid var(--st-color-border);
+}
+
+.watchItem:first-child {
+  border-top: 0;
+}
+
+.watchHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--st-space-2);
+  min-width: 0;
+}
+
+.watchTitle {
+  min-width: 0;
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.watchTime {
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--st-weight-medium);
+}
+
+.watchSummary {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Facts about a watched DAR: label and value side by side, stacked on a phone. */
+.watchFacts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--st-text-sm);
+}
+
+.watchFacts > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: var(--st-space-3);
+}
+
+.watchFacts dt {
+  color: var(--st-color-text-muted);
+}
+
+.watchFacts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .watchFacts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .watchItem {
+    padding: var(--st-space-3) var(--st-space-4);
+  }
+}
+
+.watchNote {
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.watchProblem {
+  margin: 0;
+  color: var(--st-tone-warn-fg);
+  font-size: var(--st-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.watchPackage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--st-space-2);
+  font-size: var(--st-text-sm);
+}
+
+/* The offer of a new version, after a refusal: a sentence and its one button. */
+.watchBump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-space-2) var(--st-space-3);
+  padding: var(--st-space-3);
+  border: 1px solid var(--st-tone-attention-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-tone-attention-bg);
+  font-size: var(--st-text-sm);
+}
+
+.watchBump > p {
+  flex: 1 1 18em;
+}
+
+/* What each validator answered: one line each, the detail beside the badge. */
+.watchUnits {
+  display: grid;
+  gap: var(--st-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.watchUnits > li {
+  display: grid;
+  grid-template-columns: minmax(5rem, max-content) max-content minmax(0, 1fr);
+  align-items: baseline;
+  justify-items: start;
+  gap: var(--st-space-2) var(--st-space-3);
+}
+
+.watchUnit {
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+}
+
+@media (max-width: 520px) {
+  .watchUnits > li {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .watchUnits > li > :last-child {
+    grid-column: 1 / -1;
+  }
+}

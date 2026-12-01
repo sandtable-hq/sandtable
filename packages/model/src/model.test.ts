@@ -21,7 +21,15 @@ import {
   appBlockCount,
   appsOf,
   canonicalJson,
+  darFieldOf,
+  darFileOf,
+  darKeyOf,
+  downloadsOf,
+  guideFileOf,
+  guideNameOf,
+  isDownloadUrl,
   isRelativeInside,
+  uiDirOf,
   coreRoutes,
   handler,
   linksOf,
@@ -198,7 +206,7 @@ test("apps and a guide are optional, and a spec without them hashes as before", 
     apps: [{ id: "hello", title: "Hello, Canton", ui: { dir: "ui" }, on: ["bank-a"], users: ["alice-app"] }],
     guide: "GUIDE.md",
   });
-  assert.equal(withApps.apps?.[0]?.ui.dir, "ui");
+  assert.deepEqual(withApps.apps?.[0]?.ui, { dir: "ui" });
   assert.equal(withApps.guide, "GUIDE.md");
   assert.equal(appBlockCount(withApps), 1);
   assert.notEqual(await revisionOf(spec), await revisionOf(withApps));
@@ -241,6 +249,78 @@ test("an app's ids, units, users, and paths follow the spec's rules", () => {
   assert.ok(problems({ ...minimal, guide: "../GUIDE.md" }).some((line) => line.startsWith("guide:")));
   assert.ok(problems({ ...minimal, seed, apps: [{ ...app, id: "Hello" }] }).some((line) => line.startsWith("apps.0.id: an app id is")));
   assert.ok(isRelativeInside("ui/dist") && isRelativeInside("./ui") && !isRelativeInside("C:/ui"));
+});
+
+test("a DAR, an app's UI, and the guide may be named by URL with their sha256, and stay valid by path", async () => {
+  const sha = (char: string): string => char.repeat(64);
+  const seed = {
+    ...minimal.seed,
+    users: [{ id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] }],
+    dars: [
+      { path: "./dars/a.dar", on: ["bank-a"] },
+      { path: "./dars/b.dar", sha256: sha("b"), on: ["bank-a"] },
+      { url: "https://example.com/c.dar", sha256: sha("c"), on: ["bank-b"] },
+    ],
+  };
+  const spec = valid({
+    ...minimal,
+    seed,
+    apps: [
+      { id: "hello", ui: { dir: "ui" }, on: ["bank-a"], users: ["alice-app"] },
+      { id: "packed", ui: { archive: { url: "http://127.0.0.1:8080/ui.zip", sha256: sha("d") } }, on: ["bank-a"], users: ["alice-app"] },
+    ],
+    guide: { url: "https://example.com/GUIDE.md", sha256: sha("e") },
+  });
+  const [byPath, checked, byUrl] = spec.seed.dars;
+  assert.ok(byPath !== undefined && checked !== undefined && byUrl !== undefined);
+  assert.deepEqual([darKeyOf(byPath), darKeyOf(checked), darKeyOf(byUrl)], ["./dars/a.dar", "./dars/b.dar", "https://example.com/c.dar"]);
+  assert.deepEqual([darFileOf(byPath), darFileOf(byUrl)], ["./dars/a.dar", `.sandtable/_downloads/${sha("c")}.dar`]);
+  assert.deepEqual([darFieldOf(byPath), darFieldOf(byUrl)], ["path", "url"]);
+  assert.deepEqual(appsOf(spec).map(uiDirOf), ["ui", `.sandtable/_downloads/${sha("d")}`]);
+  assert.equal(guideFileOf(spec), `.sandtable/_downloads/${sha("e")}.md`);
+  assert.equal(guideNameOf(spec), "https://example.com/GUIDE.md");
+  assert.equal(guideFileOf({ guide: "GUIDE.md" }), "GUIDE.md");
+  assert.deepEqual(
+    downloadsOf(spec).map((item) => `${item.kind} ${item.at} ${item.local}`),
+    [
+      `dar seed.dars.2 .sandtable/_downloads/${sha("c")}.dar`,
+      `ui-archive apps.1.ui.archive .sandtable/_downloads/${sha("d")}`,
+      `guide guide .sandtable/_downloads/${sha("e")}.md`,
+    ],
+  );
+  assert.deepEqual(downloadsOf(valid(minimal)), []);
+  // A parsed spec parses again to itself: plans keep their spec and read it back after a restart.
+  assert.deepEqual(valid(spec as NetworkSpecInput), spec);
+  // A spec without URLs hashes as it did before they existed.
+  assert.equal(await revisionOf(valid(minimal)), await revisionOf(JSON.parse(JSON.stringify(valid(minimal))) as unknown));
+});
+
+test("URLs are https, or http on this machine, and each one comes with a sha256", () => {
+  for (const url of ["https://example.com/a.dar", "http://127.0.0.1:8080/a.dar", "http://localhost/a.dar", "http://[::1]:9/a.dar"])
+    assert.ok(isDownloadUrl(url), url);
+  for (const url of ["http://example.com/a.dar", "file:///tmp/a.dar", "ftp://example.com/a.dar", "https://user:secret@example.com/a.dar", "dars/a.dar", ""])
+    assert.ok(!isDownloadUrl(url), url);
+  const sha = "a".repeat(64);
+  const dar = (entry: Record<string, unknown>): string[] => problems({ ...minimal, seed: { ...minimal.seed, dars: [{ on: ["bank-a"], ...entry }] } });
+  assert.deepEqual(dar({ url: "https://example.com/a.dar", sha256: sha }), []);
+  assert.ok(dar({ url: "http://example.com/a.dar", sha256: sha }).some((line) => line.startsWith("seed.dars.0.url: use an https URL")));
+  assert.ok(dar({ url: "https://example.com/a.dar" }).some((line) => line.startsWith("seed.dars.0.sha256:")));
+  assert.ok(dar({ url: "https://example.com/a.dar", sha256: "ABC" }).some((line) => line.startsWith("seed.dars.0.sha256: a sha256 is")));
+  assert.ok(dar({ path: "a.dar", sha256: sha.toUpperCase() }).some((line) => line.startsWith("seed.dars.0.sha256: a sha256 is")));
+  assert.ok(
+    dar({ path: "a.dar", url: "https://example.com/a.dar", sha256: sha }).some(
+      (line) => line === "seed.dars.0: a DAR names its file by path or by url, not both",
+    ),
+    dar({ path: "a.dar", url: "https://example.com/a.dar", sha256: sha }).join("\n"),
+  );
+  assert.ok(dar({}).some((line) => line.startsWith("seed.dars.0.path:")));
+  assert.ok(problems({ ...minimal, guide: { url: "https://example.com/GUIDE.md" } }).some((line) => line.startsWith("guide.sha256:")));
+  assert.ok(problems({ ...minimal, guide: { path: "GUIDE.md" } }).length > 0);
+  const seed = { ...minimal.seed, users: [{ id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] }] };
+  const app = (ui: unknown): string[] => problems({ ...minimal, seed, apps: [{ id: "hello", ui, on: ["bank-a"], users: ["alice-app"] }] });
+  assert.ok(app({ archive: { url: "https://example.com/ui.zip" } }).some((line) => line.startsWith("apps.0.ui.archive.sha256:")));
+  assert.ok(app({ dir: "ui", archive: { url: "https://example.com/ui.zip", sha256: sha } }).length > 0);
+  assert.ok(app({ dir: "../ui" }).some((line) => line.startsWith("apps.0.ui.dir:")));
 });
 
 test("apps take a port block of their own below the ephemeral range", () => {

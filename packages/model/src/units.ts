@@ -202,4 +202,8 @@ export interface StepContext {
   // Aborted on cancel and on the step's deadline.
   signal: AbortSignal;
   log(message: string): void;
+  // Says what a long step waits for or does now, in a short phrase such as "waiting for the SV app,
+  // Scan". Shown with the running step by the CLI and the UI. Optional: a context without it is
+  // quiet.
+  progress?(message: string): void;
 }

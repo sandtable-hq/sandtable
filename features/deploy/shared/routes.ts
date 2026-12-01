@@ -4,6 +4,7 @@
 import { route, type NoParams } from "@sandtable/model";
 import type { DamlTypesResponse } from "./dar-types.ts";
 import type { AdoptRequest, AllocatePartyRequest, CreateUserRequest, SubmitRequest, UploadDarRequest } from "./requests.ts";
+import type { WatchBuildRequest, WatchBumpRequest, WatchBumpResponse, WatchStatus, WatchToggleRequest } from "./watch.ts";
 import type {
   AdoptResponse,
   AllocatePartyResponse,
@@ -43,6 +44,18 @@ export const deployRoutes = {
   submit: route<NoParams, SubmitRequest, SubmitResponse>("POST", "/api/deploy/submit"),
   // Adds a party, user, or DAR made through Sandtable to the spec's seed.
   adopt: route<NoParams, AdoptRequest, AdoptResponse>("POST", "/api/deploy/adopt"),
+  // Watch mode: whether it is on, what it watches, whether dpm was found, and the last builds. Any
+  // agent may read it.
+  watch: route<NoParams, undefined, WatchStatus>("GET", "/api/deploy/watch"),
+  // Watch mode runs the person's dpm on their machine after every change, so only their own session
+  // turns it on, builds, or edits daml.yaml. Agents never do (PLAN.md section 12).
+  watchStart: route<NoParams, WatchToggleRequest, WatchStatus>("POST", "/api/deploy/watch/start", "session"),
+  watchStop: route<NoParams, WatchToggleRequest, WatchStatus>("POST", "/api/deploy/watch/stop", "session"),
+  // Builds now, without waiting for a change: one seed DAR's project, or every watched one.
+  watchBuild: route<NoParams, WatchBuildRequest, WatchStatus>("POST", "/api/deploy/watch/build", "session"),
+  // Changes the version in a project's daml.yaml to the next patch version. Only on request, never by
+  // itself.
+  watchBump: route<NoParams, WatchBumpRequest, WatchBumpResponse>("POST", "/api/deploy/watch/bump", "session"),
 } as const;
 
 // Event topics this feature publishes, "<feature>/<name>". Each message says what changed; screens
@@ -56,4 +69,6 @@ export const DEPLOY_TOPICS = {
   users: "deploy/users",
   // Data: { unit: string; commandId: string; outcome: SubmitResponse["outcome"] }.
   submissions: "deploy/submissions",
+  // Data: WatchStatus, the same as GET /api/deploy/watch, each time it changes.
+  watch: "deploy/watch",
 } as const;

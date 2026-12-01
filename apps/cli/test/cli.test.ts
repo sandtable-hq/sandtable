@@ -144,6 +144,8 @@ test("without a daemon the CLI says how to start one", async () => {
   assert.equal(result.code, EXIT.failed);
   assert.match(result.err, /no daemon is running for network demo/);
   assert.match(result.err, new RegExp(`--root ${h.dir}`));
+  // The daemon this CLI comes with, by its full path, so the command works from any folder.
+  assert.ok(result.err.includes(`node ${join(import.meta.dirname, "..", "..", "daemon", "src", "main.ts")} --root`), result.err);
   const elsewhere = await run("status", "--root", "/nonexistent-dir");
   assert.match(elsewhere.err, /no spec at \/nonexistent-dir\/sandtable.json/);
 });
@@ -436,6 +438,28 @@ test("feature commands are discovered from features/<name>/shared/index.ts", asy
   await assert.rejects(discoverCliCommands(features), /must be a list of CliCommand/);
 });
 
+test("in the installed package, feature commands are discovered from features/<name>/shared/index.js", async () => {
+  const root = await mkdtemp(join(tmpdir(), "st-cli-features-js-"));
+  cleanups.push(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "package.json"), '{ "type": "module" }\n');
+  const features = join(root, "features");
+  await mkdir(join(features, "alpha", "shared"), { recursive: true });
+  await writeFile(
+    join(features, "alpha", "shared", "index.js"),
+    'export const cliCommands = [{ name: "alpha ping", summary: "Ping", route: { method: "GET", path: "/api/alpha/ping" }, arguments: [] }];\n',
+  );
+  await mkdir(join(features, "beta", "shared"), { recursive: true });
+  await writeFile(join(features, "beta", "shared", "index.ts"), "export const cliCommands = [];\n");
+  assert.deepEqual(
+    (await discoverCliCommands(features, ".js")).map((item) => item.feature),
+    ["alpha"],
+  );
+  assert.deepEqual(
+    (await discoverCliCommands(features, ".ts")).map((item) => item.feature),
+    ["beta"],
+  );
+});
+
 test("example checks are discovered next to the commands, and checked for their shape", async () => {
   const features = await mkdtemp(join(tmpdir(), "st-cli-checks-"));
   cleanups.push(() => rm(features, { recursive: true, force: true }));
@@ -488,4 +512,59 @@ test("offline says what it interrupts and changes nothing until --confirm; onlin
   assert.equal(h.world.restarts, restarts, "neither restarted the shared processes");
   const help = await run("help");
   assert.match(help.out, /offline <id> \[--confirm\]/);
+});
+
+test("a plan that fails while the person reads it shows the failed step and why, not a refused approval", async () => {
+  const { h } = await session();
+  h.world.refusePreflight = "Docker's disk has 12 MiB free";
+  const out: string[] = [];
+  const err: string[] = [];
+  const base = io(h.dir, out, err);
+  const plans = async (): Promise<{ state: string }[]> => {
+    const listed: string[] = [];
+    await runCli(["plans", "--json"], io(h.dir, listed, []));
+    return JSON.parse(listed.join("\n")) as { state: string }[];
+  };
+  // The person answers only once the plan's safe steps have already failed.
+  const ask = async (): Promise<string> => {
+    for (let tries = 0; tries < 200 && (await plans())[0]?.state !== "failed"; tries++) await new Promise((resolve) => setTimeout(resolve, 10));
+    return "y";
+  };
+  const code = await runCli(["up"], { ...base, ask });
+  assert.equal(code, EXIT.failed);
+  assert.match(out.join("\n"), /failed before the approval reached it, so nothing was approved/);
+  assert.match(err.join("\n"), /preflight failed: pre-flight refused: Docker's disk has 12 MiB free/);
+  assert.doesNotMatch(err.join("\n"), /invalid-request/);
+});
+
+test("while a step runs, up prints how long it has run and what it waits for", async () => {
+  const { h } = await session();
+  let release!: () => void;
+  h.world.holdWait = new Promise((resolve) => (release = resolve));
+  const letGo = (): void => {
+    h.world.holdWait = null;
+    release();
+  };
+  // The wait is let go once its progress line is out, or after a long while so a broken run ends.
+  const fallback = setTimeout(letGo, 30_000);
+  const out: string[] = [];
+  const base = io(h.dir, out, []);
+  const code = await runCli(["up", "--yes"], {
+    ...base,
+    progressEveryMs: 20,
+    out: (text) => {
+      out.push(text);
+      if (/running {4}apply-1\/wait, \d+s so far: waiting for the fake hosts/.test(text)) letGo();
+    },
+  });
+  clearTimeout(fallback);
+  assert.equal(code, EXIT.ok);
+  assert.match(out.join("\n"), /running {4}apply-1\/wait, \d+s so far: waiting for the fake hosts/);
+});
+
+test("durations read as seconds, minutes, or hours", async () => {
+  const { formatDuration } = await import("../src/format.ts");
+  assert.equal(formatDuration(4_400), "4s");
+  assert.equal(formatDuration(125_000), "2m 05s");
+  assert.equal(formatDuration(3_720_000), "1h 02m");
 });

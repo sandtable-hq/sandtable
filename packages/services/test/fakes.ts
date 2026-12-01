@@ -187,6 +187,7 @@ export function fakeLayout(world: World): Layout {
             return world.hostsRunning && world.hostsHash === hash && !broken ? "done" : "not-done";
           },
           act: async (ctx) => {
+            ctx.progress?.("waiting for the fake hosts");
             if (world.holdWait !== null) await world.holdWait;
             const hash = ctx.rendered?.configHash ?? "";
             if (world.failHashes.has(hash) || world.included.some((id) => world.breaking.has(id))) {

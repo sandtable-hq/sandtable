@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseManifest } from "./manifest.ts";
 import { concat, makeZip } from "./testing/wire.ts";
-import { ZipArchive, ZipError } from "./zip.ts";
+import { ZipArchive, ZipError, unixModeOf } from "./zip.ts";
 
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
 const big = text("Daml ".repeat(5000));
@@ -88,4 +88,19 @@ test("a DAR manifest: continuation lines, CRLF, and the comma-separated archive 
   assert.deepEqual(bare.dalfs, []);
   assert.throws(() => parseManifest(" starts with a continuation"), /continuation/);
   assert.throws(() => parseManifest("no colon here"), /Name: value/);
+});
+
+test("an entry says which system wrote it and, from Unix, its mode, so a symbolic link can be told from a file", () => {
+  const zip = new ZipArchive(
+    makeZip([
+      { name: "plain", data: text("a"), method: 0 },
+      { name: "file", data: text("b"), method: 0, unixMode: 0o100644 },
+      { name: "link", data: text("target"), method: 0, unixMode: 0o120777 },
+    ]),
+  );
+  const [plain, file, link] = zip.entries;
+  assert.ok(plain && file && link);
+  assert.equal(unixModeOf(plain), null);
+  assert.equal(unixModeOf(file), 0o100644);
+  assert.equal((unixModeOf(link) ?? 0) & 0o170000, 0o120000);
 });

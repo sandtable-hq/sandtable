@@ -12,6 +12,9 @@
 //                  no JSON Ledger API, so its ledger calls answer 502.
 // --guide <file>   also the spec's guide: the file is copied into the project as GUIDE.md, for the
 //                  guide panel, such as examples/hello/GUIDE.md.
+// --daml <dir>     also a Daml project, such as examples/hello/daml: the folder is copied into the
+//                  project as daml/, and the seed uploads its DAR to bank-a and bank-b, so the Watch
+//                  tab has a project to rebuild with your dpm. Edit the copy under the printed folder.
 //
 // The session token is SANDTABLE_SESSION_TOKEN when that is set, and a new random one otherwise. The
 // project folder is temporary and removed when the demo stops (Ctrl-C).
@@ -28,6 +31,7 @@ const { values } = parseArgs({
     still: { type: "boolean", default: false },
     "app-ui": { type: "string" },
     guide: { type: "string" },
+    daml: { type: "string" },
   },
 });
 
@@ -59,6 +63,7 @@ try {
     trickleMs: values.still ? null : 20_000,
     appUi: values["app-ui"] === undefined ? null : resolve(values["app-ui"]),
     guide: values.guide === undefined ? null : resolve(values.guide),
+    daml: values.daml === undefined ? null : resolve(values.daml),
     // The daemon's own lines are for debugging; the demo prints what to do.
     log: (message) => {
       if (message.startsWith("demo:") || /failed|error/i.test(message)) console.error(message);
