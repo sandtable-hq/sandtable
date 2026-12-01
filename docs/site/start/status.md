@@ -14,7 +14,8 @@ Sandtable is built in milestones. This page says which are done, so you know wha
 | | Seed scripts and the script runner | Planned |
 | A1. Connect | Connecting your own app's backend and UI by configuration: `sandtable env` as a versioned contract in JSON, dotenv, shell, or any template, `env.json`, `sandtable token`, and the Connect screen. See [Connect your app](../apps/connect.md) | Built |
 | A2. Apps | Apps declared in the spec, each UI served on its own address by the app gateway with its ledger calls proxied for the users it declares, the review and approval of an example, `sandtable open <folder>`, `sandtable check`, and the Apps screen. The example template and the hello example in `examples/`, with `sandtable.js`, the client module example UIs use. See [Open an example](../apps/open.md) and [Write an example](../apps/write.md) | Built |
-| A. Apps and examples | Opening an example from a git URL or a spec URL, a guide panel through every step, and views that explain what each step did. Watch mode that rebuilds and uploads your DAR. Wallet UIs and Canton Coin for apps that charge | Planned, next |
+| A3. Understand | The guide panel beside every screen, with links into Sandtable and what changed since each step started, and the call log on the Apps screen. See [Follow a guide](../apps/guide.md) | Built |
+| A. Apps and examples | Opening an example from a git URL or a spec URL, and views that explain what each step did. Watch mode that rebuilds and uploads your DAR. Wallet UIs and Canton Coin for apps that charge | Planned, next |
 | M4. Synchronizers | More synchronizers than the global one, drawing links between validators and synchronizers, reassignment | Planned |
 | M5. Traffic | Measured, estimated, and projected synchronizer traffic | Planned |
 | M6. Packaging | A signed macOS desktop app, and qualification across supported stacks | Planned |

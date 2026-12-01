@@ -18,7 +18,7 @@ What you can do with a running network:
 | [Apps](../apps/open.md) | Open an example: review what it brings, approve it, and use its UIs, each on its own address and connected to its validators |
 | [Topology](../ui/topology.md) | Which participants host each party, which have vetted each package, synchronizer members, and topology transactions |
 | [Deploy](../ui/deploy.md) | Upload DARs, allocate parties, create users, and submit commands, with forms built from your DAR's types |
-| [Ledger](../ui/ledger.md) | Each validator's updates, a party's view, transaction trees, active contracts, and who holds what of a transaction |
+| [Ledger](../ui/ledger.md) | Each validator's updates, a party's view, transaction trees, active contracts with their fields, a contract's lifecycle, the workflow around a transaction, updates as they happen, and who holds what of a transaction |
 | [Permissions](../ui/permissions.md) | Users and rights on each validator, grant and revoke, and ask a node what a user may do |
 | [Agents](../agents/mcp.md) | Let a coding agent use Sandtable over MCP, with its own token and access you choose |
 

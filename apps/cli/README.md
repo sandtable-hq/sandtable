@@ -15,7 +15,7 @@ It finds the daemon for the project's network through `.sandtable/<network>/daem
 | Command | Does |
 | --- | --- |
 | `open <folder> [--yes]` | Runs without a daemon to call first. Checks the example as `check` does, starts the daemon for the folder as a child process (`startDaemon`) and stays in the foreground, prints the apps feature's review (`GET /api/apps/review`), asks or takes `--yes`, approves (`POST /api/apps/approve`), brings the network up as `up` does, and prints Sandtable's address and each app's (`GET /api/apps`). Ctrl-C stops the daemon. A daemon that already runs for the network is used and left running. Declining stops the daemon and exits 3 |
-| `check [folder]` | Needs no daemon. The spec is valid, every file it names exists (DARs, UI folders with `index.html`, the guide), and every app's users are seeded on its units. Prints every problem with its path; exits 0 when there is none |
+| `check [folder]` | Needs no daemon. The spec is valid, every file it names exists (DARs, UI folders with `index.html`, the guide), and every app's users are seeded on its units. Prints every problem with its path; exits 0 when there is none. Then runs each feature's `exampleChecks` (model `ExampleCheck`), such as the apps feature's check of the guide's links, and prints what they find as warnings, which do not change the exit code |
 | `status` | Hosts and units with their observed status, departed units, memory |
 | `plan` | A plan from `sandtable.json` as it is on disk. Safe steps start; the rest wait |
 | `plans` | Plans, newest first |
@@ -32,7 +32,7 @@ It finds the daemon for the project's network through `.sandtable/<network>/daem
 
 ## The command table
 
-`open` and `check` are `LOCAL_COMMANDS`, in `src/commands.ts` and `src/open.ts`: they run before any daemon is found, read the folder they are given, and no feature may take their names. Every other command is a `CliCommand` (model `modules.ts`): a name, a summary, a route, and arguments. The core's are in `src/commands.ts`. A feature lists its own as `cliCommands` in `features/<name>/shared/index.ts`; `discoverCliCommands` finds them and `buildTable` adds them after the core's, refusing a taken name or a route outside `/api/<feature>`. `sandtable help` lists both.
+`open` and `check` are `LOCAL_COMMANDS`, in `src/commands.ts` and `src/open.ts`: they run before any daemon is found, read the folder they are given, and no feature may take their names. Every other command is a `CliCommand` (model `modules.ts`): a name, a summary, a route, and arguments. The core's are in `src/commands.ts`. A feature lists its own as `cliCommands` in `features/<name>/shared/index.ts`, and the checks `check` runs as `exampleChecks`; `discoverCliCommands` finds both and `buildTable` adds them after the core's, refusing a taken name or a route outside `/api/<feature>`. `sandtable help` lists both.
 
 The core's commands have runners that print for people. A feature's command is run by `callRoute`: positional words fill its arguments in order, a `variadic` last argument takes every remaining word (into a JSON list in the body, or the query string once each), `--<name> <value>` names one, path arguments fill the path, query arguments the query string, and body arguments a JSON body. The answer is printed as JSON. So every route a feature adds is reachable from the command line without the CLI knowing the feature.
 

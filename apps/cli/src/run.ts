@@ -18,6 +18,7 @@ import {
   type ChangeRequest,
   type CliArgument,
   type CliCommand,
+  type ExampleCheck,
   type Env,
   type EnvFormat,
   type LedgerToken,
@@ -37,7 +38,8 @@ export interface CliIo {
   out(text: string): void;
   err(text: string): void;
   fetch: FetchLike;
-  features: { feature: string; commands: CliCommand[] }[];
+  // Each feature's commands, and the checks `check` runs on an example (commands.ts, FeatureCli).
+  features: { feature: string; commands: CliCommand[]; exampleChecks?: ExampleCheck[] }[];
   sleep(ms: number): Promise<void>;
   // How often a followed plan is read, and for how long at most.
   pollMs?: number;
@@ -622,7 +624,12 @@ async function runLocal(command: LocalCommand, argv: string[], io: CliIo): Promi
     const given = words.slice(1);
     if (given.length > command.arguments.length)
       throw new CliError(`too many arguments for "${command.name}": ${given.slice(command.arguments.length).join(" ")}`, EXIT.usage);
-    if (command.name === "check") return await runCheck(io, given[0]);
+    if (command.name === "check")
+      return await runCheck(
+        io,
+        given[0],
+        io.features.flatMap((feature) => feature.exampleChecks ?? []),
+      );
     const up = CORE_RUNNERS["up"];
     const upCommand = buildTable([]).commands.find((item) => item.command.name === "up")?.command;
     if (up === undefined || upCommand === undefined) throw new CliError("this CLI has no up command");

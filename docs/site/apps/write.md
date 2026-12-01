@@ -131,13 +131,25 @@ The module's tests in Sandtable's repository compare each request with what Sand
 
 ## Write the guide
 
-`GUIDE.md` is Markdown. Write one section per step: what to do in your app, then what to look at in Sandtable and what it shows there.
+`GUIDE.md` is Markdown, and Sandtable shows it in a panel beside its screens. Its `#` heading is the title, the text before the first `##` the introduction, and every `##` heading is a step. Write one step per thing to do: what to do in your app, then links to what to look at in Sandtable and what it shows there.
 
-- Name the screens: **Connect** for the parties and users, **Ledger** for each validator's updates, a transaction's tree, its **Privacy view**, and **Active contracts**. See [Ledger](../ui/ledger.md).
-- Say which validator to pick. Update ids are the same on every validator; offsets are not.
-- Say what a party does not see, and why: that is what an example on several validators shows best.
+Links that start with `sandtable:` open a Sandtable screen, and `sandtable:app/<app id>` opens your app. In a step's links, `since=step` stands for "after the step started", so each step can point at exactly what it made:
 
-The hello example's guide, `examples/hello/GUIDE.md`, does this for three steps.
+```md
+## 1. alice sends bob a note
+
+In [the app](sandtable:app/my-example), pick **alice** and choose **Send**.
+
+- [The transaction](sandtable:/ledger/units/bank-a/updates/latest?since=step): one created `Note`.
+- [The same transaction on bank-b](sandtable:/ledger/units/bank-b/updates/latest?since=step): bob is a stakeholder.
+- [bob's notes](sandtable:/ledger/units/bank-b/parties/bob/contracts?template=Main:Note).
+```
+
+- Say which validator to look at. Update ids are the same on every validator; offsets are not.
+- Say what a party does not see, and why: that is what an example on several validators shows best. Link to the validator that received nothing.
+- Name parties by their alias from `seed.parties`, and templates as `Module:Template`.
+
+[Follow a guide](guide.md) lists every link and how `since=step` works. The hello example's guide, `examples/hello/GUIDE.md`, links every step to its transaction, who saw it, and the contracts it changed.
 
 ## Build the DAR
 
@@ -164,7 +176,7 @@ The template's and the hello example's DARs are built with SDK 3.4.11.
 sandtable check .
 ```
 
-It reports every problem with its path: the spec's own rules, files the spec names that do not exist (DARs, a UI folder without `index.html`, the guide), and app users that are not seeded on one of the app's validators. It exits with 0 when there is none.
+It reports every problem with its path: the spec's own rules, files the spec names that do not exist (DARs, a UI folder without `index.html`, the guide), and app users that are not seeded on one of the app's validators. It exits with 0 when there is none. It also warns about a `sandtable:` link in the guide that leads nowhere, which does not stop the example from opening.
 
 ## Develop the UI
 

@@ -46,14 +46,14 @@ Sandtable serves each app on its own address. The page reads `/sandtable/app.jso
    Point `seed.dars` in `sandtable.json` at it, and record its sha256 in your README: `shasum -a 256 daml/<name>-<version>.dar`. Set `sdk-version` in `daml.yaml` to a Daml SDK you have installed: `dpm version` lists them.
 4. **Declare the parties and users** your app needs under `seed`, and list the users under the app's `users`.
 5. **Write the UI.** Change `ui/app.js`, `ui/index.html`, and `ui/style.css`, and the template ids at the top of `app.js`: `#<package name>:<module>:<template>`.
-6. **Write the guide.** One section per step: what to do in the app, then what to look at in Sandtable.
+6. **Write the guide.** One `##` section per step: what to do in the app, then links to what to look at in Sandtable. A link to `sandtable:/ledger/units/<validator>/updates/latest?since=step` shows the transaction the step made, `sandtable:/ledger/units/<validator>/parties/<alias>/contracts?template=<Module:Template>` the contracts, and `sandtable:app/<app id>` opens your app. Sandtable shows the guide in a panel beside its screens.
 7. **Check it**, without starting anything:
 
    ```sh
    sandtable check .
    ```
 
-   It reports every problem with its path: the spec, the files it names (DARs, the UI folder with `index.html`, the guide), and app users that are not seeded on one of the app's validators.
+   It reports every problem with its path: the spec, the files it names (DARs, the UI folder with `index.html`, the guide), and app users that are not seeded on one of the app's validators. It also warns about a `sandtable:` link in the guide that leads nowhere.
 8. **Open it**: `sandtable open .`
 
 `sandtable check` and `sandtable open` arrive with phase A2 of Sandtable.

@@ -3,9 +3,9 @@
 // still what was approved?" often without reading every file again. Symbolic links are never
 // followed: the walk counts them, and the gateway never serves them.
 
-import { createHash } from "node:crypto";
-import { lstat, readdir, readFile, realpath } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { chmod, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
 import { ZipArchive, parseManifest } from "@sandtable/dar";
 
 export function sha256Hex(bytes: Uint8Array | string): string {
@@ -175,5 +175,22 @@ export async function realFolder(path: string): Promise<string | null> {
     return (await lstat(real)).isDirectory() ? real : null;
   } catch {
     return null;
+  }
+}
+
+// Replaces a file of the network's state folder whole, owner-only: the text goes to a new file next to
+// it, which then takes its name, so a crash leaves the old file or the new one, never half of one.
+export async function replaceFile(path: string, text: string): Promise<void> {
+  const dir = dirname(path);
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const temporary = `${path}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    await writeFile(temporary, text, { mode: 0o600, flag: "wx" });
+    // The process umask may have narrowed the mode given to writeFile.
+    await chmod(temporary, 0o600);
+    await rename(temporary, path);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
   }
 }

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { parseMarkdown } from "../src/markdown.ts";
+import { parseMarkdown } from "@sandtable/markdown";
 import { GENERATED_MARKER } from "../src/site.ts";
 import { GENERATORS, REPO_ROOT, runGenerators, type Generator } from "./generators.ts";
 

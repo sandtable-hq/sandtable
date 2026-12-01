@@ -1,7 +1,10 @@
 // CLI commands of the ledger feature. The CLI builds its command table from these descriptions.
 
 import type { CliCommand } from "@sandtable/model";
-import { DEFAULT_CONTRACT_PAGE, DEFAULT_UPDATE_PAGE, ledgerRoutes, MAX_CONTRACT_PAGE, MAX_UPDATE_PAGE } from "./routes.ts";
+import { DEFAULT_CONTRACT_PAGE, DEFAULT_LIVE, DEFAULT_UPDATE_PAGE, ledgerRoutes, MAX_CONTRACT_PAGE, MAX_LIVE, MAX_UPDATE_PAGE } from "./routes.ts";
+
+const PARTY = "A party alias from the spec's seed, such as alice, or a party id";
+const TEMPLATE = "Module:Template, #package-name:Module:Template, or a full template id";
 
 export const cliCommands: CliCommand[] = [
   {
@@ -10,7 +13,8 @@ export const cliCommands: CliCommand[] = [
     route: ledgerRoutes.updates,
     arguments: [
       { name: "unit", description: "The unit, such as bank-a", required: true, in: "path" },
-      { name: "party", description: "Only updates this party witnessed", required: false, in: "body" },
+      { name: "party", description: `Only updates this party witnessed. ${PARTY}`, required: false, in: "body" },
+      { name: "after", description: "Only updates with an offset above this one, such as where a guide step started", required: false, in: "body" },
       { name: "before", description: "Only updates with an offset below this one, to page back", required: false, in: "body" },
       { name: "limit", description: `How many, at most ${MAX_UPDATE_PAGE}. Default ${DEFAULT_UPDATE_PAGE}`, required: false, in: "body" },
     ],
@@ -22,7 +26,7 @@ export const cliCommands: CliCommand[] = [
     arguments: [
       { name: "updateId", description: "The update id, the same on every participant that sees it", required: true, in: "path" },
       { name: "unit", description: "Ask only this unit", required: false, in: "body" },
-      { name: "party", description: "The view of this party, as the node returns it for that party", required: false, in: "body" },
+      { name: "party", description: `The view of this party, as the node returns it for that party. ${PARTY}`, required: false, in: "body" },
     ],
   },
   {
@@ -31,7 +35,8 @@ export const cliCommands: CliCommand[] = [
     route: ledgerRoutes.activeContracts,
     arguments: [
       { name: "unit", description: "The unit, such as bank-a", required: true, in: "path" },
-      { name: "party", description: "Only contracts this party is a stakeholder of", required: false, in: "body" },
+      { name: "party", description: `Only contracts this party is a stakeholder of. ${PARTY}`, required: false, in: "body" },
+      { name: "template", description: `Only contracts of this template: ${TEMPLATE}`, required: false, in: "body" },
       { name: "offset", description: "The offset to read at. Use the same offset for every page", required: false, in: "body" },
       { name: "pageSize", description: `How many, at most ${MAX_CONTRACT_PAGE}. Default ${DEFAULT_CONTRACT_PAGE}`, required: false, in: "body" },
       { name: "pageToken", description: "The nextPageToken of the previous page", required: false, in: "body" },
@@ -49,6 +54,47 @@ export const cliCommands: CliCommand[] = [
       "Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant",
     route: ledgerRoutes.privacy,
     arguments: [{ name: "updateId", description: "The update id, seen on any participant", required: true, in: "path" }],
+  },
+  {
+    name: "contract",
+    summary:
+      "Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover",
+    route: ledgerRoutes.contract,
+    arguments: [
+      { name: "unit", description: "The unit, such as bank-a", required: true, in: "path" },
+      { name: "contractId", description: "The contract id", required: true, in: "path" },
+      { name: "party", description: `The contract as this party sees it. ${PARTY}`, required: false, in: "body" },
+      { name: "template", description: `The contract's template, so only updates that touch it are read: ${TEMPLATE}`, required: false, in: "body" },
+    ],
+  },
+  {
+    name: "workflow",
+    summary:
+      "Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others",
+    route: ledgerRoutes.workflow,
+    arguments: [
+      { name: "unit", description: "The unit, such as bank-a", required: true, in: "path" },
+      { name: "updateId", description: "The transaction's update id", required: true, in: "path" },
+      { name: "party", description: `As this party sees it. ${PARTY}`, required: false, in: "body" },
+    ],
+  },
+  {
+    name: "ledger types",
+    summary:
+      "Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them",
+    route: ledgerRoutes.templateTypes,
+    arguments: [{ name: "templateId", description: "The template id as the ledger reports it: <package id>:<module>:<entity>", required: true, in: "path" }],
+  },
+  {
+    name: "ledger recent",
+    summary: "List the newest updates across units, one entry per unit that holds each, filtered by unit, party, or template",
+    route: ledgerRoutes.live,
+    arguments: [
+      { name: "unit", description: "Only this unit's updates", required: false, in: "body" },
+      { name: "party", description: `Only updates this party witnessed. ${PARTY}`, required: false, in: "body" },
+      { name: "template", description: `Only updates that touch this template: ${TEMPLATE}`, required: false, in: "body" },
+      { name: "limit", description: `How many, at most ${MAX_LIVE}. Default ${DEFAULT_LIVE}`, required: false, in: "body" },
+    ],
   },
   {
     name: "ledger parties",

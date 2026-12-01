@@ -3,10 +3,10 @@
 // replaced whole on every approval, so a crash leaves the old file or the new one. A file that
 // cannot be read approves nothing and is never overwritten: the person fixes or removes it.
 
-import { randomBytes } from "node:crypto";
-import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { replaceFile } from "./files.ts";
 
 export const TRUST_FILE = "trust.json";
 
@@ -22,12 +22,10 @@ export type Trust = z.infer<typeof TrustSchema>;
 
 export class TrustStore {
   readonly #file: string;
-  readonly #dir: string;
   #trust: Trust | null = null;
   #problem: string | null = "the approval file has not been read yet";
 
   constructor(stateDir: string) {
-    this.#dir = stateDir;
     this.#file = join(stateDir, TRUST_FILE);
   }
 
@@ -77,17 +75,7 @@ export class TrustStore {
   async approve(fingerprint: string, entries: Record<string, string>, at: Date): Promise<Trust> {
     if (this.#problem !== null) throw new Error(this.#problem);
     const trust: Trust = { trustVersion: 1, fingerprint, approvedAt: at.toISOString(), entries };
-    await mkdir(this.#dir, { recursive: true, mode: 0o700 });
-    const temporary = `${this.#file}.${randomBytes(6).toString("hex")}.tmp`;
-    try {
-      await writeFile(temporary, `${JSON.stringify(trust, null, 2)}\n`, { mode: 0o600, flag: "wx" });
-      // The process umask may have narrowed the mode given to writeFile.
-      await chmod(temporary, 0o600);
-      await rename(temporary, this.#file);
-    } catch (error) {
-      await rm(temporary, { force: true });
-      throw error;
-    }
+    await replaceFile(this.#file, `${JSON.stringify(trust, null, 2)}\n`);
     this.#set(trust);
     return trust;
   }

@@ -94,6 +94,7 @@ Import from `@sandtable/ui`. Every component takes `className` for layout tweaks
 | `Panel` | The older name, a `Card` whose title is required. Existing screens keep working; new code uses `Card` | |
 | `KeyValue` | Labeled facts. `columns` in a detail card, `stacked` for a summary, `inline` for facts under a title | Tabular data with more than one record. Use `Table` |
 | `Table` | Records. Typed `columns` with `numeric` for numbers; `onRowSelect` and `selectedKey` for selectable rows; `loading` for placeholder rows; `empty` for a real empty answer; `maxHeight` for a scroll area with a sticky header; `dropWhenNarrow` on a column whose facts are also shown elsewhere, so it gives way below 720px instead of making every row wrap; `minWidth` on a column of ids or names, so a narrow table scrolls instead of squeezing them; `verticalAlign: "top"` for cells of several lines that should line up as rows. Inside a `flush` card it loses its own frame | |
+| `Markdown` | Text someone wrote in Markdown, such as an example's guide: pass the blocks from `parseMarkdown` and a `renderLink` that says where its links go. Inside a panel or a card it keeps the body size, with calm headings and code in wells | Text Sandtable writes itself. Use the components |
 | `EmptyState` | Nothing to show yet: an `icon`, what would be here, why it is empty, the one action that fills it. `compact` inside cards and tables | A failed read. That is unknown: use `Callout tone="unknown"` |
 
 ### Actions
@@ -134,7 +135,7 @@ Import from `@sandtable/ui`. Every component takes `className` for layout tweaks
 
 ### Icons
 
-`Icon` draws one of the kit's line icons (`ICON_NAMES`): navigation (`network`, `plug`, `apps`, `deploy`, `ledger`, `topology`, `permissions`, `kit`), theme (`sun`, `moon`, `monitor`), actions (`copy`, `check`, `plus`, `x`, `refresh`, `search`, `more`, `filter`, `play`, `pause`, `trash`, `menu`, `terminal`, `key`, `external`, `transfer`, chevrons), and feedback (`alert`, `info`, `check-circle`, `x-circle`, `offline`). 16px in buttons and lists, 14px in small controls, 20px in empty states. An icon is decoration unless you give it a `label`. A new icon is drawn by hand on the 16px grid with a 1.5 stroke and added to `src/icons.ts`; never copied from an icon set.
+`Icon` draws one of the kit's line icons (`ICON_NAMES`): navigation (`network`, `plug`, `apps`, `deploy`, `ledger`, `topology`, `permissions`, `kit`, and `book` for the guide), theme (`sun`, `moon`, `monitor`), actions (`copy`, `check`, `plus`, `x`, `refresh`, `search`, `more`, `filter`, `play`, `pause`, `trash`, `menu`, `terminal`, `key`, `external`, `transfer`, chevrons), and feedback (`alert`, `info`, `check-circle`, `x-circle`, `offline`). 16px in buttons and lists, 14px in small controls, 20px in empty states. An icon is decoration unless you give it a `label`. A new icon is drawn by hand on the 16px grid with a 1.5 stroke and added to `src/icons.ts`; never copied from an icon set.
 
 ## Page structure
 

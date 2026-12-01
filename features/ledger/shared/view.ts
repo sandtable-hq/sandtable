@@ -299,22 +299,47 @@ export function presentResult(result: UnitUpdateResult, party: string | null): R
 // ---------------------------------------------------------------------------------------------
 // Where the screen is. Paths are below the module's base path.
 
+// The screen's paths, below the module's base path (contract section 1 of phase A3):
+//
+//   /units/<unit>[/parties/<party>]                          updates, newest first; ?after=, ?before=
+//   /units/<unit>[/parties/<party>]/updates/<updateId>       one transaction's tree
+//   /units/<unit>[/parties/<party>]/updates/latest           the newest update after ?after=
+//   /units/<unit>[/parties/<party>]/updates/<id>/workflow    the transactions around it
+//   /units/<unit>[/parties/<party>]/contracts                active contracts; ?template=
+//   /units/<unit>[/parties/<party>]/contracts/<contractId>   one contract's lifecycle
+//   /live                                                    updates as they happen; ?unit=&party=&template=
+//   /privacy                                                 who saw what; ?update=
+//
+// <party> is an alias from the spec's seed, such as "alice", or a party id.
+
 export type LedgerTab = "updates" | "contracts";
+
+// The update id segment that stands for the newest update after an offset.
+export const LATEST = "latest";
 
 export interface LedgerLocation {
   unit: string | null;
   party: string | null;
   tab: LedgerTab;
+  // An update's id, or LATEST.
   updateId: string | null;
+  // The workflow around the update, rather than its tree.
+  workflow: boolean;
+  contractId: string | null;
 }
 
-export const OVERVIEW: LedgerLocation = { unit: null, party: null, tab: "updates", updateId: null };
+export const OVERVIEW: LedgerLocation = { unit: null, party: null, tab: "updates", updateId: null, workflow: false, contractId: null };
+
+// A location in a unit, with the parts not given left empty.
+export function unitLocation(unit: string, rest: Partial<Omit<LedgerLocation, "unit">> = {}): LedgerLocation {
+  return { ...OVERVIEW, unit, ...rest };
+}
 
 // The screen's views, one tab each. Updates and active contracts belong to a unit.
-export type LedgerView = "overview" | "updates" | "contracts" | "privacy";
+export type LedgerView = "overview" | "updates" | "contracts" | "live" | "privacy";
 
-export function viewOf(location: LedgerLocation, privacy: boolean): LedgerView {
-  if (privacy) return "privacy";
+export function viewOf(location: LedgerLocation, special: "privacy" | "live" | null): LedgerView {
+  if (special !== null) return special;
   if (location.unit === null) return "overview";
   return location.tab;
 }
@@ -345,9 +370,17 @@ export function parseLocation(rest: string): LedgerLocation | null {
     party = tail[1];
     tail = tail.slice(2);
   }
-  if (tail.length === 0) return { unit, party, tab: "updates", updateId: null };
-  if (tail.length === 1 && tail[0] === "contracts") return { unit, party, tab: "contracts", updateId: null };
-  if (tail.length === 2 && tail[0] === "updates" && tail[1]) return { unit, party, tab: "updates", updateId: tail[1] };
+  const at = (rest: Partial<LedgerLocation>): LedgerLocation => ({ ...OVERVIEW, unit, party, ...rest });
+  if (tail.length === 0) return at({});
+  if (tail[0] === "contracts") {
+    if (tail.length === 1) return at({ tab: "contracts" });
+    if (tail.length === 2 && tail[1]) return at({ tab: "contracts", contractId: tail[1] });
+    return null;
+  }
+  if (tail[0] === "updates" && tail[1]) {
+    if (tail.length === 2) return at({ updateId: tail[1] });
+    if (tail.length === 3 && tail[2] === "workflow" && tail[1] !== LATEST) return at({ updateId: tail[1], workflow: true });
+  }
   return null;
 }
 
@@ -355,31 +388,108 @@ export function locationPath(location: LedgerLocation): string {
   if (location.unit === null) return "/";
   let path = `/units/${encodeURIComponent(location.unit)}`;
   if (location.party !== null) path += `/parties/${encodeURIComponent(location.party)}`;
-  if (location.updateId !== null) return `${path}/updates/${encodeURIComponent(location.updateId)}`;
+  if (location.contractId !== null) return `${path}/contracts/${encodeURIComponent(location.contractId)}`;
+  if (location.updateId !== null) return `${path}/updates/${encodeURIComponent(location.updateId)}${location.workflow ? "/workflow" : ""}`;
   return location.tab === "contracts" ? `${path}/contracts` : path;
+}
+
+function offsetParam(search: string, name: string, min: number): number | null {
+  const value = new URLSearchParams(search).get(name);
+  if (value === null || !/^\d+$/.test(value)) return null;
+  const offset = Number(value);
+  return Number.isSafeInteger(offset) && offset >= min ? offset : null;
+}
+
+// A full path for a link: the module's base, the location, and a search string.
+export function ledgerHref(base: string, location: LedgerLocation, search = ""): string {
+  const path = locationPath(location);
+  return `${base}${path === "/" ? "" : path}${search}`;
 }
 
 // `before` in the search string of an update list. Null for the newest page.
 export function parseBefore(search: string): number | null {
-  const value = new URLSearchParams(search).get("before");
-  if (value === null || !/^\d+$/.test(value)) return null;
-  const before = Number(value);
-  return before > 0 ? before : null;
+  return offsetParam(search, "before", 1);
+}
+
+// `after` in the search string of an update list or of `updates/latest`. Null for no lower bound.
+export function parseAfter(search: string): number | null {
+  return offsetParam(search, "after", 0);
+}
+
+// The search string of an update list: `after` first, as a guide writes it.
+export function listSearch(page: { before?: number | null; after?: number | null }): string {
+  const params = new URLSearchParams();
+  if (page.after !== null && page.after !== undefined) params.set("after", String(page.after));
+  if (page.before !== null && page.before !== undefined) params.set("before", String(page.before));
+  const text = params.toString();
+  return text === "" ? "" : `?${text}`;
 }
 
 export function beforeSearch(before: number | null): string {
-  return before === null ? "" : `?before=${before}`;
+  return listSearch({ before });
 }
 
-// Cache keys. The newest page of each list has its own prefix, so new updates invalidate only it.
+// `template` in the search string of the active contracts. Null when absent or empty.
+export function parseTemplateParam(search: string): string | null {
+  const value = new URLSearchParams(search).get("template")?.trim();
+  return value === undefined || value === "" ? null : value;
+}
+
+export function templateSearch(template: string | null): string {
+  return template === null ? "" : `?${new URLSearchParams({ template }).toString()}`;
+}
+
+// The live view's filters, from its search string.
+export interface LiveFilter {
+  unit: string | null;
+  party: string | null;
+  template: string | null;
+}
+
+export const LIVE_PATH = "/live";
+
+export function isLivePath(rest: string): boolean {
+  return rest.replace(/\/+$/, "") === LIVE_PATH;
+}
+
+export function parseLiveFilter(search: string): LiveFilter {
+  const params = new URLSearchParams(search);
+  const read = (name: string): string | null => {
+    const value = params.get(name)?.trim();
+    return value === undefined || value === "" ? null : value;
+  };
+  return { unit: read("unit"), party: read("party"), template: read("template") };
+}
+
+export function liveSearch(filter: LiveFilter): string {
+  const params = new URLSearchParams();
+  if (filter.unit !== null) params.set("unit", filter.unit);
+  if (filter.party !== null) params.set("party", filter.party);
+  if (filter.template !== null) params.set("template", filter.template);
+  const text = params.toString();
+  return text === "" ? "" : `?${text}`;
+}
+
+// Cache keys. Everything that changes when a unit stores new updates is under the unit's
+// `latestPrefix`, so the collectors' events mark it stale and an open view reads it again: the
+// newest page of each list, `updates/latest`, a contract's lifecycle, and a workflow.
 export const ledgerKeys = {
   collectors: "ledger/collectors",
   latestPrefix: (unit: string): string => `ledger/updates-latest/${unit}/`,
-  updates: (unit: string, party: string | null, before: number | null): string =>
-    before === null ? `ledger/updates-latest/${unit}/${party ?? "*"}` : `ledger/updates/${unit}/${party ?? "*"}/${before}`,
+  updates: (unit: string, party: string | null, before: number | null, after: number | null = null): string =>
+    before === null
+      ? `ledger/updates-latest/${unit}/${party ?? "*"}${after === null ? "" : `/after/${after}`}`
+      : `ledger/updates/${unit}/${party ?? "*"}/${before}${after === null ? "" : `/after/${after}`}`,
+  latest: (unit: string, party: string | null, after: number | null): string => `ledger/updates-latest/${unit}/latest/${party ?? "*"}/${after ?? "start"}`,
   lookup: (updateId: string, unit: string | null, party: string | null): string => `ledger/lookup/${unit ?? "*"}/${party ?? "*"}/${updateId}`,
-  contracts: (unit: string, party: string | null, offset: number | null, pageToken: string | null): string =>
-    `ledger/acs/${unit}/${party ?? "*"}/${offset ?? "end"}/${pageToken ?? "first"}`,
+  contracts: (unit: string, party: string | null, offset: number | null, pageToken: string | null, template: string | null = null): string =>
+    `ledger/acs/${unit}/${party ?? "*"}/${template ?? "*"}/${offset ?? "end"}/${pageToken ?? "first"}`,
+  contract: (unit: string, party: string | null, contractId: string, template: string | null): string =>
+    `ledger/updates-latest/${unit}/contract/${party ?? "*"}/${template ?? "*"}/${contractId}`,
+  workflow: (unit: string, party: string | null, updateId: string): string => `ledger/updates-latest/${unit}/workflow/${party ?? "*"}/${updateId}`,
+  templateTypes: (templateId: string): string => `ledger/types/${templateId}`,
+  live: (filter: LiveFilter): string => `ledger/live/${filter.unit ?? "*"}/${filter.party ?? "*"}/${filter.template ?? "*"}`,
+  env: "ledger/env",
   parties: (unit: string): string => `ledger/parties/${unit}`,
   // One entry for the whole matrix: every row is asked again when the selection changes, because a
   // cell is the node's answer at the time of asking.

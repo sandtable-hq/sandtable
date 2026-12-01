@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Apps: an example's UIs served on their own loopback ports with their ledger calls proxied, after the person reviews and approves what the example brings.",
+  "description": "Apps: an example's UIs served on their own loopback ports with their ledger calls proxied and logged, after the person reviews and approves what the example brings, and its guide beside Sandtable's screens.",
   "exports": {
     "./shared": "./shared/index.ts",
     "./server": "./server/index.ts",
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@sandtable/dar": "0.0.0",
+    "@sandtable/markdown": "0.0.0",
     "@sandtable/model": "0.0.0",
     "@sandtable/ui": "0.0.0",
     "react": "19.3.1",

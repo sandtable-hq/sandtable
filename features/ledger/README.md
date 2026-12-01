@@ -1,11 +1,13 @@
 # features/ledger
 
-The ledger views of milestone M2: each validator's updates, the view of one party, transaction trees, and active contracts. A developer runs a workflow and sees how each validator and each party sees it (PLAN.md sections 1, 8, and 14). From M3, the privacy view: for a transaction, what every participant holds of it (PLAN.md section 8.3).
+The ledger views of milestone M2: each validator's updates, the view of one party, transaction trees, and active contracts. A developer runs a workflow and sees how each validator and each party sees it (PLAN.md sections 1, 8, and 14). From M3, the privacy view: for a transaction, what every participant holds of it (PLAN.md section 8.3). From phase A3, the views a guide links to: parties by alias, updates after an offset and the newest one, contracts by template with decoded fields, a contract's lifecycle, the workflow around a transaction, and updates as they happen across units (PLAN.md section 18, A3).
 
 ```
-shared/   routes, request and response types, CLI commands, pure view logic, and the privacy cells
-server/   the ServerModule: update collectors, their index, the privacy view's evidence, and the /api/ledger routes
-web/      the WebModule: the Ledger nav item and its screen, with the privacy view
+shared/   routes, request and response types, CLI commands, pure view logic, the privacy cells, template references,
+          aliases, the value decoder, and the lifecycle and live presentation
+server/   the ServerModule: update collectors, their index, the privacy view's evidence, template types from the
+          spec's DARs, contract searches and workflows, and the /api/ledger routes
+web/      the WebModule: the Ledger nav item and its screen, with the privacy, contract, workflow, and live views
 ```
 
 ## How it reads the ledger
@@ -51,18 +53,36 @@ All under `/api/ledger`. Filtered reads are `POST` with a JSON body, because `Ro
 | `POST /api/ledger/units/:unit/active-contracts/page` `{ offset?, party?, pageSize?, pageToken? }` | Active contracts at a stated offset. Without one, the ledger end, stated in the response |
 | `GET /api/ledger/units/:unit/parties` | The parties the participant knows, with aliases from the spec |
 | `GET /api/ledger/privacy/updates/:updateId` | The privacy view's row for the update id: what the transaction is, and one cell per participant unit |
+| `GET /api/ledger/templates/:templateId/types` | A template's fields, signatories, observers, key, and choices, with every data type they reach, from the spec's DARs: `read`, `no-dar`, or `unknown` with the reason |
+| `POST /api/ledger/units/:unit/contracts/:contractId` `{ party?, template? }` | The contract's lifecycle: created event, uses, the archive, its state, and what the search covered |
+| `POST /api/ledger/units/:unit/updates/:updateId/workflow` `{ party? }` | The update, the contracts it used and created, and the transactions before and after, with the units each was seen on and where the view ends |
+| `POST /api/ledger/live` `{ unit?, party?, template?, limit? }` | The newest headers across units that match, newest first by record time, with the filter as resolved and the collectors' statuses |
+
+`updates` also takes `after`, and `active-contracts/page` takes `template`. Every `party` is a party id or an alias from the spec's seed, resolved with the connection contract (`ctx.network.env()`) on the unit the request names first, then on any unit; the response states the id. An alias that cannot be resolved is `not-found` with the aliases there are; an env that cannot be read is `internal`. Neither falls back to every party's view.
+
+A template is `Module:Template`, `#package-name:Module:Template`, or a full template id. A package name is resolved against the packages the unit lists (`LedgerApi.packages`, as the reader user): every version of that package matches. With a template, `active-contracts/page` reads the node's pages and filters them until it has `pageSize` contracts or the node has no more, at most 20 pages, and returns every match of the pages it read, so the next page token skips none.
 
 Errors use the model's codes. A node that refuses `st-reader` is `node-unreachable`, not `unauthorized`, which means the session token.
 
-The event topic `ledger/collectors` carries the same list as `GET /api/ledger/collectors` when a collector changes state or stores headers.
+The event topic `ledger/collectors` carries the same list as `GET /api/ledger/collectors` when a collector changes state or stores headers. `ledger/updates` carries the headers a collector stored while it was already live, `{ unit, instanceId, headers, dropped }`: updates as they happen, never history read while catching up. Each publish sends at most 100 headers per unit instance, the newest, and counts the rest in `dropped`. It is sent before the statuses that count the same headers.
 
 ## CLI
 
-`sandtable updates <unit> [--party] [--before] [--limit]`, `sandtable tx <updateId> [--unit] [--party]`, `sandtable acs <unit> [--party] [--offset] [--pageSize] [--pageToken]`, `sandtable privacy <updateId>`, `sandtable ledger collectors`, and `sandtable ledger parties <unit>`.
+`sandtable updates <unit> [--party] [--after] [--before] [--limit]`, `sandtable tx <updateId> [--unit] [--party]`, `sandtable acs <unit> [--party] [--template] [--offset] [--pageSize] [--pageToken]`, `sandtable contract <unit> <contractId> [--party] [--template]`, `sandtable workflow <unit> <updateId> [--party]`, `sandtable ledger types <templateId>`, `sandtable ledger recent [--unit] [--party] [--template] [--limit]`, `sandtable privacy <updateId>`, `sandtable ledger collectors`, and `sandtable ledger parties <unit>`.
 
 ## Screen
 
-The screen has four tabs: Overview, Updates, Active contracts, and Privacy. `/ledger` lists every unit's collector. `/ledger/units/<unit>` is the unit's update list and `/ledger/units/<unit>/contracts` its active contracts, under a bar with one button per participant unit and its collector's state, and a view picker for one party. Opening an update shows its events as a tree, with witnesses, arguments, and results as JSON, and can ask every other unit for the same update id. Lists show the collector's state next to them, and say when data is stale, incomplete, read from the node, or pruned.
+The screen has five tabs: Overview, Updates, Active contracts, Live, and Privacy. Its paths are listed in `shared/view.ts` and in `docs/site/ui/ledger.md`; `<party>` in any of them is an alias or a party id. Parties are shown by alias everywhere (`web/parts.tsx`, from `GET /api/env/public`, kept current from the `env` topic). `/ledger` lists every unit's collector. `/ledger/units/<unit>` is the unit's update list and `/ledger/units/<unit>/contracts` its active contracts, under a bar with one button per participant unit and its collector's state, and a view picker for one party. Opening an update shows its events as a tree, with witnesses, arguments, and results as JSON, and can ask every other unit for the same update id. Lists show the collector's state next to them, and say when data is stale, incomplete, read from the node, or pruned.
+
+Phase A3 adds:
+
+- `?after=<offset>` on update lists, with a "since offset N" line, and `updates/latest[?after=]`, which resolves to the newest update after the offset once, keeps it while the page is open, offers a newer one, and waits when there is none: the collectors' events mark its query stale.
+- `contracts?template=`, one column per field. Values are decoded by `shared/values.ts`: with the template's types, by type; without, as the node returned them, drawing only a known party id as a party and a contract id by its form, and saying which.
+- `contracts/<contractId>`: the lifecycle, the fields, and who sees it, from the privacy row of the creating transaction.
+- `updates/<updateId>/workflow`: the transactions before and after, and where the unit's view ends.
+- `/live?unit=&party=&template=`: the newest headers, then `ledger/updates` as it arrives, one row per update id across units.
+
+Everything that changes when a unit stores new updates (the newest pages, `latest`, a contract's lifecycle, a workflow) has a cache key under the unit's `latestPrefix`, so an open view reads it again.
 
 `/ledger/privacy?update=<id>&update=<id>` is the privacy view: one row per transaction, at most 12, and one column per participant unit. It is reached by picking updates in an update list (across pages) and choosing "Privacy view", from the "Privacy view" button of a transaction tree, or from its tab, where update ids are added by hand. A "sees" cell lists the events and the hosted parties that witnessed them, and links to the update on that unit. An "unknown" cell gives its reason. Every cell can show how it was decided. A legend of the four cells, and what "no events" does not mean, is always on the screen.
 
@@ -91,6 +111,22 @@ A unit that is not running is not asked. When no node that was asked returns the
 
 **Parties.** "Sees" names the witnesses of the events the node returned for its participant-wide read, which are parties that participant hosts. The view does not read the participant's party list as well: the update read already names them, and the privacy view stays with the reads PLAN.md section 14 lists for it. That a wildcard read returns only the hosting participant's parties as witnesses is what the qualification suite checks, not something verified yet.
 
+## Contracts, workflows, and types (phase A3)
+
+**Template types** (`server/dar-types.ts`) are read with `packages/dar` from the DARs the spec's seed names, resolved against the spec's folder, with the stack's proto cache (`.sandtable/cache/protos/<stack id>`). Read DARs are kept by path, size, and modification time, eight at a time. A package no readable DAR holds is `no-dar`; when a DAR or the protos could not be read, `unknown`. DARs uploaded through the deploy feature but not in the spec are not read: features do not read each other's files, and the hello example's DARs are in its spec.
+
+**A contract's events** (`server/trace.ts`). The Ledger API this feature uses has no read by contract id, so the index says which of the unit's updates touch the contract's template (a header lists every template its events name, so a created event, an exercise, and an archive all count), and those are read from the node by update id, eight at a time, at most 200 per search. Without a template, the node's active contracts are read first, up to 10 pages of 500, to find it. The answer says what the search covered: the offsets, the template, how many updates were read, and every gap, such as history older than the index holds (only when the contract's creation was not found), a collector that is not live (only when its archive was not found), a read that failed, or the 200-update limit. Its state is:
+
+| State | When |
+| --- | --- |
+| `archived` | A consuming exercise or an archived event was found |
+| `active` | No archive was found, and the node's active contracts, read with the stakeholders this unit hosts, hold it at a stated offset |
+| `not-a-stakeholder` | The unit's parties witnessed its creation but none is a signatory or observer, so the unit will not see what happens next |
+| `not-here` | The search covered everything with no gap and found no event: the unit's parties neither hold it nor saw it |
+| `unknown` | Anything else, with the reason |
+
+**A workflow** reads the update, takes the contracts it exercised or archived (inputs) and created (outputs), and searches for each input's creation before it and each output's uses after it, on the unit. Where the unit's view ends, the other running participant units are searched too, as the whole validator: an input whose creation the unit does not hold, and an output of which the unit hosts no stakeholder. Steps are grouped by update id, with every unit and offset each was found at.
+
 ## Tests
 
 ```sh
@@ -99,11 +135,16 @@ node --test "features/ledger/**/*.test.ts"
 
 The collector runs against a scripted Ledger API through the fixture scenarios of section 8.6 that apply before reassignments: a clean run, a reconnect in the middle of a page, duplicate delivery, a stopped unit, an unauthorized read, a pruned offset, and a lagging validator. The routes, the index, the supervisor, the view logic, and the privacy cells have their own tests. The fakes are in `server/testing.ts` until `packages/testkit` provides recorded fixtures.
 
+Phase A3: every path and search string of the screen, and the cache keys (`shared/view.test.ts`); template references, matching, and aliases (`shared/templates.test.ts`); the value decoder for every type the JSON Ledger API encodes, without types, and against mismatches (`shared/values.test.ts`); the lifecycle and live presentation (`shared/lifecycle.test.ts`); template types from the hello example's DAR with the committed protos, and every no-dar and unknown case (`server/dar-types.test.ts`); aliases, `after`, contracts by template, and the live route (`server/routes.test.ts`); live batches (`server/supervisor.test.ts`); and lifecycles and workflows against the testkit's `FakeNodeAccess` (`server/trace.test.ts`). The fake nodes do not run Daml: a created contract's signatories are the act-as parties, and an exercise only archives. So the workflow tests build the hello example's three transactions from what they do record, a submission with an exercise and a create, and append updates by hand for a unit that only witnessed a creation, or used a contract it never saw created. A live network adds real transaction trees, where a create is the child of the exercise that caused it and its witnesses include the exercise's informees, divulged and disclosed contracts, and interface choices, whose arguments are not among the template's choices and are shown as returned.
+
 The privacy view's evidence (`server/privacy.test.ts`) runs against the testkit's `FakeNodeAccess`: every cell kind, a validator that joined after the transaction, one that lags, one parked, one that refuses the reader user, one that is down, one that never answers, a fetch-only informee, the first update from the index, from the node, and remembered, pruning, the record time from the index, an unknown id, and the route.
 
 `e2e/ledger/ledger.qual.ts` is the qualification suite for this feature's part of the `ledger` capability. It needs a running daemon and network. `e2e/privacy/privacy.qual.ts` is the `privacy` capability's suite: a network of its own with three validators, a two-party workflow, a fetch-only informee, a parked validator, and one added later. It needs the DAR built from `e2e/privacy/daml`, named in `SANDTABLE_QUAL_PRIVACY_DAR`. It has not been run yet.
 
 ## Not done yet
+
+- A read by contract id (`/v2/events/events-by-contract-id`) would find a contract's creation and archive without searching. It needs a `LedgerApi` function, a model change.
+- The JSON Ledger API's encoding of records (`verbose: false`) is taken to be objects with field names, as the deploy feature's table says. The ledger qualification suite is where to confirm it; the decoder shows a record that is not an object as returned.
 
 - Reassignment and topology events in the update stream (M4), and their fixture scenarios.
 - Traffic cost per transaction is shown when the node reports it, but nothing aggregates it (M5).

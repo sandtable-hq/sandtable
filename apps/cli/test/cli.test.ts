@@ -436,6 +436,21 @@ test("feature commands are discovered from features/<name>/shared/index.ts", asy
   await assert.rejects(discoverCliCommands(features), /must be a list of CliCommand/);
 });
 
+test("example checks are discovered next to the commands, and checked for their shape", async () => {
+  const features = await mkdtemp(join(tmpdir(), "st-cli-checks-"));
+  cleanups.push(() => rm(features, { recursive: true, force: true }));
+  await mkdir(join(features, "alpha", "shared"), { recursive: true });
+  await writeFile(join(features, "alpha", "shared", "index.ts"), 'export const exampleChecks = [{ name: "alpha", run: async () => [] }];\n');
+  const found = await discoverCliCommands(features);
+  assert.deepEqual(
+    found.map((item) => [item.feature, item.commands.length, item.exampleChecks?.map((check) => check.name)]),
+    [["alpha", 0, ["alpha"]]],
+  );
+  await mkdir(join(features, "beta", "shared"), { recursive: true });
+  await writeFile(join(features, "beta", "shared", "index.ts"), 'export const exampleChecks = [{ name: "beta" }];\n');
+  await assert.rejects(discoverCliCommands(features), /must be a list of ExampleCheck/);
+});
+
 test("offline says what it interrupts and changes nothing until --confirm; online brings the validator back", async () => {
   const { run, h } = await session(true, true);
   assert.equal((await run("up", "--yes")).code, EXIT.ok);

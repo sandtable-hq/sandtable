@@ -1,0 +1,13 @@
+{
+  "name": "@sandtable/markdown",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Markdown parser the docs site and the guide panel share: text to a tree that React renders, never HTML.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

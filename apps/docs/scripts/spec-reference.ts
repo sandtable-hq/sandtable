@@ -4,7 +4,7 @@
 // generator.
 
 import { NETWORK_NAME, NETWORK_NAME_RULE, PARTY_ALIAS, PARTY_ALIAS_RULE, UNIT_ID, UNIT_ID_RULE, USER_ID, USER_ID_RULE, specJsonSchema } from "@sandtable/model";
-import { slugify } from "../src/markdown.ts";
+import { slugify } from "@sandtable/markdown";
 import { SPEC_FIELD_DESCRIPTIONS } from "./descriptions.ts";
 import type { Generator } from "./generators.ts";
 import { code, page, sentence, table, text } from "./write.ts";

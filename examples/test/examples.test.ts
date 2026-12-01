@@ -7,7 +7,9 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
+import { linksOf } from "@sandtable/markdown";
 import { parseSpec, specProblems, UNIT_ID } from "@sandtable/model";
+import { guideLinkProblems, parseGuide } from "../../features/apps/shared/guide.ts";
 
 const EXAMPLES = join(import.meta.dirname, "..");
 const ROOT = join(EXAMPLES, "..");
@@ -25,7 +27,7 @@ interface ExampleSpec {
   name: string;
   stack: string;
   units: { id: string; kind: string }[];
-  seed: { users: { id: string; on: string }[]; dars: { path: string; on: string[] }[] };
+  seed: { parties: { alias: string; on: string }[]; users: { id: string; on: string }[]; dars: { path: string; on: string[] }[] };
   apps?: App[];
   guide?: string;
   [field: string]: unknown;
@@ -98,6 +100,33 @@ for (const example of examples) {
           assert.doesNotMatch(text, /(src|href)\s*=\s*["'](https?:)?\/\//, `${file} loads nothing from another origin`);
           assert.doesNotMatch(text, /\bimport\b[^;]*?from\s*["'](?![./])/, `${file} imports only relative files`);
         }
+      }
+    });
+
+    test("its guide's sandtable: links lead to screens, apps, units, and parties it has", () => {
+      const source = readFileSync(join(dir, spec.guide ?? "GUIDE.md"), "utf8");
+      const problems = guideLinkProblems(source, {
+        units: spec.units.map((unit) => unit.id),
+        apps: (spec.apps ?? []).map((app) => app.id),
+        parties: spec.seed.parties.map((party) => party.alias),
+      });
+      assert.deepEqual(problems, []);
+    });
+
+    test("every step that acts in the app links to the transaction it made and the contracts it changed (phase A3's exit)", () => {
+      const guide = parseGuide(readFileSync(join(dir, spec.guide ?? "GUIDE.md"), "utf8"));
+      const acting = guide.steps.filter((step) => /^\d+\./.test(step.title) && linksOf(step.blocks).some((href) => href.startsWith("sandtable:app/")));
+      assert.ok(acting.length >= 2, "the guide has steps that act in the app");
+      for (const step of acting) {
+        const links = linksOf(step.blocks);
+        assert.ok(
+          links.some((href) => /^sandtable:\/ledger\/units\/[^/]+\/updates\/latest\?since=step$/.test(href)),
+          `${step.title}: the transaction it made, as updates/latest?since=step`,
+        );
+        assert.ok(
+          links.some((href) => /^sandtable:\/ledger\/units\/[^?]+\/contracts\?template=[A-Z][\w.]*:[A-Z]\w*$/.test(href)),
+          `${step.title}: the contracts it changed, by template`,
+        );
       }
     });
 

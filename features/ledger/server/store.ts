@@ -114,18 +114,43 @@ export class UnitIndex {
     this.readUpTo = toOffset;
   }
 
-  // Headers with an offset below `before`, newest first, optionally only those a party witnessed.
-  // `more` says whether the index holds older matching headers than the last one returned.
-  page(query: { before: number | null; limit: number; party: string | null }): { headers: UpdateHeader[]; more: boolean } {
+  // Headers with an offset below `before` and above `after`, newest first, optionally only those a
+  // party witnessed. `more` says whether the index holds older matching headers than the last one
+  // returned, above `after`.
+  page(query: { before: number | null; after?: number | null; limit: number; party: string | null }): { headers: UpdateHeader[]; more: boolean } {
     const headers: UpdateHeader[] = [];
+    const after = query.after ?? null;
     let i = query.before === null ? this.offsets.length - 1 : this.lastIndexBelow(query.before);
     for (; i >= 0; i -= 1) {
       const entry = this.entries.get(this.offsets[i] as number) as Entry;
+      if (after !== null && entry.header.offset <= after) break;
       if (query.party !== null && !entry.header.witnesses.includes(query.party)) continue;
       if (headers.length === query.limit) return { headers, more: true };
       headers.push(entry.header);
     }
     return { headers, more: false };
+  }
+
+  // The newest `limit` headers that match, newest first.
+  newest(match: (header: UpdateHeader) => boolean, limit: number): UpdateHeader[] {
+    const found: UpdateHeader[] = [];
+    for (let i = this.offsets.length - 1; i >= 0 && found.length < limit; i -= 1) {
+      const header = (this.entries.get(this.offsets[i] as number) as Entry).header;
+      if (match(header)) found.push(header);
+    }
+    return found;
+  }
+
+  // Headers that match, oldest first, with an offset above `after` and below `before` when given.
+  headersWhere(match: (header: UpdateHeader) => boolean, range: { after?: number | null; before?: number | null } = {}): UpdateHeader[] {
+    const found: UpdateHeader[] = [];
+    for (const offset of this.offsets) {
+      if (range.after !== undefined && range.after !== null && offset <= range.after) continue;
+      if (range.before !== undefined && range.before !== null && offset >= range.before) break;
+      const header = (this.entries.get(offset) as Entry).header;
+      if (match(header)) found.push(header);
+    }
+    return found;
   }
 
   // The oldest header the index holds on a synchronizer. It is the participant's first update there

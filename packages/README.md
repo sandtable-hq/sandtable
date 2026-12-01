@@ -10,7 +10,8 @@ Shared libraries. Each is an npm workspace that exports its TypeScript sources.
 | `services/` | The operation engine, and the application services that features share: network, identity, ledger, packages, collectors. Features receive them through a context | D for the core. Each feature vertical owns its own additions |
 | `store/` | The state file, the append-only journal, and the in-memory indexes | D |
 | `dar/` | Reads a DAR: its manifest, and the templates, choices, interfaces, and data types of each Daml-LF package, as the model's `DarContents`. Its own protobuf decoder and zip reader | M3 forms |
-| `ui/` | In-house UI components, network canvas, and charts on native elements and SVG | F |
+| `markdown/` | The Markdown parser the docs site and the guide panel share: text to a tree, never HTML. Pure, no Node or browser imports | Shared by the docs site and the apps feature |
+| `ui/` | In-house UI components, network canvas, and charts on native elements and SVG. Its `Markdown` component renders the parser's tree | F |
 | `testkit/` | Fixture daemon, fake Compose driver, fake adapters, fixture recorder | H |
 
-Import direction: `model` is imported by all. `runtime`, `canton-client`, `store`, `dar`, and `ui` do not import each other. `services` may import `canton-client`, `store`, and `runtime`. `testkit` may import anything and is imported only by tests.
+Import direction: `model` is imported by all. `markdown` imports nothing. `runtime`, `canton-client`, `store`, `dar`, and `ui` do not import each other; `ui` imports `markdown`. `services` may import `canton-client`, `store`, and `runtime`. `testkit` may import anything and is imported only by tests.

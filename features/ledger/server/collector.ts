@@ -104,6 +104,9 @@ export interface CollectorHooks {
   frontier(synchronizerId: string, self: UnitIndex): number | null;
   // Called after the status or the stored headers change.
   changed(index: UnitIndex): void;
+  // Called with the headers a collector that was already live stored: updates as they happen, not
+  // history read while catching up. Before `changed` for the same page.
+  stored?(index: UnitIndex, headers: UpdateHeader[]): void;
 }
 
 const READING_STATES = new Set(["catching-up", "live", "lagging", "pruned-gap"]);
@@ -211,7 +214,19 @@ export class UnitCollector {
       page = await api.updatesPage({ afterOffset: after, maxPageSize: pageSize, filter: ANY_PARTY });
     }
     this.index.begin(after);
-    const added = this.index.store(page.updates.map((update) => headerOf(this.index.unit, update)));
+    const headers = page.updates.map((update) => headerOf(this.index.unit, update));
+    const wasLive = this.index.state === "live" || this.index.state === "lagging";
+    const coveredAfter = this.index.coveredAfter;
+    const seen = new Set<number>();
+    const fresh = wasLive
+      ? headers.filter((header) => {
+          const isNew = !seen.has(header.offset) && !this.index.has(header.offset) && (coveredAfter === null || header.offset > coveredAfter);
+          seen.add(header.offset);
+          return isNew;
+        })
+      : [];
+    const added = this.index.store(headers);
+    if (fresh.length > 0) this.hooks.stored?.(this.index, fresh);
     const full = page.updates.length >= pageSize;
     const last = maxOffset(page.updates);
     // A full page may end before the page's upper bound, so continue from its last update. Reading

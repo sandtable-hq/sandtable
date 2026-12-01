@@ -2,7 +2,7 @@
 // Markdown file in docs/site whose first heading is its title. Pure, so the browser builds the site
 // from bundled files and the tests build it from the files on disk.
 
-import { linksOf, parseMarkdown, type MarkdownDocument } from "./markdown.ts";
+import { linksOf, parseMarkdown, type MarkdownDocument } from "@sandtable/markdown";
 import { pageIdOf, resolveLink } from "./links.ts";
 
 export interface NavSection {

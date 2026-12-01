@@ -7,8 +7,9 @@ import { join } from "node:path";
 import { appsOf, canonicalJson, ENDPOINT_NAMES, type AppSpec, type Lock, type NetworkSnapshot, type NetworkSpec, type ServerContext } from "@sandtable/model";
 import { appUrl } from "../shared/gateway.ts";
 import { APPS_TOPICS } from "../shared/routes.ts";
-import type { AppInfo, AppList, ApprovalInfo, ApproveAnswer, Review } from "../shared/types.ts";
+import type { AppInfo, AppList, ApprovalInfo, ApprovalState, ApproveAnswer, Review } from "../shared/types.ts";
 import { appJsonOf } from "./app-json.ts";
+import { CallLog } from "./calls.ts";
 import { HashCache } from "./files.ts";
 import { createGateway, type Gateway, type GatewaySource } from "./gateway.ts";
 import { changedEntries, readExample, uiKey, type Example } from "./review.ts";
@@ -64,6 +65,7 @@ export class AppsService {
   #snapshot: NetworkSnapshot | null = null;
   readonly #served = new Map<string, Served>();
   readonly #tokens = new Map<string, string>();
+  readonly calls: CallLog;
   #reconciling: Promise<void> = Promise.resolve();
   #published: string | null = null;
   #closed = false;
@@ -72,6 +74,7 @@ export class AppsService {
     this.#ctx = ctx;
     this.#options = options;
     this.#trust = new TrustStore(ctx.paths.stateDir);
+    this.calls = new CallLog(ctx.events);
   }
 
   async load(): Promise<void> {
@@ -142,6 +145,18 @@ export class AppsService {
       approval,
       guide: spec.guide ?? null,
     };
+  }
+
+  // What the guide needs: each app's address by id, and whether the example is approved. The files
+  // are read again when the last read is older than a few seconds.
+  async facts(): Promise<{ apps: Record<string, string | null>; approval: ApprovalState }> {
+    const { spec, example } = await this.current(this.#options.recheckMs ?? 2_000);
+    const apps: Record<string, string | null> = {};
+    for (const app of appsOf(spec)) {
+      const port = this.#lock?.apps?.[app.id]?.port;
+      apps[app.id] = port === undefined ? null : appUrl(port);
+    }
+    return { apps, approval: this.approvalOf(example).state };
   }
 
   #info(app: AppSpec, approved: boolean): AppInfo {
@@ -330,6 +345,7 @@ export class AppsService {
         if (app === null || this.#spec === null) throw new Error("the spec no longer has this app");
         return appJsonOf(this.#spec, app, await this.#ctx.network.env());
       },
+      recordCall: (call) => void this.calls.record(id, call),
       log: (message) => this.#ctx.log(`app ${id}: ${message}`),
     };
   }

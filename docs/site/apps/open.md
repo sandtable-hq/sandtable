@@ -32,7 +32,7 @@ Before anything of an example is served, Sandtable shows what it brings:
 | DARs | Each file, its sha256, its size, its main package's name and version as its manifest names them, and the validators it is uploaded to |
 | Apps | Each app's UI folder with its number of files and their size, the validators it reaches, and the users it acts as. Symbolic links in the folder are counted and never served |
 | Parties and users | The parties the seed allocates, and each user with its rights |
-| Guide | The guide's file |
+| Guide | The guide's file, which Sandtable shows beside its screens: see [Follow a guide](guide.md) |
 | Fingerprint | One sha256 over all of the above |
 
 `sandtable open` prints it, the **Apps** screen shows it, and `sandtable apps review` prints it as JSON. A file the spec names that is missing or cannot be read is a problem with its path in the spec, and the example cannot be approved until it is fixed.
@@ -111,9 +111,25 @@ A gateway starts once its app has a port and every validator it reaches has been
 
 - each app with its title, its status, its address with an **Open** button, its UI folder, its validators, and its users. The status is serving, not approved, waiting for its validators, no port yet, or cannot listen;
 - whether the example is approved, and what changed since, if it did;
+- **Calls**: the ledger calls each app made through its gateway, described [below](#the-call-log);
 - the review, laid out section by section, with **Approve and serve**, which says what approving does before it runs.
 
-The guide is named in the header. A guide panel beside Sandtable's screens comes later.
+The guide is named in the header. **Guide** in the sidebar opens it in a panel beside every screen: see [Follow a guide](guide.md).
+
+## The call log
+
+The app gateway records every call an app makes under `/sandtable/ledger/`, whether it passed it to the node or refused it. The Apps screen lists them per app under **Calls**, newest first, as they happen:
+
+| Shows | |
+| --- | --- |
+| When, and how long | The time the call arrived, and how long until its answer ended. A WebSocket counts until its handshake |
+| Who and where | The user the app acted as, and the validator |
+| What | The method and the JSON Ledger API path, without the query string. For a submission, each command's template and choice |
+| How it ended | The status. A submission that succeeded links to its transaction on the Ledger screen. A failure shows its error as the node gave it, such as `CONTRACT_NOT_FOUND` and the node's message, or the gateway's own refusal, such as `forbidden` for a user the app does not declare |
+
+Sandtable keeps the last 500 calls per app in memory, so the log starts over when Sandtable restarts. It never records a token, and of a request's body only each command's template, choice, and the size of its arguments, never the arguments themselves.
+
+`sandtable apps calls [app]` prints the same, and `GET /api/apps/calls` answers it. Each new call is also sent on the event stream, on the topic `apps/calls`.
 
 ## Checking an example
 
@@ -123,7 +139,7 @@ The guide is named in the header. A guide panel beside Sandtable's screens comes
 npx sandtable check ./hello
 ```
 
-It checks that the spec is valid, that every file it names exists (each DAR, each app's UI folder with its `index.html`, the guide), and that each app's users are seeded on one of its validators. It prints every problem with its path in the spec, and exits with 0 when there is none.
+It checks that the spec is valid, that every file it names exists (each DAR, each app's UI folder with its `index.html`, the guide), and that each app's users are seeded on one of its validators. It prints every problem with its path in the spec, and exits with 0 when there is none. It also warns about a link in the guide that leads to no Sandtable screen, app, validator, or party; a warning does not stop the example from opening.
 
 ```text
 /home/me/hello/sandtable.json has 2 problems:
@@ -146,6 +162,6 @@ It checks that the spec is valid, that every file it names exists (each DAR, eac
 | `apps[].ui.dir` | The folder of UI files, relative to the spec and inside its folder. It must hold `index.html` |
 | `apps[].on` | The validators whose JSON Ledger API it reaches |
 | `apps[].users` | The ledger users it may act as, each seeded on one of those validators |
-| `guide` | The walkthrough, a Markdown file relative to the spec |
+| `guide` | The walkthrough, a Markdown file relative to the spec, shown in the guide panel. See [Follow a guide](guide.md) |
 
 Every field is in the [spec reference](../reference/spec-fields.md).

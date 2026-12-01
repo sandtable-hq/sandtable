@@ -150,6 +150,34 @@ Who may call it: any agent.
 
 Takes no arguments.
 
+### `apps_guide`
+
+Show the example's guide: its text, its steps, the step started last, each started step's mark (the offset each validator had reached), and how many updates each validator has received since. The same as [`sandtable apps guide`](../cli/reference.md#sandtable-apps-guide).
+
+Who may call it: any agent.
+
+Takes no arguments.
+
+### `apps_guide_start`
+
+Start a step of the guide: record the offset each validator's collector has reached as the step's mark, and make it the current step. Starting it again moves the mark. Links in the step with since=step then show what happened after it. The same as [`sandtable apps guide start`](../cli/reference.md#sandtable-apps-guide-start).
+
+Who may call it: agents with operate access.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `step` | yes | text | The step's id, the anchor of its heading, such as 2-the-issuer-gives-alice-a-token. |
+
+### `apps_calls`
+
+Show the ledger calls the apps made through their gateways, newest first, the last 500 per app: user, validator, method, path, status, duration, the template and choice of a submission, its update id, and the node's error for a failure. The same as [`sandtable apps calls`](../cli/reference.md#sandtable-apps-calls).
+
+Who may call it: any agent.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `app` | no | text | Only this app's calls. |
+
 ## Deploy tools
 
 One for each command of the deploy feature. Each answers with the daemon's JSON.
@@ -287,7 +315,8 @@ Who may call it: any agent.
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `unit` | yes | text | The unit, such as bank-a. |
-| `party` | no | any JSON value | Only updates this party witnessed. Text, or a JSON value. |
+| `party` | no | any JSON value | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
+| `after` | no | any JSON value | Only updates with an offset above this one, such as where a guide step started. Text, or a JSON value. |
 | `before` | no | any JSON value | Only updates with an offset below this one, to page back. Text, or a JSON value. |
 | `limit` | no | any JSON value | How many, at most 500. Default 50. Text, or a JSON value. |
 
@@ -301,7 +330,7 @@ Who may call it: any agent.
 | --- | --- | --- | --- |
 | `updateId` | yes | text | The update id, the same on every participant that sees it. |
 | `unit` | no | any JSON value | Ask only this unit. Text, or a JSON value. |
-| `party` | no | any JSON value | The view of this party, as the node returns it for that party. Text, or a JSON value. |
+| `party` | no | any JSON value | The view of this party, as the node returns it for that party. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
 
 ### `ledger_acs`
 
@@ -312,7 +341,8 @@ Who may call it: any agent.
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `unit` | yes | text | The unit, such as bank-a. |
-| `party` | no | any JSON value | Only contracts this party is a stakeholder of. Text, or a JSON value. |
+| `party` | no | any JSON value | Only contracts this party is a stakeholder of. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
+| `template` | no | any JSON value | Only contracts of this template: Module:Template, #package-name:Module:Template, or a full template id. Text, or a JSON value. |
 | `offset` | no | any JSON value | The offset to read at. Use the same offset for every page. Text, or a JSON value. |
 | `pageSize` | no | any JSON value | How many, at most 500. Default 100. Text, or a JSON value. |
 | `pageToken` | no | any JSON value | The nextPageToken of the previous page. Text, or a JSON value. |
@@ -334,6 +364,54 @@ Who may call it: any agent.
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `updateId` | yes | text | The update id, seen on any participant. |
+
+### `ledger_contract`
+
+Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover. The same as [`sandtable contract`](../cli/reference.md#sandtable-contract).
+
+Who may call it: any agent.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `unit` | yes | text | The unit, such as bank-a. |
+| `contractId` | yes | text | The contract id. |
+| `party` | no | any JSON value | The contract as this party sees it. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
+| `template` | no | any JSON value | The contract's template, so only updates that touch it are read: Module:Template, #package-name:Module:Template, or a full template id. Text, or a JSON value. |
+
+### `ledger_workflow`
+
+Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others. The same as [`sandtable workflow`](../cli/reference.md#sandtable-workflow).
+
+Who may call it: any agent.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `unit` | yes | text | The unit, such as bank-a. |
+| `updateId` | yes | text | The transaction's update id. |
+| `party` | no | any JSON value | As this party sees it. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
+
+### `ledger_types`
+
+Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them. The same as [`sandtable ledger types`](../cli/reference.md#sandtable-ledger-types).
+
+Who may call it: any agent.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `templateId` | yes | text | The template id as the ledger reports it: <package id>:<module>:<entity>. |
+
+### `ledger_recent`
+
+List the newest updates across units, one entry per unit that holds each, filtered by unit, party, or template. The same as [`sandtable ledger recent`](../cli/reference.md#sandtable-ledger-recent).
+
+Who may call it: any agent.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `unit` | no | any JSON value | Only this unit's updates. Text, or a JSON value. |
+| `party` | no | any JSON value | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
+| `template` | no | any JSON value | Only updates that touch this template: Module:Template, #package-name:Module:Template, or a full template id. Text, or a JSON value. |
+| `limit` | no | any JSON value | How many, at most 200. Default 50. Text, or a JSON value. |
 
 ### `ledger_parties`
 

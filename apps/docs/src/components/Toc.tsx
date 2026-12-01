@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { pageHref } from "../links.ts";
-import type { Heading } from "../markdown.ts";
+import type { Heading } from "@sandtable/markdown";
 import type { Page } from "../site.ts";
 import styles from "./Layout.module.css";
 

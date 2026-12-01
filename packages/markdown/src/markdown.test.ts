@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { blockText, inlineText, isSafeHref, linksOf, parseInlines, parseMarkdown, slugify, type Block } from "./markdown.ts";
+import { blockText, inlineText, isSafeHref, linksOf, parseInlines, parseMarkdown, slugify, splitSections, type Block } from "./markdown.ts";
 
 function blocks(source: string): Block[] {
   return parseMarkdown(source).blocks;
@@ -263,5 +263,47 @@ describe("text and links of a page", () => {
   it("gives the words of a page for search", () => {
     const doc = parseMarkdown("# T\n\nSome **bold** text.\n\n```sh\nnpm run demo\n```\n\n| A | B |\n| - | - |\n| c | d |");
     assert.equal(blockText(doc.blocks), "T Some bold text. npm run demo A B c d");
+  });
+});
+
+describe("schemes a reader allows", () => {
+  it("drops a link with any other scheme, and keeps one the reader names", () => {
+    const text = "[tx](sandtable:/ledger/units/bank-a/updates/latest?since=step)";
+    assert.deepEqual(parseInlines(text), [{ type: "text", value: "tx" }]);
+    assert.deepEqual(parseInlines(text, ["sandtable:"]), [
+      { type: "link", href: "sandtable:/ledger/units/bank-a/updates/latest?since=step", children: [{ type: "text", value: "tx" }] },
+    ]);
+    assert.ok(isSafeHref("SANDTABLE:app/hello", ["sandtable:"]));
+    assert.ok(!isSafeHref("javascript:alert(1)", ["sandtable:"]));
+  });
+
+  it("applies them everywhere: paragraphs, headings, lists, tables, and emphasis", () => {
+    const source = "## [Step](sandtable:/a)\n\n- *[b](sandtable:/b)*\n\n| x |\n| - |\n| [c](sandtable:/c) |\n\n> **Tip** [d](sandtable:/d)";
+    assert.deepEqual(linksOf(parseMarkdown(source, { schemes: ["sandtable:"] }).blocks), ["sandtable:/a", "sandtable:/b", "sandtable:/c", "sandtable:/d"]);
+    assert.deepEqual(linksOf(parseMarkdown(source).blocks), []);
+  });
+});
+
+describe("sections", () => {
+  it("splits at the headings of a level, with what comes before the first", () => {
+    const doc = parseMarkdown("# Guide\n\nIntro.\n\n## One\n\nA.\n\n### Detail\n\nB.\n\n## Two\n\nC.");
+    const { before, sections } = splitSections(doc.blocks, 2);
+    assert.deepEqual(
+      before.map((block) => block.type),
+      ["heading", "paragraph"],
+    );
+    assert.deepEqual(
+      sections.map((section) => [section.heading.id, section.blocks.map((block) => block.type)]),
+      [
+        ["one", ["paragraph", "heading", "paragraph"]],
+        ["two", ["paragraph"]],
+      ],
+    );
+  });
+
+  it("has no sections when there is no heading of the level", () => {
+    const { before, sections } = splitSections(parseMarkdown("# Only\n\ntext").blocks, 2);
+    assert.equal(before.length, 2);
+    assert.deepEqual(sections, []);
   });
 });

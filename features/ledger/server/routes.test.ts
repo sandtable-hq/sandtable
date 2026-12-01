@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { API_ERROR_STATUS, NodeError, type RegisteredRoute, type RouteDef } from "@sandtable/model";
-import { ledgerRoutes, type ActiveContractsPage, type LedgerCollectorStatus, type UpdateLookup, type UpdatePage } from "../shared/index.ts";
+import { ledgerRoutes, type ActiveContractsPage, type LedgerCollectorStatus, type LiveSnapshot, type UpdateLookup, type UpdatePage } from "../shared/index.ts";
 import { DEFAULT_COLLECTOR_OPTIONS, UnitCollector } from "./collector.ts";
 import { RouteError } from "./errors.ts";
 import ledger, { createLedgerModule, type LedgerServerModule } from "./index.ts";
@@ -422,4 +422,191 @@ test("parties are listed as the participant admin user: the reader user may not 
     ctx.nodes.actors.filter((actor) => actor.unit === "bank-a").map((actor) => actor.userId),
     ["ledger-api-user"],
   );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Phase A3: aliases, `after`, contracts by template, and the live view.
+
+function withAliases(ctx: FakeContext): void {
+  ctx.envValue = {
+    version: 1,
+    network: "demo",
+    audience: "aud",
+    units: [
+      { id: "bank-a", kind: "validator", endpoints: [], parties: { alice: ALICE }, users: [], adminToken: "t" },
+      { id: "bank-b", kind: "validator", endpoints: [], parties: { bob: BOB }, users: [], adminToken: "t" },
+    ],
+  };
+}
+
+test("a party may be named by alias: it resolves on the unit, then on any unit", async () => {
+  const { module, ctx, a } = network();
+  withAliases(ctx);
+  await collect(module, ctx, "bank-a");
+  const bob = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { party: "bob" });
+  assert.equal(bob.party, BOB);
+  assert.deepEqual(
+    bob.headers.map((h) => h.offset),
+    [8, 5],
+  );
+  const asAlice = await call<UpdateLookup>(module, ctx, ledgerRoutes.lookup, { updateId: "tx-2" }, { unit: "bank-a", party: "alice" });
+  assert.equal(asAlice.party, ALICE);
+  assert.deepEqual(a.callsOf("updateById").pop(), { updateId: "tx-2", filter: { kind: "parties", parties: [ALICE] } });
+  a.contracts = [{ contractId: "c1", templateId: "pkg1:Main:Iou", synchronizerId: SYNC, signatories: [ALICE], observers: [], payload: {}, createdAtOffset: 1 }];
+  const acs = await call<ActiveContractsPage>(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { party: "alice" });
+  assert.equal(acs.party, ALICE);
+  // An id is used as it is, without reading the env.
+  ctx.envError = new Error("state unreadable");
+  const byId = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { party: BOB });
+  assert.equal(byId.party, BOB);
+  // An alias that cannot be resolved is an error with the reason, never every party's view.
+  await rejects(call(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { party: "bob" }), "internal", /aliases could not be read/);
+  ctx.envError = null;
+  await rejects(call(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { party: "mallory" }), "not-found", /No party has the alias "mallory".*alice, bob/);
+});
+
+test("after: only updates above an offset, from the index and from the node", async () => {
+  const { module, ctx } = network();
+  await collect(module, ctx, "bank-a");
+  // The index covers offsets 5 to 10.
+  const since = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { after: 7 });
+  assert.equal(since.after, 7);
+  assert.deepEqual(
+    since.headers.map((h) => h.offset),
+    [10, 9, 8],
+  );
+  assert.equal(since.nextBefore, null, "nothing older above the offset");
+  // The newest one after an offset: what updates/latest shows.
+  const latest = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { after: 7, limit: 1 });
+  assert.deepEqual(
+    latest.headers.map((h) => h.offset),
+    [10],
+  );
+  const none = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { after: 10 });
+  assert.deepEqual(none.headers, []);
+  assert.equal(none.collector.state, "live");
+  // Paging back within the range, then into the node's history, stops at the offset.
+  const paged = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { after: 2, limit: 3 });
+  assert.deepEqual(
+    paged.headers.map((h) => h.offset),
+    [10, 9, 8],
+  );
+  const older = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { after: 2, before: 6, limit: 3 });
+  assert.deepEqual(
+    older.headers.map((h) => h.offset),
+    [5],
+  );
+  assert.equal(older.nextBefore, 5);
+  const node = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { after: 2, before: 5, limit: 10 });
+  assert.equal(node.source, "node");
+  assert.deepEqual(
+    node.headers.map((h) => h.offset),
+    [4, 3],
+  );
+  assert.equal(node.nextBefore, null);
+  const empty = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { after: 6, before: 7 });
+  assert.deepEqual(empty.headers, []);
+  // A unit not collected yet: from the node, above the offset.
+  const fromNode = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-b" }, { after: 3 });
+  assert.deepEqual(
+    fromNode.headers.map((h) => h.offset),
+    [4],
+  );
+});
+
+test("active contracts by template: the node's pages are filtered until the page is full", async () => {
+  const { module, ctx, a } = network();
+  const contract = (n: number, template: string) => ({
+    contractId: `c${n}`,
+    templateId: template,
+    synchronizerId: SYNC,
+    signatories: [ALICE],
+    observers: [],
+    payload: { n },
+    createdAtOffset: 1,
+  });
+  a.contracts = [
+    contract(1, "hello1:Hello:Token"),
+    contract(2, "hello1:Hello:TransferOffer"),
+    contract(3, "other:Hello:Token"),
+    contract(4, "hello2:Hello:Token"),
+    contract(5, "hello1:Hello:TransferOffer"),
+  ];
+  a.packageList = [
+    { packageId: "hello1", name: "sandtable-hello", version: "0.1.0" },
+    { packageId: "hello2", name: "sandtable-hello", version: "0.2.0" },
+    { packageId: "other", name: "other", version: "1.0.0" },
+  ];
+  const any = await call<ActiveContractsPage>(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { template: "Hello:Token", pageSize: 2 });
+  assert.equal(any.template, "Hello:Token");
+  // Every match of the node's pages that were read, so none is skipped by the next page.
+  assert.deepEqual(
+    any.contracts.map((c) => c.contractId),
+    ["c1", "c3", "c4"],
+  );
+  assert.equal(any.read, 4);
+  assert.equal(any.nextPageToken, "4");
+  const rest = await call<ActiveContractsPage>(
+    module,
+    ctx,
+    ledgerRoutes.activeContracts,
+    { unit: "bank-a" },
+    { template: "Hello:Token", pageSize: 2, offset: any.atOffset, pageToken: any.nextPageToken },
+  );
+  assert.deepEqual(rest.contracts, []);
+  assert.equal(rest.read, 1);
+  assert.equal(rest.nextPageToken, null);
+
+  const byName = await call<ActiveContractsPage>(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { template: "#sandtable-hello:Hello:Token" });
+  assert.deepEqual(
+    byName.contracts.map((c) => c.contractId),
+    ["c1", "c4"],
+  );
+  const byId = await call<ActiveContractsPage>(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { template: "hello1:Hello:TransferOffer" });
+  assert.deepEqual(
+    byId.contracts.map((c) => c.contractId),
+    ["c2", "c5"],
+  );
+  // Without a filter: one page of the node's, as before.
+  const all = await call<ActiveContractsPage>(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { pageSize: 2 });
+  assert.equal(all.template, null);
+  assert.equal(all.read, 2);
+  await rejects(call(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { template: "Token" }), "invalid-request", /not a template/);
+  // The package list cannot be read: a filter by package name fails, rather than match nothing.
+  a.failNext("packages", new NodeError("unreachable", "connection refused"));
+  await rejects(call(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { template: "#sandtable-hello:Hello:Token" }), "node-unreachable");
+});
+
+test("live: the newest updates across units, filtered, with the filter resolved for what arrives later", async () => {
+  const { module, ctx } = network();
+  withAliases(ctx);
+  await collect(module, ctx, "bank-a");
+  await collect(module, ctx, "bank-b");
+  const all = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { limit: 4 });
+  assert.equal(all.headers.length, 4);
+  for (let i = 1; i < all.headers.length; i += 1) assert.ok(all.headers[i - 1]!.recordTime >= all.headers[i]!.recordTime);
+  assert.deepEqual(
+    all.collectors.map((s) => s.unit),
+    ["global", "bank-a", "bank-b", "bank-c"],
+  );
+  const bob = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { party: "bob" });
+  assert.equal(bob.filter.party, BOB);
+  assert.ok(bob.headers.every((h) => h.witnesses.includes(BOB)));
+  assert.deepEqual([...new Set(bob.headers.map((h) => h.unit))].sort(), ["bank-a", "bank-b"]);
+  const onB = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { unit: "bank-b", template: "Main:Iou" });
+  assert.deepEqual(
+    onB.headers.map((h) => h.offset),
+    [4, 3],
+  );
+  assert.equal(onB.filter.template?.module, "Main");
+  const none = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { template: "Main:Other" });
+  assert.deepEqual(none.headers, []);
+  await rejects(call(module, ctx, ledgerRoutes.live, {}, { unit: "nobody" }), "not-found");
+});
+
+test("template types: from the spec's DARs, unknown when the spec cannot be read", async () => {
+  const { module, ctx } = network();
+  const types = await call<{ status: string; reason?: string }>(module, ctx, ledgerRoutes.templateTypes, { templateId: "pkg1:Main:Iou" });
+  // The fake context's spec cannot be read.
+  assert.equal(types.status, "unknown");
 });

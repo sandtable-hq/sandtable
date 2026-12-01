@@ -1,18 +1,21 @@
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { NetworkSnapshot, QueryResult, StreamState } from "@sandtable/model";
+import type { NetworkSnapshot, QueryResult, StreamState, WebContext } from "@sandtable/model";
 import { Badge, formatMiB, Icon, IconButton, Meter, SegmentedControl, Skeleton, type GlyphShape, type Tone } from "@sandtable/ui";
 import { useQuery } from "../data/useQuery.ts";
 import { Link, useLocation } from "../router/Router.tsx";
 import { CORE_QUERY_KEYS, loadNetwork } from "./core-sync.ts";
 import { Mark } from "./Mark.tsx";
 import { navIcon } from "./nav-icons.ts";
+import { panelIcon } from "./panels.ts";
 import type { ShellModule } from "./screen.ts";
+import { SidePanel, useOverlay, usePanels, type PanelState } from "./SidePanel.tsx";
 import type { Services } from "./services.ts";
 import type { ThemePreference } from "./theme.ts";
 import styles from "./Shell.module.css";
 
 interface ShellProps {
   services: Services;
+  ctx: WebContext;
   modules: readonly ShellModule[];
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
@@ -28,14 +31,21 @@ const STREAM_BADGE: Record<StreamState, { tone: Tone; glyph: GlyphShape; label: 
   closed: { tone: "neutral", glyph: "ring", label: "Offline", title: "No event stream. What is shown may be out of date." },
 };
 
-/** Sidebar, banners, and the main area a screen renders into. Under 900 pixels the sidebar folds into a top bar with a menu. */
-export function Shell({ services, modules, theme, onThemeChange, mock, children }: ShellProps) {
+/**
+ * Sidebar, banners, the main area a screen renders into, and a module's side panel. Under 900 pixels
+ * the sidebar folds into a top bar with a menu. The side panel lies beside the main area from 1200
+ * pixels, and over it below.
+ */
+export function Shell({ services, ctx, modules, theme, onThemeChange, mock, children }: ShellProps) {
   const hub = services.events.hub;
   const stream = useSyncExternalStore(hub.subscribeState, hub.getState);
   const network = useQuery(services.cache, CORE_QUERY_KEYS.network, (signal) => loadNetwork(services.api, signal));
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const panelId = useId();
+  const sidePanelId = useId();
+  const panels = usePanels(services, modules);
+  const overlay = useOverlay();
   const main = modules.filter((m) => m.nav.section === "main");
   const development = modules.filter((m) => m.nav.section === "development");
   const badge = STREAM_BADGE[stream];
@@ -52,7 +62,7 @@ export function Shell({ services, modules, theme, onThemeChange, mock, children 
   }, [menuOpen]);
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} data-panel={panels.visible === null ? undefined : true}>
       <a className={styles.skip} href="#main">
         Skip to content
       </a>
@@ -62,6 +72,7 @@ export function Shell({ services, modules, theme, onThemeChange, mock, children 
             <Mark size={24} />
             <span>Sandtable</span>
           </Link>
+          {panels.shown.length > 0 ? <PanelToggles panels={panels} controls={sidePanelId} compact /> : null}
           {menuOpen ? null : (
             <span className={styles.compactStatus}>
               <Badge tone={badge.tone} glyph={badge.glyph} size="sm" title={badge.title}>
@@ -83,6 +94,11 @@ export function Shell({ services, modules, theme, onThemeChange, mock, children 
             <NavSection heading="Workspace" modules={main} />
             {development.length > 0 ? <NavSection heading="Development" modules={development} /> : null}
           </nav>
+          {panels.shown.length > 0 ? (
+            <div className={styles.panelToggles}>
+              <PanelToggles panels={panels} controls={sidePanelId} compact={false} />
+            </div>
+          ) : null}
           <div className={styles.foot}>
             <NetworkSummary network={network} stream={stream} />
             <div className={styles.themeRow}>
@@ -128,7 +144,53 @@ export function Shell({ services, modules, theme, onThemeChange, mock, children 
           <div className={styles.page}>{children}</div>
         </main>
       </div>
+      {panels.visible !== null ? (
+        <SidePanel key={panels.visible.name} services={services} ctx={ctx} module={panels.visible} id={sidePanelId} overlay={overlay} onClose={panels.close} />
+      ) : null}
     </div>
+  );
+}
+
+/**
+ * A toggle for each panel: in the sidebar on wide screens, and as an icon in the top bar on narrow
+ * ones, where the sidebar is a menu.
+ */
+function PanelToggles({ panels, controls, compact }: { panels: PanelState; controls: string; compact: boolean }) {
+  return (
+    <>
+      {panels.shown.map((m) => {
+        const open = panels.open === m.name;
+        const label = `${open ? "Close" : "Open"} the ${m.panel.label.toLowerCase()}`;
+        return compact ? (
+          <IconButton
+            key={m.name}
+            className={styles.compactToggle}
+            icon={panelIcon(m.panel)}
+            label={label}
+            aria-expanded={open}
+            aria-controls={open ? controls : undefined}
+            data-open={open || undefined}
+            data-panel-toggle={m.name}
+            onClick={() => panels.toggle(m.name)}
+          />
+        ) : (
+          <button
+            key={m.name}
+            type="button"
+            className={styles.panelToggle}
+            aria-expanded={open}
+            aria-controls={open ? controls : undefined}
+            title={label}
+            data-panel-toggle={m.name}
+            onClick={() => panels.toggle(m.name)}
+          >
+            <Icon name={panelIcon(m.panel)} className={styles.navIcon} />
+            <span>{m.panel.label}</span>
+            <span className={styles.panelToggleState}>{open ? "Open" : null}</span>
+          </button>
+        );
+      })}
+    </>
   );
 }
 

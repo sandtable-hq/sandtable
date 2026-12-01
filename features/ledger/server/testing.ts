@@ -90,6 +90,7 @@ export class FakeLedger implements PrunableLedgerApi {
   synchronizers = [{ alias: "global", synchronizerId: SYNC }];
   contracts: (ActiveContract & { archivedAtOffset?: number })[] = [];
   knownParties: { party: string; local: boolean }[] = [];
+  packageList: { packageId: string; name: string | null; version: string | null }[] = [];
   calls: { method: string; input: unknown }[] = [];
   // Rewrites a page before it is returned, to deliver duplicates or overlaps.
   pageHook: ((page: Page, input: { afterOffset: number; maxPageSize: number }) => Page) | null = null;
@@ -227,8 +228,9 @@ export class FakeLedger implements PrunableLedgerApi {
   uploadDar(): Promise<void> {
     return unused("uploadDar");
   }
-  packages(): Promise<never> {
-    return unused("packages");
+  async packages(): Promise<{ packageId: string; name: string | null; version: string | null }[]> {
+    this.enter("packages", null);
+    return this.packageList;
   }
   vetting(): Promise<never> {
     return unused("vetting");

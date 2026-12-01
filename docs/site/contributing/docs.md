@@ -11,6 +11,7 @@ docs/site/
   concepts/plans.md
   ...
 apps/docs/              the site that renders them: a small Vite and React app
+packages/markdown/      the Markdown parser the site shares with the guide panel
 ```
 
 - **A page's title** is its first `#` heading.
@@ -28,7 +29,7 @@ The built site is plain files, with each page's address in the URL's hash, so it
 
 ## What Markdown the site reads
 
-The site renders its own subset of Markdown, written for these pages:
+The site renders its own subset of Markdown, written for these pages, with the parser in `packages/markdown` and the UI kit's `Markdown` component. Examples' guides use the same subset.
 
 - Headings from `#` to `####`. Headings from `##` down get an anchor and appear in "On this page".
 - Paragraphs, `**bold**`, `*italic*`, `` `code` ``, and `[links](page.md)`.
@@ -72,8 +73,8 @@ To add a generated page, write a module in `apps/docs/scripts` that exports a `G
 | --- | --- |
 | `apps/docs/src/site.test.ts` | Every page in `nav.json` exists and has a title, every page is in `nav.json`, and every link and anchor between pages resolves |
 | `apps/docs/scripts/generate.test.ts` | Every generated page matches the code |
-| `apps/docs/src/markdown.test.ts` | The Markdown subset, and that HTML is never rendered |
-| `apps/docs/src/search.test.ts`, `links.test.ts`, `code.test.ts` | Search, links and routes, and code blocks |
+| `packages/markdown/src/markdown.test.ts`, `code.test.ts` | The Markdown subset, that HTML is never rendered, and code blocks |
+| `apps/docs/src/search.test.ts`, `links.test.ts` | Search, and links and routes |
 
 They run with the root `npm test`.
 

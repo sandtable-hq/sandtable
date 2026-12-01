@@ -1,6 +1,6 @@
 // The Apps screen under /apps: each app of the example with its address and its gateway's status,
-// and the review of what the example brings, with the one action that approves it. Approving is the
-// person's: the route is for the session only.
+// the calls each app made through its gateway, and the review of what the example brings, with the
+// one action that approves it. Approving is the person's: the route is for the session only.
 
 import { useEffect, useState } from "react";
 import type { ScreenProps, WebContext } from "@sandtable/model";
@@ -17,15 +17,35 @@ import {
   Skeleton,
   Statement,
   Table,
+  truncateMiddle,
   useToast,
   VisuallyHidden,
 } from "@sandtable/ui";
 import { appRoutes, APPS_TOPICS } from "../shared/routes.ts";
-import type { AppInfo, AppList, Review, ReviewDar } from "../shared/types.ts";
-import { approvalSummary, approveStatement, canOpen, formatBytes, needsReview, plural, statusText, uiSummary } from "./view.ts";
+import type { AppCall, AppInfo, AppList, CallLogAnswer, Review, ReviewDar } from "../shared/types.ts";
+import {
+  approvalSummary,
+  approveStatement,
+  callStatus,
+  callsOf,
+  callTime,
+  canOpen,
+  commandsText,
+  formatBytes,
+  formatDuration,
+  needsReview,
+  plural,
+  statusText,
+  uiSummary,
+  updatePath,
+  withCall,
+} from "./view.ts";
 import styles from "./Apps.module.css";
 
-const KEYS = { list: "apps/list", review: "apps/review" } as const;
+const KEYS = { list: "apps/list", review: "apps/review", calls: "apps/calls" } as const;
+
+// How many calls an app shows before "Show all".
+const CALLS_SHOWN = 25;
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -99,6 +119,7 @@ export function AppsScreen({ ctx }: ScreenProps) {
         <>
           <ApprovalCallout list={data} />
           <AppsCard ctx={ctx} list={data} />
+          {data.apps.length > 0 ? <CallsCard ctx={ctx} apps={data.apps} /> : null}
         </>
       )}
       <ReviewCard ctx={ctx} review={review.data} error={review.status === "error" ? review.error : null} onRetry={review.refetch} onApproved={refresh} />
@@ -414,8 +435,8 @@ function ReviewCard({
                   ) : (
                     <span>
                       <code className={styles.inline}>{review.guide.path}</code>
-                      {review.guide.bytes === null ? "" : `, ${formatBytes(review.guide.bytes)}`}. The guide panel comes later: open it from the example's
-                      folder.
+                      {review.guide.bytes === null ? "" : `, ${formatBytes(review.guide.bytes)}`}. Open it with <strong>Guide</strong> in the sidebar: it stays
+                      beside every screen.
                     </span>
                   ),
               },
@@ -446,5 +467,137 @@ function ReviewCard({
         )}
       </div>
     </Card>
+  );
+}
+
+function CallsCard({ ctx, apps }: { ctx: WebContext; apps: readonly AppInfo[] }) {
+  const { events, cache } = ctx;
+  const calls = ctx.useQuery<CallLogAnswer>(KEYS.calls, (signal) => ctx.api.call(appRoutes.calls, { signal }));
+  useEffect(
+    () =>
+      events.subscribe(APPS_TOPICS.calls, (data) => {
+        cache.set<CallLogAnswer>(KEYS.calls, (previous) => ({ calls: withCall(previous?.calls, data as AppCall) }));
+      }),
+    [events, cache],
+  );
+  const known = calls.data?.calls;
+  return (
+    <Card
+      title="Calls"
+      description="Every ledger call the apps made through their gateways, newest first: who acted, where, what it submitted, and how it ended. Kept in memory, the last 500 per app."
+      actions={
+        <Button variant="ghost" size="sm" icon="refresh" busy={calls.fetching} onClick={calls.refetch}>
+          Refresh
+        </Button>
+      }
+      flush
+    >
+      {known === undefined ? (
+        calls.status === "error" ? (
+          <div className={styles.callsState}>
+            <Callout tone="unknown" title="Calls unknown">
+              {messageOf(calls.error)}
+            </Callout>
+          </div>
+        ) : (
+          <div className={`${styles.loading} ${styles.callsState}`} role="status" aria-busy="true">
+            <VisuallyHidden>Reading the calls…</VisuallyHidden>
+            <Skeleton height="1.25rem" />
+            <Skeleton height="1.25rem" width="70%" />
+          </div>
+        )
+      ) : (
+        <>
+          {calls.status === "error" ? (
+            <div className={styles.callsState}>
+              <Callout tone="warn" title="Showing what was read last">
+                {messageOf(calls.error)}
+              </Callout>
+            </div>
+          ) : null}
+          {apps.map((app) => (
+            <AppCalls key={app.id} ctx={ctx} app={app} calls={callsOf(known, app.id)} titled={apps.length > 1} />
+          ))}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function AppCalls({ ctx, app, calls, titled }: { ctx: WebContext; app: AppInfo; calls: AppCall[]; titled: boolean }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? calls : calls.slice(0, CALLS_SHOWN);
+  return (
+    <section className={styles.callsApp} aria-label={`Calls of ${app.title}`}>
+      {titled ? <h3 className={styles.callsTitle}>{app.title}</h3> : null}
+      {calls.length === 0 ? (
+        <EmptyState
+          compact
+          icon="transfer"
+          title="No calls yet"
+          description={`Calls ${app.title} makes to the ledger through its gateway show here as they happen.`}
+        />
+      ) : (
+        <ol className={styles.calls}>
+          {shown.map((call) => (
+            <CallRow key={call.seq} ctx={ctx} call={call} />
+          ))}
+        </ol>
+      )}
+      {calls.length > CALLS_SHOWN ? (
+        <div className={styles.callsMore}>
+          <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
+            {all ? `Show the newest ${CALLS_SHOWN}` : `Show all ${calls.length}`}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function CallRow({ ctx, call }: { ctx: WebContext; call: AppCall }) {
+  const status = callStatus(call);
+  const commands = commandsText(call.commands);
+  const failed = call.error !== null && (call.status === null || call.status >= 400);
+  return (
+    <li className={styles.call} data-failed={failed || undefined}>
+      <div className={styles.callLine}>
+        <time className={styles.callTime} dateTime={call.at}>
+          {callTime(call.at)}
+        </time>
+        <Badge tone={status.tone} glyph={status.glyph} size="sm">
+          {status.label}
+        </Badge>
+        <code className={styles.callPath}>
+          {call.websocket ? "WS" : call.method} {call.path}
+        </code>
+        <span className={styles.callDuration}>{formatDuration(call.durationMs)}</span>
+      </div>
+      <div className={styles.callFacts}>
+        <span>
+          <code className={styles.inline}>{call.user}</code> on <code className={styles.inline}>{call.unit}</code>
+        </span>
+        {commands !== null ? <span className={styles.callCommands}>{commands}</span> : null}
+        {call.updateId !== null ? (
+          <ButtonLink
+            href={updatePath(call.unit, call.updateId)}
+            variant="ghost"
+            size="sm"
+            iconEnd="chevron-right"
+            className={styles.callUpdate}
+            onNavigate={(to) => ctx.navigate(to)}
+            title={`Update ${call.updateId}${call.offset === null ? "" : `, offset ${call.offset}`}`}
+          >
+            Transaction <code className={styles.inline}>{truncateMiddle(call.updateId, 8, 4)}</code>
+          </ButtonLink>
+        ) : null}
+      </div>
+      {call.error !== null ? (
+        <p className={styles.callError}>
+          <strong>{call.error.code}</strong>
+          {call.error.source === "gateway" ? " (from the gateway)" : ""}: {call.error.message || "no message"}
+        </p>
+      ) : null}
+    </li>
   );
 }

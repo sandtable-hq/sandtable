@@ -51,11 +51,17 @@ export const TOPIC_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "deploy/users": "After a user is created or given rights through the deploy feature: the unit and the user id",
   "deploy/submissions": "After a command is submitted: the unit, the command id, and the outcome",
   "ledger/collectors": "Each unit's update collector status, the same list as `GET /api/ledger/collectors`, when a collector changes state or stores updates",
+  "ledger/updates":
+    "The updates a live collector stored, as they arrive: `{ unit, instanceId, headers, dropped }`, at most 100 headers per unit, with `dropped` counting the rest. History read while a collector catches up is not sent. The Live view follows it",
   "permissions/users": "After a user is created, its rights change, or it is deleted: the unit and the user id",
   "topology/snapshot": "Party hosting and package vetting, when a read finds something different from the read before it",
   "topology/admin": "Members and topology transactions from the Admin API, when a read finds something different from the read before it",
   "apps/apps":
     "The apps and the approval, the same as `GET /api/apps`, each time they change: a gateway starts or stops, or the example is approved or changes",
+  "apps/guide":
+    "The guide, the same as `GET /api/apps/guide`, each time it changes: the file changes, a step starts, or a validator receives updates after a step's mark",
+  "apps/calls":
+    "One ledger call an app made through its gateway, as `GET /api/apps/calls` lists it, as soon as its answer ends: user, validator, method, path, status, duration, a submission's commands, its update id, or the error",
 };
 
 // Keyed by error code (API_ERROR_CODES in the model).

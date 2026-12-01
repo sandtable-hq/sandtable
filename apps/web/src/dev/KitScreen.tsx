@@ -2,6 +2,7 @@
 // Phase-2 screens are built from what is shown here; packages/ui/DESIGN.md says when to use which.
 
 import { useState, type ReactNode } from "react";
+import { parseMarkdown } from "@sandtable/markdown";
 import { HOST_STATUSES, OBSERVED_STATUSES, UNIT_ACTIVITIES, UNIT_STATUSES, type ScreenProps } from "@sandtable/model";
 import {
   ActivityBadge,
@@ -23,6 +24,7 @@ import {
   IconButton,
   Id,
   KeyValue,
+  Markdown,
   Meter,
   NetworkView,
   PageHeader,
@@ -200,6 +202,26 @@ const REACH_COLUMNS: Column<Endpoint>[] = [
   },
 ];
 
+// Text an example's author writes: the guide panel renders the same subset.
+const MARKDOWN_SAMPLE = parseMarkdown(`### What to look at
+
+In the app, pick **alice** and choose *Offer to bob*. Then open [her latest transaction](https://docs.canton.network) and the \`TransferOffer\` it created.
+
+- One created contract, signed by issuer and alice
+- Observed by bob, so bank-b holds it too
+
+| Party | Hosted on |
+| --- | --- |
+| alice | \`bank-a\` |
+| bob | \`bank-b\` |
+
+\`\`\`sh
+sandtable acs bank-a --party alice   # the contracts alice sees
+\`\`\`
+
+> **Tip** Update ids are the same on every validator. Offsets are not.
+`).blocks;
+
 const PARTY = "trader::1220f2a7c3b9e4d5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1";
 
 const SECTIONS = [
@@ -211,6 +233,7 @@ const SECTIONS = [
   ["navigation", "Navigation"],
   ["cards", "Cards and data"],
   ["feedback", "Feedback"],
+  ["text", "Text"],
   ["overlays", "Overlays"],
   ["plans", "Plans"],
   ["network", "Network view"],
@@ -830,6 +853,14 @@ export function KitScreen(_props: ScreenProps) {
               </div>
             </Card>
           </div>
+        </div>
+      </Section>
+
+      <Section id="text" title="Text" lead="Markdown someone else wrote, such as an example's guide, as a tree: HTML in it is never interpreted.">
+        <div className={styles.two}>
+          <Card title="Markdown" description="Headings, emphasis, links, lists, tables, code with a copy button, and callouts, at the app's body size.">
+            <Markdown blocks={MARKDOWN_SAMPLE} idPrefix="kit-" />
+          </Card>
         </div>
       </Section>
 

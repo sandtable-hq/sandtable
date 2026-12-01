@@ -9,7 +9,7 @@ import { createDaemon, type Daemon } from "../../daemon/src/index.ts";
 import { SPEC, harness, type Harness } from "../../../packages/services/test/fakes.ts";
 import { createAppsModule } from "../../../features/apps/server/index.ts";
 import type { Gateway } from "../../../features/apps/server/index.ts";
-import { cliCommands as appsCommands } from "../../../features/apps/shared/index.ts";
+import { cliCommands as appsCommands, exampleChecks as appsChecks } from "../../../features/apps/shared/index.ts";
 
 const cleanups: (() => Promise<void>)[] = [];
 after(async () => {
@@ -121,6 +121,30 @@ test("check: a valid example with every file in place", async () => {
     err.join("\n"),
   );
   assert.match(out.join("\n"), /is ready to open: 3 units, 0 DARs, 1 app, guide GUIDE.md. Every file it names is there/);
+});
+
+test("check: the guide's sandtable: links that lead nowhere are warnings, which do not stop the example", async () => {
+  const h = await example();
+  await writeFile(
+    join(h.dir, "GUIDE.md"),
+    "# Hello\n\n## 1. Issue\n\n[ok](sandtable:/ledger/units/bank-a/updates/latest?since=step) [bad](sandtable:/nowhere) [app](sandtable:app/other)\n",
+  );
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = await runCli(["check", h.dir], {
+    cwd: "/",
+    out: (text) => out.push(text),
+    err: (text) => err.push(text),
+    fetch: () => Promise.reject(new Error("no daemon")),
+    features: [{ feature: "apps", commands: appsCommands, exampleChecks: appsChecks }],
+    sleep: async () => undefined,
+  });
+  assert.equal(code, EXIT.ok);
+  assert.match(out.join("\n"), /is ready to open/);
+  const said = err.join("\n");
+  assert.match(said, /2 warnings, which do not stop it from opening:/);
+  assert.match(said, /sandtable.json guide "1. Issue": sandtable:\/nowhere: no Sandtable screen is at \/nowhere/);
+  assert.match(said, /sandtable.json guide "1. Issue": sandtable:app\/other: the spec has no app other. Its apps: hello/);
 });
 
 test("check: every problem with its path, the spec's rules first, then the files it names", async () => {

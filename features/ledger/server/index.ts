@@ -6,15 +6,19 @@
 
 import type { CollectorDef, ServerModule } from "@sandtable/model";
 import { DEFAULT_COLLECTOR_OPTIONS, type CollectorOptions } from "./collector.ts";
+import { createTemplateTypes, type TemplateTypesOptions } from "./dar-types.ts";
 import { createPrivacyRoute, PrivacyGatherer, type PrivacyOptions } from "./privacy.ts";
 import { createRoutes } from "./routes.ts";
 import { LedgerIndex, type IndexLimits } from "./store.ts";
 import { CollectorSupervisor, DEFAULT_SUPERVISOR_OPTIONS } from "./supervisor.ts";
+import { ContractTracer, type TraceOptions } from "./trace.ts";
 
 export interface LedgerModuleOptions {
   limits?: Partial<IndexLimits>;
   collector?: Partial<CollectorOptions>;
   privacy?: Partial<PrivacyOptions>;
+  trace?: Partial<TraceOptions>;
+  types?: TemplateTypesOptions;
   publishMs?: number;
   now?: () => number;
 }
@@ -22,11 +26,14 @@ export interface LedgerModuleOptions {
 export interface LedgerServerModule extends ServerModule {
   index: LedgerIndex;
   privacy: PrivacyGatherer;
+  tracer: ContractTracer;
 }
 
 export function createLedgerModule(options: LedgerModuleOptions = {}): LedgerServerModule {
   const index = new LedgerIndex(options.limits);
   const privacy = new PrivacyGatherer(index, { ...(options.now ? { now: options.now } : {}), ...options.privacy });
+  const tracer = new ContractTracer(index, options.trace);
+  const types = createTemplateTypes(options.types);
   const supervisorOptions = {
     publishMs: options.publishMs ?? DEFAULT_SUPERVISOR_OPTIONS.publishMs,
     collector: { ...DEFAULT_COLLECTOR_OPTIONS, ...options.collector },
@@ -53,10 +60,11 @@ export function createLedgerModule(options: LedgerModuleOptions = {}): LedgerSer
   const lastSnapshot = () => active?.supervisor.snapshot ?? null;
   return {
     name: "ledger",
-    routes: [...createRoutes({ index, lastSnapshot }), createPrivacyRoute({ gatherer: privacy, lastSnapshot })],
+    routes: [...createRoutes({ index, lastSnapshot, types, tracer }), createPrivacyRoute({ gatherer: privacy, lastSnapshot })],
     collectors: [updates],
     index,
     privacy,
+    tracer,
   };
 }
 

@@ -39,6 +39,8 @@ export type {
 export { Icon } from "./Icon.tsx";
 export type { IconProps } from "./Icon.tsx";
 export { KeyValue } from "./KeyValue.tsx";
+export { Markdown, MARKDOWN_PARTS } from "./Markdown.tsx";
+export type { MarkdownHeading, MarkdownLink, MarkdownPart, MarkdownProps } from "./Markdown.tsx";
 export type { KeyValueItem, KeyValueProps } from "./KeyValue.tsx";
 export { Meter } from "./Meter.tsx";
 export type { MeterProps } from "./Meter.tsx";

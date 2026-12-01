@@ -28,7 +28,7 @@ The core's commands come with the CLI and print for people. Each feature adds it
 | Your application | `env`, `token`: see [Connect your app](../apps/connect.md) |
 | Network changes | `add`, `park`, `resume`, `offline`, `online`, `remove`, `estimate` |
 | Deploy | `deploy dar`, `deploy dars`, `deploy packages`, `party add`, `party list`, `user add`, `user list`, `submit create`, `submit exercise`, `spec add` |
-| Ledger | `updates`, `tx`, `acs`, `privacy`, `ledger collectors`, `ledger parties` |
+| Ledger | `updates`, `tx`, `acs`, `contract`, `workflow`, `privacy`, `ledger collectors`, `ledger parties`, `ledger types`, `ledger recent` |
 | Permissions | `users`, `user create`, `grant`, `revoke`, `user delete`, `can`, `party access`, `user adopt` |
 | Topology | `parties`, `vetting`, `topology members`, `topology transactions`, `topology admin refresh` |
 | Apps | `apps`, `apps review`: see [Open an example](../apps/open.md) |

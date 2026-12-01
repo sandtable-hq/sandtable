@@ -1,7 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AppInfo, ApprovalInfo } from "../shared/types.ts";
-import { ago, approvalSummary, approveStatement, canOpen, changedText, formatBytes, needsReview, statusText, uiSummary } from "./view.ts";
+import { CALL_LOG_LIMIT, type AppCall, type AppInfo, type ApprovalInfo } from "../shared/types.ts";
+import {
+  ago,
+  approvalSummary,
+  approveStatement,
+  callStatus,
+  callsOf,
+  callTime,
+  canOpen,
+  changedText,
+  commandsText,
+  formatBytes,
+  formatDuration,
+  needsReview,
+  statusText,
+  templateName,
+  uiSummary,
+  updatePath,
+  withCall,
+} from "./view.ts";
 
 const app = (fields: Partial<AppInfo> = {}): AppInfo => ({
   id: "hello",
@@ -69,4 +87,71 @@ test("the approval's state is said with what changed", () => {
   assert.ok(needsReview({ approval: approval({}) }));
   assert.ok(!needsReview({ approval: approval({ state: "approved" }) }));
   assert.equal(ago("2026-11-20T00:00:00Z", now), "on 2026-11-20");
+});
+
+const appCall = (fields: Partial<AppCall> = {}): AppCall => ({
+  seq: 1,
+  at: "2026-12-01T10:00:00.000Z",
+  app: "hello",
+  user: "alice-app",
+  unit: "bank-a",
+  method: "POST",
+  path: "/v2/commands/submit-and-wait-for-transaction",
+  websocket: false,
+  status: 200,
+  durationMs: 120,
+  commands: null,
+  updateId: null,
+  offset: null,
+  error: null,
+  ...fields,
+});
+
+test("a call says what it submitted, by template and choice", () => {
+  assert.equal(templateName("#sandtable-hello:Hello:Token"), "Hello:Token");
+  assert.equal(templateName("ee53be4f99ca:App:Thing"), "App:Thing");
+  assert.equal(templateName("Thing"), "Thing");
+  assert.equal(commandsText(null), null);
+  assert.equal(commandsText([]), null);
+  assert.equal(
+    commandsText([
+      { kind: "create", templateId: "#hello:Hello:Token", choice: null, argumentsBytes: 10 },
+      { kind: "exercise", templateId: "#hello:Hello:Token", choice: "Offer", argumentsBytes: 2 },
+    ]),
+    "create Hello:Token, Hello:Token · Offer",
+  );
+});
+
+test("a call's status is a word, a tone, and a shape: refused, failed, a stream, or no answer", () => {
+  assert.deepEqual(callStatus(appCall()), { label: "200", tone: "ok", glyph: "dot" });
+  assert.deepEqual(callStatus(appCall({ status: 404, error: { source: "node", code: "CONTRACT_NOT_FOUND", message: "" } })), {
+    label: "404 failed",
+    tone: "danger",
+    glyph: "cross",
+  });
+  assert.deepEqual(callStatus(appCall({ status: 403, error: { source: "gateway", code: "forbidden", message: "" } })).label, "403 refused");
+  assert.deepEqual(callStatus(appCall({ status: 101, websocket: true })).label, "stream");
+  assert.equal(callStatus(appCall({ status: 502, error: { source: "gateway", code: "node-unreachable", message: "" } })).label, "502 unreachable");
+  assert.deepEqual(callStatus(appCall({ status: null })), { label: "no answer", tone: "unknown", glyph: "question" });
+});
+
+test("durations, times, and the link to a call's transaction", () => {
+  assert.equal(formatDuration(7.4), "7 ms");
+  assert.equal(formatDuration(1400), "1.4 s");
+  assert.equal(formatDuration(42_000), "42 s");
+  assert.equal(formatDuration(180_000), "3 min");
+  assert.match(callTime("2026-12-01T10:00:00.000Z"), /^\d{2}:\d{2}:\d{2}$/);
+  assert.equal(callTime("not a time"), "not a time");
+  assert.equal(updatePath("bank-a", "1220ab"), "/ledger/units/bank-a/updates/1220ab");
+});
+
+test("calls arriving as events join the list newest first, once each, and at most 500 per app", () => {
+  let calls: AppCall[] | undefined;
+  for (let seq = 1; seq <= CALL_LOG_LIMIT + 3; seq++) calls = withCall(calls, appCall({ seq }));
+  calls = withCall(calls, appCall({ seq: 9999, app: "other" }));
+  calls = withCall(calls, appCall({ seq: 9999, app: "other" }));
+  assert.equal(callsOf(calls ?? [], "hello").length, CALL_LOG_LIMIT);
+  assert.equal(callsOf(calls ?? [], "hello")[0]?.seq, CALL_LOG_LIMIT + 3);
+  assert.equal(callsOf(calls ?? [], "other").length, 1);
+  assert.equal(calls?.[0]?.seq, 9999);
 });

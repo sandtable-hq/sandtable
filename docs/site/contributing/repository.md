@@ -7,7 +7,7 @@ This page is for people who change Sandtable. `PLAN.md` at the repository's root
 | Directory | Holds |
 | --- | --- |
 | `apps/` | Runnable programs: the daemon, the CLI, the web UI, the MCP server for agents, and this documentation site |
-| `packages/` | Shared libraries: the model, the runtime driver, the Canton and Splice adapters, the services, the store, the UI kit, and the testkit |
+| `packages/` | Shared libraries: the model, the runtime driver, the Canton and Splice adapters, the services, the store, the DAR reader, the Markdown parser, the UI kit, and the testkit |
 | `units/` | One folder per node kind: what a node needs, never how it runs |
 | `layouts/` | How nodes map to processes. `shared` is the default |
 | `features/` | One folder per feature, each with `shared/`, `server/`, and `web/` entry points |

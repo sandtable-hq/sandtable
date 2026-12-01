@@ -48,6 +48,9 @@ Declared in `features/apps/shared`.
 | `GET /api/apps` | List the example's apps, each with its address, its gateway's status, and whether the example is approved. | any | [sandtable apps](../cli/reference.md#sandtable-apps) |
 | `GET /api/apps/review` | Show what the example brings before anything of it is served: units, DARs with their checksums and main packages, apps with their UI files, parties, users, the guide, and the fingerprint to approve. | any | [sandtable apps review](../cli/reference.md#sandtable-apps-review) |
 | `POST /api/apps/approve` | Approves the example as the review showed it. The body is `{ fingerprint }`, the review's fingerprint; if the example changed since, the answer is `stale-revision` and nothing is approved. Records it in `.sandtable/<network>/trust.json`, after which the app gateways serve. For your session only: an agent never approves an example. | none | none |
+| `GET /api/apps/guide` | Show the example's guide: its text, its steps, the step started last, each started step's mark (the offset each validator had reached), and how many updates each validator has received since. | any | [sandtable apps guide](../cli/reference.md#sandtable-apps-guide) |
+| `POST /api/apps/guide/steps/:step/start` | Start a step of the guide: record the offset each validator's collector has reached as the step's mark, and make it the current step. Starting it again moves the mark. Links in the step with since=step then show what happened after it. | operate only | [sandtable apps guide start](../cli/reference.md#sandtable-apps-guide-start) |
+| `GET /api/apps/calls` | Show the ledger calls the apps made through their gateways, newest first, the last 500 per app: user, validator, method, path, status, duration, the template and choice of a submission, its update id, and the node's error for a failure. | any | [sandtable apps calls](../cli/reference.md#sandtable-apps-calls) |
 
 ## Deploy
 
@@ -79,6 +82,10 @@ Declared in `features/ledger/shared`.
 | `POST /api/ledger/units/:unit/active-contracts/page` | List active contracts on a unit at a stated offset. Without --offset, at the ledger end, which the output states. | any | [sandtable acs](../cli/reference.md#sandtable-acs) |
 | `GET /api/ledger/units/:unit/parties` | List the parties a unit's participant knows, with the aliases from the spec. | any | [sandtable ledger parties](../cli/reference.md#sandtable-ledger-parties) |
 | `GET /api/ledger/privacy/updates/:updateId` | Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant. | any | [sandtable privacy](../cli/reference.md#sandtable-privacy) |
+| `GET /api/ledger/templates/:templateId/types` | Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them. | any | [sandtable ledger types](../cli/reference.md#sandtable-ledger-types) |
+| `POST /api/ledger/units/:unit/contracts/:contractId` | Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover. | any | [sandtable contract](../cli/reference.md#sandtable-contract) |
+| `POST /api/ledger/units/:unit/updates/:updateId/workflow` | Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others. | any | [sandtable workflow](../cli/reference.md#sandtable-workflow) |
+| `POST /api/ledger/live` | List the newest updates across units, one entry per unit that holds each, filtered by unit, party, or template. | any | [sandtable ledger recent](../cli/reference.md#sandtable-ledger-recent) |
 
 ## Network
 
@@ -132,11 +139,14 @@ The event stream at `GET /api/events` sends messages whose `event` is one of the
 | `plan` | the core | A plan, each time any plan changes. The open plan is also sent when a stream opens. |
 | `env` | the core | The connection contract, the same as `GET /api/env`, each time it changes: after a plan or a step, or when the spec's seed users change. The daemon writes the same to `.sandtable/<network>/env.json`. |
 | `apps/apps` | the apps feature | The apps and the approval, the same as `GET /api/apps`, each time they change: a gateway starts or stops, or the example is approved or changes. |
+| `apps/guide` | the apps feature | The guide, the same as `GET /api/apps/guide`, each time it changes: the file changes, a step starts, or a validator receives updates after a step's mark. |
+| `apps/calls` | the apps feature | One ledger call an app made through its gateway, as `GET /api/apps/calls` lists it, as soon as its answer ends: user, validator, method, path, status, duration, a submission's commands, its update id, or the error. |
 | `deploy/dars` | the deploy feature | After a DAR upload: the DAR's checksum and the units it went to. |
 | `deploy/parties` | the deploy feature | After a party is allocated: the unit and the party. |
 | `deploy/users` | the deploy feature | After a user is created or given rights through the deploy feature: the unit and the user id. |
 | `deploy/submissions` | the deploy feature | After a command is submitted: the unit, the command id, and the outcome. |
 | `ledger/collectors` | the ledger feature | Each unit's update collector status, the same list as `GET /api/ledger/collectors`, when a collector changes state or stores updates. |
+| `ledger/updates` | the ledger feature | The updates a live collector stored, as they arrive: `{ unit, instanceId, headers, dropped }`, at most 100 headers per unit, with `dropped` counting the rest. History read while a collector catches up is not sent. The Live view follows it. |
 | `permissions/users` | the permissions feature | After a user is created, its rights change, or it is deleted: the unit and the user id. |
 | `topology/snapshot` | the topology feature | Party hosting and package vetting, when a read finds something different from the read before it. |
 | `topology/admin` | the topology feature | Members and topology transactions from the Admin API, when a read finds something different from the read before it. |

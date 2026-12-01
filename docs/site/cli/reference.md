@@ -244,6 +244,44 @@ sandtable apps review
 
 Takes no arguments. Calls `GET /api/apps/review`.
 
+### `sandtable apps guide`
+
+Show the example's guide: its text, its steps, the step started last, each started step's mark (the offset each validator had reached), and how many updates each validator has received since.
+
+```sh
+sandtable apps guide
+```
+
+Takes no arguments. Calls `GET /api/apps/guide`.
+
+### `sandtable apps guide start`
+
+Start a step of the guide: record the offset each validator's collector has reached as the step's mark, and make it the current step. Starting it again moves the mark. Links in the step with since=step then show what happened after it.
+
+```sh
+sandtable apps guide start <step>
+```
+
+Calls `POST /api/apps/guide/steps/:step/start`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `step` | yes | text | path | The step's id, the anchor of its heading, such as 2-the-issuer-gives-alice-a-token. |
+
+### `sandtable apps calls`
+
+Show the ledger calls the apps made through their gateways, newest first, the last 500 per app: user, validator, method, path, status, duration, the template and choice of a submission, its update id, and the node's error for a failure.
+
+```sh
+sandtable apps calls [app]
+```
+
+Calls `GET /api/apps/calls`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `app` | no | text | query string | Only this app's calls. |
+
 ## Deploy commands
 
 From the deploy feature, in `features/deploy/shared`. Each prints the daemon's answer as JSON.
@@ -411,7 +449,7 @@ From the ledger feature, in `features/ledger/shared`. Each prints the daemon's a
 List a unit's updates, newest first, from Sandtable's index. Older history is read from the node.
 
 ```sh
-sandtable updates <unit> [party] [before] [limit]
+sandtable updates <unit> [party] [after] [before] [limit]
 ```
 
 Calls `POST /api/ledger/units/:unit/updates/page`.
@@ -419,7 +457,8 @@ Calls `POST /api/ledger/units/:unit/updates/page`.
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
 | `unit` | yes | text | path | The unit, such as bank-a. |
-| `party` | no | JSON when it parses as JSON, otherwise text | body | Only updates this party witnessed. |
+| `party` | no | JSON when it parses as JSON, otherwise text | body | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. |
+| `after` | no | JSON when it parses as JSON, otherwise text | body | Only updates with an offset above this one, such as where a guide step started. |
 | `before` | no | JSON when it parses as JSON, otherwise text | body | Only updates with an offset below this one, to page back. |
 | `limit` | no | JSON when it parses as JSON, otherwise text | body | How many, at most 500. Default 50. |
 
@@ -437,14 +476,14 @@ Calls `POST /api/ledger/updates/:updateId/lookup`.
 | --- | --- | --- | --- | --- |
 | `updateId` | yes | text | path | The update id, the same on every participant that sees it. |
 | `unit` | no | JSON when it parses as JSON, otherwise text | body | Ask only this unit. |
-| `party` | no | JSON when it parses as JSON, otherwise text | body | The view of this party, as the node returns it for that party. |
+| `party` | no | JSON when it parses as JSON, otherwise text | body | The view of this party, as the node returns it for that party. A party alias from the spec's seed, such as alice, or a party id. |
 
 ### `sandtable acs`
 
 List active contracts on a unit at a stated offset. Without --offset, at the ledger end, which the output states.
 
 ```sh
-sandtable acs <unit> [party] [offset] [pageSize] [pageToken]
+sandtable acs <unit> [party] [template] [offset] [pageSize] [pageToken]
 ```
 
 Calls `POST /api/ledger/units/:unit/active-contracts/page`.
@@ -452,7 +491,8 @@ Calls `POST /api/ledger/units/:unit/active-contracts/page`.
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
 | `unit` | yes | text | path | The unit, such as bank-a. |
-| `party` | no | JSON when it parses as JSON, otherwise text | body | Only contracts this party is a stakeholder of. |
+| `party` | no | JSON when it parses as JSON, otherwise text | body | Only contracts this party is a stakeholder of. A party alias from the spec's seed, such as alice, or a party id. |
+| `template` | no | JSON when it parses as JSON, otherwise text | body | Only contracts of this template: Module:Template, #package-name:Module:Template, or a full template id. |
 | `offset` | no | JSON when it parses as JSON, otherwise text | body | The offset to read at. Use the same offset for every page. |
 | `pageSize` | no | JSON when it parses as JSON, otherwise text | body | How many, at most 500. Default 100. |
 | `pageToken` | no | JSON when it parses as JSON, otherwise text | body | The nextPageToken of the previous page. |
@@ -480,6 +520,70 @@ Calls `GET /api/ledger/privacy/updates/:updateId`.
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
 | `updateId` | yes | text | path | The update id, seen on any participant. |
+
+### `sandtable contract`
+
+Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover.
+
+```sh
+sandtable contract <unit> <contractId> [party] [template]
+```
+
+Calls `POST /api/ledger/units/:unit/contracts/:contractId`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `unit` | yes | text | path | The unit, such as bank-a. |
+| `contractId` | yes | text | path | The contract id. |
+| `party` | no | JSON when it parses as JSON, otherwise text | body | The contract as this party sees it. A party alias from the spec's seed, such as alice, or a party id. |
+| `template` | no | JSON when it parses as JSON, otherwise text | body | The contract's template, so only updates that touch it are read: Module:Template, #package-name:Module:Template, or a full template id. |
+
+### `sandtable workflow`
+
+Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others.
+
+```sh
+sandtable workflow <unit> <updateId> [party]
+```
+
+Calls `POST /api/ledger/units/:unit/updates/:updateId/workflow`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `unit` | yes | text | path | The unit, such as bank-a. |
+| `updateId` | yes | text | path | The transaction's update id. |
+| `party` | no | JSON when it parses as JSON, otherwise text | body | As this party sees it. A party alias from the spec's seed, such as alice, or a party id. |
+
+### `sandtable ledger types`
+
+Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them.
+
+```sh
+sandtable ledger types <templateId>
+```
+
+Calls `GET /api/ledger/templates/:templateId/types`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `templateId` | yes | text | path | The template id as the ledger reports it: <package id>:<module>:<entity>. |
+
+### `sandtable ledger recent`
+
+List the newest updates across units, one entry per unit that holds each, filtered by unit, party, or template.
+
+```sh
+sandtable ledger recent [unit] [party] [template] [limit]
+```
+
+Calls `POST /api/ledger/live`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `unit` | no | JSON when it parses as JSON, otherwise text | body | Only this unit's updates. |
+| `party` | no | JSON when it parses as JSON, otherwise text | body | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. |
+| `template` | no | JSON when it parses as JSON, otherwise text | body | Only updates that touch this template: Module:Template, #package-name:Module:Template, or a full template id. |
+| `limit` | no | JSON when it parses as JSON, otherwise text | body | How many, at most 200. Default 50. |
 
 ### `sandtable ledger parties`
 
@@ -836,8 +940,11 @@ Commands from the agents feature
   agents revoke <name>        Revoke an agent's token. It loses access at once, and its MCP server stops working until it is added again
 
 Commands from the apps feature
-  apps         List the example's apps, each with its address, its gateway's status, and whether the example is approved
-  apps review  Show what the example brings before anything of it is served: units, DARs with their checksums and main packages, apps with their UI files, parties, users, the guide, and the fingerprint to approve
+  apps                     List the example's apps, each with its address, its gateway's status, and whether the example is approved
+  apps review              Show what the example brings before anything of it is served: units, DARs with their checksums and main packages, apps with their UI files, parties, users, the guide, and the fingerprint to approve
+  apps guide               Show the example's guide: its text, its steps, the step started last, each started step's mark (the offset each validator had reached), and how many updates each validator has received since
+  apps guide start <step>  Start a step of the guide: record the offset each validator's collector has reached as the step's mark, and make it the current step. Starting it again moves the mark. Links in the step with since=step then show what happened after it
+  apps calls [app]         Show the ledger calls the apps made through their gateways, newest first, the last 500 per app: user, validator, method, path, status, duration, the template and choice of a submission, its update id, and the node's error for a failure
 
 Commands from the deploy feature
   deploy dar <path> <on> [--vetAllPackages] [synchronizerId]                                                 Upload a DAR to validators and vet its packages. Adds packages, interrupts nothing, and leaves the spec as it is
@@ -852,12 +959,16 @@ Commands from the deploy feature
   spec add <kind> <id> [on] [--preview]                                                                      Add a party, user, or DAR made through Sandtable to the spec's seed, and show the plan for the new revision
 
 Commands from the ledger feature
-  updates <unit> [party] [before] [limit]             List a unit's updates, newest first, from Sandtable's index. Older history is read from the node
-  tx <updateId> [unit] [party]                        Show one update's events as the nodes return them. Without --unit, asks every participant
-  acs <unit> [party] [offset] [pageSize] [pageToken]  List active contracts on a unit at a stated offset. Without --offset, at the ledger end, which the output states
-  ledger collectors                                   Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer
-  privacy <updateId>                                  Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant
-  ledger parties <unit>                               List the parties a unit's participant knows, with the aliases from the spec
+  updates <unit> [party] [after] [before] [limit]                List a unit's updates, newest first, from Sandtable's index. Older history is read from the node
+  tx <updateId> [unit] [party]                                   Show one update's events as the nodes return them. Without --unit, asks every participant
+  acs <unit> [party] [template] [offset] [pageSize] [pageToken]  List active contracts on a unit at a stated offset. Without --offset, at the ledger end, which the output states
+  ledger collectors                                              Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer
+  privacy <updateId>                                             Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant
+  contract <unit> <contractId> [party] [template]                Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover
+  workflow <unit> <updateId> [party]                             Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others
+  ledger types <templateId>                                      Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them
+  ledger recent [unit] [party] [template] [limit]                List the newest updates across units, one entry per unit that holds each, filtered by unit, party, or template
+  ledger parties <unit>                                          List the parties a unit's participant knows, with the aliases from the spec
 
 Commands from the network feature
   add <ids>                 Add one or more validators in one plan. Makes a plan and runs nothing until it is approved. When it runs: The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. Data is kept.

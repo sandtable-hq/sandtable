@@ -6,7 +6,7 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { coreRoutes, type CliArgument, type CliCommand } from "@sandtable/model";
+import { coreRoutes, type CliArgument, type CliCommand, type ExampleCheck } from "@sandtable/model";
 
 export const CORE_COMMANDS: CliCommand[] = [
   { name: "status", summary: "Show hosts and units, with their observed status", route: coreRoutes.network, arguments: [] },
@@ -137,8 +137,24 @@ function isCommand(value: unknown): value is CliCommand {
   );
 }
 
-// Every features/<name>/shared/index.ts that exports `cliCommands`, in folder order.
-export async function discoverCliCommands(featuresDir: string): Promise<{ feature: string; commands: CliCommand[] }[]> {
+function isExampleCheck(value: unknown): value is ExampleCheck {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as Partial<ExampleCheck>).name === "string" &&
+    typeof (value as Partial<ExampleCheck>).run === "function"
+  );
+}
+
+// What a feature brings to the CLI: its commands, and the checks `sandtable check` runs on an example.
+export interface FeatureCli {
+  feature: string;
+  commands: CliCommand[];
+  exampleChecks?: ExampleCheck[];
+}
+
+// Every features/<name>/shared/index.ts that exports `cliCommands` or `exampleChecks`, in folder order.
+export async function discoverCliCommands(featuresDir: string): Promise<FeatureCli[]> {
   let names: string[];
   try {
     names = (await readdir(featuresDir, { withFileTypes: true }))
@@ -148,7 +164,7 @@ export async function discoverCliCommands(featuresDir: string): Promise<{ featur
   } catch {
     return [];
   }
-  const found: { feature: string; commands: CliCommand[] }[] = [];
+  const found: FeatureCli[] = [];
   for (const name of names) {
     const entry = join(featuresDir, name, "shared", "index.ts");
     try {
@@ -156,10 +172,17 @@ export async function discoverCliCommands(featuresDir: string): Promise<{ featur
     } catch {
       continue;
     }
-    const loaded = (await import(pathToFileURL(entry).href)) as { cliCommands?: unknown };
-    if (loaded.cliCommands === undefined) continue;
-    if (!Array.isArray(loaded.cliCommands) || !loaded.cliCommands.every(isCommand)) throw new Error(`${entry}: cliCommands must be a list of CliCommand`);
-    found.push({ feature: name, commands: loaded.cliCommands });
+    const loaded = (await import(pathToFileURL(entry).href)) as { cliCommands?: unknown; exampleChecks?: unknown };
+    if (loaded.cliCommands === undefined && loaded.exampleChecks === undefined) continue;
+    const commands = loaded.cliCommands ?? [];
+    if (!Array.isArray(commands) || !commands.every(isCommand)) throw new Error(`${entry}: cliCommands must be a list of CliCommand`);
+    if (loaded.exampleChecks === undefined) {
+      found.push({ feature: name, commands });
+      continue;
+    }
+    if (!Array.isArray(loaded.exampleChecks) || !loaded.exampleChecks.every(isExampleCheck))
+      throw new Error(`${entry}: exampleChecks must be a list of ExampleCheck`);
+    found.push({ feature: name, commands, exampleChecks: loaded.exampleChecks });
   }
   return found;
 }

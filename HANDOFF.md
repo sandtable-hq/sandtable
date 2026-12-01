@@ -4,10 +4,10 @@ A working note for the maintainer, not a project document. Delete it once everyt
 
 ## Where things stand (2026-12-01)
 
-- The main working tree holds everything below, uncommitted, identical to `wb/integration` (148 commits on top of `main`). `npm run check` passes: 1398 tests, 30 skipped (they replay live recordings or need the upstream cache).
-- New since your last look: agent access through MCP (commits 116 to 119), the documentation site, MCP pages included (commits 120 to 126), the rename to **Sandtable** (commit 127, see "The rename to Sandtable" below), and PLAN v5 with milestone A, apps and examples (commit 128). phase A1, Connect (commits 129 to 136), and phase A2, Apps (commits 137 to 148).
+- The main working tree holds everything below, uncommitted, identical to `wb/integration` (163 commits on top of `main`). `npm run check` passes: 1485 tests, 30 skipped (they replay live recordings or need the upstream cache).
+- New since your last look: agent access through MCP (commits 116 to 119), the documentation site, MCP pages included (commits 120 to 126), the rename to **Sandtable** (commit 127, see "The rename to Sandtable" below), and PLAN v5 with milestone A, apps and examples (commit 128). phase A1, Connect (commits 129 to 136), phase A2, Apps (commits 137 to 148), and phase A3, Understand (commits 149 to 163).
 - Built and tested on fakes and recorded output: M1 (lifecycle in the shared layout), M2 (seed, deploy, ledger, topology from the Ledger API), most of M3 (privacy view, rights management, the Admin API with topology members and timelines, forms from DAR types, taking a validator offline), the stack upgrade tool, and the UI redesign. Nothing has run against a live network yet: the qualification suites in `e2e/` are written and wait for Docker.
-- Two agents are running phase A3: `wb/a3-guide` (the guide panel, the shared Markdown package, the gateway's call log, the examples' guides) and `wb/a3-views` (the ledger views the guide links to: `latest`, `after`, contracts by template, the contract page, the workflow, live). Their shared contract, the deep links, was written before they started. Every other branch listed below is integrated.
+- No agent is running. Every branch listed below is integrated.
 - Not built: seed scripts and watch mode (M3, they need `dpm`), synchronizers (M4, opens with E9), traffic (M5, opens with E8), the desktop app, the isolated layout. Smaller gaps the docs agent found while checking every claim, and the docs describe as not done: the lock's `images` field is always empty, pre-flight does not check disk space, and the UI has no button to start or stop the whole network (the CLI's `up` and `down` do).
 
 ## How this run works
@@ -134,6 +134,21 @@ What it means for you:
 | 146 | e2e: qualification suite for the hello example | `e2e/examples/hello.qual.ts`, `e2e/README.md` | Written, not run: needs Docker |
 | 147 | Docs: Write an example | `docs/site/apps/write.md`, README and repository layout | |
 | 148 | Examples: check their specs with every rule; status lists the examples | `examples/test/examples.test.ts`, `docs/site/start/status.md` | Integration fix |
+| 149 | Markdown: move the docs parser into packages/markdown, render it with the kit | `packages/markdown/`, `packages/ui/src/Markdown.tsx`, `apps/docs` | The docs site renders byte-identical HTML before and after (all 33 pages compared) |
+| 150 | Model: a side panel a web module can offer | `packages/model/src/web.ts` | **Model change, please review.** `WebModule.panel` |
+| 151 | Web shell: side panels beside every screen | `apps/web/src/app/` | Beside the screen from 1200 px, over it below; stays open across screens |
+| 152 | Model: checks a feature declares for sandtable check | `packages/model/src/modules.ts`, `apps/cli` | **Model change, please review.** `ExampleCheck`, discovered like `cliCommands` |
+| 153 | Apps: the guide panel, its marks, and the call log | `features/apps/` | Marks in `.sandtable/<network>/guide.json` (0600). The gateway's call log keeps the last 500 calls per app, without tokens or arguments. `sandtable check` warns about guide links that lead nowhere |
+| 154 | Examples: link every guide step to what it made | `examples/*/GUIDE.md`, `examples/test/` | The tests check A3's exit: every step that acts links to its transaction and the contracts it changed |
+| 155 | Docs: guides for readers and authors, the call log, and the new routes | `docs/site/apps/guide.md` and others | |
+| 156 | Guide and calls: fixes from trying them in the browser | `features/apps/` | |
+| 157 | Ledger: aliases, after, contracts by template, contract lifecycles, workflows, and live updates on the server | `features/ledger/server`, `features/ledger/shared` | Template types read from the spec's DARs only (features may not share files). With no read-by-contract-id call in the model, a contract's lifecycle is found by searching the updates that touch its template, at most 200, and every answer says what it covered |
+| 158 | Ledger screen: aliases in paths, latest, contracts by template, contract pages, workflows, and the live view | `features/ledger/web` | |
+| 159 | Ledger: test the not-here state of a contract search | `features/ledger` | |
+| 160 | Docs: the ledger's deep links, contract pages, workflows, and live view | `docs/site/ui/ledger.md` and others | |
+| 161 | Ledger: a transaction's privacy view and workflow are links, and its changed contracts are listed | `features/ledger/web` | What a guide's "latest" link lands on |
+| 162 | Ledger screen: readable on a phone | `features/ledger/web` | |
+| 163 | package-lock: both A3 branches' workspace dependencies | `package-lock.json` | |
 
 ## Workstreams
 
@@ -165,8 +180,8 @@ What it means for you:
 | `wb/a1-connect` | Phase A1, Connect: the connection contract (`env` formats and templates, `env.json`), `sandtable token`, the Connect screen, the docs guide | Integrated (commits 129 to 136) |
 | `wb/a2-apps` | Phase A2, server side: spec `apps` and `guide`, the app gateway, review and approval, `sandtable open` and `check`, the Apps screen | Integrated (commits 137 to 142) |
 | `wb/a2-example` | Phase A2, example side: `examples/template`, the client module `sandtable.js`, `examples/hello` with a DAR built by dpm, `e2e/examples` | Integrated (commits 143 to 147) |
-| `wb/a3-guide` | Phase A3: the guide panel, `packages/markdown`, the call log, the examples' guides | Running |
-| `wb/a3-views` | Phase A3: ledger deep links and views | Running |
+| `wb/a3-guide` | Phase A3: the guide panel, `packages/markdown`, the call log, the examples' guides | Integrated (commits 149 to 156) |
+| `wb/a3-views` | Phase A3: ledger deep links and views | Integrated (commits 157 to 162) |
 | `wb/f-web-model` | `apps/web`, `packages/ui` | Integrated (commits 4 and 5) |
 | `wb/g-ledger` | `features/ledger`, `e2e/ledger/` | Integrated (commit 13) |
 | `wb/g-deploy` | `features/deploy`, `e2e/deploy/` | Integrated (commit 11) |

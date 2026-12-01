@@ -1,22 +1,23 @@
-// A unit's updates, newest first, for the whole validator or one party. Headers come from
-// Sandtable's index, and older history from the node. The collector's state is shown with them.
-// Updates can be picked, across pages, and opened together in the privacy view.
+// A unit's updates, newest first, for the whole validator or one party, optionally only those after
+// an offset (`?after=`, where a guide step started). Headers come from Sandtable's index, and older
+// history from the node. The collector's state is shown with them. Updates can be picked, across
+// pages, and opened together in the privacy view.
 
 import { useState } from "react";
 import { Button, Card, EmptyState, IconButton, Id, Table, type Column } from "@sandtable/ui";
 import type { UpdateHeader, WebContext } from "@sandtable/model";
 import {
+  count,
   describeCoverage,
   ledgerKeys,
   ledgerRoutes,
   MAX_PRIVACY_ROWS,
   shortId,
-  shortParty,
   templateList,
   togglePick,
   type LedgerCollectorStatus,
 } from "../shared/index.ts";
-import { CollectorNote, collectorIsCurrent, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge } from "./parts.tsx";
+import { CollectorNote, collectorIsCurrent, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, useLedgerNav, partyLabel } from "./parts.tsx";
 import styles from "./LedgerScreen.module.css";
 
 const PAGE = 50;
@@ -26,20 +27,27 @@ interface UpdateListProps {
   unit: string;
   party: string | null;
   before: number | null;
+  // Only updates with an offset above this one. Null for no lower bound.
+  after: number | null;
   // The collector status from the live list, which is newer than the one in the page.
   collector: LedgerCollectorStatus | null;
   onOpen: (updateId: string) => void;
-  onPage: (before: number | null) => void;
+  onPage: (before: number | null, after: number | null) => void;
   // Opens the privacy view of the picked updates.
   onPrivacy: (updateIds: string[]) => void;
 }
 
-export function UpdateList({ ctx, unit, party, before, collector, onOpen, onPage, onPrivacy }: UpdateListProps) {
+export function UpdateList({ ctx, unit, party, before, after, collector, onOpen, onPage, onPrivacy }: UpdateListProps) {
   const [picked, setPicked] = useState<string[]>([]);
-  const query = ctx.useQuery(ledgerKeys.updates(unit, party, before), (signal) =>
-    ctx.api.call(ledgerRoutes.updates, { params: { unit }, body: { before: before ?? undefined, party: party ?? undefined, limit: PAGE }, signal }),
+  const query = ctx.useQuery(ledgerKeys.updates(unit, party, before, after), (signal) =>
+    ctx.api.call(ledgerRoutes.updates, {
+      params: { unit },
+      body: { before: before ?? undefined, after: after ?? undefined, party: party ?? undefined, limit: PAGE },
+      signal,
+    }),
   );
   const page = query.data;
+  const nav = useLedgerNav();
   if (!page && query.status === "error") return <Pending query={query} what="updates" />;
   const status = collector ?? page?.collector ?? null;
 
@@ -95,9 +103,11 @@ export function UpdateList({ ctx, unit, party, before, collector, onOpen, onPage
       : !indexOnly
         ? "The node has no updates in this range."
         : known
-          ? party
-            ? "No updates this party witnessed in the index."
-            : "No updates yet."
+          ? after !== null
+            ? `No updates${party ? " this party witnessed" : ""} after offset ${after} yet. New ones appear here as they arrive.`
+            : party
+              ? "No updates this party witnessed in the index."
+              : "No updates yet."
           : "None in the index. The collector is not up to date, so this does not mean there are none.";
   // The source and coverage of the list, said next to it.
   const description =
@@ -108,6 +118,7 @@ export function UpdateList({ ctx, unit, party, before, collector, onOpen, onPage
       : status !== null && collectorIsCurrent(status)
         ? describeCoverage(status).join(" ")
         : "From Sandtable's index of this unit.";
+  const whose = party === null ? "" : partyLabel(nav, page?.party ?? party);
   const first = page?.headers[0]?.offset;
   const last = page?.headers[page.headers.length - 1]?.offset;
 
@@ -115,8 +126,21 @@ export function UpdateList({ ctx, unit, party, before, collector, onOpen, onPage
     <div className={styles.stack}>
       <CollectorNote status={status} />
       <RefreshNote query={query} />
+      {after !== null ? (
+        <div className={styles.sinceLine} role="status">
+          <span>
+            Since offset <span className={styles.mono}>{after}</span>: only {unit}'s updates after it{party ? `, that ${whose} witnessed` : ""}.
+            {page && page.after === after
+              ? ` ${page.headers.length === 0 ? "None so far" : `${count(page.headers.length, "update")}${page.nextBefore === null ? "" : " or more"}`}.`
+              : ""}
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => onPage(null, null)}>
+            Show every update
+          </Button>
+        </div>
+      ) : null}
       <Card
-        title={party ? `Updates ${shortParty(party)} witnessed` : "Updates"}
+        title={party ? `Updates ${whose} witnessed` : "Updates"}
         description={description}
         flush
         actions={
@@ -140,14 +164,14 @@ export function UpdateList({ ctx, unit, party, before, collector, onOpen, onPage
                 : `Newest first. Offsets ${last} to ${first}${page.prunedUpTo !== null && page.nextBefore === null ? `. The node pruned every offset up to ${page.prunedUpTo}, so nothing older can be read` : ""}.`}
             </p>
             <div className={styles.toolbarGroup}>
-              <Button size="sm" icon="chevron-left" disabled={before === null} onClick={() => onPage(null)}>
+              <Button size="sm" icon="chevron-left" disabled={before === null} onClick={() => onPage(null, after)}>
                 Newest
               </Button>
               <Button
                 size="sm"
                 iconEnd="chevron-right"
                 disabled={page?.nextBefore === null || page === undefined}
-                onClick={() => page && onPage(page.nextBefore)}
+                onClick={() => page && onPage(page.nextBefore, after)}
               >
                 Older
               </Button>
@@ -159,7 +183,7 @@ export function UpdateList({ ctx, unit, party, before, collector, onOpen, onPage
           columns={columns}
           rows={page?.headers ?? []}
           rowKey={(h) => String(h.offset)}
-          caption={party ? `Updates of ${unit} that ${party} witnessed` : `Updates of ${unit}`}
+          caption={party ? `Updates of ${unit} that ${whose} witnessed` : `Updates of ${unit}`}
           hideCaption
           dense
           loading={page === undefined}

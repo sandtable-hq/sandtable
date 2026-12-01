@@ -6,15 +6,16 @@
 //        `sandtable up` does, and prints Sandtable's address and each app's. Ctrl-C stops the daemon,
 //        and with it the app gateways.
 // check  for example authors: the spec is valid, every file it names exists, and every app's users
-//        are seeded on its units. No daemon.
+//        are seeded on its units. Then the checks features declare (model ExampleCheck), such as the
+//        apps feature's check of the guide's links, whose findings are warnings. No daemon.
 //
 // open reads the apps feature's routes, GET /api/apps/review, POST /api/apps/approve, and GET
 // /api/apps. A daemon without that feature answers 404, which open reports as such.
 
 import { randomBytes } from "node:crypto";
-import { lstat } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
-import { TOKEN_FRAGMENT_PARAM, TOKEN_HEADER, appsOf, tokenHeaderValue, type NetworkSpec, type Problem } from "@sandtable/model";
+import { lstat, readFile, realpath } from "node:fs/promises";
+import { basename, dirname, join, resolve, sep } from "node:path";
+import { TOKEN_FRAGMENT_PARAM, TOKEN_HEADER, appsOf, tokenHeaderValue, type ExampleCheck, type NetworkSpec, type Problem } from "@sandtable/model";
 import { SPEC_FILE, networkPaths, readDaemonInfo, readSpec, type DaemonInfo } from "@sandtable/store";
 import { ApiFailure, CliError, connect, type DaemonClient, type FetchLike } from "./client.ts";
 
@@ -88,13 +89,39 @@ export async function fileProblems(spec: NetworkSpec, root: string): Promise<Pro
 export interface CheckResult {
   spec: NetworkSpec | null;
   problems: Problem[];
+  // What the features' checks found. They do not stop the example from opening.
+  warnings: Problem[];
 }
 
-// The spec's own rules first; the files only once it is valid, since its paths mean nothing before.
-export async function checkExample(root: string, specPath: string): Promise<CheckResult> {
+// A text file of the example for a feature's check: a regular file inside its folder, reached without
+// a symbolic link, at most 1 MiB. Null otherwise.
+export async function readExampleText(root: string, path: string): Promise<string | null> {
+  try {
+    const base = await realpath(root);
+    const target = resolve(base, path);
+    if (!target.startsWith(`${base}${sep}`) || (await realpath(target)) !== target) return null;
+    const info = await lstat(target);
+    if (!info.isFile() || info.size > 1024 * 1024) return null;
+    return await readFile(target, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+// The spec's own rules first; the files only once it is valid, since its paths mean nothing before;
+// then the features' checks.
+export async function checkExample(root: string, specPath: string, checks: readonly ExampleCheck[] = []): Promise<CheckResult> {
   const read = await readSpec(specPath);
-  if (!read.ok) return { spec: null, problems: read.problems };
-  return { spec: read.spec, problems: await fileProblems(read.spec, root) };
+  if (!read.ok) return { spec: null, problems: read.problems, warnings: [] };
+  const warnings: Problem[] = [];
+  for (const check of checks) {
+    try {
+      warnings.push(...(await check.run({ spec: read.spec, readText: (path) => readExampleText(root, path) })));
+    } catch (error) {
+      warnings.push({ path: "", message: `the check "${check.name}" could not run: ${error instanceof Error ? error.message : String(error)}` });
+    }
+  }
+  return { spec: read.spec, problems: await fileProblems(read.spec, root), warnings };
 }
 
 function problemLines(file: string, problems: readonly Problem[]): string[] {
@@ -118,16 +145,24 @@ export interface LocalIo {
   err(text: string): void;
 }
 
-export async function runCheck(io: LocalIo, folder: string | undefined): Promise<number> {
+export async function runCheck(io: LocalIo, folder: string | undefined, checks: readonly ExampleCheck[] = []): Promise<number> {
   const { root, spec } = await specOf(io.cwd, folder);
-  const result = await checkExample(root, spec);
+  const result = await checkExample(root, spec, checks);
   const shown = basename(spec);
+  const warn = (): void => {
+    if (result.warnings.length === 0) return;
+    const one = result.warnings.length === 1;
+    io.err(`${result.warnings.length} warning${one ? "" : "s"}, which ${one ? "does" : "do"} not stop it from opening:`);
+    for (const line of problemLines(shown, result.warnings)) io.err(line);
+  };
   if (result.problems.length > 0) {
     io.err(`${spec} has ${result.problems.length} problem${result.problems.length === 1 ? "" : "s"}:`);
     for (const line of problemLines(shown, result.problems)) io.err(line);
+    warn();
     return 1;
   }
   io.out(`${spec} is ready to open: ${result.spec === null ? "" : summaryOf(result.spec)}. Every file it names is there.`);
+  warn();
   return 0;
 }
 

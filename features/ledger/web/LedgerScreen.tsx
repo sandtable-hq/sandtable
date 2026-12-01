@@ -1,60 +1,74 @@
 // The ledger screen: the update list per validator with its collector's state, the view for one
-// party, transaction trees, and the active contracts browser. Paths below /ledger:
+// party, transaction trees, active contracts by template, a contract's lifecycle, the workflow
+// around a transaction, the live view across units, and the privacy view. Paths below /ledger are
+// listed in shared/view.ts; <party> in any of them is an alias from the spec's seed or a party id.
 //
-//   /                                      every unit's collector
-//   /units/:unit                           the unit's updates, for the whole validator
-//   /units/:unit/contracts                 its active contracts
-//   /units/:unit/updates/:updateId         one update as the node returns it
-//   /units/:unit/parties/:party/...        the same, for one party
-//   /privacy?update=<id>&update=<id>       the privacy view of those updates on every participant
-//
-// Overview, Updates, Active contracts, and Privacy are the screen's tabs. Updates and active
+// Overview, Updates, Active contracts, Live, and Privacy are the screen's tabs. Updates and active
 // contracts belong to the unit picked in the unit bar under them.
 
-import { useEffect } from "react";
-import { Badge, Button, Card, EmptyState, FieldRow, PageHeader, SelectField, Table, Tabs, type Column } from "@sandtable/ui";
-import type { QueryResult, ScreenProps, StreamState, WebContext } from "@sandtable/model";
+import { useEffect, useMemo } from "react";
+import { Badge, Button, Callout, Card, EmptyState, FieldRow, PageHeader, SelectField, Table, Tabs, type Column } from "@sandtable/ui";
+import { CORE_TOPICS, coreRoutes, type QueryResult, type ScreenProps, type StreamState, type WebContext } from "@sandtable/model";
 import {
-  beforeSearch,
+  aliasesFromEnv,
+  aliasOf,
   collectorFor,
   defaultUnit,
+  isLivePath,
   isPrivacyPath,
+  LATEST,
   LEDGER_TOPICS,
+  ledgerHref,
   ledgerKeys,
   ledgerRoutes,
-  locationPath,
+  LIVE_PATH,
+  listSearch,
   OVERVIEW,
+  parseAfter,
   parseBefore,
+  parseLiveFilter,
   parseLocation,
   parsePrivacyIds,
+  parseTemplateParam,
+  partySegment,
   presentCollector,
   PRIVACY_PATH,
   privacySearch,
+  resolvePartyRef,
   shortParty,
+  unitLocation,
   unitsWithNewUpdates,
   viewOf,
+  type AliasEntry,
   type LedgerCollectorStatus,
   type LedgerLocation,
   type LedgerView,
 } from "../shared/index.ts";
+import { ContractPage } from "./ContractPage.tsx";
 import { ContractsBrowser } from "./ContractsBrowser.tsx";
-import { CollectorBadge, errorMessage, formatTime, Pending, RefreshNote } from "./parts.tsx";
+import { LatestUpdate } from "./LatestUpdate.tsx";
+import { LiveView } from "./LiveView.tsx";
+import { CollectorBadge, errorMessage, formatTime, LedgerNavProvider, Pending, RefreshNote, type LedgerNav } from "./parts.tsx";
 import { PrivacyView } from "./PrivacyView.tsx";
 import { UpdateList } from "./UpdateList.tsx";
 import { UpdateView } from "./UpdateView.tsx";
+import { WorkflowView } from "./WorkflowView.tsx";
 import styles from "./LedgerScreen.module.css";
 
 const DESCRIPTION = "Updates and contracts per participant, and who sees each transaction.";
 
 export function LedgerScreen({ ctx, route }: ScreenProps) {
   const collectors = useCollectors(ctx);
+  const aliases = useAliases(ctx);
   const stream = ctx.useStreamState();
-  const privacy = isPrivacyPath(route.rest);
-  const location = privacy ? OVERVIEW : parseLocation(route.rest);
-  const go = (to: LedgerLocation, search = "") => {
-    const path = locationPath(to);
-    ctx.navigate(`${route.base}${path === "/" ? "" : path}${search}`);
-  };
+  const special = isPrivacyPath(route.rest) ? "privacy" : isLivePath(route.rest) ? "live" : null;
+  const location = special !== null ? OVERVIEW : parseLocation(route.rest);
+  const entries = aliases.data;
+  const nav = useMemo<LedgerNav>(() => {
+    const known = new Set((entries ?? []).map((entry) => entry.id));
+    return { base: route.base, navigate: (to) => ctx.navigate(to), aliasOf: (id) => aliasOf(id, entries ?? []), isParty: (text) => known.has(text) };
+  }, [ctx, route.base, entries]);
+  const go = (to: LedgerLocation, search = "") => ctx.navigate(ledgerHref(route.base, to, search));
   const openPrivacy = (updateIds: readonly string[]) => ctx.navigate(`${route.base}${PRIVACY_PATH}${privacySearch(updateIds)}`);
 
   if (!location) {
@@ -77,56 +91,74 @@ export function LedgerScreen({ ctx, route }: ScreenProps) {
     );
   }
 
-  const view = viewOf(location, privacy);
+  const view = viewOf(location, special);
   // Updates and active contracts open on the unit in view, or the first one.
   const unit = location.unit ?? defaultUnit(collectors.data);
   const hrefOf = (to: LedgerView): string => {
     if (to === "privacy") return `${route.base}${PRIVACY_PATH}`;
+    if (to === "live") return `${route.base}${LIVE_PATH}`;
     if (to === "overview" || unit === null) return route.base;
-    const path = locationPath({ unit, party: location.party, tab: to, updateId: null });
-    return `${route.base}${path}`;
+    return ledgerHref(route.base, unitLocation(unit, { party: location.party, tab: to }));
   };
 
   return (
-    <div className={styles.screen}>
-      <PageHeader
-        title="Ledger"
-        badge={<StreamBadge state={stream} />}
-        description={DESCRIPTION}
-        actions={
-          view === "overview" ? (
-            <Button icon="refresh" busy={collectors.fetching} onClick={collectors.refetch}>
-              Refresh
-            </Button>
-          ) : undefined
-        }
-        tabs={
-          <Tabs<LedgerView>
-            label="Ledger views"
-            current={view}
-            onSelect={(to) => ctx.navigate(hrefOf(to))}
-            items={[
-              { id: "overview", label: "Overview", href: hrefOf("overview") },
-              { id: "updates", label: "Updates", href: hrefOf("updates"), disabled: unit === null },
-              { id: "contracts", label: "Active contracts", href: hrefOf("contracts"), disabled: unit === null },
-              { id: "privacy", label: "Privacy", href: hrefOf("privacy") },
-            ]}
-          />
-        }
-      />
-      {privacy ? (
-        <PrivacyView
-          ctx={ctx}
-          updateIds={parsePrivacyIds(route.search)}
-          onChange={openPrivacy}
-          onOpen={(unit, updateId) => go({ unit, party: null, tab: "updates", updateId })}
+    <LedgerNavProvider value={nav}>
+      <div className={styles.screen}>
+        <PageHeader
+          title="Ledger"
+          badge={<StreamBadge state={stream} />}
+          description={DESCRIPTION}
+          actions={
+            view === "overview" ? (
+              <Button icon="refresh" busy={collectors.fetching} onClick={collectors.refetch}>
+                Refresh
+              </Button>
+            ) : undefined
+          }
+          tabs={
+            <Tabs<LedgerView>
+              label="Ledger views"
+              current={view}
+              onSelect={(to) => ctx.navigate(hrefOf(to))}
+              items={[
+                { id: "overview", label: "Overview", href: hrefOf("overview") },
+                { id: "updates", label: "Updates", href: hrefOf("updates"), disabled: unit === null },
+                { id: "contracts", label: "Active contracts", href: hrefOf("contracts"), disabled: unit === null },
+                { id: "live", label: "Live", href: hrefOf("live") },
+                { id: "privacy", label: "Privacy", href: hrefOf("privacy") },
+              ]}
+            />
+          }
         />
-      ) : location.unit === null ? (
-        <Overview collectors={collectors} onSelect={(unit) => go({ ...OVERVIEW, unit })} />
-      ) : (
-        <UnitView ctx={ctx} location={{ ...location, unit: location.unit }} search={route.search} collectors={collectors} go={go} openPrivacy={openPrivacy} />
-      )}
-    </div>
+        {special === "privacy" ? (
+          <PrivacyView
+            ctx={ctx}
+            updateIds={parsePrivacyIds(route.search)}
+            onChange={openPrivacy}
+            onOpen={(unit, updateId) => go(unitLocation(unit, { updateId }))}
+          />
+        ) : special === "live" ? (
+          <LiveView
+            ctx={ctx}
+            filter={parseLiveFilter(route.search)}
+            collectors={collectors.data}
+            onFilter={(search) => ctx.navigate(`${route.base}${LIVE_PATH}${search}`)}
+          />
+        ) : location.unit === null ? (
+          <Overview collectors={collectors} onSelect={(unit) => go(unitLocation(unit))} />
+        ) : (
+          <UnitView
+            ctx={ctx}
+            location={{ ...location, unit: location.unit }}
+            search={route.search}
+            collectors={collectors}
+            aliases={aliases}
+            go={go}
+            openPrivacy={openPrivacy}
+          />
+        )}
+      </div>
+    </LedgerNavProvider>
   );
 }
 
@@ -142,6 +174,22 @@ function useCollectors(ctx: WebContext): QueryResult<LedgerCollectorStatus[]> {
         const previous = ctx.cache.get<LedgerCollectorStatus[]>(ledgerKeys.collectors).data;
         ctx.cache.set(ledgerKeys.collectors, next);
         for (const unit of unitsWithNewUpdates(previous, next)) ctx.cache.invalidate(ledgerKeys.latestPrefix(unit));
+      }),
+    [ctx],
+  );
+  return result;
+}
+
+// The spec's party aliases, from the connection contract without its secrets, kept current from
+// the env events.
+function useAliases(ctx: WebContext): QueryResult<AliasEntry[]> {
+  const result = ctx.useQuery(ledgerKeys.env, async (signal) => aliasesFromEnv(await ctx.api.call(coreRoutes.publicEnv, { signal })));
+  useEffect(
+    () =>
+      ctx.events.subscribe(CORE_TOPICS.env, (data) => {
+        const units = (data as { units?: unknown } | null)?.units;
+        if (!Array.isArray(units)) return;
+        ctx.cache.set(ledgerKeys.env, aliasesFromEnv({ units: units as { id: string; parties: Record<string, string> }[] }));
       }),
     [ctx],
   );
@@ -280,27 +328,45 @@ interface UnitViewProps {
   location: LedgerLocation & { unit: string };
   search: string;
   collectors: QueryResult<LedgerCollectorStatus[]>;
+  aliases: QueryResult<AliasEntry[]>;
   go: (to: LedgerLocation, search?: string) => void;
   openPrivacy: (updateIds: readonly string[]) => void;
 }
 
-function UnitView({ ctx, location, search, collectors, go, openPrivacy }: UnitViewProps) {
-  const { unit, party, tab, updateId } = location;
+function UnitView({ ctx, location, search, collectors, aliases, go, openPrivacy }: UnitViewProps) {
+  const { unit, party, tab, updateId, contractId, workflow } = location;
   const collector = collectorFor(collectors.data, unit);
   const parties = ctx.useQuery(ledgerKeys.parties(unit), (signal) => ctx.api.call(ledgerRoutes.parties, { params: { unit }, signal }), {
     enabled: collector === null || !collector.departed,
   });
+  const known = aliases.data ?? [];
+  // The party in the path, as an id: an alias resolves on this unit first. Requests send the path's
+  // segment as it is, and the daemon resolves it the same way.
+  const resolved = party === null ? null : resolvePartyRef(party, unit, known);
+  const partyId = resolved === null ? null : resolved.kind === "unknown-alias" ? null : resolved.id;
   const partyOptions = [
     { value: "", label: "The whole validator" },
     ...(parties.data ?? []).map((p) => ({ value: p.id, label: `${p.alias ?? shortParty(p.id)}${p.local ? "" : " (hosted elsewhere)"}` })),
   ];
-  if (party !== null && !partyOptions.some((o) => o.value === party)) partyOptions.push({ value: party, label: shortParty(party) });
+  const selected = partyId ?? party ?? "";
+  if (selected !== "" && !partyOptions.some((o) => o.value === selected))
+    partyOptions.push({ value: selected, label: aliasOf(selected, known) ?? shortParty(selected) });
 
-  const viewAs = (next: string | null) => go({ unit, party: next, tab, updateId });
+  // A party picked by id goes into the path by its alias when it has one.
+  const segmentOf = (id: string | null): string | null => (id === null ? null : partySegment(id, known));
+  const at = (rest: Partial<LedgerLocation>) => unitLocation(unit, { party, tab, ...rest });
+  const viewAs = (next: string | null) =>
+    go({ ...location, party: segmentOf(next) }, contractId === null && updateId === null ? listSearch({ after: parseAfter(search) }) : "");
+  const templateParam = parseTemplateParam(search);
+
   return (
     <div className={styles.stack}>
       <FieldRow className={styles.unitRow}>
-        <UnitBar statuses={collectors.data} selected={unit} onSelect={(next) => go({ unit: next, party: null, tab, updateId: null })} />
+        <UnitBar
+          statuses={collectors.data}
+          selected={unit}
+          onSelect={(next) => go(unitLocation(next, { party, tab: contractId !== null ? "contracts" : tab }), tab === "contracts" ? search : "")}
+        />
         <SelectField
           className={styles.viewAs}
           label="View"
@@ -311,24 +377,60 @@ function UnitView({ ctx, location, search, collectors, go, openPrivacy }: UnitVi
                 ? "Updates this party witnessed. Trees are read with its filter."
                 : undefined
           }
-          value={party ?? ""}
+          value={selected}
           options={partyOptions}
           onChange={(event) => viewAs(event.target.value === "" ? null : event.target.value)}
         />
       </FieldRow>
-      {updateId !== null ? (
+      {resolved?.kind === "unknown-alias" && aliases.data !== undefined ? (
+        <Callout tone="warn" title={`No party has the alias "${resolved.alias}"`}>
+          <p className={styles.reason}>
+            The spec's seed names {known.length === 0 ? "no party yet" : [...new Set(known.map((entry) => entry.alias))].join(", ")}. A party id holds "::".
+          </p>
+        </Callout>
+      ) : null}
+      {contractId !== null ? (
+        <ContractPage
+          key={`${unit}/${party ?? ""}/${contractId}`}
+          ctx={ctx}
+          unit={unit}
+          party={party}
+          contractId={contractId}
+          template={templateParam}
+          units={[...new Set((collectors.data ?? []).filter((s) => !s.departed).map((s) => s.unit))]}
+        />
+      ) : updateId === LATEST ? (
+        <LatestUpdate
+          ctx={ctx}
+          unit={unit}
+          party={party}
+          after={parseAfter(search)}
+          onBack={() => go(at({ updateId: null }), listSearch({ after: parseAfter(search) }))}
+          onViewAs={viewAs}
+          onOpenOn={(other, id) => go(unitLocation(other, { party, updateId: id }))}
+        />
+      ) : updateId !== null && workflow ? (
+        <WorkflowView ctx={ctx} unit={unit} party={party} updateId={updateId} />
+      ) : updateId !== null ? (
         <UpdateView
           ctx={ctx}
           unit={unit}
           party={party}
           updateId={updateId}
-          onBack={() => go({ unit, party, tab: "updates", updateId: null })}
+          onBack={() => go(at({ updateId: null }))}
           onViewAs={viewAs}
-          onOpenOn={(other) => go({ unit: other, party, tab: "updates", updateId })}
-          onPrivacy={() => openPrivacy([updateId])}
+          onOpenOn={(other) => go(unitLocation(other, { party, updateId }))}
         />
       ) : tab === "contracts" ? (
-        <ContractsBrowser key={`${unit}/${party ?? ""}`} ctx={ctx} unit={unit} party={party} onViewAs={(p) => go({ unit, party: p, tab, updateId: null })} />
+        <ContractsBrowser
+          key={`${unit}/${party ?? ""}/${templateParam ?? ""}`}
+          ctx={ctx}
+          unit={unit}
+          party={party}
+          template={templateParam}
+          onTemplate={(template) => go(at({ tab: "contracts" }), template === null ? "" : `?${new URLSearchParams({ template }).toString()}`)}
+          onViewAs={(p) => go(at({ party: segmentOf(p), tab }), search)}
+        />
       ) : (
         <UpdateList
           // Picks belong to one unit's list.
@@ -337,9 +439,10 @@ function UnitView({ ctx, location, search, collectors, go, openPrivacy }: UnitVi
           unit={unit}
           party={party}
           before={parseBefore(search)}
+          after={parseAfter(search)}
           collector={collector}
-          onOpen={(id) => go({ unit, party, tab, updateId: id })}
-          onPage={(before) => go({ unit, party, tab, updateId: null }, beforeSearch(before))}
+          onOpen={(id) => go(at({ updateId: id }))}
+          onPage={(before, after) => go(at({ updateId: null }), listSearch({ before, after }))}
           onPrivacy={openPrivacy}
         />
       )}

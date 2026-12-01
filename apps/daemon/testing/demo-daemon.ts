@@ -45,6 +45,8 @@ export interface DemoOptions {
   webDist?: string | null;
   // A folder of UI files to serve as an app of the spec, through the apps feature's gateway.
   appUi?: string | null;
+  // A Markdown file to copy into the project as the spec's guide.
+  guide?: string | null;
   log?: (message: string) => void;
 }
 
@@ -124,7 +126,7 @@ function client(url: string, token: string) {
 export async function startDemo(options: DemoOptions = {}): Promise<DemoHandle> {
   const scenario = options.scenario ?? "default";
   const log = options.log ?? ((message: string) => console.error(message));
-  const project = await makeProject({ appUi: options.appUi ?? null });
+  const project = await makeProject({ appUi: options.appUi ?? null, guide: options.guide ?? null });
   const timers: ReturnType<typeof setInterval>[] = [];
   let daemon: Daemon | null = null;
   const stop = async (): Promise<void> => {

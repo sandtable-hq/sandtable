@@ -1,6 +1,6 @@
 # Hello, Canton
 
-Sandtable's hello example: an issuer gives alice a token on bank-a, alice offers it to bob on bank-b, and bob accepts. Its UI acts as each of the three parties in turn, and its guide, [GUIDE.md](GUIDE.md), says what to look at in Sandtable after each step: the transaction tree on each validator, the privacy view, and the Connect screen.
+Sandtable's hello example: an issuer gives alice a token on bank-a, alice offers it to bob on bank-b, and bob accepts. Its UI acts as each of the three parties in turn, and its guide, [GUIDE.md](GUIDE.md), shown beside Sandtable's screens, links each step to what to look at: the transaction it made on each validator, its tree, who saw it, and the contracts it changed.
 
 It is built from the example template in `../template`, and is the example that phase A2 of Sandtable's plan is qualified with (`e2e/examples/hello.qual.ts`).
 

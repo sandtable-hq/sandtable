@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
@@ -7,8 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { AppSpec } from "@sandtable/model";
+import { gzipSync } from "node:zlib";
 import { NOT_APPROVED_MESSAGE } from "../shared/gateway.ts";
 import type { AppJson } from "../shared/types.ts";
+import type { CallRecord } from "./calls.ts";
 import { contentTypeOf, createGateway, crossSiteRefusal, type Gateway, type GatewaySource } from "./gateway.ts";
 
 const app: AppSpec = { id: "hello", title: "Hello", ui: { dir: "ui" }, on: ["bank-a", "bank-b"], users: ["alice-app", "bob-app"] };
@@ -31,6 +34,7 @@ let port: number;
 const state = { approved: false, files: new Map<string, string>() };
 
 const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
+const recorded: CallRecord[] = [];
 
 const source: GatewaySource = {
   app: () => app,
@@ -40,8 +44,19 @@ const source: GatewaySource = {
   ledger: (unit) => (unit === "bank-b" ? { base: "http://127.0.0.1:9" } : { base: upstreamUrl }),
   token: async (unit, user) => `token-${user}@${unit}`,
   appJson: async (): Promise<AppJson> => ({ version: 1, app: { id: "hello", title: "Hello" }, network: "demo", units: [], users: [] }),
+  recordCall: (call) => void recorded.push(call),
   log: () => undefined,
 };
+
+// What the stub node answers a submission: the transaction, or the node's own error, as the JSON
+// Ledger API's fixtures in packages/canton-client hold them.
+function fixtureBody(name: string): unknown {
+  return (
+    JSON.parse(readFileSync(new URL(`../../../packages/canton-client/src/testdata/ledger/${name}.json`, import.meta.url), "utf8")) as {
+      response: { body: unknown };
+    }
+  ).response.body;
+}
 
 const FILES: Record<string, string> = {
   "index.html": "<!doctype html><title>Hello</title>",
@@ -65,6 +80,19 @@ before(async () => {
     request.on("data", (chunk: Buffer) => (body += chunk.toString()));
     request.on("end", () => {
       seen.push({ method: request.method ?? "", url: request.url ?? "", headers: request.headers, body });
+      if (request.url === "/v2/commands/submit-and-wait-for-transaction") {
+        const failing = body.includes('"choice":"Offer"');
+        const answer = JSON.stringify(fixtureBody(failing ? "submit-contract-not-found" : "submit"));
+        // The node may compress what it answers; the page gets it as it was sent.
+        response.writeHead(failing ? 404 : 200, { "Content-Type": "application/json", ...(failing ? {} : { "Content-Encoding": "gzip" }) });
+        response.end(failing ? answer : gzipSync(answer));
+        return;
+      }
+      if (request.url === "/v2/commands/bad") {
+        response.writeHead(400, { "Content-Type": "text/plain" });
+        response.end("Invalid value for: body");
+        return;
+      }
       if (request.url?.startsWith("/v2/stream")) {
         response.writeHead(200, { "Content-Type": "application/json" });
         response.write('{"first":true}\n');
@@ -325,4 +353,93 @@ test("WebSockets: the token goes as the subprotocol the node asks for, and the p
   state.approved = true;
   const down = await upgradeThrough("/sandtable/ledger/bank-b/bob-app/v2/updates", "daml.ws.auth");
   assert.equal(down.status, 502);
+});
+
+test("the call log: every ledger call once its answer ends, with the submission's commands, its update id, and the node's error", async () => {
+  state.approved = true;
+  recorded.length = 0;
+  const create = { CreateCommand: { templateId: "#hello:Hello:Token", createArguments: { owner: "alice::1220", description: "private words" } } };
+  const submitted = await call("/sandtable/ledger/bank-a/alice-app/v2/commands/submit-and-wait-for-transaction", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept-Encoding": "gzip" },
+    body: JSON.stringify({ commands: { commands: [create], commandId: "c1", actAs: ["alice::1220"] } }),
+  });
+  assert.equal(submitted.status, 200);
+  assert.equal(submitted.headers["content-encoding"], "gzip", "the answer reaches the page as the node sent it");
+  const offer = { ExerciseCommand: { templateId: "#hello:Hello:Token", contractId: "00ab", choice: "Offer", choiceArgument: { newOwner: "bob::1220" } } };
+  const failed = await call("/sandtable/ledger/bank-a/alice-app/v2/commands/submit-and-wait-for-transaction", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ commands: { commands: [offer] } }),
+  });
+  assert.equal(failed.status, 404);
+  assert.equal((await call("/sandtable/ledger/bank-a/alice-app/v2/state/ledger-end?x=1")).status, 200);
+  assert.equal((await call("/sandtable/ledger/bank-a/alice-app/v2/commands/bad", { method: "POST", body: "{" })).status, 400);
+  assert.equal((await call("/sandtable/ledger/bank-a/carol-app/v2/state/ledger-end")).status, 403);
+  assert.equal((await call("/sandtable/ledger/bank-b/bob-app/v2/state/ledger-end")).status, 502);
+  assert.equal((await call("/sandtable/app.json")).status, 200);
+  assert.equal((await call("/index.html")).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.equal(recorded.length, 6, "app.json and the UI's files are not ledger calls");
+  const [ok, notFound, read, bad, refused, down] = recorded;
+  assert.deepEqual(
+    { ...ok, at: undefined, durationMs: undefined },
+    {
+      at: undefined,
+      durationMs: undefined,
+      user: "alice-app",
+      unit: "bank-a",
+      method: "POST",
+      path: "/v2/commands/submit-and-wait-for-transaction",
+      websocket: false,
+      status: 200,
+      commands: [
+        { kind: "create", templateId: "#hello:Hello:Token", choice: null, argumentsBytes: JSON.stringify(create.CreateCommand.createArguments).length },
+      ],
+      updateId: "122060222cc32e6f305a9f37ebbc2b435962b325ed513a97fff4b65a184a15e202ff",
+      offset: 345,
+      error: null,
+    },
+  );
+  assert.match(ok?.at ?? "", /^\d{4}-\d{2}-\d{2}T/);
+  assert.ok((ok?.durationMs ?? -1) >= 0);
+  assert.equal(notFound?.status, 404);
+  assert.deepEqual(notFound?.commands, [
+    { kind: "exercise", templateId: "#hello:Hello:Token", choice: "Offer", argumentsBytes: JSON.stringify(offer.ExerciseCommand.choiceArgument).length },
+  ]);
+  assert.equal(notFound?.error?.source, "node");
+  assert.equal(notFound?.error?.code, "CONTRACT_NOT_FOUND");
+  assert.match(notFound?.error?.message ?? "", /^Contract could not be found with id/);
+  assert.deepEqual(
+    { path: read?.path, status: read?.status, commands: read?.commands, error: read?.error },
+    { path: "/v2/state/ledger-end", status: 200, commands: null, error: null },
+  );
+  assert.deepEqual(bad?.error, { source: "node", code: "HTTP 400", message: "Invalid value for: body" });
+  assert.deepEqual(
+    { user: refused?.user, status: refused?.status, source: refused?.error?.source, code: refused?.error?.code },
+    { user: "carol-app", status: 403, source: "gateway", code: "forbidden" },
+  );
+  assert.deepEqual({ unit: down?.unit, status: down?.status, code: down?.error?.code }, { unit: "bank-b", status: 502, code: "node-unreachable" });
+  const text = JSON.stringify(recorded);
+  assert.ok(!text.includes("token-"), "no token is recorded");
+  assert.ok(!text.includes("private words") && !text.includes("bob::1220"), "no argument is recorded");
+});
+
+test("the call log records WebSockets at their handshake, and refusals before approval", async () => {
+  recorded.length = 0;
+  state.approved = true;
+  const opened = await upgradeThrough("/sandtable/ledger/bank-a/alice-app/v2/updates", "daml.ws.auth");
+  assert.equal(opened.status, 101);
+  opened.socket?.destroy();
+  state.approved = false;
+  assert.equal((await call("/sandtable/ledger/bank-a/alice-app/v2/state/ledger-end")).status, 403);
+  state.approved = true;
+  assert.deepEqual(
+    recorded.map((item) => [item.websocket, item.path, item.status, item.error?.code ?? null]),
+    [
+      [true, "/v2/updates", 101, null],
+      [false, "/v2/state/ledger-end", 403, "forbidden"],
+    ],
+  );
 });

@@ -3,5 +3,6 @@
 
 export * from "./cli.ts";
 export * from "./gateway.ts";
+export * from "./guide.ts";
 export * from "./routes.ts";
 export * from "./types.ts";

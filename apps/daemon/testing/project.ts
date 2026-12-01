@@ -61,8 +61,9 @@ async function fixtureStack(): Promise<{ manifest: StackManifest; sha256: string
 }
 
 // With `appUi`, the folder is copied into the project as ui/, and the spec declares an app that
-// serves it, acting as alice-app on bank-a and bob-app on bank-b (phase A2).
-export async function makeProject(options: { appUi?: string | null } = {}): Promise<DemoProject> {
+// serves it, acting as alice-app on bank-a and bob-app on bank-b (phase A2). With `guide`, the file
+// is copied in as GUIDE.md and the spec names it as its guide (phase A3).
+export async function makeProject(options: { appUi?: string | null; guide?: string | null } = {}): Promise<DemoProject> {
   const stack = await fixtureStack();
   const dir = await mkdtemp(join(tmpdir(), "st-demo-"));
   await mkdir(join(dir, "dars"));
@@ -111,8 +112,10 @@ export async function makeProject(options: { appUi?: string | null } = {}): Prom
     ...(options.appUi == null
       ? {}
       : { apps: [{ id: "hello", title: "Hello, Canton", ui: { dir: "ui" }, on: ["bank-a", "bank-b"], users: ["alice-app", "bob-app"] }] }),
+    ...(options.guide == null ? {} : { guide: "GUIDE.md" }),
   };
   if (options.appUi != null) await cp(options.appUi, join(dir, "ui"), { recursive: true });
+  if (options.guide != null) await cp(options.guide, join(dir, "GUIDE.md"));
   const specPath = join(dir, "sandtable.json");
   await writeFile(specPath, `${JSON.stringify(spec, null, 2)}\n`);
   return { dir, specPath, stack: { manifest: stack.manifest, sha256: stack.sha256 }, dars, seedDar, extraDar };

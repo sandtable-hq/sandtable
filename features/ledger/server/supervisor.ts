@@ -4,8 +4,17 @@
 // collector statuses on the `ledger/collectors` topic, and reports them into the daemon's collector
 // service.
 
-import type { CollectorReport, CollectorStatus, EventPublisher, NetworkService, NetworkSnapshot, NodeAccess, UnitSnapshot } from "@sandtable/model";
-import { LEDGER_TOPICS, type LedgerCollectorStatus } from "../shared/index.ts";
+import type {
+  CollectorReport,
+  CollectorStatus,
+  EventPublisher,
+  NetworkService,
+  NetworkSnapshot,
+  NodeAccess,
+  UnitSnapshot,
+  UpdateHeader,
+} from "@sandtable/model";
+import { LEDGER_TOPICS, type LedgerCollectorStatus, type LiveBatch } from "../shared/index.ts";
 import { DEFAULT_COLLECTOR_OPTIONS, presenceOf, UnitCollector, type CollectorOptions } from "./collector.ts";
 import type { LedgerIndex, UnitIndex } from "./store.ts";
 
@@ -21,6 +30,9 @@ export const DEFAULT_SUPERVISOR_OPTIONS: SupervisorOptions = {
   collector: DEFAULT_COLLECTOR_OPTIONS,
   now: () => Date.now(),
 };
+
+// Updates per unit in one ledger/updates event, at most. The rest are counted as dropped.
+export const MAX_LIVE_BATCH = 100;
 
 export interface SupervisorDeps {
   network: NetworkService;
@@ -53,6 +65,8 @@ export class CollectorSupervisor {
   private signal: AbortSignal | null = null;
   // Snapshots the subscription delivered. A snapshot read before one arrived is older than it.
   private delivered = 0;
+  // Updates live collectors stored since the last publish, per unit instance.
+  private readonly pendingLive = new Map<string, LiveBatch>();
 
   constructor(deps: SupervisorDeps, index: LedgerIndex, options: SupervisorOptions) {
     this.deps = deps;
@@ -143,6 +157,7 @@ export class CollectorSupervisor {
       now: this.options.now,
       frontier: (synchronizerId, self) => this.frontier(synchronizerId, self),
       changed: () => this.changed(),
+      stored: (ix, headers) => this.stored(ix, headers),
     });
     const slot: Slot = { collector, abort: new AbortController(), driven: false };
     this.slots.set(index.unit, slot);
@@ -211,9 +226,26 @@ export class CollectorSupervisor {
     this.publish();
   }
 
+  // Keeps the newest MAX_LIVE_BATCH per unit instance until the next publish, and counts the rest.
+  private stored(index: UnitIndex, headers: readonly UpdateHeader[]): void {
+    const key = `${index.unit}|${index.instanceId}`;
+    const batch = this.pendingLive.get(key) ?? { unit: index.unit, instanceId: index.instanceId, headers: [], dropped: 0 };
+    batch.headers.push(...headers);
+    const over = batch.headers.length - MAX_LIVE_BATCH;
+    if (over > 0) {
+      batch.headers.splice(0, over);
+      batch.dropped += over;
+    }
+    this.pendingLive.set(key, batch);
+  }
+
   private publish(): void {
     const statuses = this.statuses();
+    const batches = [...this.pendingLive.values()];
+    this.pendingLive.clear();
     try {
+      // New updates before the statuses that count them, so a view that follows both sees them first.
+      for (const batch of batches) this.deps.events.publish(LEDGER_TOPICS.updates, batch);
       this.deps.events.publish(LEDGER_TOPICS.collectors, statuses);
     } catch (error) {
       this.deps.log(`ledger: collector statuses could not be published: ${message(error)}`);

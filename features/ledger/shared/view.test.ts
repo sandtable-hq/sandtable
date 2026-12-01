@@ -13,11 +13,18 @@ import {
   eventTitle,
   filterContracts,
   formatJson,
+  isLivePath,
+  LATEST,
   ledgerKeys,
+  listSearch,
+  liveSearch,
   locationPath,
   OVERVIEW,
+  parseAfter,
   parseBefore,
+  parseLiveFilter,
   parseLocation,
+  parseTemplateParam,
   partyIdHead,
   partyList,
   presentCollector,
@@ -25,6 +32,8 @@ import {
   presentResult,
   shortParty,
   templateName,
+  templateSearch,
+  unitLocation,
   unitsWithNewUpdates,
   viewOf,
   type LedgerLocation,
@@ -220,30 +229,57 @@ test("lookup results are presented without turning a failure into absence", () =
 });
 
 test("screen locations parse and print back", () => {
+  const at = (rest: Partial<LedgerLocation>): LedgerLocation => ({ ...OVERVIEW, unit: "bank-a", ...rest });
   const cases: [string, LedgerLocation][] = [
     ["/", OVERVIEW],
-    ["/units/bank-a", { unit: "bank-a", party: null, tab: "updates", updateId: null }],
-    ["/units/bank-a/contracts", { unit: "bank-a", party: null, tab: "contracts", updateId: null }],
-    ["/units/bank-a/updates/1220ab", { unit: "bank-a", party: null, tab: "updates", updateId: "1220ab" }],
-    [`/units/bank-a/parties/${encodeURIComponent(ALICE)}`, { unit: "bank-a", party: ALICE, tab: "updates", updateId: null }],
-    [`/units/bank-a/parties/${encodeURIComponent(ALICE)}/contracts`, { unit: "bank-a", party: ALICE, tab: "contracts", updateId: null }],
-    [`/units/bank-a/parties/${encodeURIComponent(ALICE)}/updates/u1`, { unit: "bank-a", party: ALICE, tab: "updates", updateId: "u1" }],
+    ["/units/bank-a", at({})],
+    ["/units/bank-a/contracts", at({ tab: "contracts" })],
+    ["/units/bank-a/updates/1220ab", at({ updateId: "1220ab" })],
+    [`/units/bank-a/parties/${encodeURIComponent(ALICE)}`, at({ party: ALICE })],
+    [`/units/bank-a/parties/${encodeURIComponent(ALICE)}/contracts`, at({ party: ALICE, tab: "contracts" })],
+    [`/units/bank-a/parties/${encodeURIComponent(ALICE)}/updates/u1`, at({ party: ALICE, updateId: "u1" })],
+    // Phase A3: aliases, latest, the workflow, and a contract's page.
+    ["/units/bank-a/parties/alice", at({ party: "alice" })],
+    ["/units/bank-a/parties/alice/contracts", at({ party: "alice", tab: "contracts" })],
+    ["/units/bank-a/updates/latest", at({ updateId: LATEST })],
+    ["/units/bank-a/parties/alice/updates/latest", at({ party: "alice", updateId: LATEST })],
+    ["/units/bank-a/updates/u1/workflow", at({ updateId: "u1", workflow: true })],
+    ["/units/bank-a/parties/bob/updates/u1/workflow", at({ party: "bob", updateId: "u1", workflow: true })],
+    ["/units/bank-a/contracts/00abcdef", at({ tab: "contracts", contractId: "00abcdef" })],
+    ["/units/bank-a/parties/alice/contracts/00abcdef", at({ party: "alice", tab: "contracts", contractId: "00abcdef" })],
   ];
   for (const [path, location] of cases) {
     assert.deepEqual(parseLocation(path), location, path);
     assert.equal(locationPath(location), path === "/" ? "/" : path);
   }
   assert.equal(parseLocation(""), OVERVIEW);
+  assert.deepEqual(unitLocation("bank-b", { tab: "contracts" }), { ...OVERVIEW, unit: "bank-b", tab: "contracts" });
   // One tab per view; updates and contracts belong to a unit.
-  assert.equal(viewOf(OVERVIEW, false), "overview");
-  assert.equal(viewOf(OVERVIEW, true), "privacy");
-  assert.equal(viewOf({ unit: "bank-a", party: null, tab: "contracts", updateId: null }, false), "contracts");
-  assert.equal(viewOf({ unit: "bank-a", party: null, tab: "updates", updateId: "u1" }, false), "updates");
+  assert.equal(viewOf(OVERVIEW, null), "overview");
+  assert.equal(viewOf(OVERVIEW, "privacy"), "privacy");
+  assert.equal(viewOf(OVERVIEW, "live"), "live");
+  assert.equal(viewOf(at({ tab: "contracts" }), null), "contracts");
+  assert.equal(viewOf(at({ tab: "contracts", contractId: "00ab" }), null), "contracts");
+  assert.equal(viewOf(at({ updateId: "u1" }), null), "updates");
+  assert.equal(viewOf(at({ updateId: "u1", workflow: true }), null), "updates");
   assert.equal(defaultUnit([status({ unit: "old", departed: true }), status({ unit: "bank-a" })]), "bank-a");
   assert.equal(defaultUnit([status({ unit: "old", departed: true })]), "old");
   assert.equal(defaultUnit(undefined), null);
-  for (const bad of ["/units", "/elsewhere", "/units/a/parties", "/units/a/what", "/units/a/updates", "/units/%E0%A4%A"])
+  for (const bad of [
+    "/units",
+    "/elsewhere",
+    "/units/a/parties",
+    "/units/a/what",
+    "/units/a/updates",
+    "/units/%E0%A4%A",
+    "/units/a/updates/latest/workflow",
+    "/units/a/updates/u1/tree",
+    "/units/a/contracts/c1/more",
+  ])
     assert.equal(parseLocation(bad), null, bad);
+  assert.ok(isLivePath("/live"));
+  assert.ok(isLivePath("/live/"));
+  assert.ok(!isLivePath("/units/a/live"));
 });
 
 test("the page cursor lives in the search string", () => {
@@ -256,6 +292,35 @@ test("the page cursor lives in the search string", () => {
   assert.equal(beforeSearch(null), "");
 });
 
+test("after: an offset of zero or more, written before `before`", () => {
+  assert.equal(parseAfter("?after=12"), 12);
+  assert.equal(parseAfter("?after=0"), 0);
+  assert.equal(parseAfter("?since=step"), null);
+  assert.equal(parseAfter("?after=-1"), null);
+  assert.equal(parseAfter("?after=1.5"), null);
+  assert.equal(parseAfter("?after=99999999999999999999"), null);
+  assert.equal(listSearch({ after: 12 }), "?after=12");
+  assert.equal(listSearch({ after: 12, before: 40 }), "?after=12&before=40");
+  assert.equal(listSearch({ after: null, before: null }), "");
+  assert.equal(listSearch({}), "");
+});
+
+test("template and live filters live in the search string", () => {
+  assert.equal(parseTemplateParam("?template=Hello:Token"), "Hello:Token");
+  assert.equal(parseTemplateParam(`?template=${encodeURIComponent("#sandtable-hello:Hello:Token")}`), "#sandtable-hello:Hello:Token");
+  assert.equal(parseTemplateParam("?template="), null);
+  assert.equal(parseTemplateParam(""), null);
+  assert.equal(templateSearch("#a:B:C"), "?template=%23a%3AB%3AC");
+  assert.equal(parseTemplateParam(templateSearch("#a:B:C")), "#a:B:C");
+  assert.equal(templateSearch(null), "");
+  assert.deepEqual(parseLiveFilter("?unit=bank-a&party=alice&template=Hello:Token"), { unit: "bank-a", party: "alice", template: "Hello:Token" });
+  assert.deepEqual(parseLiveFilter(""), { unit: null, party: null, template: null });
+  assert.deepEqual(parseLiveFilter("?unit=&party=bob"), { unit: null, party: "bob", template: null });
+  const filter = { unit: "bank-a", party: null, template: "Hello:Token" };
+  assert.deepEqual(parseLiveFilter(liveSearch(filter)), filter);
+  assert.equal(liveSearch({ unit: null, party: null, template: null }), "");
+});
+
 test("cache keys: the newest page of a unit's lists shares a prefix that older pages do not", () => {
   const prefix = ledgerKeys.latestPrefix("bank-a");
   assert.ok(ledgerKeys.updates("bank-a", null, null).startsWith(prefix));
@@ -263,6 +328,15 @@ test("cache keys: the newest page of a unit's lists shares a prefix that older p
   assert.ok(!ledgerKeys.updates("bank-a", null, 40).startsWith(prefix));
   assert.ok(!ledgerKeys.updates("bank-ab", null, null).startsWith(prefix));
   assert.notEqual(ledgerKeys.contracts("bank-a", null, 4, null), ledgerKeys.contracts("bank-a", null, 4, "2"));
+  assert.notEqual(ledgerKeys.contracts("bank-a", null, null, null, "A:B"), ledgerKeys.contracts("bank-a", null, null, null));
+  // What follows the newest updates: lists after an offset, latest, a contract, a workflow.
+  assert.ok(ledgerKeys.updates("bank-a", null, null, 7).startsWith(prefix));
+  assert.notEqual(ledgerKeys.updates("bank-a", null, null, 7), ledgerKeys.updates("bank-a", null, null));
+  assert.ok(!ledgerKeys.updates("bank-a", null, 40, 7).startsWith(prefix));
+  assert.ok(ledgerKeys.latest("bank-a", "alice", 7).startsWith(prefix));
+  assert.notEqual(ledgerKeys.latest("bank-a", "alice", 7), ledgerKeys.latest("bank-a", "alice", null));
+  assert.ok(ledgerKeys.contract("bank-a", null, "00ab", null).startsWith(prefix));
+  assert.ok(ledgerKeys.workflow("bank-a", null, "u1").startsWith(prefix));
 });
 
 test("CLI commands name the feature's routes and declare every path parameter", () => {
@@ -282,5 +356,11 @@ test("CLI commands name the feature's routes and declare every path parameter", 
     // Routes without a body take no body arguments.
     if (command.route.method === "GET") assert.ok(command.arguments.every((a) => a.in === "path"));
   }
-  for (const wanted of ["updates", "tx", "acs"]) assert.ok(names.has(wanted), wanted);
+  for (const wanted of ["updates", "tx", "acs", "contract", "workflow", "ledger types", "ledger recent"]) assert.ok(names.has(wanted), wanted);
+  // Every route has a command, so the CLI and the MCP server reach it.
+  for (const route of routes)
+    assert.ok(
+      cliCommands.some((c) => c.route.path === route.path && c.route.method === route.method),
+      route.path,
+    );
 });

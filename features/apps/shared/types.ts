@@ -164,3 +164,106 @@ export interface Review {
   problems: Problem[];
   approval: ApprovalInfo;
 }
+
+// ---------------------------------------------------------------------------------------------
+// The guide (phase A3): the spec's guide file, its steps, and the marks of the started ones
+
+// Where the ledger was when a step was started: the offset each unit's update collector had reached.
+// A unit missing from `offsets` had no collector reading it then, or its collector had read nothing.
+export interface GuideMark {
+  at: string;
+  offsets: Record<string, number>;
+}
+
+export interface GuideStepInfo {
+  // The heading's anchor, as `parseGuide` makes it.
+  id: string;
+  title: string;
+}
+
+// What changed on one unit since a step's mark.
+export interface GuideChange {
+  unit: string;
+  // The step's mark on the unit: updates after this offset count.
+  after: number;
+  // Updates the unit's collector holds above the mark.
+  updates: number;
+  // The count may be short: the collector's index starts after the mark, or the count reached its
+  // limit. Shown as "at least".
+  atLeast: boolean;
+  // The collector's state when it is not live, so its count may lag, such as "catching-up". Null
+  // while it is live. "unknown" when no collector reports the unit now.
+  lag: string | null;
+}
+
+export interface GuideAnswer {
+  // The guide as the spec names it, or null when the spec names none.
+  path: string | null;
+  // Its text. Null when there is none, or it cannot be read: then `problem` says why.
+  source: string | null;
+  problem: string | null;
+  steps: GuideStepInfo[];
+  // The step started last, while the guide still has it.
+  current: string | null;
+  // The marks of the steps the guide has, by step id.
+  marks: Record<string, GuideMark>;
+  // Why the marks cannot be read or written, when they cannot. Then no step can be started.
+  marksProblem: string | null;
+  // What changed since each started step's mark, per unit, by step id.
+  changes: Record<string, GuideChange[]>;
+  // Each app's address by id, for `sandtable:app/<id>` links. Null while it has no port.
+  apps: Record<string, string | null>;
+  // Whether the example is approved as it is now: its apps answer only then.
+  approval: ApprovalState;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The call log (phase A3): every ledger call an app's gateway passed on or refused
+
+export const CALL_LOG_LIMIT = 500;
+
+export interface AppCallCommand {
+  kind: "create" | "exercise" | "create-and-exercise" | "exercise-by-key";
+  templateId: string;
+  // The choice of an exercise, or null for a create.
+  choice: string | null;
+  // The size of the command's arguments as JSON, in bytes. The arguments themselves are not kept.
+  argumentsBytes: number;
+}
+
+export interface AppCallError {
+  // "node": the JSON Ledger API's own error, as the node returned it. "gateway": the gateway refused
+  // the call or could not reach the node.
+  source: "node" | "gateway";
+  code: string;
+  message: string;
+}
+
+export interface AppCall {
+  // Increases with every call the daemon records, across apps.
+  seq: number;
+  // When the call arrived.
+  at: string;
+  app: string;
+  user: string;
+  unit: string;
+  method: string;
+  // The path the gateway passed to the JSON Ledger API, without the query string.
+  path: string;
+  websocket: boolean;
+  // The answer's status. Null when there was none: the page went away first.
+  status: number | null;
+  // From the call's arrival to the end of its answer, or to the handshake of a WebSocket.
+  durationMs: number;
+  // The commands of a submission, or null for any other call.
+  commands: AppCallCommand[] | null;
+  // The update id and offset of a submission that succeeded, when its answer names them.
+  updateId: string | null;
+  offset: number | null;
+  error: AppCallError | null;
+}
+
+export interface CallLogAnswer {
+  // Newest first, at most CALL_LOG_LIMIT per app. Kept in memory: a daemon restart starts it over.
+  calls: AppCall[];
+}

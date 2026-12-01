@@ -1,6 +1,6 @@
 # @sandtable/ui
 
-The UI kit: components on native elements, CSS modules, and SVG. It depends on React, as a peer, and on `@sandtable/model` for the vocabularies it presents. Owned by workstream F.
+The UI kit: components on native elements, CSS modules, and SVG. It depends on React, as a peer, on `@sandtable/model` for the vocabularies it presents, and on `@sandtable/markdown` for the tree `Markdown` renders. Owned by workstream F.
 
 ## Use
 
@@ -23,7 +23,7 @@ The vocabularies are the model's: `OBSERVED_STATUSES`, `UNIT_STATUSES`, `HOST_ST
 
 | Component | What it is |
 | --- | --- |
-| `Icon` | One of the kit's 34 line icons, drawn in-house on a 16px grid (`ICON_NAMES`, `isIconName`). Decorative unless given a `label` |
+| `Icon` | One of the kit's 37 line icons, drawn in-house on a 16px grid (`ICON_NAMES`, `isIconName`). Decorative unless given a `label` |
 | `Button`, `IconButton`, `ButtonLink`, `Spinner` | Native buttons, and a real link drawn as one. Variants `primary`, `secondary`, `ghost`, `warn` (soft amber) for disruptive actions, and `danger` (solid red) for destructive ones; sizes `sm`, `md`, `lg`; `icon` and `iconEnd` take an icon name or a node; `busy` shows a spinner and blocks clicks. `IconButton` needs a `label`, which is its accessible name and tooltip, and has an `xs` size for inside a chip |
 | `Badge`, `StatusBadge`, `ActivityBadge`, `StatusGlyph` | A soft pill in one tone, with an optional status shape or line icon. `StatusBadge` shows an observed status from PLAN.md section 7.3 with a shape, a word, and its meaning as the tooltip, so it never depends on color alone. Its `activity` prop adds an `ActivityBadge`, such as `restarting`, next to the status the unit keeps |
 | `PageHeader` | The top of a screen: the page's h1, a description, meta facts, actions, an optional badge, and tabs |
@@ -33,6 +33,7 @@ The vocabularies are the model's: `OBSERVED_STATUSES`, `UNIT_STATUSES`, `HOST_ST
 | `Table` | Native table with typed columns, a sticky header (`maxHeight`), `numeric` columns, columns with a least width, top alignment, or that give way when the table is narrow, loading rows, an empty state, and optional row selection by click, Enter, or Space |
 | `Id`, `CopyButton` | An id cut in the middle with the whole value one copy away, and a button that copies and confirms |
 | `Meter` | A bar for a reading against a limit, such as memory against what Docker has, with an optional projected value drawn striped. It turns amber above 85% |
+| `Markdown` | A Markdown document from the tree `@sandtable/markdown` parses, without a wrapper element: headings, paragraphs, lists, code blocks with a copy button, tables, quotes, and callouts. Every string is text. `renderLink` decides what a link does (by default http, https, and mailto open in a new tab and anything else is text), `renderHeading` draws headings, `idPrefix` keeps heading ids apart, and `classNames` replaces the kit's classes part by part, as the docs site does |
 | `Callout`, `EmptyState`, `Skeleton`, `Tooltip`, `VisuallyHidden` | A message in one tone with an icon per tone (unknown and busy keep their status shapes); nothing to show yet; placeholders while loading; a description on hover and focus; text for screen readers only |
 | `Dialog`, `ConfirmDialog` | Modal on the native `dialog` element. `ConfirmDialog` lists what an action interrupts or loses before it runs |
 | `ToastProvider`, `useToast`, `useOptionalToast` | Notifications in one live region. Danger toasts stay until dismissed |

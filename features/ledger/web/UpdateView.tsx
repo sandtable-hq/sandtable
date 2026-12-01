@@ -2,22 +2,46 @@
 // index is not used here: the node is the source of truth for a party's view (PLAN.md section 8.2).
 
 import { useState, type ReactNode } from "react";
-import { Badge, Button, Callout, Card, cx, Icon, Id, IconButton, KeyValue, StatusGlyph, Table, type Column, type KeyValueItem } from "@sandtable/ui";
-import type { LedgerUpdate, WebContext } from "@sandtable/model";
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Callout,
+  Card,
+  cx,
+  Icon,
+  Id,
+  IconButton,
+  KeyValue,
+  StatusGlyph,
+  Table,
+  type Column,
+  type KeyValueItem,
+} from "@sandtable/ui";
+import type { LedgerEvent, LedgerUpdate, WebContext } from "@sandtable/model";
 import {
   buildEventTree,
   count,
   countEvents,
+  decodeArguments,
+  decodeChoiceValue,
   eventTitle,
+  ledgerHref,
   ledgerKeys,
   ledgerRoutes,
   presentEventKind,
   presentResult,
+  PRIVACY_PATH,
+  privacySearch,
   shortParty,
+  templateName,
+  unitLocation,
   type EventNode,
+  type TemplateTypesResponse,
   type UnitUpdateResult,
 } from "../shared/index.ts";
-import { formatTime, Json, Parties, Pending, RefreshNote, UpdateKindBadge } from "./parts.tsx";
+import { ContractLink, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, useLedgerNav } from "./parts.tsx";
+import { DecodedView, useTemplateTypes } from "./Values.tsx";
 import styles from "./LedgerScreen.module.css";
 
 interface UpdateViewProps {
@@ -29,11 +53,22 @@ interface UpdateViewProps {
   // Opens the same update as seen by a party, or on another unit.
   onViewAs: (party: string | null) => void;
   onOpenOn: (unit: string) => void;
-  // Opens the privacy view of this update: what every participant holds of it.
-  onPrivacy: () => void;
+  // Words above the update, such as how `updates/latest` found it.
+  note?: ReactNode;
 }
 
-export function UpdateView({ ctx, unit, party, updateId, onBack, onViewAs, onOpenOn, onPrivacy }: UpdateViewProps) {
+// The privacy view of an update, and the workflow around it on a unit: real links, so a guide's
+// reader finds them and can open them in a tab of their own.
+export function privacyHref(base: string, updateId: string): string {
+  return `${base}${PRIVACY_PATH}${privacySearch([updateId])}`;
+}
+
+export function workflowHref(base: string, unit: string, party: string | null, updateId: string): string {
+  return ledgerHref(base, unitLocation(unit, { party, updateId, workflow: true }));
+}
+
+export function UpdateView({ ctx, unit, party, updateId, onBack, onViewAs, onOpenOn, note }: UpdateViewProps) {
+  const nav = useLedgerNav();
   const query = ctx.useQuery(ledgerKeys.lookup(updateId, unit, party), (signal) =>
     ctx.api.call(ledgerRoutes.lookup, { params: { updateId }, body: { unit, party: party ?? undefined }, signal }),
   );
@@ -51,11 +86,15 @@ export function UpdateView({ ctx, unit, party, updateId, onBack, onViewAs, onOpe
               View as the whole validator
             </Button>
           ) : null}
-          <Button size="sm" icon="search" onClick={onPrivacy}>
-            Privacy view
-          </Button>
+          <ButtonLink size="sm" variant="secondary" iconEnd="chevron-right" href={workflowHref(nav.base, unit, party, updateId)} onNavigate={nav.navigate}>
+            Workflow: before and after
+          </ButtonLink>
+          <ButtonLink size="sm" variant="secondary" icon="search" href={privacyHref(nav.base, updateId)} onNavigate={nav.navigate}>
+            Privacy view: who saw it
+          </ButtonLink>
         </div>
       </div>
+      {note}
       <RefreshNote query={query} />
       <Card
         title="Update"
@@ -64,7 +103,7 @@ export function UpdateView({ ctx, unit, party, updateId, onBack, onViewAs, onOpe
       >
         <div className={styles.stack}>
           <KeyValue items={[{ label: "Update id", value: <Id value={updateId} head={16} tail={10} what="the update id" /> }]} />
-          {result ? <Outcome result={result} party={party} onViewAs={onViewAs} /> : <Pending query={query} what="the update" lines={6} />}
+          {result ? <Outcome ctx={ctx} unit={unit} result={result} party={party} onViewAs={onViewAs} /> : <Pending query={query} what="the update" lines={6} />}
         </div>
       </Card>
       <Elsewhere ctx={ctx} updateId={updateId} party={party} current={unit} onOpenOn={onOpenOn} />
@@ -72,7 +111,19 @@ export function UpdateView({ ctx, unit, party, updateId, onBack, onViewAs, onOpe
   );
 }
 
-function Outcome({ result, party, onViewAs }: { result: UnitUpdateResult; party: string | null; onViewAs: (party: string | null) => void }) {
+function Outcome({
+  ctx,
+  unit,
+  result,
+  party,
+  onViewAs,
+}: {
+  ctx: WebContext;
+  unit: string;
+  result: UnitUpdateResult;
+  party: string | null;
+  onViewAs: (party: string | null) => void;
+}) {
   if (result.outcome !== "found") {
     const p = presentResult(result, party);
     return (
@@ -89,13 +140,24 @@ function Outcome({ result, party, onViewAs }: { result: UnitUpdateResult; party:
       </Callout>
     );
   }
-  return <Found update={result.update} onViewAs={onViewAs} />;
+  return <Found ctx={ctx} unit={unit} update={result.update} onViewAs={onViewAs} />;
 }
 
-function Found({ update, onViewAs }: { update: LedgerUpdate; onViewAs: (party: string | null) => void }) {
+interface TreeContext {
+  unit: string;
+  types: Map<string, TemplateTypesResponse> | undefined;
+  onViewAs: (party: string | null) => void;
+}
+
+function Found({ ctx, unit, update, onViewAs }: { ctx: WebContext; unit: string; update: LedgerUpdate; onViewAs: (party: string | null) => void }) {
   const h = update.header;
   const counts = countEvents(update.events);
   const tree = buildEventTree(update.events);
+  const types = useTemplateTypes(
+    ctx,
+    update.events.map((event) => event.templateId),
+  );
+  const context: TreeContext = { unit, types, onViewAs };
   return (
     <div className={styles.stack}>
       <KeyValue
@@ -118,32 +180,65 @@ function Found({ update, onViewAs }: { update: LedgerUpdate; onViewAs: (party: s
           Witnesses <Parties ids={h.witnesses} onSelect={onViewAs} />
         </span>
       </div>
+      <ContractsChanged unit={unit} update={update} />
       {tree.hidden > 0 ? (
         <p className={styles.hidden}>
           <Icon name="info" size={14} />
           {count(tree.hidden, "event")} this update caused are not in this view.
         </p>
       ) : null}
-      {tree.roots.length === 0 ? <p className={styles.muted}>No events in this view.</p> : <EventList nodes={tree.roots} onViewAs={onViewAs} />}
+      {tree.roots.length === 0 ? <p className={styles.muted}>No events in this view.</p> : <EventList nodes={tree.roots} context={context} />}
     </div>
   );
 }
 
-function EventList({ nodes, onViewAs, nested = false }: { nodes: EventNode[]; onViewAs: (party: string | null) => void; nested?: boolean }) {
+// The contracts the transaction created and those it archived, each linked to its contract page.
+function ContractsChanged({ unit, update }: { unit: string; update: LedgerUpdate }) {
+  const created = update.events.filter((e) => e.kind === "created");
+  const archived = update.events.filter((e) => e.kind === "archived" || (e.kind === "exercised" && e.consuming));
+  const used = update.events.filter((e) => e.kind === "exercised" && !e.consuming && !archived.some((a) => a.contractId === e.contractId));
+  if (created.length + archived.length + used.length === 0) return null;
+  const list = (events: readonly LedgerEvent[]) => (
+    <span className={styles.contractList}>
+      {[...new Map(events.map((e) => [e.contractId, e])).values()].map((e) => (
+        <span key={e.contractId} className={styles.inline}>
+          <span>{templateName(e.templateId)}</span>
+          <ContractLink unit={unit} contractId={e.contractId} templateId={e.templateId} />
+        </span>
+      ))}
+    </span>
+  );
+  const items: KeyValueItem[] = [];
+  if (created.length > 0) items.push({ label: "Created", value: list(created) });
+  if (archived.length > 0) items.push({ label: "Archived", value: list(archived) });
+  if (used.length > 0) items.push({ label: "Used, not archived", value: list(used) });
+  return (
+    <div className={styles.changed}>
+      <h3 className={styles.flowHeading}>Contracts it changed</h3>
+      <KeyValue items={items} />
+    </div>
+  );
+}
+
+function EventList({ nodes, context, nested = false }: { nodes: EventNode[]; context: TreeContext; nested?: boolean }) {
   return (
     <ol className={cx(styles.tree, nested && styles.children)} aria-label={nested ? "Consequences" : "Events"}>
       {nodes.map((node) => (
         <li key={node.event.eventId} className={cx(styles.node, node.children.length > 0 && styles.hasChildren)}>
-          <EventEntry node={node} onViewAs={onViewAs} />
-          {node.children.length > 0 ? <EventList nodes={node.children} onViewAs={onViewAs} nested /> : null}
+          <EventEntry node={node} context={context} />
+          {node.children.length > 0 ? <EventList nodes={node.children} context={context} nested /> : null}
         </li>
       ))}
     </ol>
   );
 }
 
-function EventEntry({ node, onViewAs }: { node: EventNode; onViewAs: (party: string | null) => void }) {
+function EventEntry({ node, context }: { node: EventNode; context: TreeContext }) {
+  const { unit, types: allTypes, onViewAs } = context;
+  const nav = useLedgerNav();
   const e = node.event;
+  const types = allTypes?.get(e.templateId);
+  const source = types?.status === "read" ? types.source : null;
   const kind = presentEventKind(e.kind);
   const facts: KeyValueItem[] = [
     { label: "Template", value: <Id value={e.templateId} head={14} tail={30} what="the template id" /> },
@@ -159,11 +254,17 @@ function EventEntry({ node, onViewAs }: { node: EventNode; onViewAs: (party: str
   }
   const details: [string, ReactNode][] =
     e.kind === "created"
-      ? [["Arguments", <Json value={e.payload} />]]
+      ? [["Arguments", <DecodedView decoded={decodeArguments(e.payload, types, nav.isParty)} raw={e.payload} unit={unit} source={source} />]]
       : e.kind === "exercised"
         ? [
-            ["Choice argument", <Json value={e.argument} />],
-            ["Result", <Json value={e.result} />],
+            [
+              "Choice argument",
+              <DecodedView decoded={decodeChoiceValue(e.argument, types, e.choice, "argument", nav.isParty)} raw={e.argument} unit={unit} source={source} />,
+            ],
+            [
+              "Result",
+              <DecodedView decoded={decodeChoiceValue(e.result, types, e.choice, "result", nav.isParty)} raw={e.result} unit={unit} source={source} />,
+            ],
           ]
         : [];
   return (
@@ -183,14 +284,14 @@ function EventEntry({ node, onViewAs }: { node: EventNode; onViewAs: (party: str
           </span>
           <span className={styles.inline}>
             <span className={styles.cellNote}>contract</span>
-            <Id value={e.contractId} head={10} tail={6} what="the contract id" />
+            <ContractLink unit={unit} contractId={e.contractId} templateId={e.templateId} />
           </span>
         </div>
         <KeyValue items={facts} />
         {details.length > 0 ? (
           <div className={styles.disclosures}>
             {details.map(([label, body]) => (
-              <details key={label} className={styles.disclosure}>
+              <details key={label} className={styles.disclosure} open={label === "Arguments" || undefined}>
                 <summary>{label}</summary>
                 {body}
               </details>

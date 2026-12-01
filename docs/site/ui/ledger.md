@@ -1,8 +1,28 @@
 # Ledger
 
-The Ledger screen shows what each validator's participant holds: its updates, a party's view of them, transaction trees, active contracts, and, for a transaction, what every participant holds of it. You run a workflow and see how each validator and each party sees it.
+The Ledger screen shows what each validator's participant holds: its updates, a party's view of them, transaction trees, active contracts with their fields, each contract's lifecycle, the workflow around a transaction, updates as they happen, and, for a transaction, what every participant holds of it. You run a workflow and see how each validator and each party sees it.
 
-It has four tabs: **Overview**, **Updates**, **Active contracts**, and **Privacy**.
+It has five tabs: **Overview**, **Updates**, **Active contracts**, **Live**, and **Privacy**.
+
+## Addresses
+
+Every view has its own address, so a guide, a call log, or a colleague can link straight to it. Paths are below `/ledger`:
+
+| Path | Shows |
+| --- | --- |
+| `/ledger/units/<unit>` | The unit's updates, newest first. `?after=<offset>` keeps only those after an offset |
+| `/ledger/units/<unit>/parties/<party>` | The same, as one party sees them |
+| `/ledger/units/<unit>[/parties/<party>]/updates/<updateId>` | One transaction's tree |
+| `/ledger/units/<unit>[/parties/<party>]/updates/latest[?after=<offset>]` | The newest update after the offset, or a wait for it |
+| `/ledger/units/<unit>[/parties/<party>]/updates/<updateId>/workflow` | The transactions before and after one |
+| `/ledger/units/<unit>[/parties/<party>]/contracts[?template=<template>]` | Active contracts, of one template or all |
+| `/ledger/units/<unit>/contracts/<contractId>` | One contract's lifecycle |
+| `/ledger/live[?unit=<unit>&party=<party>&template=<template>]` | Updates as they happen, across units |
+| `/ledger/privacy?update=<updateId>` | Who saw what of a transaction, on every validator |
+
+`<party>` is an alias from the spec's seed, such as `alice`, or a full party id. An alias is looked up on that unit first, then on any unit: aliases are unique within a spec. A template is `Module:Template` (any package), `#package-name:Module:Template` (every version of that package), or a full template id as the ledger reports it.
+
+Parties are shown by alias wherever the spec gives them one, with the full id in the tooltip.
 
 ## Overview
 
@@ -31,11 +51,50 @@ A failed read changes the state and keeps everything already read. It never empt
 
 Above it, a bar has one button per participant unit, with its collector's state, and a view picker: **The whole validator**, or one party. A party's view is what the node returns with that party's filter, not something Sandtable works out.
 
-Open an update for its events as a tree, children under the exercise that caused them, with witnesses, arguments, and results as JSON. **Ask every unit** asks every other participant for the same update id. The update id is the same on every participant; offsets are not.
+With `?after=<offset>`, the list keeps only updates with a greater offset and says "Since offset N" above it, with how many have arrived. A guide uses it to show what a step changed. Offsets are per unit, so the offset belongs to the unit in the path.
+
+Open an update for its events as a tree, children under the exercise that caused them, with witnesses, arguments, choice arguments, and results. Arguments are decoded as described under [Fields](#fields). **Ask every unit** asks every other participant for the same update id. The update id is the same on every participant; offsets are not. **Workflow** and **Privacy view** are one click away.
+
+### The newest update
+
+`/ledger/units/<unit>[/parties/<party>]/updates/latest?after=<offset>` opens the newest update after the offset, as a tree. It is found once and stays while the page is open, so what you look at does not change under you; when a newer one arrives, the page offers it. When there is none yet, the page says so and waits: it opens the update as soon as Sandtable's collector reads it. Without `after`, it opens the unit's newest update.
 
 ## Active contracts
 
-`/ledger/units/<unit>/contracts` lists the unit's active contracts at a stated offset. Without one, it reads at the ledger end and says which offset that was. Page through with the same offset, filter the page, and open a contract for its arguments.
+`/ledger/units/<unit>/contracts` lists the unit's active contracts at a stated offset. Without one, it reads at the ledger end and says which offset that was. Page through with the same offset, filter the page, and open a contract for its fields.
+
+With `?template=` (or the **Template** field), only that template's contracts are listed, one column per field. The node's pages are read and filtered until a page is full, so the footer says how many the node returned for it.
+
+### Fields
+
+A contract's fields are decoded with the types of its template when Sandtable can read them: from the DARs the spec's seed names, with the stack's Daml-LF protos. Then a `Party` is shown by alias, a `ContractId` links to its contract, numbers are shown without trailing zeros (the exact value is in the tooltip), times in your local time, and records, variants, lists, maps, and optionals as what they are. Such a value is marked **typed**.
+
+Otherwise, such as for a DAR uploaded outside the spec, the value is shown as the node returned it and marked **as returned**, with the reason. Only what the value shows is drawn: a string that is the id of a party Sandtable knows is shown as that party, and a string with the form of a contract id links to it. **Show JSON** shows the JSON the node returned, either way.
+
+## A contract
+
+`/ledger/units/<unit>/contracts/<contractId>` shows one contract as that unit's node returns it:
+
+- Its state: **active** (read from the node's active contracts, at a stated offset), **archived**, **witnessed only** (the unit's parties saw it created but are not its stakeholders, so the unit does not see what happens to it next), **not on this unit**, or **unknown** with the reason.
+- Its template, signatories, observers, and stakeholders, and its fields.
+- Its lifecycle: the transaction that created it, every exercise with its choice, acting parties, and argument, and the one that archived it. Each transaction is linked.
+- **Who sees it**: every participant's node, asked for the transaction that created it, as the privacy view asks. A node that returned the contract's created event **has it**.
+
+The Ledger API has no read by contract id that Sandtable uses, so the contract's events are found by reading the updates Sandtable's index says touch its template, from the node. A link from a tree or a list carries the template (`?template=`) to narrow the search; without it, the active contracts are read first to find it. The page says what it searched, and when the search could not cover something, such as history older than the index holds, a read that failed, or a collector that is not up to date, it says so rather than call the contract absent. When the unit holds nothing of the contract, the page links to the same contract id on the other units.
+
+## A workflow
+
+`/ledger/units/<unit>/updates/<updateId>/workflow` shows the transactions around one:
+
+- **Before**: the transactions that created the contracts it used.
+- **This transaction**: its events.
+- **After**: the transactions that later used the contracts it created.
+
+Each transaction lists the units it was found on, with its offset there. The **Contracts** table says, for each contract, what was found and where the view ends: when this unit never saw a contract created, or hosts none of its stakeholders, the other units are asked, as the whole validator, and the page says so. **Privacy view of all** opens every transaction of the workflow in the privacy view.
+
+## Live
+
+`/ledger/live` lists updates as they happen, across units, one row per update id with every unit that holds it and its offset there. It opens with the newest ones Sandtable has indexed, then adds each update as a collector reads it, over the event stream: nothing is polled. Filter by unit, party (alias or id), and template; the filters are in the address. New rows are marked **new**. If the event stream closes, or updates arrive faster than they are sent one by one, the view says so.
 
 ## Privacy
 
@@ -50,21 +109,29 @@ For each transaction, one cell per participant unit, decided from what each node
 
 > **Note** "No events" is not "nothing reached it". It means the participant holds no ledger events of the transaction for the parties it hosts. A participant whose party only fetched a contract receives that part of the transaction, confirms it, and pays traffic for it, yet has no event to show.
 
-Reach it by picking updates in an update list, across pages, and choosing **Privacy view of … picked**; from the **Privacy view** button of a transaction tree; or from its tab, where you add update ids by hand. It compares up to 12 transactions. Every cell can show how it was decided.
+Reach it by picking updates in an update list, across pages, and choosing **Privacy view of … picked**; from the **Privacy view** button of a transaction tree, a contract, or a workflow; or from its tab, where you add update ids by hand. It compares up to 12 transactions. Every cell can show how it was decided.
 
 ## From the command line
+
+Every `--party` takes an alias or an id.
 
 | Screen | Command |
 | --- | --- |
 | Overview | `sandtable ledger collectors` |
-| Updates | `sandtable updates <unit> [--party <alias or id>] [--before <offset>] [--limit <n>]` |
-| An update | `sandtable tx <updateId> [--unit <unit>] [--party <alias or id>]` |
-| Active contracts | `sandtable acs <unit> [--party] [--offset] [--pageSize] [--pageToken]` |
+| Updates | `sandtable updates <unit> [--party] [--after <offset>] [--before <offset>] [--limit <n>]` |
+| An update | `sandtable tx <updateId> [--unit <unit>] [--party]` |
+| Active contracts | `sandtable acs <unit> [--party] [--template] [--offset] [--pageSize] [--pageToken]` |
+| A contract | `sandtable contract <unit> <contractId> [--party] [--template]` |
+| A workflow | `sandtable workflow <unit> <updateId> [--party]` |
+| A template's types | `sandtable ledger types <templateId>` |
+| Live | `sandtable ledger recent [--unit] [--party] [--template] [--limit]` |
 | Privacy | `sandtable privacy <updateId>` |
 | A unit's parties | `sandtable ledger parties <unit>` |
 
 ## Limits
 
 - The index is in memory. After the daemon restarts, collectors read the history again from the nodes.
-- The index keeps up to 20,000 updates or 16 MB per unit instance, and drops the oldest past that. Older history is read from the node.
+- The index keeps up to 20,000 updates or 16 MB per unit instance, and drops the oldest past that. Older history is read from the node. A contract's search reads only what the index points to, and says when its history is older than that.
+- A search reads at most 200 updates; a contract whose template has more is searched partly, and the page says so.
+- Fields are decoded only for templates in the DARs the spec's seed names.
 - Traffic cost per transaction is shown when the node reports it. Nothing adds it up yet: that is milestone M5.

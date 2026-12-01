@@ -18,6 +18,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@sandtable/markdown": "0.0.0",
     "@sandtable/model": "0.0.0"
   },
   "peerDependencies": {

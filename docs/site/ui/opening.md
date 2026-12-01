@@ -21,6 +21,7 @@ The daemon serves the UI from `apps/web/dist`. If you have not built it, it serv
 ## Around the screens
 
 - **The sidebar** lists the screens: Network, Connect, Apps, Deploy, Ledger, Topology, Permissions, and Agents. Below 900 pixels wide it folds into a top bar with a menu.
+- **Guide**, under the screens when the example has a guide, opens it in a panel beside every screen: beside the screen from 1200 pixels wide, over it below, and from the book icon in the top bar on a phone. It stays open while you move between screens and when you reload the tab. See [Follow a guide](../apps/guide.md).
 - **At its foot**: the network's name and layout, whether live updates arrive (**Live**, **Connecting**, **Reconnecting**, **Offline**, or **Token rejected**), memory against what Docker has, and the theme: the system's choice, light, or dark.
 - **Live updates.** The page keeps one event stream open to the daemon. A change made anywhere, in another tab or from the CLI, shows up without a reload. After the stream reconnects, the page reads the network and the plans again, in case it missed something.
 - **Unknown is never empty.** When a read fails, a screen keeps the last data it had, says from when, and says what failed. It never shows an empty network or a zero it could not read.
@@ -42,9 +43,9 @@ Without `SANDTABLE_DAEMON_URL`, the dev server runs the UI on an in-page mock of
 
 - [Network](network.md): the network, its units, plans, logs, endpoints, and tokens.
 - [Connect](../apps/connect.md#the-connect-screen): what your application needs to reach each validator: endpoints, party ids, users, a token for a user, snippets, and the network's `.env` and `env.json`.
-- [Apps](../apps/open.md#the-apps-screen): the example's apps with their addresses and status, and the review of what the example brings, with the button that approves it.
+- [Apps](../apps/open.md#the-apps-screen): the example's apps with their addresses and status, the ledger calls each made, and the review of what the example brings, with the button that approves it.
 - [Topology](topology.md): party hosting, package vetting, synchronizer members, topology transactions.
 - [Deploy](deploy.md): DARs, parties, users, and command submission.
-- [Ledger](ledger.md): updates, transaction trees, active contracts, and the privacy view.
+- [Ledger](ledger.md): updates, transaction trees, active contracts with their fields, contracts' lifecycles, workflows, the live view, and the privacy view.
 - [Permissions](permissions.md): users, rights, and what a user may do.
 - [Agents](../agents/mcp.md): the coding agents that may use Sandtable through MCP, their access, and revoking them.

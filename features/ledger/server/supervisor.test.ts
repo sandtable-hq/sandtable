@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CollectorReport, CollectorStatus, HeaderQuery, UpdateHeader } from "@sandtable/model";
-import { LEDGER_TOPICS, type LedgerCollectorStatus } from "../shared/index.ts";
+import { LEDGER_TOPICS, type LedgerCollectorStatus, type LiveBatch } from "../shared/index.ts";
 import { DEFAULT_COLLECTOR_OPTIONS } from "./collector.ts";
 import { createLedgerModule } from "./index.ts";
 import { LedgerIndex } from "./store.ts";
-import { CollectorSupervisor, DEFAULT_SUPERVISOR_OPTIONS, listStatuses } from "./supervisor.ts";
+import { CollectorSupervisor, DEFAULT_SUPERVISOR_OPTIONS, listStatuses, MAX_LIVE_BATCH } from "./supervisor.ts";
 import { FakeContext, makeUpdate, unitSnapshot } from "./testing.ts";
 
 function supervisorFor(ctx: FakeContext, index = new LedgerIndex()): CollectorSupervisor {
@@ -231,3 +231,48 @@ async function waitFor(condition: () => boolean, timeoutMs = 2000): Promise<void
     await new Promise((resolve) => setTimeout(resolve, 2));
   }
 }
+
+test("updates a live collector stores are published as they arrive; history read while catching up is not", async () => {
+  const ctx = new FakeContext([unitSnapshot("bank-a")]);
+  const ledger = ctx.nodes.add("bank-a");
+  ledger.add(makeUpdate(1), makeUpdate(2));
+  const index = new LedgerIndex();
+  const supervisor = supervisorFor(ctx, index);
+  supervisor.apply(ctx.snapshot);
+  const collector = supervisor.collector("bank-a")!;
+  await collector.step();
+  assert.equal(index.find("bank-a")?.state, "live");
+  const batches = () => ctx.published.filter((e) => e.topic === LEDGER_TOPICS.updates).map((e) => e.data as LiveBatch);
+  assert.deepEqual(batches(), [], "the first read is history");
+
+  ledger.add(makeUpdate(3), makeUpdate(4));
+  await collector.step();
+  assert.deepEqual(
+    batches().map((batch) => [batch.unit, batch.instanceId, batch.headers.map((h) => h.offset), batch.dropped]),
+    [["bank-a", "bank-a-1", [3, 4], 0]],
+  );
+  // The batch comes before the statuses that count it.
+  const topics = ctx.published.map((e) => e.topic);
+  assert.ok(topics.lastIndexOf(LEDGER_TOPICS.updates) < topics.lastIndexOf(LEDGER_TOPICS.collectors));
+
+  // Delivered twice: published once.
+  ledger.pageHook = (page) => ({ ...page, updates: [...page.updates, ...page.updates] });
+  ledger.add(makeUpdate(5));
+  await collector.step();
+  assert.deepEqual(
+    batches()
+      .at(-1)
+      ?.headers.map((h) => h.offset),
+    [5],
+  );
+  ledger.pageHook = null;
+
+  // More than a batch holds: the newest are kept and the rest counted.
+  for (let offset = 6; offset < 6 + MAX_LIVE_BATCH + 20; offset += 1) ledger.add(makeUpdate(offset));
+  for (let i = 0; i < 10 && (await collector.step()) === 0; i += 1);
+  const big = batches().slice(2);
+  const sent = big.reduce((n, batch) => n + batch.headers.length, 0);
+  const dropped = big.reduce((n, batch) => n + batch.dropped, 0);
+  assert.equal(sent + dropped, MAX_LIVE_BATCH + 20);
+  assert.ok(big.every((batch) => batch.headers.length <= MAX_LIVE_BATCH));
+});

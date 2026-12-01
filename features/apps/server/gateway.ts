@@ -16,6 +16,11 @@
 // WebSockets: the JSON Ledger API takes the token as the subprotocol `jwt.token.<token>` next to
 // `daml.ws.auth` (docs.canton.network, JSON Ledger API, "Auth via WebSockets"). The gateway adds
 // both, and the Authorization header, and answers the page with only the subprotocol it offered.
+//
+// The call log (phase A3): every call under /sandtable/ledger/ is recorded once it has an answer,
+// passed on or refused, through `recordCall` (calls.ts says what a record holds). Bodies still stream
+// both ways: the gateway keeps a copy of a submission's body, and of a submission's or a failure's
+// answer, up to BODY_LIMIT bytes, to read the commands, the update id, and the error from.
 
 import {
   request as httpRequest,
@@ -31,7 +36,8 @@ import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import type { ApiErrorCode, AppSpec } from "@sandtable/model";
 import { APP_JSON_PATH, GATEWAY_PREFIX, LEDGER_PREFIX, NOT_APPROVED_MESSAGE } from "../shared/gateway.ts";
-import type { AppJson } from "../shared/types.ts";
+import type { AppCallError, AppJson } from "../shared/types.ts";
+import { BODY_LIMIT, commandsOf, decodeBody, errorOf, isSubmission, jsonOf, outcomeOf, textError, type CallRecord } from "./calls.ts";
 import { fileInside, realFolder, sha256Hex } from "./files.ts";
 
 export const LISTEN_HOST = "127.0.0.1";
@@ -51,6 +57,8 @@ export interface GatewaySource {
   // A Ledger API token for the user on the unit.
   token(unit: string, user: string): Promise<string>;
   appJson(): Promise<AppJson>;
+  // Records a ledger call in the call log. Absent: calls are not recorded.
+  recordCall?(call: CallRecord): void;
   log(message: string): void;
 }
 
@@ -156,6 +164,83 @@ const NOT_APPROVED_HTML = `<!doctype html>
 </html>
 `;
 
+// Keeps up to BODY_LIMIT bytes of a body that streams past.
+class BodyCopy {
+  readonly #chunks: Buffer[] = [];
+  #bytes = 0;
+  complete = true;
+
+  add(chunk: Buffer): void {
+    if (this.#bytes >= BODY_LIMIT) {
+      this.complete = false;
+      return;
+    }
+    const room = BODY_LIMIT - this.#bytes;
+    const kept = chunk.length > room ? chunk.subarray(0, room) : chunk;
+    if (kept.length < chunk.length) this.complete = false;
+    this.#chunks.push(kept);
+    this.#bytes += kept.length;
+  }
+
+  get bytes(): Buffer {
+    return Buffer.concat(this.#chunks);
+  }
+}
+
+// One ledger call on its way through: what is known when it arrives, recorded once when it ends.
+interface CallTracker {
+  // The unit, the user, and the path below them, as the request names them.
+  readonly unit: string;
+  readonly user: string;
+  readonly path: string;
+  finish(fields: Partial<Pick<CallRecord, "status" | "commands" | "updateId" | "offset" | "error">>): void;
+}
+
+function decodedOr(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+function trackCall(source: GatewaySource, method: string, pathname: string, websocket: boolean): CallTracker {
+  const started = Date.now();
+  const at = new Date(started).toISOString();
+  const parts = pathname.slice(LEDGER_PREFIX.length).split("/");
+  const unit = decodedOr(parts[0] ?? "").slice(0, 200);
+  const user = decodedOr(parts[1] ?? "").slice(0, 200);
+  const path = `/${parts.slice(2).join("/")}`.slice(0, 2000);
+  let done = false;
+  return {
+    unit,
+    user,
+    path,
+    finish(fields) {
+      if (done || source.recordCall === undefined) return;
+      done = true;
+      source.recordCall({
+        at,
+        user,
+        unit,
+        method,
+        path,
+        websocket,
+        status: fields.status ?? null,
+        durationMs: Date.now() - started,
+        commands: fields.commands ?? null,
+        updateId: fields.updateId ?? null,
+        offset: fields.offset ?? null,
+        error: fields.error ?? null,
+      });
+    },
+  };
+}
+
+function gatewayError(refusal: { code: ApiErrorCode; message: string }): AppCallError {
+  return { source: "gateway", code: refusal.code, message: refusal.message };
+}
+
 export interface Gateway {
   readonly port: number;
   // Resolves once it listens. Rejects when it cannot, such as on a port another program holds.
@@ -236,24 +321,41 @@ export function createGateway(port: number, source: GatewaySource): Gateway {
     };
   }
 
-  async function proxy(request: IncomingMessage, response: ServerResponse, app: AppSpec, url: URL): Promise<void> {
+  // A refusal of a ledger call, recorded in the call log.
+  const refuseCall = (response: ServerResponse, call: CallTracker, refusal: Refusal): void => {
+    call.finish({ status: refusal.status, error: gatewayError(refusal) });
+    refuse(response, refusal);
+  };
+
+  async function proxy(request: IncomingMessage, response: ServerResponse, app: AppSpec, url: URL, call: CallTracker): Promise<void> {
     const target = ledgerTarget(app, url.pathname);
-    if ("status" in target) return refuse(response, target);
+    if ("status" in target) return refuseCall(response, call, target);
     const upstream = await upstreamFor(target, url.search);
-    if ("status" in upstream) return refuse(response, upstream);
+    if ("status" in upstream) return refuseCall(response, call, upstream);
+    const method = request.method ?? "GET";
+    const submission = isSubmission(method, target.rest);
+    const sent = submission ? new BodyCopy() : null;
+    if (sent !== null) request.on("data", (chunk: Buffer) => sent.add(chunk));
+    const commands = (): CallRecord["commands"] => (sent === null ? null : commandsOf(jsonOf(sent.bytes, sent.complete)));
     const headers = forwardedHeaders(request.headers, true);
     headers["host"] = upstream.url.host;
     headers["authorization"] = `Bearer ${upstream.token}`;
+    let status: number | null = null;
+    let answered: { copy: BodyCopy | null; encoding: string | undefined } | null = null;
     const outgoing = httpRequest(
       {
         hostname: upstream.url.hostname,
         port: upstream.url.port,
-        method: request.method ?? "GET",
+        method,
         path: `${upstream.url.pathname}${upstream.url.search}`,
         headers,
       },
       (answer) => {
-        response.writeHead(answer.statusCode ?? 502, answer.statusMessage, answeredHeaders(answer.headers));
+        status = answer.statusCode ?? 502;
+        const copy = submission || status >= 400 ? new BodyCopy() : null;
+        answered = { copy, encoding: typeof answer.headers["content-encoding"] === "string" ? answer.headers["content-encoding"] : undefined };
+        if (copy !== null) answer.on("data", (chunk: Buffer) => copy.add(chunk));
+        response.writeHead(status, answer.statusMessage, answeredHeaders(answer.headers));
         answer.pipe(response);
         answer.on("error", () => response.destroy());
       },
@@ -263,11 +365,29 @@ export function createGateway(port: number, source: GatewaySource): Gateway {
         response.destroy();
         return;
       }
+      call.finish({
+        status: 502,
+        commands: commands(),
+        error: gatewayError(unreachable(target.unit, `${upstream.url.protocol}//${upstream.url.host}`, error)),
+      });
       refuse(response, unreachable(target.unit, `${upstream.url.protocol}//${upstream.url.host}`, error));
     });
-    // A page that goes away stops the call it made, streams included.
+    // A page that goes away stops the call it made, streams included. Either way, the call is
+    // recorded once its answer has ended.
     response.on("close", () => {
       if (!response.writableFinished) outgoing.destroy();
+      if (status === null) {
+        call.finish({ commands: commands(), error: { source: "gateway", code: "closed", message: "the page went away before the node answered" } });
+        return;
+      }
+      const copy = answered?.copy ?? null;
+      const body = copy === null ? null : decodeBody(copy.bytes, answered?.encoding);
+      const json = jsonOf(body, copy?.complete ?? false);
+      if (status >= 400) {
+        call.finish({ status, commands: commands(), error: errorOf(json) ?? textError(status, body, copy?.complete ?? false) });
+        return;
+      }
+      call.finish({ status, commands: commands(), ...(submission ? outcomeOf(json) : {}) });
     });
     request.pipe(outgoing);
   }
@@ -315,17 +435,19 @@ export function createGateway(port: number, source: GatewaySource): Gateway {
     if (!hosts().has(request.headers.host ?? "")) return sendText(response, 403, "text/plain; charset=utf-8", "Not this gateway's host\n", false);
     const url = new URL(request.url ?? "/", `http://${LISTEN_HOST}:${listeningPort}`);
     const gatewayPath = url.pathname === "/sandtable" || url.pathname.startsWith(GATEWAY_PREFIX);
+    const call = url.pathname.startsWith(LEDGER_PREFIX) ? trackCall(source, request.method ?? "GET", url.pathname, false) : null;
+    const refuseHere = (refusal: Refusal): void => (call === null ? refuse(response, refusal) : refuseCall(response, call, refusal));
     if (gatewayPath) {
       const crossSite = crossSiteRefusal(request.headers, origins());
-      if (crossSite !== null) return refuse(response, { status: 403, code: "forbidden-origin", message: crossSite });
+      if (crossSite !== null) return refuseHere({ status: 403, code: "forbidden-origin", message: crossSite });
     }
     const app = source.app();
     if (app === null) {
-      if (gatewayPath) return refuse(response, { status: 404, code: "not-found", message: "the spec no longer has this app" });
+      if (gatewayPath) return refuseHere({ status: 404, code: "not-found", message: "the spec no longer has this app" });
       return sendText(response, 404, "text/plain; charset=utf-8", "The spec no longer has this app\n", false);
     }
     if (!(await source.approved())) {
-      if (gatewayPath) return refuse(response, { status: 403, code: "forbidden", message: NOT_APPROVED_MESSAGE });
+      if (gatewayPath) return refuseHere({ status: 403, code: "forbidden", message: NOT_APPROVED_MESSAGE });
       return sendText(response, 403, "text/html; charset=utf-8", NOT_APPROVED_HTML, request.method === "HEAD");
     }
     if (!gatewayPath) return serveFile(request, response, url.pathname);
@@ -342,7 +464,7 @@ export function createGateway(port: number, source: GatewaySource): Gateway {
         });
       }
     }
-    if (url.pathname.startsWith(LEDGER_PREFIX)) return proxy(request, response, app, url);
+    if (call !== null) return proxy(request, response, app, url, call);
     return refuse(response, {
       status: 404,
       code: "not-found",
@@ -364,15 +486,20 @@ export function createGateway(port: number, source: GatewaySource): Gateway {
     const url = new URL(request.url ?? "/", `http://${LISTEN_HOST}:${listeningPort}`);
     if (!url.pathname.startsWith(LEDGER_PREFIX))
       return refuseUpgrade(socket, { status: 404, code: "not-found", message: `only ${LEDGER_PREFIX} takes WebSockets` });
+    const call = trackCall(source, request.method ?? "GET", url.pathname, true);
+    const refuseHere = (refusal: Refusal): void => {
+      call.finish({ status: refusal.status, error: gatewayError(refusal) });
+      refuseUpgrade(socket, refusal);
+    };
     const crossSite = crossSiteRefusal(request.headers, origins());
-    if (crossSite !== null) return refuseUpgrade(socket, { status: 403, code: "forbidden-origin", message: crossSite });
+    if (crossSite !== null) return refuseHere({ status: 403, code: "forbidden-origin", message: crossSite });
     const app = source.app();
-    if (app === null) return refuseUpgrade(socket, { status: 404, code: "not-found", message: "the spec no longer has this app" });
-    if (!(await source.approved())) return refuseUpgrade(socket, { status: 403, code: "forbidden", message: NOT_APPROVED_MESSAGE });
+    if (app === null) return refuseHere({ status: 404, code: "not-found", message: "the spec no longer has this app" });
+    if (!(await source.approved())) return refuseHere({ status: 403, code: "forbidden", message: NOT_APPROVED_MESSAGE });
     const target = ledgerTarget(app, url.pathname);
-    if ("status" in target) return refuseUpgrade(socket, target);
+    if ("status" in target) return refuseHere(target);
     const upstream = await upstreamFor(target, url.search);
-    if ("status" in upstream) return refuseUpgrade(socket, upstream);
+    if ("status" in upstream) return refuseHere(upstream);
 
     // The page's subprotocols, without any token it tried to send, plus the two the node needs.
     const offered = String(request.headers["sec-websocket-protocol"] ?? "")
@@ -396,6 +523,7 @@ export function createGateway(port: number, source: GatewaySource): Gateway {
       headers,
     });
     outgoing.on("upgrade", (answer: IncomingMessage, nodeSocket: Socket, nodeHead: Buffer) => {
+      call.finish({ status: 101 });
       const lines = [`HTTP/1.1 101 ${answer.statusMessage ?? "Switching Protocols"}`];
       for (const [name, value] of Object.entries(answer.headers)) {
         if (value === undefined) continue;
@@ -418,7 +546,14 @@ export function createGateway(port: number, source: GatewaySource): Gateway {
     });
     outgoing.on("response", (answer) => {
       // The node refused the upgrade: its answer goes to the page as it is.
-      const lines = [`HTTP/1.1 ${answer.statusCode ?? 502} ${answer.statusMessage ?? ""}`];
+      const refused = answer.statusCode ?? 502;
+      const copy = new BodyCopy();
+      answer.on("data", (chunk: Buffer) => copy.add(chunk));
+      answer.on("end", () => {
+        const body = decodeBody(copy.bytes, typeof answer.headers["content-encoding"] === "string" ? answer.headers["content-encoding"] : undefined);
+        call.finish({ status: refused, error: errorOf(jsonOf(body, copy.complete)) ?? textError(refused, body, copy.complete) });
+      });
+      const lines = [`HTTP/1.1 ${refused} ${answer.statusMessage ?? ""}`];
       for (const [name, value] of Object.entries(answeredHeaders(answer.headers))) {
         if (value === undefined) continue;
         for (const item of Array.isArray(value) ? value : [value]) lines.push(`${name}: ${String(item)}`);
@@ -428,7 +563,9 @@ export function createGateway(port: number, source: GatewaySource): Gateway {
       answer.pipe(socket);
     });
     outgoing.on("error", (error) => {
-      if (!socket.destroyed) refuseUpgrade(socket, unreachable(target.unit, `${upstream.url.protocol}//${upstream.url.host}`, error));
+      const refusal = unreachable(target.unit, `${upstream.url.protocol}//${upstream.url.host}`, error);
+      call.finish({ status: 502, error: gatewayError(refusal) });
+      if (!socket.destroyed) refuseUpgrade(socket, refusal);
     });
     outgoing.end();
   }

@@ -1,6 +1,7 @@
-// A small Markdown parser for the subset the pages in docs/site use. It turns text into a tree of
-// blocks and inlines; the site renders that tree with React, which escapes every string. No HTML in
-// a page is ever interpreted: a tag is text, and an HTML comment is dropped.
+// A small Markdown parser for the subset the docs site's pages and the examples' guides use. It turns
+// text into a tree of blocks and inlines; React renders that tree (the UI kit's `Markdown`), which
+// escapes every string. No HTML in a document is ever interpreted: a tag is text, and an HTML comment
+// is dropped.
 //
 // Supported: ATX headings (# to ####) with GitHub-style anchors, paragraphs, **bold**, *italic* and
 // _italic_, `inline code`, [links](target), ordered and unordered lists (nested by indentation),
@@ -50,11 +51,24 @@ export interface MarkdownDocument {
 
 const PUNCTUATION = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
 
-// Schemes a link may use. Anything else with a scheme, such as javascript:, is not a link.
-const SAFE_SCHEMES = new Set(["http:", "https:", "mailto:"]);
+// Schemes a link may use. Anything else with a scheme, such as javascript:, is not a link, unless the
+// reader of a document allows it by name, as the guide panel allows `sandtable:`.
+const SAFE_SCHEMES: readonly string[] = ["http:", "https:", "mailto:"];
 
-/** Whether a link target is safe to put in an href: a relative path, an anchor, or http, https, or mailto. */
-export function isSafeHref(href: string): boolean {
+export interface ParseOptions {
+  /**
+   * Further schemes a link may use, such as `["sandtable:"]`, each lowercase and ending in a colon.
+   * The renderer decides what such a link does: it is never an href the browser follows by itself
+   * unless the renderer makes it one.
+   */
+  schemes?: readonly string[];
+}
+
+/**
+ * Whether a link target is safe to keep as a link: a relative path, an anchor, http, https, or
+ * mailto, or one of `schemes`.
+ */
+export function isSafeHref(href: string, schemes: readonly string[] = []): boolean {
   // Control characters and whitespace can hide a scheme from a naive check.
   for (const char of href) {
     const code = char.charCodeAt(0);
@@ -62,7 +76,8 @@ export function isSafeHref(href: string): boolean {
   }
   const scheme = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(href);
   if (scheme === null) return true;
-  return SAFE_SCHEMES.has(`${(scheme[1] ?? "").toLowerCase()}:`);
+  const name = `${(scheme[1] ?? "").toLowerCase()}:`;
+  return SAFE_SCHEMES.includes(name) || schemes.includes(name);
 }
 
 function isWhitespace(char: string | undefined): boolean {
@@ -183,8 +198,8 @@ function emphasisCloser(text: string, at: number, char: string, length: number):
   return -1;
 }
 
-/** Parses the inline content of a paragraph, heading, list item, or table cell. */
-export function parseInlines(text: string): Inline[] {
+/** Parses the inline content of a paragraph, heading, list item, or table cell. `schemes` as in ParseOptions. */
+export function parseInlines(text: string, schemes: readonly string[] = []): Inline[] {
   const out: Inline[] = [];
   let buffer = "";
   const flush = (): void => {
@@ -231,8 +246,8 @@ export function parseInlines(text: string): Inline[] {
       const close = closingBracket(text, index);
       const destination = close === -1 ? null : linkDestination(text, close + 1);
       if (close !== -1 && destination !== null) {
-        const children = parseInlines(text.slice(index + 1, close));
-        if (isSafeHref(destination.href)) push({ type: "link", href: destination.href, children });
+        const children = parseInlines(text.slice(index + 1, close), schemes);
+        if (isSafeHref(destination.href, schemes)) push({ type: "link", href: destination.href, children });
         else for (const child of children) push(child);
         index = destination.end - 1;
         continue;
@@ -248,7 +263,7 @@ export function parseInlines(text: string): Inline[] {
         if (closer !== -1) {
           buffer += char.repeat(run - length);
           const inner = text.slice(index + run, closer);
-          push({ type: length === 2 ? "strong" : "em", children: parseInlines(inner) });
+          push({ type: length === 2 ? "strong" : "em", children: parseInlines(inner, schemes) });
           index = closer + length - 1;
           continue;
         }
@@ -382,6 +397,7 @@ function interruptsParagraph(line: string): boolean {
 interface Context {
   ids: Map<string, number>;
   headings: Heading[];
+  schemes: readonly string[];
 }
 
 function uniqueId(ctx: Context, text: string): string {
@@ -431,7 +447,7 @@ function parseBlocks(lines: string[], ctx: Context): Block[] {
     if (heading !== null) {
       const level = Math.min((heading[1] ?? "#").length, 4) as 1 | 2 | 3 | 4;
       const text = (heading[2] ?? "").replace(/\s+#+$/, "");
-      const children = parseInlines(text);
+      const children = parseInlines(text, ctx.schemes);
       const plain = inlineText(children);
       const id = uniqueId(ctx, plain);
       ctx.headings.push({ level, id, text: plain });
@@ -465,10 +481,10 @@ function parseBlocks(lines: string[], ctx: Context): Block[] {
         index += 2;
         while (index < lines.length && !isBlank(lines[index]) && (lines[index] ?? "").includes("|")) {
           const cells = splitRow(lines[index] ?? "");
-          rows.push(head.map((_, column) => parseInlines(cells[column] ?? "")));
+          rows.push(head.map((_, column) => parseInlines(cells[column] ?? "", ctx.schemes)));
           index++;
         }
-        blocks.push({ type: "table", align, head: head.map((cell) => parseInlines(cell)), rows });
+        blocks.push({ type: "table", align, head: head.map((cell) => parseInlines(cell, ctx.schemes)), rows });
         continue;
       }
     }
@@ -485,7 +501,7 @@ function parseBlocks(lines: string[], ctx: Context): Block[] {
       paragraph.push((lines[index] ?? "").trim());
       index++;
     }
-    blocks.push({ type: "paragraph", children: parseInlines(paragraph.join("\n")) });
+    blocks.push({ type: "paragraph", children: parseInlines(paragraph.join("\n"), ctx.schemes) });
   }
   return blocks;
 }
@@ -582,10 +598,10 @@ function isInsideFence(lines: string[], at: number): boolean {
   return open !== null;
 }
 
-/** Parses a page. */
-export function parseMarkdown(source: string): MarkdownDocument {
+/** Parses a document. */
+export function parseMarkdown(source: string, options: ParseOptions = {}): MarkdownDocument {
   const lines = source.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n");
-  const ctx: Context = { ids: new Map(), headings: [] };
+  const ctx: Context = { ids: new Map(), headings: [], schemes: options.schemes ?? [] };
   const blocks = parseBlocks(lines, ctx);
   const title = ctx.headings.find((heading) => heading.level === 1)?.text ?? "";
   return { title, blocks, headings: ctx.headings };
@@ -658,4 +674,23 @@ export function blockText(blocks: readonly Block[]): string {
   };
   visit(blocks);
   return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+export type HeadingBlock = Extract<Block, { type: "heading" }>;
+
+export interface Section {
+  heading: HeadingBlock;
+  // The blocks after the heading, up to the next heading of the same level.
+  blocks: Block[];
+}
+
+/** Splits blocks at the headings of `level` (2 for `##`): the blocks before the first one, and one section per heading. */
+export function splitSections(blocks: readonly Block[], level: 1 | 2 | 3 | 4): { before: Block[]; sections: Section[] } {
+  const before: Block[] = [];
+  const sections: Section[] = [];
+  for (const block of blocks) {
+    if (block.type === "heading" && block.level === level) sections.push({ heading: block, blocks: [] });
+    else (sections.at(-1)?.blocks ?? before).push(block);
+  }
+  return { before, sections };
 }

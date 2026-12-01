@@ -1,0 +1,215 @@
+/* A Markdown document inside a screen or a panel: the app's body size, calm headings, and wells for
+   code. The docs site passes its own classes instead. */
+
+.h1,
+.h2,
+.h3,
+.h4 {
+  margin: var(--st-space-5) 0 var(--st-space-2);
+  color: var(--st-color-text);
+  font-weight: var(--st-weight-semibold);
+  letter-spacing: var(--st-tracking-tight);
+  line-height: 1.35;
+}
+
+.h1 {
+  font-size: var(--st-text-lg);
+}
+
+.h2 {
+  font-size: 0.9375rem;
+}
+
+.h3,
+.h4 {
+  font-size: var(--st-text-sm);
+}
+
+.h4 {
+  color: var(--st-color-text-muted);
+}
+
+.h1:first-child,
+.h2:first-child,
+.h3:first-child,
+.h4:first-child {
+  margin-top: 0;
+}
+
+.p {
+  margin: 0 0 var(--st-space-3);
+}
+
+.strong {
+  font-weight: var(--st-weight-semibold);
+}
+
+.link {
+  border-radius: 2px;
+  color: var(--st-color-accent-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--st-color-accent-text) 35%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--st-duration-fast) var(--st-ease);
+}
+
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+.inlineCode {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 0 4px;
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-color-surface-sunken);
+  font-family: var(--st-font-mono);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+.link .inlineCode {
+  color: inherit;
+}
+
+.list {
+  margin: 0 0 var(--st-space-3);
+  padding-left: 1.4em;
+}
+
+.list .list {
+  margin-top: var(--st-space-1);
+  margin-bottom: 0;
+}
+
+.li {
+  margin: 0 0 var(--st-space-1);
+}
+
+.li::marker {
+  color: var(--st-color-text-faint);
+}
+
+ol > .li::marker {
+  color: var(--st-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.li > .p:last-child,
+.li > .code:last-child,
+.li > .tableWrap:last-child {
+  margin-bottom: 0;
+}
+
+.code {
+  margin: 0 0 var(--st-space-3);
+  overflow: hidden;
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface-sunken);
+}
+
+.li > .code {
+  margin-top: var(--st-space-2);
+}
+
+.codeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--st-color-border);
+  background: var(--st-color-surface);
+}
+
+.codeLang {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
+}
+
+.copy {
+  color: var(--st-color-text-muted);
+}
+
+.pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-size: var(--st-text-xs);
+  line-height: 1.6;
+  tab-size: 2;
+  outline-offset: -2px;
+}
+
+.pre code {
+  font-family: var(--st-font-mono);
+  font-size: inherit;
+}
+
+.tableWrap {
+  margin: 0 0 var(--st-space-3);
+  overflow-x: auto;
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--st-text-sm);
+  line-height: 1.5;
+}
+
+.table th {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--st-color-border);
+  background: var(--st-color-surface-sunken);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--st-color-border);
+  vertical-align: top;
+}
+
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+.table .inlineCode {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.quote {
+  margin: 0 0 var(--st-space-3);
+  padding: 2px 0 2px var(--st-space-3);
+  border-left: 3px solid var(--st-color-border-strong);
+  color: var(--st-color-text-muted);
+}
+
+.callout {
+  margin: 0 0 var(--st-space-3);
+}
+
+.callout .p:last-child,
+.callout .list:last-child {
+  margin-bottom: 0;
+}
+
+.rule {
+  height: 1px;
+  margin: var(--st-space-5) 0;
+  border: 0;
+  background: var(--st-color-border);
+}

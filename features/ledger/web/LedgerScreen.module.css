@@ -552,3 +552,281 @@
   align-items: center;
   gap: var(--st-space-2);
 }
+
+/* ---- Links and parties ---- */
+
+.link {
+  border-radius: 3px;
+  color: var(--st-color-accent-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--st-color-focus);
+  outline-offset: 2px;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+}
+
+/* A party by its alias: the name people chose, with the id in the tooltip. */
+.alias {
+  font-weight: var(--st-weight-medium);
+  white-space: nowrap;
+}
+
+/* "Since offset N", over a list or a resolved update. */
+.sinceLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-space-2) var(--st-space-4);
+  margin: 0;
+  padding: var(--st-space-2) var(--st-space-3);
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface-sunken);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.templateField {
+  flex: 0 1 300px;
+  width: 300px;
+}
+
+@media (max-width: 640px) {
+  .templateField,
+  .barField {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+.liveFilters {
+  flex-wrap: wrap;
+}
+
+/* ---- Decoded values ---- */
+
+.decoded {
+  display: grid;
+  gap: var(--st-space-2);
+  min-width: 0;
+}
+
+.decodedNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-1) var(--st-space-2);
+}
+
+.fields {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
+  gap: var(--st-space-3);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.field > dt {
+  color: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+}
+
+.field > dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A nested record or map: set in under its field name, on a quiet rule. */
+.field > dd > .fields {
+  padding-left: var(--st-space-3);
+  border-left: 1px solid var(--st-color-border);
+}
+
+@media (max-width: 640px) {
+  .field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+.valueMono {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.valueText {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.variant {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--st-space-2);
+}
+
+.valueList {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.jsonValue code {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A record in one line in a table cell. */
+.fieldSummary {
+  display: inline-block;
+  max-width: 36rem;
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* ---- The contract page ---- */
+
+.timelineEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+  margin: var(--st-space-4) 0 0;
+  color: var(--st-tone-ok-fg);
+  font-size: var(--st-text-sm);
+}
+
+.timelineEnd svg {
+  width: 10px;
+  height: 10px;
+}
+
+.gapList {
+  display: grid;
+  gap: var(--st-space-1);
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--st-text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* ---- The workflow: before, this transaction, after ---- */
+
+.flow {
+  display: grid;
+  gap: var(--st-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flowSection,
+.flowCurrent {
+  display: grid;
+  gap: var(--st-space-2);
+  min-width: 0;
+}
+
+.flowHeading {
+  margin: 0;
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-semibold);
+}
+
+.flowSteps {
+  display: grid;
+  gap: var(--st-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flowStep {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--st-space-3);
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface);
+}
+
+.flowCurrent > .flowStep {
+  border-color: var(--st-color-focus-ring);
+  background: var(--st-color-accent-soft);
+}
+
+.flowEvents {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  font-size: var(--st-text-sm);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+/* A unit to open something on, drawn like the unit bar's buttons. */
+.unitLink {
+  display: inline-flex;
+  align-items: center;
+  height: var(--st-control-sm);
+  padding: 0 var(--st-space-3);
+  border: 1px solid var(--st-color-border-strong);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface);
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+}
+
+.unitLink:hover {
+  background: var(--st-color-surface-hover);
+  text-decoration: none;
+}
+
+/* The contracts a transaction created and archived, above its tree. */
+.changed {
+  display: grid;
+  gap: var(--st-space-2);
+  padding: var(--st-space-3);
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface-sunken);
+}
+
+.contractList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-1) var(--st-space-4);
+}

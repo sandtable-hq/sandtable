@@ -2,7 +2,7 @@
 // title and the text before its first section, and one per section (a level-2 or level-3 heading
 // with the text under it). Pure.
 
-import { blockText, inlineText, type Block } from "./markdown.ts";
+import { blockText, inlineText, type Block } from "@sandtable/markdown";
 import type { Page } from "./site.ts";
 
 export interface SearchEntry {

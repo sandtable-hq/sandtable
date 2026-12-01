@@ -10,7 +10,7 @@ import type { Env, LedgerToken, TokenRequest } from "./env.ts";
 import type { NetworkSnapshot } from "./network.ts";
 import type { NodeAccess } from "./nodes.ts";
 import type { ChangeRequest, Plan } from "./plan.ts";
-import type { NetworkSpec } from "./spec.ts";
+import type { NetworkSpec, Problem } from "./spec.ts";
 import type { NetworkState } from "./state.ts";
 
 // ---------------------------------------------------------------------------------------------
@@ -212,4 +212,17 @@ export interface CliCommand {
   summary: string;
   route: RouteDef<unknown, unknown, unknown> | { method: RouteDef<unknown, unknown, unknown>["method"]; path: string };
   arguments: CliArgument[];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Checks on an example, declared in a feature's shared/
+
+// A check `sandtable check` runs on an example once its spec is valid, declared in a feature's
+// shared/ as `exampleChecks`, next to its CLI commands. Its findings are warnings, said with their
+// path in the spec: they never stop an example from opening. It reads the example's files only
+// through `readText`, which answers null for a file that is missing, is not a regular file inside the
+// example's folder, or cannot be read as text.
+export interface ExampleCheck {
+  name: string;
+  run(example: { spec: NetworkSpec; readText(path: string): Promise<string | null> }): Promise<Problem[]>;
 }

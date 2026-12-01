@@ -232,3 +232,111 @@
   align-items: center;
   gap: var(--st-space-3);
 }
+
+/* ---- Calls ------------------------------------------------------------------------------ */
+
+.callsState {
+  padding: var(--st-space-4) 20px;
+}
+
+.callsApp + .callsApp {
+  border-top: 1px solid var(--st-color-border);
+}
+
+.callsTitle {
+  margin: 0;
+  padding: var(--st-space-3) 20px 0;
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-semibold);
+}
+
+.calls {
+  display: grid;
+  max-height: 32rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.call {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 20px;
+  border-top: 1px solid var(--st-color-border);
+}
+
+.call:first-child {
+  border-top: 0;
+}
+
+.call[data-failed] {
+  background: color-mix(in srgb, var(--st-tone-danger-bg) 45%, transparent);
+}
+
+.callLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--st-space-2);
+  min-width: 0;
+}
+
+.callTime,
+.callDuration {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.callDuration {
+  margin-left: auto;
+}
+
+.callPath {
+  min-width: 0;
+  color: var(--st-color-text);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.callFacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--st-space-3);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.callCommands {
+  color: var(--st-color-text);
+}
+
+.callUpdate {
+  margin-left: -6px;
+}
+
+.callError {
+  margin: 0;
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.callError strong {
+  color: var(--st-tone-danger-fg);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-semibold);
+}
+
+.callsMore {
+  display: flex;
+  justify-content: center;
+  padding: var(--st-space-2) 20px var(--st-space-3);
+  border-top: 1px solid var(--st-color-border);
+}

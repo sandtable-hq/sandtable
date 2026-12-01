@@ -1,16 +1,28 @@
-// The apps feature's ServerModule: its routes, and the service that runs one gateway per app.
+// The apps feature's ServerModule: its routes, the service that runs one gateway per app, and the one
+// that follows the guide.
 
 import { handler, RouteError, type ServerModule } from "@sandtable/model";
 import { appRoutes, APPS_FEATURE } from "../shared/routes.ts";
 import { ApproveRequestSchema } from "../shared/types.ts";
 import { ApproveError, AppsService, type AppsOptions } from "./apps.ts";
+import { GuideError, GuideService, type GuideOptions } from "./guide.ts";
 
-export function createAppsModule(options: AppsOptions = {}): ServerModule {
+export interface AppsModuleOptions extends AppsOptions {
+  guide?: GuideOptions;
+}
+
+export function createAppsModule(options: AppsModuleOptions = {}): ServerModule {
   let service: AppsService | null = null;
+  let guide: GuideService | null = null;
 
   function started(): AppsService {
     if (service === null) throw new RouteError("internal", "The apps feature has not started.");
     return service;
+  }
+
+  function guideStarted(): GuideService {
+    if (guide === null) throw new RouteError("internal", "The apps feature has not started.");
+    return guide;
   }
 
   return {
@@ -18,6 +30,8 @@ export function createAppsModule(options: AppsOptions = {}): ServerModule {
     async init(ctx) {
       service = new AppsService(ctx, options);
       await service.load();
+      guide = new GuideService(ctx, service, options.guide ?? {});
+      await guide.load();
     },
     routes: [
       handler(appRoutes.list, undefined, () => started().list()),
@@ -32,11 +46,29 @@ export function createAppsModule(options: AppsOptions = {}): ServerModule {
           throw new RouteError("internal", error.message);
         }
       }),
+      handler(appRoutes.guide, undefined, () => guideStarted().answer()),
+      handler(appRoutes.startStep, undefined, async ({ params }) => {
+        try {
+          return await guideStarted().start(params.step);
+        } catch (error) {
+          if (!(error instanceof GuideError)) throw error;
+          if (error.kind === "no-step") throw new RouteError("not-found", error.message);
+          if (error.kind === "no-guide") throw new RouteError("invalid-request", error.message);
+          throw new RouteError("internal", error.message);
+        }
+      }),
+      handler(appRoutes.calls, undefined, async ({ query }) => ({
+        calls: started().calls.list(query["app"] === undefined || query["app"] === "" ? undefined : query["app"]),
+      })),
     ],
     services: [
       {
         name: "gateways",
         start: (_ctx, signal) => started().start(signal),
+      },
+      {
+        name: "guide",
+        start: (_ctx, signal) => guideStarted().follow(signal),
       },
     ],
   };

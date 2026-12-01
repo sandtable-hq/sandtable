@@ -4,4 +4,8 @@
 export * from "./routes.ts";
 export * from "./view.ts";
 export * from "./privacy.ts";
+export * from "./templates.ts";
+export * from "./parties.ts";
+export * from "./values.ts";
+export * from "./lifecycle.ts";
 export { cliCommands } from "./cli.ts";

@@ -1,10 +1,86 @@
-// Small pieces the ledger screens share. Logic lives in shared/view.ts.
+// Small pieces the ledger screens share. Logic lives in shared/.
 
-import type { ReactNode } from "react";
-import { Badge, Button, Callout, Id, KeyValue, Skeleton, VisuallyHidden, type IconName, type KeyValueItem } from "@sandtable/ui";
+import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
+import { Badge, Button, Callout, cx, Id, KeyValue, Skeleton, VisuallyHidden, type IconName, type KeyValueItem } from "@sandtable/ui";
 import type { QueryResult, UpdateKind } from "@sandtable/model";
-import { describeCoverage, formatJson, partyIdHead, presentCollector, shortParty, type LedgerCollectorStatus } from "../shared/index.ts";
+import {
+  describeCoverage,
+  ledgerHref,
+  partyIdHead,
+  presentCollector,
+  shortId,
+  shortParty,
+  templateSearch,
+  unitLocation,
+  type LedgerCollectorStatus,
+} from "../shared/index.ts";
 import styles from "./LedgerScreen.module.css";
+
+// What every part of the screen needs to link and to name parties: the module's base path, how to
+// navigate in place, and the spec's aliases.
+export interface LedgerNav {
+  base: string;
+  navigate(to: string): void;
+  aliasOf(id: string): string | null;
+  isParty(text: string): boolean;
+}
+
+const NavContext = createContext<LedgerNav>({ base: "/ledger", navigate: () => undefined, aliasOf: () => null, isParty: () => false });
+export const LedgerNavProvider = NavContext.Provider;
+
+export function useLedgerNav(): LedgerNav {
+  return useContext(NavContext);
+}
+
+// A party as a person wrote it in a path, or as an id: by alias when it has one.
+export function partyLabel(nav: LedgerNav, party: string): string {
+  return nav.aliasOf(party) ?? (party.includes("::") ? shortParty(party) : party);
+}
+
+function plainClick(event: MouseEvent): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
+// A link inside the app: a plain click navigates in place; any other opens it as the browser does.
+export function Link({ href, children, title, className }: { href: string; children: ReactNode; title?: string | undefined; className?: string | undefined }) {
+  const nav = useLedgerNav();
+  return (
+    <a
+      href={href}
+      title={title}
+      className={cx(styles.link, className)}
+      onClick={(event) => {
+        if (!plainClick(event)) return;
+        event.preventDefault();
+        nav.navigate(href);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+// A contract id that opens its contract page on a unit. The template, when known, narrows the search.
+export function ContractLink({ unit, contractId, templateId = null }: { unit: string; contractId: string; templateId?: string | null }) {
+  const nav = useLedgerNav();
+  const href = ledgerHref(nav.base, unitLocation(unit, { tab: "contracts", contractId }), templateSearch(templateId));
+  return (
+    <Link href={href} title={`Open contract ${contractId} on ${unit}`} className={styles.mono}>
+      {shortId(contractId, 14)}
+    </Link>
+  );
+}
+
+// An update id that opens its tree on a unit.
+export function UpdateLink({ unit, updateId, party = null, label }: { unit: string; updateId: string; party?: string | null; label?: ReactNode }) {
+  const nav = useLedgerNav();
+  const href = ledgerHref(nav.base, unitLocation(unit, { party, updateId }));
+  return (
+    <Link href={href} title={`Open update ${updateId} on ${unit}`} className={label === undefined ? styles.mono : undefined}>
+      {label ?? shortId(updateId, 14)}
+    </Link>
+  );
+}
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -138,15 +214,21 @@ export function Pending<T>({ query, what, lines = 4 }: { query: QueryResult<T>; 
   );
 }
 
-export function Json({ value }: { value: unknown }) {
-  return <pre className={styles.json}>{formatJson(value)}</pre>;
-}
-
+// A party by its alias from the spec's seed when it has one, by its id otherwise. The whole id is
+// in the tooltip.
 export function PartyName({ id, onSelect }: { id: string; onSelect?: ((party: string) => void) | undefined }) {
-  if (!onSelect) return <Id value={id} head={partyIdHead(id)} tail={0} copy={false} />;
+  const alias = useLedgerNav().aliasOf(id);
+  if (!onSelect) {
+    if (alias === null) return <Id value={id} head={partyIdHead(id)} tail={0} copy={false} />;
+    return (
+      <span className={styles.alias} title={id}>
+        {alias}
+      </span>
+    );
+  }
   return (
     <button type="button" className={styles.partyLink} title={`View as ${id}`} onClick={() => onSelect(id)}>
-      {shortParty(id)}
+      {alias ?? shortParty(id)}
     </button>
   );
 }

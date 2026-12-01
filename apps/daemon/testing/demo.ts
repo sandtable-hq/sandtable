@@ -10,6 +10,8 @@
 // --app-ui <dir>   also an app "hello" in the spec that serves this folder of UI files, as alice-app
 //                  on bank-a and bob-app on bank-b. Approve it on the Apps screen. The fake nodes have
 //                  no JSON Ledger API, so its ledger calls answer 502.
+// --guide <file>   also the spec's guide: the file is copied into the project as GUIDE.md, for the
+//                  guide panel, such as examples/hello/GUIDE.md.
 //
 // The session token is SANDTABLE_SESSION_TOKEN when that is set, and a new random one otherwise. The
 // project folder is temporary and removed when the demo stops (Ctrl-C).
@@ -25,6 +27,7 @@ const { values } = parseArgs({
     "dev-origin": { type: "string", default: "http://127.0.0.1:5173" },
     still: { type: "boolean", default: false },
     "app-ui": { type: "string" },
+    guide: { type: "string" },
   },
 });
 
@@ -55,6 +58,7 @@ try {
     ...(token !== undefined ? { token } : {}),
     trickleMs: values.still ? null : 20_000,
     appUi: values["app-ui"] === undefined ? null : resolve(values["app-ui"]),
+    guide: values.guide === undefined ? null : resolve(values.guide),
     // The daemon's own lines are for debugging; the demo prints what to do.
     log: (message) => {
       if (message.startsWith("demo:") || /failed|error/i.test(message)) console.error(message);
