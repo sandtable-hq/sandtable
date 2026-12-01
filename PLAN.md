@@ -1,10 +1,18 @@
 # Sandtable: build plan
 
-Working name only. Rename freely.
+Named Sandtable on 2026-12-01. It was Canton Workbench until then.
 
-Status: draft v4, 2026-11-30. Supersedes v3.
+Status: draft v5, 2026-12-01. Supersedes v4.
 
-**Reading the tags.** `[V]` means verified in this pass. Appendix A says how. `[M0]` means not verified yet: the M0 spike must prove it before anything depends on it. Untagged statements are design decisions.
+**Reading the tags.** `[V]` means verified in this pass. Appendix A says how. `[M0]` means not verified yet: the M0 spike must prove it before anything depends on it. `[A0]` means not verified yet: an experiment of phase A0 must prove it before milestone A builds on it. Untagged statements are design decisions.
+
+## What changed in v5
+
+v5 makes apps and examples Sandtable's main offering. Anyone can open an app or an example, kept in its own repository or given as one config file, and have it running on a local network they can see through: the example's own UI connected to its validators, a guide that walks through it, and every transaction, contract, and party view one click away. Nobody edits Sandtable to do it.
+
+1. **Milestone A, apps and examples, comes after M3 and before synchronizers and traffic** (section 18). It opens with experiments, then builds the connection contract, apps declared in the spec, an app gateway, opening examples from a folder or a URL, and the views that explain what an example does.
+2. **An app's UI never holds a ledger token** (sections 12 and 18). Sandtable serves it on its own origin and proxies its ledger calls with tokens for the users the app declares.
+3. **Examples are code** (section 12). Nothing an example brings runs before the person reviews it.
 
 ## What changed in v4
 
@@ -55,6 +63,7 @@ A local development environment for Canton Network applications with a UI on top
 4. **Permissions**: parties, users, and rights per validator.
 5. **Deploy**: upload DARs, run scripts, submit commands.
 6. **Traffic**: measure and estimate synchronizer traffic per transaction and per node.
+7. **Apps and examples**: open an app or an example, from its own repository or one config file, with its UI connected to the validators by configuration, and see every step it takes. This is the main offering: visibility into everything, and integration without editing Sandtable.
 
 It ships as a local daemon with a web UI and a CLI over the same API, and later as a macOS desktop app.
 
@@ -821,6 +830,8 @@ This is a local development tool that runs networks with public demo credentials
 - **A spec is code.** It names DARs to upload and scripts to run on the host. Every `apply` lists the DARs and scripts that are new since the last applied revision before running anything.
 - **Secrets on disk.** Onboarding secrets live in `unit.env` with owner-only permissions, inside a directory that is git-ignored.
 - **Desktop.** Context isolation on, no Node in the renderer, daemon in a utility process.
+- **Examples are code.** An example brings DARs, a UI, and later services and scripts. Before anything of it runs, Sandtable shows what it brings and the person approves. A changed example asks again. Files named by URL carry a sha256 and are checked.
+- **Apps never hold ledger tokens.** An app's UI is served on its own loopback port, a separate origin from Sandtable's UI and session token. Its ledger calls go through Sandtable's proxy, which adds a token only for a user the app declares in the spec.
 
 ## 13. Repository layout
 
@@ -1001,13 +1012,61 @@ Seed for parties, users, and DARs. DAR upload. Command submission with JSON argu
 
 ### M3. Understand
 
-Opens with E7 and with locating and loading the Admin API protos. Privacy view with all four cell kinds. Rights management, with denied cases shown as such. Topology from the Admin API: synchronizer members and the transaction timeline. Forms generated from DAR types. Seed scripts, the script runner, and watch mode that rebuilds with `dpm` and re-uploads.
+Opens with E7 and with locating and loading the Admin API protos. Privacy view with all four cell kinds. Rights management, with denied cases shown as such. Topology from the Admin API: synchronizer members and the transaction timeline. Forms generated from DAR types. Seed scripts and the script runner. Watch mode, which rebuilds with `dpm` and re-uploads, moved to A4.
 
 **Exit.** The permissions and privacy suites pass.
 
+### A. Apps and examples
+
+The main offering (section 1, item 7). An example is a repository, or a single `sandtable.json`, that someone else wrote: OpenZeppelin's vaults for Canton, or its scoped authorization grants, each with a small UI and a guide. A person opens it with one command or from the UI, approves what it brings, and gets the network up, the example's UI connected, and a guide whose every step leads to the transactions, contracts, and party views it produced. Nobody edits Sandtable, and the example's author edits only their own repository.
+
+**The example repository.** Only the spec is required:
+
+- `sandtable.json`: units and seed as today, plus `apps` and `guide`:
+
+  ```json
+  "apps": [{ "id": "vaults", "title": "Vaults", "ui": { "dir": "ui/dist" }, "on": ["bank-a", "bank-b"], "users": ["alice-app", "bob-app"] }],
+  "guide": "GUIDE.md"
+  ```
+
+- DARs, committed or released with a checksum. Building them from Daml sources needs `dpm` and comes with watch mode (A4).
+- A UI as static files. Authors run their own dev server against Sandtable while they write it.
+- `GUIDE.md`, the walkthrough.
+- Services, from A5: the example's own Compose file for a backend or PQS.
+
+**Opening one.** `sandtable open <folder | git URL | spec URL>`, or the Open screen:
+
+1. A folder is used in place. A git URL is cloned with the person's git into a folder they choose. A spec URL is downloaded, and the DARs and UI archives it names by URL are downloaded and checked against their sha256.
+2. Sandtable shows what the example brings and asks: validators and the memory they need, DARs with checksums and main packages, UI files, users, later services and images. Nothing runs before the person approves.
+3. Then the usual plan: bring the network up, seed it, start the apps, open the guide.
+
+**How an app's UI connects: the app gateway.** Sandtable serves each app's UI on its own loopback port. On that same origin:
+
+- `GET /sandtable/app.json`: the network, the parties by alias, the users the app may act as, the units it connects to. No secrets.
+- `/sandtable/ledger/<unit>/...` is proxied to that unit's JSON Ledger API, with a token for the user named in the `X-Sandtable-User` header, if the app declares that user. Switching between acting as alice and as bob is a header.
+
+So an example UI uses relative URLs and needs no configuration, no CORS, and no token. An author's dev server forwards `/sandtable` to the gateway with one line of configuration. A tiny dependency-free client module ships in the example template. The proxy must carry every call a UI makes, streams included `[A0]`.
+
+**Seeing it.** The guide panel renders `GUIDE.md` beside Sandtable's screens, with the Markdown renderer of the docs site moved into a shared package. A step can link into Sandtable by what to look at, such as the latest transaction of alice, or the active `Vault` contracts on bank-a, resolved when clicked. Opening a step marks the ledger offset, so the panel shows what changed since. The views it links to come from A3.
+
+**Phases.**
+
+| Phase | Builds | Exit |
+| --- | --- | --- |
+| A0. Proof | Needs Docker, run by the maintainer. The M1 to M3 qualification suites on a live network. E15: the JSON Ledger API behind a proxy, streams included. E16: containers reaching ports published on 127.0.0.1 through `host.docker.internal`. E17: a wallet UI and wallet API per generated validator, and funding parties with Canton Coin. E18: PQS on a shared-layout participant: image, license, token auth. E19: what CN Quickstart's licensing app needs in shared-secret mode. E20: reading command completions, and with which rights | Findings written. Every `[A0]` tag resolved or moved |
+| A1. Connect | The connection contract: `sandtable env` as a versioned schema, in JSON, dotenv, shell, or rendered into any config file from a template, and written to `.sandtable/<network>/env.json` after every apply. `sandtable token <user> --on <unit>`. A Connect screen per validator: endpoints, a token for a chosen user, snippets, `.env` download. A docs guide for connecting an app | A script and a backend get every value they need from `env` or a template, with nothing copied by hand |
+| A2. Apps | `apps` in the spec, the app gateway, `sandtable open <folder>` with its review step, an example template repository (static UI, the client module, spec, guide), `sandtable check` for example authors, and a hello example | A person opens the hello example with one command, approves it, acts as two parties in its UI, and sees each step in Sandtable. Its qualification suite passes on a live network |
+| A3. Understand | The guide panel with links and "changed since". Contracts by template with fields decoded through the DAR types, a contract's lifecycle, a workflow followed across transactions and validators, a command log with readable rejection reasons, a live tail | In the hello example, every guide step leads to its transaction, its tree, who saw it, and the contracts it changed |
+| A4. Open from anywhere | Git URLs, spec URLs with checksummed DARs and UI archives, the Open screen with recent examples, and watch mode for authors (moved from M3) | `sandtable open <git URL>` of an OpenZeppelin example works on a clean machine |
+| A5. Services and payments | App services from the example's own Compose file, given the connection contract as environment. Wallet UIs and Canton Coin for apps that charge, as far as E17 allows. The licensing app as the advanced example. A built CLI, daemon, and MCP server, so `npx sandtable` works without a checkout: Node does not strip types under `node_modules` | The licensing example runs end to end, configured only in its own folder |
+
+Every capability lands as a feature folder, so it is reachable from the CLI, offered as an MCP tool, and listed in the generated docs reference. Each phase ends with docs that match the code, tests without Docker, and a qualification suite for its live part.
+
+**Exit.** An OpenZeppelin example, kept in its own repository, opens on a clean machine with one command. Its UI acts as two parties, and every step of its guide shows what happened on each validator.
+
 ### M4. Synchronizers
 
-Opens with E9. The synchronizer unit kind, a canvas where links are drawn and deleted, the multi-synchronizer flag, how parties and DARs span synchronizers in the spec, reassignment in the UI.
+After milestone A. Opens with E9. The synchronizer unit kind, a canvas where links are drawn and deleted, the multi-synchronizer flag, how parties and DARs span synchronizers in the spec, reassignment in the UI.
 
 **Exit.** The multiSync suite passes.
 
@@ -1025,7 +1084,7 @@ Signed and notarized macOS app. `stack-bump` and its scheduled job. Qualificatio
 
 ### Later
 
-The isolated layout as an option per unit, for nodes to stop, limit, or crash alone. Spare participant slots, so that adding a validator restarts only the Splice host. Wallet UIs for generated validators. Fault injection, external parties and interactive submission, snapshot and restore, add-on units, more than one SV, read-only attach to a remote validator, DevNet calibration for traffic, hosted team mode.
+The isolated layout as an option per unit, for nodes to stop, limit, or crash alone. Spare participant slots, so that adding a validator restarts only the Splice host. Fault injection, external parties and interactive submission, snapshot and restore, add-on units, more than one SV, read-only attach to a remote validator, DevNet calibration for traffic, hosted team mode.
 
 ## 19. Workstreams
 
@@ -1126,6 +1185,15 @@ Taken by default, cheap to change before M0 ends:
 19. A network is identified by a generated instance id, not by its name.
 20. Network and volume definitions are frozen for the life of a network, and labels go on services only.
 
+Taken for milestone A on 2026-12-01, open to review:
+
+21. Milestone A comes before synchronizers and traffic.
+22. An example declares its apps and guide in its `sandtable.json`. There is no second manifest.
+23. App UIs reach the ledger through the app gateway, and never hold a token or an endpoint of their own.
+24. Nothing an example brings runs before the person reviews it, and a changed example asks again.
+25. Auth stays upstream's shared-secret tokens. An OAuth mode with Keycloak waits for a need.
+26. Examples live in their own repositories. Sandtable ships the template, the docs, and one hello example.
+
 ## 22. Questions for the maintainer
 
 Decided on 2026-11-30: Docker Desktop stays at 7.65 GiB, and shared processes are the default layout.
@@ -1136,6 +1204,8 @@ Still open, none blocking:
 2. **Restarts on change.** Adding a validator takes every node away for one to two minutes. If that is too disruptive in practice, spare participant slots would limit the restart to the Splice host. Should the spike measure that before M1, or after the first release?
 3. **Unauthenticated Admin API.** The Ledger API needs tokens in the default layout, but the Admin API of every node is open on loopback, as upstream ships it. Acceptable for a local tool?
 4. **License** for this repository.
+5. **Where opened examples live.** A git URL is cloned into a folder the person chooses. Should the default be a folder in their home, such as `~/Sandtable/examples/<name>`, or the current directory?
+6. **Reusing CN Quickstart.** Its license decides whether the licensing example may reuse its code, or only point at it.
 
 ## Appendix A: evidence log
 

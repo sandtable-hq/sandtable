@@ -4,10 +4,10 @@ A working note for the maintainer, not a project document. Delete it once everyt
 
 ## Where things stand (2026-12-01)
 
-- The main working tree holds everything below, uncommitted, identical to `wb/integration` (127 commits on top of `main`). `npm run check` passes: 1284 tests, 30 skipped (they replay live recordings or need the upstream cache).
-- New since your last look: agent access through MCP (commits 116 to 119), the documentation site, MCP pages included (commits 120 to 126), and the rename to **Sandtable** (commit 127, see "The rename to Sandtable" below).
+- The main working tree holds everything below, uncommitted, identical to `wb/integration` (128 commits on top of `main`). `npm run check` passes: 1284 tests, 30 skipped (they replay live recordings or need the upstream cache).
+- New since your last look: agent access through MCP (commits 116 to 119), the documentation site, MCP pages included (commits 120 to 126), the rename to **Sandtable** (commit 127, see "The rename to Sandtable" below), and PLAN v5 with milestone A, apps and examples (commit 128). Phase A1, Connect, is being built on `wb/a1-connect`.
 - Built and tested on fakes and recorded output: M1 (lifecycle in the shared layout), M2 (seed, deploy, ledger, topology from the Ledger API), most of M3 (privacy view, rights management, the Admin API with topology members and timelines, forms from DAR types, taking a validator offline), the stack upgrade tool, and the UI redesign. Nothing has run against a live network yet: the qualification suites in `e2e/` are written and wait for Docker.
-- No agent is running. Every branch listed below is integrated.
+- One agent is running: phase A1 on `wb/a1-connect`. Every other branch listed below is integrated.
 - Not built: seed scripts and watch mode (M3, they need `dpm`), synchronizers (M4, opens with E9), traffic (M5, opens with E8), the desktop app, the isolated layout. Smaller gaps the docs agent found while checking every claim, and the docs describe as not done: the lock's `images` field is always empty, pre-flight does not check disk space, and the UI has no button to start or stop the whole network (the CLI's `up` and `down` do).
 
 ## How this run works
@@ -113,6 +113,7 @@ What it means for you:
 | 125 | CLI: say what approve without steps really approves | `apps/cli/src/commands.ts`, `docs/site/cli/reference.md` | Found by the docs agent: the summary said every waiting step |
 | 126 | Docs, README: say agent access is built | `docs/site/start/status.md`, `README.md` | |
 | 127 | Rename the project to Sandtable | 636 files: everything that carried the old name, `packages/model/schema/sandtable-spec-v1.json` (renamed), regenerated snapshots and docs references | Your request. Mechanical, by a script with a reviewed rule list, then by hand where grammar needed it (lost articles, wrapped comments, badge text, the sidebar's group heading is now "Workspace"). Test order changes are only `st-` sorting before `sv-`. Reviewed in the browser: UI, Agents setup, docs |
+| 128 | PLAN v5: apps and examples are the main offering, as milestone A | `PLAN.md` (v5 notes, section 1, 12, 18 milestone A, 21 decisions 21 to 26, 22 questions 5 and 6), `docs/site/start/status.md` | Your direction: examples in their own repositories that anyone opens in Sandtable, UIs connected by configuration, and a guide through every step. **Decisions 21 to 26 are mine, for your review**, notably the app gateway (decision 23) |
 
 ## Workstreams
 
@@ -140,6 +141,8 @@ What it means for you:
 | `wb/mcp` | Agent access and the MCP server: `features/agents`, `apps/mcp`, and the access model in commit 116 | Integrated (commits 116 to 119) |
 | `wb/docs` | The documentation site: `apps/docs`, `docs/site`, a Documentation section in AGENTS.md | Integrated (commits 120 to 123) |
 | `wb/rename` | The rename to Sandtable | Integrated (commit 127) |
+| `wb/plan-apps` | PLAN v5, milestone A | Integrated (commit 128) |
+| `wb/a1-connect` | Phase A1, Connect: the connection contract (`env` formats and templates, `env.json`), `sandtable token`, the Connect screen, the docs guide | Running |
 | `wb/f-web-model` | `apps/web`, `packages/ui` | Integrated (commits 4 and 5) |
 | `wb/g-ledger` | `features/ledger`, `e2e/ledger/` | Integrated (commit 13) |
 | `wb/g-deploy` | `features/deploy`, `e2e/deploy/` | Integrated (commit 11) |

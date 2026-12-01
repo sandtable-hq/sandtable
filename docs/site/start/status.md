@@ -11,7 +11,8 @@ Sandtable is built in milestones. This page says which are done, so you know wha
 | M1. Lifecycle | The spec, the lock, state, plans and approvals, the operation engine, the sv and validator units, the shared layout with validation and rollback, pre-flight checks | Built |
 | M2. Deploy and inspect | Seeding parties, users, and DARs. DAR upload, command submission, update lists, a party's view, transaction trees, active contracts, party hosting and package vetting, `sandtable env` | Built |
 | M3. Understand | The privacy view, rights management, topology from the Admin API, forms from DAR types, taking a validator offline | Built |
-| | Seed scripts, the script runner, and watch mode that rebuilds and uploads your DAR | Planned |
+| | Seed scripts and the script runner | Planned |
+| A. Apps and examples | Open an app or an example from its own repository or one config file, with its UI connected to the validators and a guide through every step. Connecting your own app's backend and UI by configuration. Watch mode that rebuilds and uploads your DAR. Wallet UIs and Canton Coin for apps that charge | Planned, next |
 | M4. Synchronizers | More synchronizers than the global one, drawing links between validators and synchronizers, reassignment | Planned |
 | M5. Traffic | Measured, estimated, and projected synchronizer traffic | Planned |
 | M6. Packaging | A signed macOS desktop app, and qualification across supported stacks | Planned |
@@ -23,7 +24,6 @@ Agent access is built too: coding agents use Sandtable through an MCP server, ea
 ## Planned for later
 
 - **The isolated layout.** One process per component for a unit you want to stop, limit, or crash on its own. The spike proved it works, at about 2.4 GB per validator. The spec accepts only the shared layout for now.
-- **Wallet UIs** for the validators Sandtable generates.
 - **More than one SV**, attaching read-only to a remote validator, snapshots, and fault injection.
 
 ## Open questions
