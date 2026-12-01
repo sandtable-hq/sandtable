@@ -1,24 +1,27 @@
-import type { ReactNode } from "react";
-import { Badge } from "./Badge.tsx";
+import { useState, type ReactNode } from "react";
+import type { MemoryEstimate, PlanStepState, StepClass } from "@sandtable/model";
+import { Badge, StatusGlyph } from "./Badge.tsx";
+import { Callout } from "./Callout.tsx";
 import { cx } from "./cx.ts";
-import { Callout } from "./Panel.tsx";
+import { Icon } from "./Icon.tsx";
+import { formatMiB } from "./memory.ts";
+import { Meter } from "./Meter.tsx";
 import {
+  describeDoneRun,
   describeMemory,
   describeRestart,
-  formatMiB,
-  memoryShare,
+  foldDoneSteps,
   presentClass,
   presentStepState,
   summarizeSteps,
   worstClass,
-  type MemoryEstimate,
-  type PlanStepState,
+  type NumberedStep,
   type SharedRestart,
-  type StepClass,
 } from "./plan.ts";
 import styles from "./PlanView.module.css";
 import tones from "./tones.module.css";
 
+/** A step as the view draws it. A model `PlanStep` is one. */
 export interface PlanViewStep {
   id: string;
   class: StepClass;
@@ -28,6 +31,8 @@ export interface PlanViewStep {
   interrupts?: string | null | undefined;
   loses?: string | null | undefined;
   state?: PlanStepState | undefined;
+  /** Why the step failed, or why it is uncertain. */
+  detail?: string | null | undefined;
 }
 
 export interface PlanViewProps {
@@ -40,6 +45,34 @@ export interface PlanViewProps {
   meta?: ReactNode;
   /** Approve and cancel buttons. */
   actions?: ReactNode;
+  /**
+   * Folds each run of done steps into one line, such as "6 steps done", that opens to show them.
+   * Steps that run, wait, failed, or are uncertain stay in view, with what they interrupt or lose.
+   * For long plans while and after they run.
+   */
+  foldDone?: boolean | undefined;
+}
+
+/** The marker in the step's rail: its number, or a mark for a state that has one. The state badge carries the word. */
+function StepMarker({ index, state }: { index: number; state: PlanStepState | undefined }) {
+  const tone = state ? presentStepState(state).tone : "neutral";
+  const mark =
+    state === "done" ? (
+      <Icon name="check" size={12} />
+    ) : state === "running" ? (
+      <StatusGlyph shape="spinner" />
+    ) : state === "failed" ? (
+      <Icon name="x" size={12} />
+    ) : state === "uncertain" ? (
+      <StatusGlyph shape="question" />
+    ) : (
+      <span>{index}</span>
+    );
+  return (
+    <span className={cx(styles.marker, tones[tone], state && state !== "pending" && styles.markerToned)} aria-hidden="true">
+      {mark}
+    </span>
+  );
 }
 
 /**
@@ -47,10 +80,10 @@ export interface PlanViewProps {
  * disruptive, destructive), what each one interrupts or loses, and whether
  * the shared processes restart (PLAN.md sections 6.7, 6.8, and 7.4).
  */
-export function PlanView({ title, steps, restart, memory, meta, actions }: PlanViewProps) {
+export function PlanView({ title, steps, restart, memory, meta, actions, foldDone = false }: PlanViewProps) {
+  const [showDone, setShowDone] = useState(false);
   const worst = worstClass(steps);
   const worstPresentation = presentClass(worst);
-  const share = memory ? memoryShare(memory) : 0;
   return (
     <div className={styles.plan}>
       <div className={styles.head}>
@@ -70,54 +103,24 @@ export function PlanView({ title, steps, restart, memory, meta, actions }: PlanV
       {memory ? (
         <div className={styles.memory}>
           <span>{describeMemory(memory)}</span>
-          <div
-            className={cx(styles.meter, share > 0.85 && styles.meterHigh)}
-            role="meter"
-            aria-label="Estimated memory after the plan"
-            aria-valuemin={0}
-            aria-valuemax={memory.limitMiB}
-            aria-valuenow={memory.afterMiB}
-            aria-valuetext={`${formatMiB(memory.afterMiB)} of ${formatMiB(memory.limitMiB)}`}
-          >
-            <div className={styles.meterAfter} style={{ width: `${share * 100}%` }} />
-            <div className={styles.meterBefore} style={{ width: `${Math.min(1, memory.beforeMiB / Math.max(1, memory.limitMiB)) * 100}%` }} />
-          </div>
+          <Meter
+            label="Estimated memory after the plan"
+            value={memory.beforeMiB}
+            projected={memory.afterMiB}
+            max={memory.limitMiB}
+            valueText={`${formatMiB(memory.afterMiB)} of ${formatMiB(memory.limitMiB)}`}
+          />
         </div>
       ) : null}
 
       <ol className={styles.steps} aria-label="Steps">
-        {steps.map((step) => {
-          const cls = presentClass(step.class);
-          const state = step.state ? presentStepState(step.state) : null;
-          return (
-            <li key={step.id} className={cx(styles.step, step.state === "running" && styles.current)}>
-              <div className={styles.stepTitle}>
-                <span>{step.title}</span>
-                {step.unit ? <span className={styles.unit}>{step.unit}</span> : null}
-                <Badge tone={cls.tone} size="sm" title={cls.meaning}>
-                  {cls.label}
-                </Badge>
-              </div>
-              {state ? (
-                <span className={styles.stepState}>
-                  <Badge tone={state.tone} size="sm" glyph={step.state === "running" ? "spinner" : undefined}>
-                    {state.label}
-                  </Badge>
-                </span>
-              ) : null}
-              {step.interrupts ? (
-                <p className={cx(styles.effect, tones.warn)}>
-                  <strong>Interrupts</strong> {step.interrupts}
-                </p>
-              ) : null}
-              {step.loses ? (
-                <p className={cx(styles.effect, tones.danger)}>
-                  <strong>Loses</strong> {step.loses}
-                </p>
-              ) : null}
-            </li>
-          );
-        })}
+        {(foldDone ? foldDoneSteps(steps) : steps.map((step, i) => ({ kind: "step" as const, step, number: i + 1 }))).map((row) =>
+          row.kind === "step" ? (
+            <Step key={row.step.id} step={row.step} number={row.number} />
+          ) : (
+            <DoneRun key={`done-${row.steps[0]?.step.id ?? ""}`} run={row.steps} open={showDone} onToggle={() => setShowDone((open) => !open)} />
+          ),
+        )}
       </ol>
 
       <p className={styles.summary}>
@@ -126,5 +129,67 @@ export function PlanView({ title, steps, restart, memory, meta, actions }: PlanV
 
       {actions ? <div className={styles.actions}>{actions}</div> : null}
     </div>
+  );
+}
+
+/** One step on the rail: its title and unit, class and state, and what it interrupts, loses, or why it failed. */
+function Step({ step, number }: { step: PlanViewStep; number: number }) {
+  const cls = presentClass(step.class);
+  const state = step.state ? presentStepState(step.state) : null;
+  return (
+    <li className={cx(styles.step, step.state === "running" && styles.current)}>
+      <StepMarker index={number} state={step.state} />
+      <div className={styles.stepMain}>
+        <div className={styles.stepTitle}>
+          <span>{step.title}</span>
+          {step.unit ? <span className={styles.unit}>{step.unit}</span> : null}
+        </div>
+        <div className={styles.stepBadges}>
+          <Badge tone={cls.tone} size="sm" title={cls.meaning}>
+            {cls.label}
+          </Badge>
+          {state ? (
+            <Badge tone={state.tone} size="sm" glyph={step.state === "running" ? "spinner" : undefined}>
+              {state.label}
+            </Badge>
+          ) : null}
+        </div>
+        {step.interrupts ? (
+          <p className={cx(styles.effect, tones.warn)}>
+            <strong>Interrupts</strong> {step.interrupts}
+          </p>
+        ) : null}
+        {step.loses ? (
+          <p className={cx(styles.effect, tones.danger)}>
+            <strong>Loses</strong> {step.loses}
+          </p>
+        ) : null}
+        {step.detail ? (
+          <p className={cx(styles.effect, tones[state?.tone ?? "neutral"])}>
+            <strong>{step.state === "uncertain" ? "Uncertain" : step.state === "failed" ? "Failed" : "Note"}</strong> {step.detail}
+          </p>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** A run of done steps folded into one line on the rail, which opens to show them in place. */
+function DoneRun({ run, open, onToggle }: { run: readonly NumberedStep<PlanViewStep>[]; open: boolean; onToggle: () => void }) {
+  return (
+    <>
+      <li className={styles.step}>
+        <span className={cx(styles.marker, styles.markerToned, tones.ok)} aria-hidden="true">
+          <Icon name="check" size={12} />
+        </span>
+        <div className={styles.stepMain}>
+          <button type="button" className={styles.doneToggle} aria-expanded={open} onClick={onToggle}>
+            <span>{describeDoneRun(run.map((entry) => entry.number))}</span>
+            <Icon name={open ? "chevron-up" : "chevron-down"} size={14} />
+          </button>
+        </div>
+      </li>
+      {open ? run.map((entry) => <Step key={entry.step.id} step={entry.step} number={entry.number} />) : null}
+    </>
   );
 }

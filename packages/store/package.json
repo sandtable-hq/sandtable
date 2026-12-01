@@ -1,0 +1,14 @@
+{
+  "name": "@sandtable/store",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The spec, lock, and state files, the operation journal, and the daemon guard. Node built-ins only.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0",
+    "zod": "4.6.7"
+  }
+}

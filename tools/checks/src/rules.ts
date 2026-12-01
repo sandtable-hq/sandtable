@@ -59,8 +59,15 @@ export function unitOf(path: string): string | undefined {
   return /^units\/([^/]+)\//.exec(path)?.[1];
 }
 
-function isTestFile(path: string): boolean {
-  return /\.test\.[cm]?[jt]sx?$/.test(path);
+// Unit tests, Playwright specs, and qualification suites.
+export function isTestFile(path: string): boolean {
+  return /\.(?:test|spec|qual)\.[cm]?[jt]sx?$/.test(path);
+}
+
+// Where test code lives: test files, anything under e2e/, the testkit itself, and folders named
+// test, tests, or testing that hold shared test helpers.
+export function isTestCode(path: string): boolean {
+  return isTestFile(path) || path.startsWith("e2e/") || path.startsWith("packages/testkit/") || /(?:^|\/)(?:test|tests|testing)\//.test(path);
 }
 
 function under(path: string | undefined, prefixes: readonly string[]): string | undefined {
@@ -122,6 +129,14 @@ export const IMPORT_RULES: readonly ImportRule[] = [
       const directory = under(edge.to, PLATFORM_DIRECTORIES);
       if (directory) return `shared/ imports ${directory}, which is bound to a platform ("${edge.specifier}")`;
       return undefined;
+    },
+  },
+  {
+    id: "testkit-only-in-tests",
+    rule: "Only test code imports packages/testkit: test files (*.test.*, *.spec.*, *.qual.*), e2e/, folders named test, tests, or testing, and the testkit itself.",
+    check(edge) {
+      if (!edge.to?.startsWith("packages/testkit/") || isTestCode(edge.from)) return undefined;
+      return `${edge.from} is not test code and imports packages/testkit ("${edge.specifier}"). Fakes and fixtures stay out of what ships`;
     },
   },
   {

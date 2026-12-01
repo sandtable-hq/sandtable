@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { ToastProvider } from "@canton-workbench/ui";
+import { ToastProvider } from "@sandtable/ui";
 import { RouterProvider } from "../router/Router.tsx";
-import type { WebModule } from "../provisional-contracts.ts";
 import { createWebContext } from "./context.ts";
 import { ModuleOutlet } from "./ModuleOutlet.tsx";
+import type { ShellModule } from "./screen.ts";
 import type { Services } from "./services.ts";
 import { Shell } from "./Shell.tsx";
 import { applyThemePreference, loadThemePreference, saveThemePreference, type ThemePreference } from "./theme.ts";
 
 interface AppProps {
   services: Services;
-  modules: readonly WebModule[];
+  modules: readonly ShellModule[];
   mock: boolean;
 }
 

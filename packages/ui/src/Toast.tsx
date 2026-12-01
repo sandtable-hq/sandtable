@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button } from "./Button.tsx";
+import { IconButton } from "./Button.tsx";
 import { cx } from "./cx.ts";
+import { Icon } from "./Icon.tsx";
+import type { IconName } from "./icons.ts";
 import styles from "./Toast.module.css";
 import tones from "./tones.module.css";
 
@@ -60,6 +62,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+const TONE_ICON: Record<ToastTone, IconName> = { neutral: "info", ok: "check-circle", warn: "alert", danger: "alert" };
+
 function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) => void }) {
   useEffect(() => {
     if (item.timeoutMs === null) return;
@@ -69,15 +73,21 @@ function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) =
 
   return (
     <div className={cx(styles.toast, tones[item.tone])} role={item.tone === "danger" ? "alert" : "status"}>
+      <span className={styles.icon}>
+        <Icon name={TONE_ICON[item.tone]} />
+      </span>
       <div className={styles.text}>
         <p className={styles.title}>{item.title}</p>
         {item.body ? <p className={styles.body}>{item.body}</p> : null}
       </div>
-      <Button variant="ghost" size="sm" onClick={() => onDismiss(item.id)} aria-label="Dismiss notification">
-        ✕
-      </Button>
+      <IconButton icon="x" size="sm" label="Dismiss notification" className={styles.close} onClick={() => onDismiss(item.id)} />
     </div>
   );
+}
+
+/** The toaster from the nearest ToastProvider, or null without one. For kit components that work either way. */
+export function useOptionalToast(): Toaster | null {
+  return useContext(ToastContext);
 }
 
 /** The toaster from the nearest ToastProvider. */

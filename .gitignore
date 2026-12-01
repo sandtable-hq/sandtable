@@ -8,7 +8,10 @@ out/
 release/
 *.tsbuildinfo
 
-# Workbench runtime state: rendered unit directories, downloaded bundles, locks in progress
+# Sandtable runtime state: rendered unit directories, downloaded bundles, locks in progress
+.sandtable/
+
+# The M0 spike's scripts (e2e/spike) keep their files here, from before the project was named Sandtable
 .workbench/
 
 # Daml build output

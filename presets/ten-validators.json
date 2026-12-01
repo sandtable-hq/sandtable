@@ -1,0 +1,19 @@
+{
+  "apiVersion": "sandtable/v1",
+  "name": "ten-validators",
+  "stack": "splice-0.10.3",
+  "runtime": { "layout": "shared", "portBase": 20000 },
+  "units": [
+    { "id": "global", "kind": "sv" },
+    { "id": "validator-1", "kind": "validator" },
+    { "id": "validator-2", "kind": "validator" },
+    { "id": "validator-3", "kind": "validator" },
+    { "id": "validator-4", "kind": "validator" },
+    { "id": "validator-5", "kind": "validator" },
+    { "id": "validator-6", "kind": "validator" },
+    { "id": "validator-7", "kind": "validator" },
+    { "id": "validator-8", "kind": "validator" },
+    { "id": "validator-9", "kind": "validator" },
+    { "id": "validator-10", "kind": "validator" }
+  ]
+}

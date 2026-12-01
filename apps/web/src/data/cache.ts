@@ -5,7 +5,7 @@
 // needs. After a failed refresh the last data stays and the error is set
 // next to it: a failed read is unknown, never absent.
 
-import type { QueryCache, QueryEntry } from "../provisional-contracts.ts";
+import type { QueryCache, QueryEntry } from "@sandtable/model";
 
 const IDLE: QueryEntry<never> = Object.freeze({
   status: "idle",

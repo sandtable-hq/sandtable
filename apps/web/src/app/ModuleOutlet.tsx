@@ -1,16 +1,18 @@
 import { useEffect } from "react";
-import { Button, Callout } from "@canton-workbench/ui";
+import type { WebContext } from "@sandtable/model";
+import { Button } from "@sandtable/ui";
 import { useQuery } from "../data/useQuery.ts";
 import { useLocation, useNavigate } from "../router/Router.tsx";
-import type { Screen, WebContext, WebModule } from "../provisional-contracts.ts";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { findModule, homePath } from "./registry.ts";
+import { ScreenError, ScreenLoading, ScreenNotFound } from "./ScreenStates.tsx";
+import type { Screen, ShellModule } from "./screen.ts";
 import type { Services } from "./services.ts";
 
 interface OutletProps {
   services: Services;
   ctx: WebContext;
-  modules: readonly WebModule[];
+  modules: readonly ShellModule[];
 }
 
 /** Renders the screen of the module that owns the current path, loading it the first time. */
@@ -35,7 +37,7 @@ export function ModuleOutlet({ services, ctx, modules }: OutletProps) {
 interface ModuleScreenProps {
   services: Services;
   ctx: WebContext;
-  module: WebModule;
+  module: ShellModule;
   base: string;
   rest: string;
   search: string;
@@ -45,7 +47,7 @@ function ModuleScreen({ services, ctx, module, base, rest, search }: ModuleScree
   // The screen component is cached like any other resource, so it loads once.
   const screen = useQuery<Screen>(services.cache, `shell/screens/${module.name}`, () => module.screen());
   useEffect(() => {
-    document.title = `${module.nav.label} · Canton Workbench`;
+    document.title = `${module.nav.label} · Sandtable`;
   }, [module.nav.label]);
 
   if (screen.data) {
@@ -58,29 +60,17 @@ function ModuleScreen({ services, ctx, module, base, rest, search }: ModuleScree
   }
   if (screen.status === "error") {
     return (
-      <Callout tone="danger" title={`${module.nav.label} could not be loaded`} role="alert" glyph="cross">
-        <p>{screen.error instanceof Error ? screen.error.message : String(screen.error)}</p>
-        <Button size="sm" onClick={screen.refetch}>
-          Try again
-        </Button>
-      </Callout>
+      <ScreenError
+        title={`${module.nav.label} could not be loaded`}
+        message={screen.error instanceof Error ? screen.error.message : String(screen.error)}
+        onRetry={screen.refetch}
+      />
     );
   }
-  return <p role="status">Loading {module.nav.label}…</p>;
+  return <ScreenLoading label={module.nav.label} />;
 }
 
 function NotFound({ pathname, home }: { pathname: string; home: string | null }) {
   const navigate = useNavigate();
-  return (
-    <Callout tone="neutral" title="Nothing here" glyph="ring">
-      <p>
-        No screen owns <code>{pathname}</code>.
-      </p>
-      {home ? (
-        <Button size="sm" onClick={() => navigate(home)}>
-          Go to the start
-        </Button>
-      ) : null}
-    </Callout>
-  );
+  return <ScreenNotFound pathname={pathname} action={home ? <Button onClick={() => navigate(home)}>Go to the start</Button> : null} />;
 }

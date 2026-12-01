@@ -125,7 +125,7 @@ test("participants get small connection pools, the SV's through upstream's extra
   assert.equal((canton.match(/storage\.parameters\.max-connections = 8/g) ?? []).length, 3);
   assert.equal((canton.match(/parameters\.ledger-api-server\.indexer\.ingestion-parallelism = 2/g) ?? []).length, 3);
   const overlay = rendered.generated.find((generated) => generated.path === "overlay.yaml")?.content ?? "";
-  assert.ok(overlay.includes("ADDITIONAL_CONFIG_WB_SV_POOLS"));
+  assert.ok(overlay.includes("ADDITIONAL_CONFIG_SANDTABLE_SV_POOLS"));
 });
 
 test("the memory estimate grows by validator", () => {

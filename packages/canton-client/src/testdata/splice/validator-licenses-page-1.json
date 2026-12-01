@@ -1,0 +1,46 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/scan/v0/admin/validator/licenses",
+    "query": {
+      "limit": "1000"
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "validator_licenses": [
+        {
+          "template_id": "a6c49435c39c7d5b8719d0d7be30633fb1299cd88906dc44478da7edd5442810:Splice.ValidatorLicense:ValidatorLicense",
+          "contract_id": "00a38af3a2d11cb4e86856a4a007f39a7fd6e956b51a770f4913bbc12b42b43f0bca1012db6ead7fbf7ae383007e86262d6f7c9a6db1cb2f59ac44c84a5acfea8b75dec5",
+          "payload": {
+            "validator": "st-c1-1::1220cf685f7157a07affbf98cfde16649ceaffaced8ff38ee22e5e7fd3915b692425",
+            "sponsor": "sv::122036b52502a9d9af80cd17fcd1cf5bbe6249e404319ebee17feebc0046eb86db82",
+            "dso": "DSO::1220ffea6ae4973038b17fc2a818b64008a2f9e3e35eb1799e56581b759e750e8892",
+            "faucetState": null,
+            "metadata": null,
+            "lastActiveAt": "2026-11-30T18:30:00.000000Z"
+          },
+          "created_event_blob": "YmxvYjpjMS1uZXc=",
+          "created_at": "2026-11-30T17:33:00.000000Z"
+        },
+        {
+          "template_id": "a6c49435c39c7d5b8719d0d7be30633fb1299cd88906dc44478da7edd5442810:Splice.ValidatorLicense:ValidatorLicense",
+          "contract_id": "005e9165a5891cd674f933b0afe93a697abd8d0ceb4db842081e3aca384b511458ca1012ab7809c38563a29949a716a1a79c644364081a34db5636fde730a7e69c3f3904",
+          "payload": {
+            "validator": "st-bankb-1::1220cb20211c7ce665f5bcd822caaa8bbaca382e04e4ce6259662fae5bc5e3f9e509",
+            "sponsor": "sv::122036b52502a9d9af80cd17fcd1cf5bbe6249e404319ebee17feebc0046eb86db82",
+            "dso": "DSO::1220ffea6ae4973038b17fc2a818b64008a2f9e3e35eb1799e56581b759e750e8892",
+            "faucetState": null,
+            "metadata": null,
+            "lastActiveAt": "2026-11-30T18:30:00.000000Z"
+          },
+          "created_event_blob": "YmxvYjpiYW5rLWI=",
+          "created_at": "2026-11-30T17:33:00.000000Z"
+        }
+      ],
+      "next_page_token": 42
+    }
+  }
+}

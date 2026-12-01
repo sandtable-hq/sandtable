@@ -1,0 +1,57 @@
+.copied {
+  color: var(--st-tone-ok-fg) !important;
+}
+
+.live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.id {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+/* Relative, so the whole value kept for screen readers is clipped with the text, not placed past it. */
+.text {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--st-color-text);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy {
+  display: inline-flex;
+  margin: -4px 0;
+  opacity: 0;
+  transition: opacity var(--st-duration-fast) var(--st-ease);
+}
+
+.copy button {
+  width: 24px;
+  height: 24px;
+}
+
+.id:hover .copy,
+.id:focus-within .copy {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .copy {
+    opacity: 1;
+  }
+}

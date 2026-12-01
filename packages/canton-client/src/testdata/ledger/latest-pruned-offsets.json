@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/state/latest-pruned-offsets"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "participantPrunedUpToInclusive": "0",
+      "allDivulgedContractsPrunedUpToInclusive": "0"
+    }
+  }
+}

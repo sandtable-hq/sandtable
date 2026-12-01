@@ -1,0 +1,43 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/users",
+    "body": {
+      "user": {
+        "id": "st-reader",
+        "identityProviderId": ""
+      },
+      "rights": [
+        {
+          "kind": {
+            "CanReadAsAnyParty": {
+              "value": {}
+            }
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 409,
+    "contentType": "application/json",
+    "body": {
+      "code": "USER_ALREADY_EXISTS",
+      "cause": "Failed to create user: st-reader",
+      "correlationId": null,
+      "traceId": "0b39222db5cdf49680edccb5d342bc87",
+      "context": {
+        "participant": "bank-a",
+        "category": "10",
+        "definite_answer": "false",
+        "tid": "0b39222db5cdf49680edccb5d342bc87",
+        "user_id": "st-reader"
+      },
+      "resources": [],
+      "errorCategory": 10,
+      "grpcCodeValue": 6,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

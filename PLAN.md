@@ -1,4 +1,4 @@
-# Canton Workbench: build plan
+# Sandtable: build plan
 
 Working name only. Rename freely.
 
@@ -29,7 +29,7 @@ What v3 introduced still stands: hardware as a design input, the lifecycle model
 7. Lifecycle model
 8. Collection contract
 9. Architecture
-10. Contracts
+10. Model
 11. Dependencies and toolchain
 12. Security
 13. Repository layout
@@ -127,7 +127,7 @@ In shared processes, an added validator costs about 100 MB of live heap in the C
 
 ### Memory model
 
-For pre-flight in the shared layout, the estimate is 4.2 GB for the SV and the shared overhead, plus 0.3 GB per validator. That is slightly above what was measured: 4.7 GB for the SV and three validators, and 6.9 GB for the SV and ten. The workbench sizes the Canton process's heap from the number of nodes, about 100 MB of live heap per participant with room to collect, and gives each added node a smaller connection pool than upstream's 32. Pools of 12 for a participant and 8 for a validator app worked with ten validators `[V]`.
+For pre-flight in the shared layout, the estimate is 4.2 GB for the SV and the shared overhead, plus 0.3 GB per validator. That is slightly above what was measured: 4.7 GB for the SV and three validators, and 6.9 GB for the SV and ten. Sandtable sizes the Canton process's heap from the number of nodes, about 100 MB of live heap per participant with room to collect, and gives each added node a smaller connection pool than upstream's 32. Pools of 12 for a participant and 8 for a validator app worked with ten validators `[V]`.
 
 ### Pre-flight
 
@@ -149,7 +149,7 @@ dpm is 1.1.3 on all three. The pairings come from `/shared/version-compatibility
 
 ### Release artifacts
 
-`<version>_splice-node.tar.gz` and `<version>_openapi.tar.gz` on the `digital-asset/decentralized-canton-sync` releases page `[V]`. The node bundle is 913 MB `[V]`. A unit needs 29 small files from it, 68 KB in total, and the same files are in the git tree at the release tag. So the workbench fetches those files from the tag and pins each by checksum in the stack manifest. It does not download the bundle.
+`<version>_splice-node.tar.gz` and `<version>_openapi.tar.gz` on the `digital-asset/decentralized-canton-sync` releases page `[V]`. The node bundle is 913 MB `[V]`. A unit needs 29 small files from it, 68 KB in total, and the same files are in the git tree at the release tag. So Sandtable fetches those files from the tag and pins each by checksum in the stack manifest. It does not download the bundle.
 
 Image sizes from the registry, compressed, for ARM64 `[V]`: `canton-participant` and `canton-domain` 623 MB each, `validator-app`, `scan-app`, and `sv-app` 1221 MB each, the web UIs under 10 MB each. They share most layers: every Splice image a network needs is 1.55 GB of unique layers in total.
 
@@ -200,7 +200,7 @@ Image sizes from the registry, compressed, for ARM64 `[V]`: `canton-participant`
 - **Offset checkpoints** carry an offset and the record time per synchronizer.
 - **Active contracts.** After a snapshot, clients should continue from the snapshot's offset on the update stream.
 - **Party allocation** takes a hint, an optional user to receive act-as rights, and a synchronizer id that is needed when the participant is connected to more than one.
-- **Admin API** is gRPC only. Relevant services: `TopologyManagerReadService` (list calls per mapping kind and store), `TopologyManagerWriteService`, `PackageService`, `SynchronizerConnectivityService`, `TrafficControlService`, `ParticipantInspectionService`, and status services. The protos for the pinned version ship inside the `canton` image at `/app/protobuf`, 152 files `[V]`, so the workbench loads them from the image of the stack it runs.
+- **Admin API** is gRPC only. Relevant services: `TopologyManagerReadService` (list calls per mapping kind and store), `TopologyManagerWriteService`, `PackageService`, `SynchronizerConnectivityService`, `TrafficControlService`, `ParticipantInspectionService`, and status services. The protos for the pinned version ship inside the `canton` image at `/app/protobuf`, 152 files `[V]`, so Sandtable loads them from the image of the stack it runs.
 - **Splice HTTP APIs.** `*-external` specs aim for backward compatibility. `*-internal` specs can change without notice.
 
 ### Traffic `[V]`
@@ -262,7 +262,7 @@ The shared layout is upstream LocalNet at the pinned tag, plus generated configu
 **Generated, per network:**
 
 ```
-.workbench/<network>/
+.sandtable/<network>/
   overlay.yaml              container names, restart policy, ports, mounts, heap sizes, secrets. Owner-only
   config/<hash>/
     canton/app.conf         one participant block per validator
@@ -315,7 +315,7 @@ One plan is one restart, however many units it adds or removes.
 - A single node cannot be stopped, limited, or killed alone. Section 6.7 says what replaces that.
 - A unit here is configuration we write against upstream's config keys, which is more coupling than a Compose overlay. `stack-bump` diffs upstream's role files to catch changes.
 
-**Names.** Upstream derives its validators' party hints from the Docker network name, and a hint must have the form `<organization>-<function>-<number>` `[V]`. We set every hint ourselves from the unit id. Upstream also fixes its container names, so the overlay renames them to `wb-<network>-canton` and so on, which lets two networks exist on one machine `[V]`. Only one runs at a time on the reference machine, for memory.
+**Names.** Upstream derives its validators' party hints from the Docker network name, and a hint must have the form `<organization>-<function>-<number>` `[V]`. We set every hint ourselves from the unit id. Upstream also fixes its container names, so the overlay renames them to `st-<network>-canton` and so on, which lets two networks exist on one machine `[V]`. Only one runs at a time on the reference machine, for memory.
 
 ### 6.3 What Compose does with an overlay `[V]`
 
@@ -377,7 +377,7 @@ Upstream's wallet and SV web UIs are served by its nginx on its own ports. Walle
 | `isolated` | Upstream's bundle with auth disabled. A token identifies a user, and a request with no token has full access | `[V]` for the config |
 | Keycloak | Upstream's auth-on path with a Keycloak add-on | Later |
 
-So in the default layout, user rights are enforced from the first milestone. The Admin API has no auth in either layout and is published on loopback only. In every layout, every call the workbench makes carries a token for an explicit user.
+So in the default layout, user rights are enforced from the first milestone. The Admin API has no auth in either layout and is published on loopback only. In every layout, every call Sandtable makes carries a token for an explicit user.
 
 ### 6.7 Lifecycle actions in the shared layout
 
@@ -407,9 +407,9 @@ A network view shows the SV, the validators, and their links, with observed stat
 
 | Document | File | Owner | Holds |
 | --- | --- | --- | --- |
-| Spec | `workbench.json`, committed | The developer, edited by hand or through the UI and CLI | What exists: units, links, settings, seed |
-| Lock | `workbench.lock.json`, committed | The workbench | Resolved inputs: stack manifest checksum, image digests, port blocks, DAR checksums |
-| State | `.workbench/<network>/state.json` and `journal.jsonl`, not committed | The workbench | The network instance id, unit instances, run intent, resolved identities, issued secrets, seed results, operations |
+| Spec | `sandtable.json`, committed | The developer, edited by hand or through the UI and CLI | What exists: units, links, settings, seed |
+| Lock | `sandtable.lock.json`, committed | Sandtable | Resolved inputs: stack manifest checksum, image digests, port blocks, DAR checksums |
+| State | `.sandtable/<network>/state.json` and `journal.jsonl`, not committed | Sandtable | The network instance id, unit instances, run intent, resolved identities, issued secrets, seed results, operations |
 
 State is plain files. `state.json` is replaced atomically. `journal.jsonl` is append-only and flushed before the step it records begins. Node's built-in SQLite is available without a dependency if this ever needs a database `[V]`.
 
@@ -423,6 +423,7 @@ Whether a unit should be running is intent, held in state, not in the spec. It s
 | --- | --- |
 | `apply` | Converge to the spec. New units start. Run intent of existing units is not touched |
 | `start`, `stop` | Change run intent of the named units, or all of them. In the shared layout, a stopped validator is parked: left out of the running configuration, with its databases kept |
+| `offline`, `online` | A third intent for a validator, `offline`: its node keeps running, and its participant is disconnected from its synchronizers through the Admin API. No restart. After any restart of the shared hosts, an offline validator is disconnected again. The sv unit cannot go offline |
 | `up` | `apply`, then `start` everything |
 | `down` | `stop` everything. Data kept |
 | `destroy` | Remove the network. Destructive |
@@ -441,7 +442,7 @@ Status is derived from Docker and from the nodes each time it is asked for. It i
 | interrupted | Not running, but intent is running. A crash, an out-of-memory kill, or a Docker restart |
 | failed | An operation step failed and needs a retry or a decision |
 | orphaned | Exists, but is no longer in the spec |
-| stray | Running, but intent is stopped. Something other than the workbench started it |
+| stray | Running, but intent is stopped. Something other than Sandtable started it |
 | unknown | Docker cannot be reached |
 
 ### 7.4 Plans and approvals
@@ -494,14 +495,14 @@ A step that ends `uncertain` is never retried automatically. The user chooses: r
 ### 7.6 Seed semantics
 
 - **Order.** Units and links first. Then parties, then users and rights, then DARs, then scripts. Inside a group, the order written.
-- **Parties** are declared with an `alias`. The alias is the name used in the spec, the UI, and script inputs. The party id is resolved per unit instance and stored in state. A party on a validator linked to more than one synchronizer must name its synchronizer. How parties and DARs span several synchronizers is settled with the M4 contracts.
+- **Parties** are declared with an `alias`. The alias is the name used in the spec, the UI, and script inputs. The party id is resolved per unit instance and stored in state. A party on a validator linked to more than one synchronizer must name its synchronizer. How parties and DARs span several synchronizers is settled when M4 extends the model.
 - **Users** name a unit and a list of rights, using the right names in section 4.
 - **DARs** name a path and target units. The lock records the checksum and main package id.
 - **Scripts** name a DAR, a script, the unit whose Ledger API they run against, a mapping from script party names to aliases, and whether they are idempotent. They run once per network instance. If a unit they touched is removed and re-added, they are marked stale and not rerun on their own. Running them needs `dpm` on the host at the SDK version in the stack manifest. Scripts arrive in M3, and the exact runner flags are checked when that milestone opens.
 - **Seed only adds.** Removing an entry deletes nothing on the ledger. The object is shown as not in the spec.
 - **Objects created in the UI or CLI** (party, user, right, DAR) are not written into the spec behind the developer's back. They are shown as not in the spec, with one action that adds them. A DAR uploaded through the browser is stored under the state directory by checksum, and that is the path recorded if it is added. Contracts are not captured by the seed. Scripts are the way to recreate them.
 
-### 7.7 What the workbench guarantees
+### 7.7 What Sandtable guarantees
 
 For every spec revision, the reconciler either reaches a state where observed matches desired, or stops with every unfinished step visible as pending, failed, uncertain, or awaiting approval. It starts no destructive step without a recorded approval for that step and revision, and it finishes every destructive step it has started. After a crash it resumes from the journal and the live system.
 
@@ -509,8 +510,8 @@ It does not guarantee that the spec and the network always match. Operations tak
 
 ### 7.8 Restarts, adoption, cleanup
 
-- **Restart policy.** Upstream's `always` restarts a manually stopped container when the Docker daemon restarts `[V]`, which would undo a stop and would start a multi-gigabyte network at every login. Docker's documentation says `on-failure` does not restart containers when the daemon restarts, but a reading of the engine's source says it restarts any container whose last exit code was not zero, which a stopped JVM usually has. Units therefore use `restart: "no"`, the only policy with no such doubt, and the workbench restarts crashed containers itself, a bounded number of times, from its own intent. Upstream services may rely on restarts while starting, so the spike checked. After a stop, every JVM container exits with 143, and Postgres and nginx with 0 `[V]`, which is the case the source reading warns about. Under `restart: "no"`, no container needed a restart in any start of the sv unit or of a validator, except where its memory had been set too low `[V]`. What Docker does with these containers when its daemon restarts is still `[M0]`.
-- **After a Docker or machine restart** nothing starts by itself. Units with running intent show as `interrupted`, and the workbench offers to resume.
+- **Restart policy.** Upstream's `always` restarts a manually stopped container when the Docker daemon restarts `[V]`, which would undo a stop and would start a multi-gigabyte network at every login. Docker's documentation says `on-failure` does not restart containers when the daemon restarts, but a reading of the engine's source says it restarts any container whose last exit code was not zero, which a stopped JVM usually has. Units therefore use `restart: "no"`, the only policy with no such doubt, and Sandtable restarts crashed containers itself, a bounded number of times, from its own intent. Upstream services may rely on restarts while starting, so the spike checked. After a stop, every JVM container exits with 143, and Postgres and nginx with 0 `[V]`, which is the case the source reading warns about. Under `restart: "no"`, no container needed a restart in any start of the sv unit or of a validator, except where its memory had been set too low `[V]`. What Docker does with these containers when its daemon restarts is still `[M0]`.
+- **After a Docker or machine restart** nothing starts by itself. Units with running intent show as `interrupted`, and Sandtable offers to resume.
 - **Daemon start.** The daemon loads state, lists Docker resources by label, and reconciles what it finds with what it recorded. Resources labeled with another network instance are never touched.
 - **Adoption.** If the state directory is lost while units run, state can in principle be rebuilt from the labels, the rendered unit directories if they survive, and the nodes themselves. That is not in the first release. Until it exists, the way forward is an approved removal by project name.
 - **Unit instances.** Each created unit gets an instance id, used in labels, state, and the journal. Removing and re-adding the same id is a new instance with new keys. Before creating, the driver checks that no resource with that project name exists.
@@ -642,7 +643,7 @@ flowchart TB
 
 ### Layers
 
-- **Contracts** (`packages/contracts`): schemas, the domain model, and every interface named below. The only package everything depends on.
+- **Model** (`packages/model`): schemas, the domain model, and every interface named below. The only package everything depends on. Named "model" so it is not confused with Daml contracts.
 - **Unit kinds** (`units/<kind>`): what a node needs and the steps that make it join or leave. No knowledge of containers.
 - **Layouts** (`layouts/<name>`): turn what the units need into Compose projects, and say what a given change costs in that layout.
 - **Runtime driver** (`packages/runtime`): runs Compose for one project at a time. Lifecycle, config resolution, logs, container stats, pre-flight, discovery by label.
@@ -656,83 +657,39 @@ flowchart TB
 
 ### Interfaces
 
-Draft. Frozen at the end of M0.
+Drafted in `packages/model`, to be reviewed and frozen at the end of M0. The code is the reference. In short:
 
-```ts
-// One per node kind. Lives in units/<kind>. Knows nothing about containers.
-interface UnitKind {
-  kind: string;
-  schema: Schema;                                         // this kind's fields in the spec
-  requirements(unit: UnitSpec, stack: StackManifest): Resources;  // heap, connections, ports
-  contribute(input: UnitInput): Contribution;             // pure, no I/O
-  steps(action: UnitAction, ctx: StepContext): StepDef[];
-  probe(unit: UnitRuntime): Promise<Observation>;         // health, readiness, identity
-}
-
-// What one unit needs from whatever hosts it.
-interface Contribution {
-  canton?: { conf: string; authConf: string };   // blocks for a Canton process
-  splice?: { conf: string; authConf: string };   // blocks for a Splice app process
-  databases: string[];
-  ports: PortBinding[];                           // every host port, loopback only
-  env: Record<string, string>;
-  offers: Endpoint[];                             // what other units may link to
-}
-
-// One per layout. Lives in layouts/<name>.
-interface Layout {
-  name: string;
-  render(network: NetworkInput, units: Map<string, Contribution>): RenderedProject[];  // pure
-  classify(before: NetworkInput, after: NetworkInput): ChangeCost;  // which hosts restart, and the class
-  hostsOf(unit: UnitSpec): string[];              // where a unit runs, for status and logs
-}
-
-interface RenderedProject {
-  project: string;             // for example wb-<network>
-  projectDirectory: string;    // the upstream folder, read-only
-  files: string[];             // upstream compose files in order, then the generated overlay
-  envFiles: string[];
-  env: Record<string, string>; // the only variables Compose is run with
-  profiles: string[];
-  generated: GeneratedFile[];
-  ports: PortBinding[];
-}
-
-interface StepDef {
-  id: string;
-  class: "safe" | "disruptive" | "destructive";
-  probe(ctx: StepContext): Promise<"done" | "not-done" | "unknown">;
-  act(ctx: StepContext): Promise<void>;
-}
-
-// One pair per feature. Lives in features/<name>.
-interface ServerModule { name: string; routes: Route[]; collectors?: CollectorDef[]; init?(ctx: ServerContext): void }
-interface WebModule    { name: string; nav: NavItem; screen: () => Promise<Screen> }
-```
+- **`UnitKind`** (`units.ts`), one per node kind in `units/<kind>`. `contribute` is pure and returns a `Contribution`: Canton and Splice configuration blocks, databases, ports, environment variables, extra configuration, and memory and connection estimates for pre-flight. `steps(action, unit)` returns the steps for `join`, `leave`, or `seed` in two phases, `prepare` and `settle`. `probe` reports an `Observation`. Port bindings use the endpoint names in `ENDPOINT_NAMES`. A unit kind never names a container.
+- **`Layout`** (`units.ts`), one per layout in `layouts/<name>`. `render` is pure and turns the included units into Compose projects, generated files, and a configuration hash. `classify` compares two renderings and says which hosts restart, for how long, and the step class. `hostsOf` names where a unit kind runs. `apply` returns the steps that bring the hosts to a rendered configuration, and a rollback is the same steps with the last configuration that became ready. `release` deletes a removed unit's data. A change runs every unit's `prepare` steps, then `apply` once, then every unit's `settle` steps.
+- **`StepDef` and `StepContext`** (`units.ts`). A step has a class, a title, what it interrupts and loses, a deadline, `probe`, and `act`. The context carries the spec, a working copy of state, the rendered layout, the runtime driver, node access, the journal, and an abort signal.
+- **`RuntimeDriver`** (`runtime.ts`), implemented by `packages/runtime`: pre-flight, the merged config, up, stop, down, snapshot, stats, exec, logs, and image digests, one Compose project at a time.
+- **`NodeAccess`** (`nodes.ts`), implemented by `packages/canton-client`: `ledger(unit, actor)`, `validatorApp(unit)`, `svApp()`, and `scan()`. Every failure is a `NodeError` with a reason.
+- **`ServerModule`** (`modules.ts`) and **`WebModule<Screen>`** (`web.ts`), one pair per feature. A server module has routes made with `handler`, collectors, and CLI commands. It receives `NetworkService`, `NodeAccess`, `CollectorService`, and `EventPublisher` through its context. A web module has a nav item and a lazily loaded screen, and its screen receives `WebContext`.
 
 The unit rules of section 6.3 and the linking rule of section 6.4 are checked on the merged config that Compose resolves, which needs the Docker client but no running daemon.
 
-## 10. Contracts
+## 10. Model
 
-Drafted during M0, reviewed at its exit, then changed only through reviewed contract changes.
+`packages/model` holds the schemas, the domain model, and the interfaces. It was drafted at the end of M0 from what the spike proved. It is reviewed at M0's exit, and after that it changes only through reviewed changes of its own. Each surface freezes when the milestone that needs it starts. Its README maps each file to what it holds and to who implements it.
 
 ### 10.1 Spec
 
+`spec.ts`. The spec M1 and M2 accept:
+
 ```json
 {
-  "apiVersion": "workbench/v1",
+  "apiVersion": "sandtable/v1",
   "name": "demo",
   "stack": "splice-0.10.3",
   "runtime": { "layout": "shared", "portBase": 20000 },
   "units": [
     { "id": "global", "kind": "sv" },
-    { "id": "private-1", "kind": "synchronizer" },
-    { "id": "bank-a", "kind": "validator", "connects": ["global", "private-1"] },
+    { "id": "bank-a", "kind": "validator" },
     { "id": "bank-b", "kind": "validator", "connects": ["global"] }
   ],
   "seed": {
     "parties": [
-      { "alias": "alice", "on": "bank-a", "synchronizer": "global" },
+      { "alias": "alice", "on": "bank-a" },
       { "alias": "bob", "on": "bank-b" }
     ],
     "users": [
@@ -740,36 +697,51 @@ Drafted during M0, reviewed at its exit, then changed only through reviewed cont
     ],
     "dars": [
       { "path": "./.daml/dist/app-1.0.0.dar", "on": ["bank-a", "bank-b"] }
-    ],
-    "scripts": [
-      { "id": "init", "dar": "./.daml/dist/app-scripts-1.0.0.dar", "name": "Setup:init", "on": "bank-a", "parties": { "alice": "alice", "bob": "bob" }, "idempotent": false }
     ]
   }
 }
 ```
 
-Rules the schema enforces: names and ids are lowercase letters, digits, and hyphens, and start with a letter. A network name is at most 16 characters and a unit id at most 20, because together they become container names that must fit in a 63-character host name. One `sv` unit. Every validator links to it. `connects` targets are the sv unit or a synchronizer unit. Aliases are unique. Validator party hints are derived from the unit id in the form upstream requires.
+`runtime` and `seed` may be left out. `connects` defaults to the sv unit.
 
-A JSON Schema is emitted for editor validation.
+Rules the schema enforces: names and ids are lowercase letters, digits, and hyphens, and start with a letter. A network name is at most 16 characters and a unit id at most 20, because together they become container names that must fit in a 63-character host name. Exactly one `sv` unit. `connects` targets are the sv unit. A validator id is not one of the names upstream gives its own nodes, and gives a valid party hint that no other validator shares. The port base is a multiple of 100, at least 10000, and every block stays below the ephemeral range. Aliases are unique, and the first declaration wins. A user is not one Sandtable creates for itself, and its party rights name aliases hosted on its own validator. Every problem is reported at once, with its path.
+
+Run intent is not in the spec. Parking is a run intent in state, set with a `set-intent` change.
+
+Extended later, each through a reviewed change: synchronizer units, `{ "id": "private-1", "kind": "synchronizer" }`, and parties that name a synchronizer (M4). Seed scripts (M3):
+
+```json
+{ "id": "init", "dar": "./.daml/dist/app-scripts-1.0.0.dar", "name": "Setup:init", "on": "bank-a", "parties": { "alice": "alice", "bob": "bob" }, "idempotent": false }
+```
+
+And `"layout": "isolated"`. Until then, a spec that uses them is rejected.
+
+A JSON Schema for editors is emitted to `packages/model/schema/sandtable-spec-v1.json`. A test fails when it is out of date.
 
 ### 10.2 Lock
+
+`lock.ts`.
 
 ```json
 {
   "lockVersion": 1,
-  "workbench": "0.1.0",
-  "stack": { "id": "splice-0.10.3", "manifest": "sha256:..." },
-  "images": { "canton-participant": "sha256:..." },
-  "ports": { "global": 20000, "private-1": 20100, "bank-a": 20200, "bank-b": 20300 },
+  "sandtable": "0.1.0",
+  "stack": { "id": "splice-0.10.3", "manifest": "<sha256>" },
+  "images": { "<image>": "sha256:..." },
+  "portBlocks": { "global": 0, "bank-a": 1, "bank-b": 2 },
   "dars": { "./.daml/dist/app-1.0.0.dar": { "sha256": "...", "mainPackageId": "..." } }
 }
 ```
 
+A unit's ports start at `portBase + 100 * block`.
+
 ### 10.3 State
 
-Per network: instance id, applied and target spec revision. Per unit: instance id, kind, run intent, port block, node identities, link records, tombstone if removed. Identities: alias to party id per unit instance. Seed: status and fingerprint per entry. Operations: reconstructed from the journal.
+`state.ts`. Per network: instance id, creation time, the applied spec revision, units, departed units, and the configuration that last became ready (its hash and units), which is what a failed change rolls back to. Per unit: instance id, kind, run intent, port block, onboarding secret, identity (participant id and operator party), alias to party id, seed status and fingerprint per entry, and whether it is condemned. A departed unit keeps its participant id, because its license and party hostings stay on the synchronizer. The journal is a list of entries, one per event: operation started, approved, step started, finished, or failed, unit condemned, rolled back, and operation finished. Operations are reconstructed from it.
 
 ### 10.4 Stack manifest
+
+`stack.ts`.
 
 ```json
 {
@@ -779,26 +751,22 @@ Per network: instance id, applied and target spec revision. Per unit: instance i
   "damlSdk": "3.7.3",
   "minCompose": "2.26.0",
   "upstream": { "repository": "canton-network/splice", "tag": "0.10.3", "path": "cluster/compose" },
-  "openapi": { "url": "https://github.com/digital-asset/decentralized-canton-sync/releases/download/v0.10.3/0.10.3_openapi.tar.gz", "sha256": "..." },
-  "protos": { "source": "to be filled by M0", "sha256": "..." },
   "upstreamFiles": {
-    "validator/compose.yaml": { "sha256": "..." },
-    "validator/start.sh": { "sha256": "...", "executable": true },
-    "validator/.env": { "sha256": "..." },
-    "sv/compose.yaml": { "sha256": "..." }
+    "localnet/compose.yaml": { "sha256": "..." },
+    "validator/start.sh": { "sha256": "...", "executable": true }
   }
 }
 ```
 
-The first manifest, `stacks/splice-0.10.3.json`, exists with 72 files pinned: upstream LocalNet, and the validator and SV bundles. `upstreamFiles` lists every upstream file a unit kind reads or imitates, including `start.sh`, because our renderer reproduces what that script exports. `minCompose` is upstream's stated minimum `[V]`. `!override` is reported to need Compose 2.24.4, which is below that, and was confirmed here only on 5.3.1. Qualification results live in a separate file per stack (section 16).
+The first manifest, `stacks/splice-0.10.3.json`, exists with 72 files pinned: upstream LocalNet, and the validator and SV bundles. `upstreamFiles` lists every upstream file a unit kind reads or imitates, including `start.sh`, because our renderer reproduces what that script exports. `minCompose` is upstream's stated minimum `[V]`. `!override` is reported to need Compose 2.24.4, which is below that, and was confirmed here only on 5.3.1. Qualification results live in a separate file per stack (section 16), also defined in `stack.ts`. The manifest also pins the Admin API protos: `protos` names the image and folder they ship in (`canton`, `/app/protobuf`, spike F19) and the sha256 of each of the 152 files. The daemon copies them out of the local image into `.sandtable/cache/protos/<stack>/` on first use, through a stopped temporary container, and checks every file. The OpenAPI bundle is not pinned yet.
 
 ### 10.5 Domain model
 
-Our own stable types, independent of upstream wire formats: `Unit`, `UnitInstance`, `Link`, `Synchronizer`, `Party`, `PartyHosting`, `User`, `Right`, `Actor`, `Package`, `VettingState`, `TopologyTransaction`, `UpdateHeader`, `Update`, `Event`, `Reassignment`, `Contract`, `CollectorStatus`, `VisibilityCell`, `TrafficSample`, `TrafficBalance`, `Plan`, `Step`, `Operation`.
+Our own stable types, independent of upstream wire formats. For M1 and M2: `network.ts` (hosts, units, links, departed units, endpoints, memory, log lines), `plan.ts` (plans, steps, approvals, network changes), `ledger.ts` (parties, users, rights, packages, vetting, update headers, updates, events, active contracts, collector status, visibility cells, commands), and `nodes.ts` (`Actor`, the node APIs, `NodeError`). Topology transactions, reassignments, and traffic samples and balances arrive with M3, M4, and M5.
 
 ### 10.6 Control API
 
-Plain JSON over HTTP. Live updates over Server-Sent Events, read with streaming `fetch` so the session token travels in a header. Each feature owns its routes under `/api/<feature>`. The core owns `/api/network` (spec, intent, observed status), `/api/plans`, and `/api/operations`. Types are shared by the daemon, the UI, and the CLI. A feature describes its CLI commands in `shared/`, and the CLI builds its command table from those descriptions. Every route a feature adds is reachable from the command line without the CLI knowing the feature.
+`api.ts` and `modules.ts`. Plain JSON over HTTP. Live updates over Server-Sent Events, read with streaming `fetch` so the session token travels in a header. Each feature owns its routes under `/api/<feature>`. The core owns `/api/network` (observed status and changes), `/api/env`, `/api/plans` (plans from a spec, approval, cancel), `/api/units/:id/logs`, and the event stream at `/api/events`. Errors are `{ "error": { "code", "message", "details" } }`. The session token travels as `Authorization: Bearer <token>`. One `route` declaration serves the typed web client, the server `handler`, and the CLI. Types are shared by the daemon, the UI, and the CLI. A feature describes its CLI commands in `shared/`, and the CLI builds its command table from those descriptions. Every route a feature adds is reachable from the command line without the CLI knowing the feature.
 
 ## 11. Dependencies and toolchain
 
@@ -847,6 +815,7 @@ Plain JSON over HTTP. Live updates over Server-Sent Events, read with streaming 
 This is a local development tool that runs networks with public demo credentials. The goal is that it cannot be driven from outside the developer's own session.
 
 - **Daemon.** Binds to 127.0.0.1. Every request, including event streams, carries a per-session token in a header. The token reaches the UI in the URL fragment the daemon prints or opens at start, and is never sent in a query string. The daemon checks the `Host` header, which blocks DNS rebinding, and the `Origin` header. No cross-origin access. The UI is served from the same origin.
+- **Agents.** A coding agent reaches Sandtable through the MCP server in `apps/mcp`, with its own token, never the session token. The agents feature issues tokens with read or operate access, keeps only their sha256 in the network's state folder, and lets the daemon know them through a module's `Credentials`. Every route says who may call it (model `ROUTE_ACCESS`): read routes for any agent, change routes for operate agents, and session routes, such as managing agents, for the person only. The daemon logs every change an agent makes. Removing `features/agents` removes agent access. Tokens keep a well-behaved agent to what the person allowed; any program running as the person can read Sandtable's files, so they are no boundary against it.
 - **Node endpoints.** All published on 127.0.0.1, never on all interfaces. In the default layout every Ledger API request needs a token `[V]`. The signing secret is upstream's public one, so this separates users from each other and does not keep anyone out. The Admin API of every node has no auth, and the UI says so. In the isolated layout, upstream's bundle also lets requests with no token through, and publishing its JSON Ledger API directly bypasses the origin and host checks upstream's nginx applies `[V]`.
 - **No real assets.** Database passwords and token secrets are upstream's published defaults. The UI and docs say never to point this at real value.
 - **A spec is code.** It names DARs to upload and scripts to run on the host. Every `apply` lists the DARs and scripts that are new since the last applied revision before running anything.
@@ -862,7 +831,7 @@ apps/
   desktop/           Electron shell
   cli/               thin client over the control API
 packages/
-  contracts/         schemas, domain model, interfaces
+  model/             schemas, domain model, interfaces
   runtime/           Compose driver, pre-flight, discovery
   canton-client/     transports and adapters for Ledger API, Admin API, Splice APIs
   services/          operation engine and shared application services
@@ -912,7 +881,7 @@ A feature has three entry points. `shared/` holds route types and has no Node or
 | Tokens | HS256 with the unit's audience, minted locally | `[V]` |
 | Update list | `/v2/updates/get-updates-page`. Each item wraps one update: `{ update: { Transaction: { value } } }` | `[V]` |
 | View for one party | Update lookup with that party's filter, ledger-effects shape | `[V]` |
-| View for a whole validator | Wildcard filter as a user with `CanReadAsAnyParty`, created by the workbench on each participant | `[V]` |
+| View for a whole validator | Wildcard filter as a user with `CanReadAsAnyParty`, created by Sandtable on each participant | `[V]` |
 | Transaction tree | `/v2/updates/update-by-id` or by offset | `[V]` |
 | Active contracts | `/v2/state/active-contracts-page` | `[V]` |
 | Privacy view | Update lookup by id, `/v2/state/convert-record-time-to-offset`, and `/v2/state/ledger-end` on every validator, section 8.3 | `[V]` |
@@ -928,13 +897,13 @@ A feature has three entry points. `shared/` holds route types and has no Node or
 
 **The claim.** The same spec and lock give a network with the same topology, the same configuration, the same upstream artifacts, the same ports, and the same seed inputs, on any machine that meets the requirements.
 
-**What is pinned.** The stack manifest by checksum, and through it every upstream file. Images by digest. Port blocks. DARs by checksum. The workbench version. Versions of Docker, Compose, and dpm are recorded but not enforced.
+**What is pinned.** The stack manifest by checksum, and through it every upstream file. Images by digest. Port blocks. DARs by checksum. Sandtable version. Versions of Docker, Compose, and dpm are recorded but not enforced.
 
 **What differs every time.** Keys, so party ids, participant ids, synchronizer ids, and contract ids. Record times and round numbers. Coin balances. The outcome of scripts that are not deterministic.
 
 **Modes.** `apply` in development updates the lock when an input changes and says what changed. `apply --frozen` fails on any mismatch, including a DAR whose bytes differ from the lock.
 
-**For applications.** Because ids differ, `workbench env` exports the resolved party ids, endpoints, and tokens after every apply.
+**For applications.** Because ids differ, `sandtable env` exports the resolved party ids, endpoints, and tokens after every apply.
 
 ## 16. Stack qualification and upgrades
 
@@ -986,7 +955,7 @@ Three outputs, always shown separately.
 
 ## 18. Milestones
 
-### M0. Spike and contracts
+### M0. Spike and model
 
 Serial, one agent, with the maintainer reviewing. Experiment scripts are in `e2e/spike/`, and findings in `docs/spike-findings.md` with commands, observations, and numbers.
 
@@ -1005,19 +974,18 @@ Done:
 | E14 | Postgres connections | Passed. The indexer setting for Canton 3.7.4 is `parameters.ledger-api-server.indexer.ingestion-parallelism`, read from the jar. With smaller pools, ten validators use 526 connections instead of 762, and the network 6.3 GB |
 | E6 | Read paths | Passed. The update id is the same on every participant that sees a transaction. Uninvolved participants answer `UPDATE_NOT_FOUND`, and record-time conversion tells whether they have reached that time. Vetting for every participant is readable from any one. Admin API protos ship in the `canton` image |
 
-Remaining before the contracts freeze, all in the shared layout:
+Remaining before the model freezes, all in the shared layout:
 
 | # | Experiment | Passes when |
 | --- | --- | --- |
-| E3 | Restarts | Under `restart: "no"`, nothing starts by itself after Docker Desktop restarts, and a stopped network stays stopped. Exit codes are recorded. A label is changed on a test network and volume to see what Compose does |
-| E13 | Offline | A participant is disconnected through the Admin API, and what its validator app does is recorded. Needs an Admin API client, so it runs with the gRPC work |
-| E3 | Restarts with Docker | Needs the maintainer to restart Docker Desktop once. Under `restart: "no"`, nothing starts by itself afterwards and a stopped network stays stopped |
+| E3 | Restarts | Partly done by accident (F20): after a Docker Desktop failure and a restart, nothing started by itself under `restart: "no"`, exit codes recorded. Left: a deliberate restart with a network whose intent is stopped, to see it stay stopped, and a label changed on a test network and volume to see what Compose does |
+| E13 | Offline | A participant is disconnected through the Admin API, and what its validator app does is recorded. The Admin API client and the offline intent are built; the scenario is `e2e/network/offline.qual.ts`, which watches for the validator app reconnecting it by itself and prints `E13:` lines. Not run yet |
 
 Opening later milestones: E7, auth with Keycloak and the Admin API protos, opens M3. E8, traffic basics, opens M5. E9, a second synchronizer in the Canton host, opens M4.
 
-Also in M0: draft the contracts while experimenting, record fixtures, set up CI for lint, typecheck, unit tests, and the allowlist check.
+Also in M0: draft the model (`packages/model`, drafted), record fixtures, set up CI for lint, typecheck, unit tests, and the allowlist check.
 
-**Exit.** Findings written. Every `[M0]` tag that M1 or M2 depends on is resolved, and the rest are assigned to the experiment that opens their milestone. The contracts M1 and M2 need are reviewed and frozen. Later contract surfaces freeze when their milestone starts.
+**Exit.** Findings written. Every `[M0]` tag that M1 or M2 depends on is resolved, and the rest are assigned to the experiment that opens their milestone. The parts of the model M1 and M2 need are reviewed and frozen. Later surfaces freeze when their milestone starts.
 
 ### M1. Lifecycle in the shared layout
 
@@ -1027,7 +995,7 @@ Headless first, then a network view in the UI. Spec, lock, state, plans, approva
 
 ### M2. Deploy and inspect. First release
 
-Seed for parties, users, and DARs. DAR upload. Command submission with JSON arguments, where template and choice names are typed or picked from what the ledger has already shown. Update list per validator. View per party. Transaction tree. Active contracts browser. Read-only topology from the Ledger API: party hosting and the vetting matrix. `workbench env`. The Admin API is not needed yet.
+Seed for parties, users, and DARs. DAR upload. Command submission with JSON arguments, where template and choice names are typed or picked from what the ledger has already shown. Update list per validator. View per party. Transaction tree. Active contracts browser. Read-only topology from the Ledger API: party hosting and the vetting matrix. `sandtable env`. The Admin API is not needed yet.
 
 **Exit.** A developer deploys a DAR, runs a two-party workflow from the UI, and inspects how each party and each validator sees it. They can answer "which participants host this party, and have they vetted my package" without leaving the UI. The ledger suite passes, and the recovery suite now also interrupts seeding.
 
@@ -1061,16 +1029,16 @@ The isolated layout as an option per unit, for nodes to stop, limit, or crash al
 
 ## 19. Workstreams
 
-Each workstream owns directories. An agent edits only what it owns, plus tests. Changes to `packages/contracts` are proposed separately and reviewed by the maintainer or a lead agent.
+Each workstream owns directories. An agent edits only what it owns, plus tests. Changes to `packages/model` are proposed separately and reviewed by the maintainer or a lead agent.
 
 | ID | Workstream | Owns | Needs first | Done when |
 | --- | --- | --- | --- | --- |
-| H | Testkit and CI | `packages/testkit`, `fixtures/`, `e2e/`, `tools/checks`, `.github/` | Contracts | The fixture daemon serves the control API. Fake driver and fake adapters exist. The recorder works. CI runs. Later, one qualification suite per capability |
-| B | Runtime driver | `packages/runtime` | Contracts | Per-unit lifecycle, config resolution, logs, stats, pre-flight, discovery by label, `gc` |
-| A | Unit kinds and the shared layout | `units/sv`, `units/validator`, `layouts/shared`, `stacks/`, `presets/` | Contracts, M0 findings | Both kinds contribute configuration, steps, and probes. The shared layout renders, validates, classifies changes, and rolls back. Snapshot tests of the generated files and the merged config |
-| C | Adapter core | `packages/canton-client` transports, actors, errors, conventions | Contracts, fixtures | JSON and HTTP transports. gRPC arrives with M3. The M1 adapter slice: readiness, onboarding secret, connected synchronizers, identities |
-| D | Daemon | `apps/daemon`, `apps/cli`, `packages/store`, the core of `packages/services` | Contracts, fake driver | Spec and lock I/O, state and journal, operation engine with plans, approvals, deadlines, cancel, and resume, module registry, services, core API, and a CLI that builds its commands from feature descriptions |
-| F | UI shell and kit | `apps/web`, `packages/ui` | Contracts, fixture daemon | Shell, router, data layer, components, canvas primitive |
+| H | Testkit and CI | `packages/testkit`, `fixtures/`, `e2e/`, `tools/checks`, `.github/` | Model | The fixture daemon serves the control API. Fake driver and fake adapters exist. The recorder works. CI runs. Later, one qualification suite per capability |
+| B | Runtime driver | `packages/runtime` | Model | Per-unit lifecycle, config resolution, logs, stats, pre-flight, discovery by label, `gc` |
+| A | Unit kinds and the shared layout | `units/sv`, `units/validator`, `layouts/shared`, `stacks/`, `presets/` | Model, M0 findings | Both kinds contribute configuration, steps, and probes. The shared layout renders, validates, classifies changes, and rolls back. Snapshot tests of the generated files and the merged config |
+| C | Adapter core | `packages/canton-client` transports, actors, errors, conventions | Model, fixtures | JSON and HTTP transports. gRPC arrives with M3. The M1 adapter slice: readiness, onboarding secret, connected synchronizers, identities |
+| D | Daemon | `apps/daemon`, `apps/cli`, `packages/store`, the core of `packages/services` | Model, fake driver | Spec and lock I/O, state and journal, operation engine with plans, approvals, deadlines, cancel, and resume, module registry, services, core API, and a CLI that builds its commands from feature descriptions |
+| F | UI shell and kit | `apps/web`, `packages/ui` | Model, fixture daemon | Shell, router, data layer, components, canvas primitive |
 | G | Feature verticals | One `features/<name>` each, plus that feature's own files under `packages/canton-client`, `packages/services`, and `e2e/`. The synchronizers vertical also owns `units/synchronizer` | C, D, F | Routes, collectors, CLI command descriptions, panel, fixture tests, and the feature's qualification scenario |
 | I | Desktop | `apps/desktop` | D, F | Signed app that starts the daemon and opens the UI |
 | J | Upgrade automation | `tools/stack-bump` | A, H | Opens a change with a new manifest and qualification results |
@@ -1114,7 +1082,7 @@ These are mirrored in `AGENTS.md`.
 | Generated configuration depends on upstream's config keys | The blocks mirror upstream's own role files, which `stack-bump` diffs |
 | In the isolated layout, links misroute or go stale | The naming rule checked on the merged config, uplinks that look names up again, hub reachability in the validator probe, and E2 with hub restarts |
 | Compose recreates a network or volume | Definitions frozen per unit instance and compared before every `up`. No flag that answers a prompt |
-| A container runs against intent | `restart: "no"`, restarts supervised by the workbench, the `stray` status |
+| A container runs against intent | `restart: "no"`, restarts supervised by Sandtable, the `stray` status |
 | An operation never finishes | A deadline on every waiting step, cancel, and `stop` and `destroy` ahead of the queue |
 | Our overlay and rendered env drift from upstream | Checksums of every upstream file we depend on, the `stack-bump` diff, qualification |
 | Bundle SV does not behave as a standalone local network | E1, with LocalNet's `sv` profile as the alternative |
@@ -1137,7 +1105,7 @@ Settled by evidence:
 1. The default layout shares processes: one for every Canton node, one for every Splice app, one Postgres. An SV and ten validators ran in 6.9 GB.
 2. A unit kind describes what a node needs. A layout decides the processes. They are separate interfaces.
 3. Overlays are YAML, generated, and upstream files are used unmodified. The spec is JSON.
-4. Upstream's `restart: always` is overridden with `no`, and crash restarts are supervised by the workbench.
+4. Upstream's `restart: always` is overridden with `no`, and crash restarts are supervised by Sandtable.
 5. Upstream's memory defaults are overridden. Heaps get fixed sizes, and the Canton host's heap follows the number of nodes.
 6. Upstream files are fetched from the release tag and pinned per file. The 913 MB release bundle is not downloaded.
 7. Node code runs from TypeScript sources with no build step, on Node 22.18 or newer.
@@ -1237,7 +1205,7 @@ An independent reviewer was asked to break v3, with the upstream files, Docker's
 
 | Finding | Outcome | Where |
 | --- | --- | --- |
-| `on-failure` restarts stopped containers when Docker restarts, by a reading of the engine's source | Accepted. Policy is now `no`, with restarts supervised by the workbench | 6.2, 7.8, E3 |
+| `on-failure` restarts stopped containers when Docker restarts, by a reading of the engine's source | Accepted. Policy is now `no`, with restarts supervised by Sandtable | 6.2, 7.8, E3 |
 | An uplink pins a hub address and dies if the hub is down at start | Accepted. Uplinks look names up at run time, hubs resume first, leftovers are removed, E2 cycles the hub | 6.4, E2 |
 | A started destructive step is bound to nothing once the spec changes | Accepted. Condemned instances | 7.4, 7.7 |
 | A network's identity is only its name | Accepted. Generated instance id in state and labels. Adoption deferred and said so | 7.1, 7.8 |

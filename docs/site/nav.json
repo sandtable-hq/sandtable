@@ -1,0 +1,57 @@
+{
+  "sections": [
+    {
+      "title": "Get started",
+      "pages": [
+        "start/overview",
+        "start/status",
+        "start/install",
+        "start/demo",
+        "start/first-network"
+      ]
+    },
+    {
+      "title": "Concepts",
+      "pages": [
+        "concepts/spec",
+        "concepts/units",
+        "concepts/shared-layout",
+        "concepts/plans",
+        "concepts/intents",
+        "concepts/seed",
+        "concepts/stacks"
+      ]
+    },
+    {
+      "title": "Using the UI",
+      "pages": [
+        "ui/opening",
+        "ui/network",
+        "ui/topology",
+        "ui/deploy",
+        "ui/ledger",
+        "ui/permissions"
+      ]
+    },
+    {
+      "title": "Command line",
+      "pages": ["cli/guide", "cli/reference"]
+    },
+    {
+      "title": "HTTP API",
+      "pages": ["api/guide", "api/routes"]
+    },
+    {
+      "title": "Agents",
+      "pages": ["agents/mcp", "agents/access", "agents/tools"]
+    },
+    {
+      "title": "Reference",
+      "pages": ["reference/spec-fields", "reference/security", "reference/troubleshooting"]
+    },
+    {
+      "title": "Contributing",
+      "pages": ["contributing/repository", "contributing/docs"]
+    }
+  ]
+}

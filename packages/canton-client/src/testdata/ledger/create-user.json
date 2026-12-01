@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/users",
+    "body": {
+      "user": {
+        "id": "st-reader",
+        "identityProviderId": ""
+      },
+      "rights": [
+        {
+          "kind": {
+            "CanReadAsAnyParty": {
+              "value": {}
+            }
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "user": {
+        "id": "st-reader",
+        "primaryParty": "",
+        "isDeactivated": false,
+        "metadata": {
+          "resourceVersion": "0",
+          "annotations": {}
+        },
+        "identityProviderId": "",
+        "primaryPartyAuthentication": false
+      }
+    }
+  }
+}

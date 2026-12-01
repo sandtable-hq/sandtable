@@ -1,0 +1,636 @@
+// The network service: the model's NetworkService, which features receive, plus what the core
+// control API needs (plans, approvals, cancel, logs). It reads the spec from disk each time, so a
+// hand edit is seen, and it never acts on an edit by itself: only a change or a plan request makes a
+// plan (PLAN.md section 7.4).
+
+import {
+  CORE_TOPICS,
+  canonicalJson,
+  type Approval,
+  type ChangeRequest,
+  type Decision,
+  type Endpoint,
+  type Env,
+  type Lock,
+  type LogLine,
+  type NetworkService,
+  type NetworkSnapshot,
+  type NetworkSpec,
+  type NetworkState,
+  type Plan,
+  type RunIntent,
+} from "@sandtable/model";
+import { dirname } from "node:path";
+import { checkSpec, lockFile, readSpec, writeSpec } from "@sandtable/store";
+import { applyChanges, restoreRemoved } from "./changes.ts";
+import { ADMIN_USER, type NetworkContext } from "./context.ts";
+import { OperationEngine, type EngineOptions } from "./engine.ts";
+import { STATUS_CALL } from "./driver.ts";
+import { ServiceError, messageOf } from "./errors.ts";
+import type { EventBus } from "./events.ts";
+import { linesFor, parseLogLine } from "./logs.ts";
+import { updateLock } from "./lock.ts";
+import { ownershipProblems } from "./ownership.ts";
+import { makePlan, makeRecoveryPlan } from "./planner.ts";
+import type { PlanRecord } from "./plan-record.ts";
+import { seedInputs } from "./seed.ts";
+import { contributionOf, endpointOf, refOf } from "./render.ts";
+import { deriveSnapshot, runningConfiguration } from "./snapshot.ts";
+
+// How often the daemon starts crashed hosts again by itself: at most this many times within the
+// window, after which status shows them interrupted until someone acts (PLAN.md section 7.8).
+export const RECOVERY_LIMIT = { restarts: 3, windowMs: 30 * 60_000 };
+
+export interface NetworkOptions {
+  recovery?: { restarts: number; windowMs: number };
+  // Refuse a plan whose inputs differ from the lock, instead of updating it (PLAN.md section 15).
+  frozen?: boolean;
+  engine?: EngineOptions;
+  // How long one node probe may take while deriving status. Default 5 seconds.
+  probeTimeoutMs?: number;
+  // How soon after a change the network snapshot is published. Default 250 milliseconds.
+  publishDelayMs?: number;
+  // How often status is derived while a feature follows the network with `subscribe`, so crashes
+  // and outside changes reach it. Default 5 seconds.
+  followIntervalMs?: number;
+}
+
+interface Follower {
+  listener: (snapshot: NetworkSnapshot) => void;
+  // What it was last given, compared without observedAt.
+  last: string | null;
+}
+
+interface CurrentSpec {
+  spec: NetworkSpec;
+  raw: unknown;
+  revision: string;
+}
+
+export class NetworkController implements NetworkService {
+  readonly #ctx: NetworkContext;
+  readonly #bus: EventBus;
+  readonly #options: NetworkOptions;
+  #engine!: OperationEngine;
+  // Changes, approvals, and cancels run one at a time.
+  #serial: Promise<unknown> = Promise.resolve();
+  #lastPublished: string | null = null;
+  #publishTimer: ReturnType<typeof setTimeout> | null = null;
+  // Snapshots are derived and delivered one at a time, in order. A publish asked for while one is
+  // waiting to start joins that one.
+  #publishing: Promise<void> = Promise.resolve();
+  #publishQueued: Promise<void> | null = null;
+  #followers = new Set<Follower>();
+  // The poll interval each watcher asked for. Status is polled at the shortest.
+  #watchIntervals: number[] = [];
+  #pollEvery: number | null = null;
+  #pollTimer: ReturnType<typeof setInterval> | null = null;
+  #closed = false;
+  // The spec as last read from disk, for lookups that cannot wait for a read.
+  #lastSpec: NetworkSpec | null = null;
+  // Docker's memory, asked for once when no pre-flight has said it yet.
+  #dockerMiB: number | null = null;
+  #endpoints = new Map<string, Endpoint[]>();
+  // When crashed hosts were started again by supervision, for its limit.
+  #recoveries: number[] = [];
+  #gaveUp = false;
+
+  private constructor(ctx: NetworkContext, bus: EventBus, options: NetworkOptions) {
+    this.#ctx = ctx;
+    this.#bus = bus;
+    this.#options = options;
+  }
+
+  static async open(ctx: NetworkContext, bus: EventBus, options: NetworkOptions = {}): Promise<NetworkController> {
+    const controller = new NetworkController(ctx, bus, options);
+    const read = await readSpec(ctx.project.spec);
+    if (read.ok) controller.#lastSpec = read.spec;
+    controller.#engine = await OperationEngine.open(
+      ctx,
+      {
+        plan: (plan) => bus.publish(CORE_TOPICS.plan, plan),
+        changed: () => controller.schedulePublish(),
+      },
+      { ...options.engine, specRevision: read.ok ? read.revision : null },
+    );
+    return controller;
+  }
+
+  get engine(): OperationEngine {
+    return this.#engine;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // NetworkService
+
+  async spec(): Promise<NetworkSpec> {
+    return (await this.#currentSpec()).spec;
+  }
+
+  async state(): Promise<Readonly<NetworkState>> {
+    const state = this.#engine.state;
+    if (state === null) throw new ServiceError("not-found", "the network has not been created yet");
+    return state;
+  }
+
+  async snapshot(): Promise<NetworkSnapshot> {
+    const current = await this.#currentSpec();
+    return deriveSnapshot(this.#ctx, {
+      spec: current.spec,
+      specRevision: current.revision,
+      state: this.#engine.state,
+      activity: this.#engine.activity(),
+      dockerMiB: this.#engine.dockerMiB ?? this.#dockerMiB,
+      ...(this.#options.probeTimeoutMs !== undefined ? { probeTimeoutMs: this.#options.probeTimeoutMs } : {}),
+    });
+  }
+
+  // The lock as on disk, read each time: the planner rewrites it. Null when there is none yet.
+  async lock(): Promise<Lock | null> {
+    try {
+      return await lockFile(this.#ctx.project.lock).read();
+    } catch (error) {
+      throw new ServiceError("internal", `${this.#ctx.project.lock} cannot be read: ${messageOf(error)}`);
+    }
+  }
+
+  async env(): Promise<Env> {
+    const { spec } = await this.#currentSpec();
+    const state = this.#engine.state;
+    const units: Env["units"] = [];
+    for (const unit of spec.units) {
+      const known = state?.units[unit.id];
+      const ref = state === null ? null : refOf(state, unit.id);
+      if (known === undefined || ref === null) continue;
+      let endpoints: Env["units"][number]["endpoints"] = [];
+      try {
+        endpoints = contributionOf(this.#ctx, spec, ref).ports.map(endpointOf);
+      } catch (error) {
+        this.#ctx.log(`no endpoints for ${unit.id}: ${messageOf(error)}`);
+      }
+      units.push({ id: unit.id, endpoints, parties: { ...known.parties }, adminToken: this.#ctx.tokens.token(ADMIN_USER) });
+    }
+    return { network: spec.name, audience: this.#ctx.tokens.audience, units };
+  }
+
+  // Writes the changes into the spec and returns the plan for the new revision. Run intents go into
+  // the plan, not the spec. An open plan that has not committed to a disruptive or destructive step
+  // is replaced by the new one, which carries its requested intents along.
+  change(request: ChangeRequest): Promise<Plan> {
+    return this.#serialize(async () => {
+      const current = await this.#currentSpec();
+      if (request.baseRevision !== current.revision) {
+        throw new ServiceError(
+          "stale-revision",
+          `the spec changed: it is at revision ${current.revision}, the change was made against ${request.baseRevision}`,
+        );
+      }
+      // Stopping the network goes ahead of a plan in progress (PLAN.md section 7.4): that plan is
+      // cancelled first, after a restart it is running finishes. A removal that has started is
+      // still carried to completion.
+      const sv = current.spec.units.find((unit) => unit.kind === "sv")?.id;
+      const stops = request.changes.some((change) => change.op === "set-intent" && change.id === sv && change.intent === "stopped");
+      const open = this.#engine.open();
+      if (stops && open !== null && !this.#engine.replaceable()) await this.#engine.cancel(open.plan.id, { wait: true });
+      this.#assertReplaceable();
+      await this.#requireHosts(current.spec);
+      const applied = applyChanges(current.raw, request.changes);
+      const checked = await checkSpec(applied.raw);
+      if (!checked.ok) throw new ServiceError("invalid-spec", "the change would make the spec invalid", checked.problems);
+      if (canonicalJson(applied.raw) !== canonicalJson(current.raw)) await writeSpec(this.#ctx.project.spec, applied.raw);
+      const removed = request.changes.flatMap((change) => (change.op === "remove-unit" ? [change.id] : []));
+      const restore = removed.length > 0 ? { before: current.raw, removed } : undefined;
+      return this.#plan({ spec: checked.spec, raw: checked.raw, revision: checked.revision }, applied.intents, restore);
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Supervision (PLAN.md section 7.8)
+
+  // Containers run with restart "no", so nothing starts by itself, a Docker restart included. When a
+  // host crashes while the network should run and no plan is open, Sandtable starts it again
+  // itself, as a plan that shows like any other: a container that exited with a code other than 0 or
+  // 143 crashed. Hosts stopped from outside, exiting with 0 or 143 as when Docker restarts, are left
+  // as they are and show as interrupted. At most `recovery.restarts` such plans within its window.
+  // Returns the plan made, or null.
+  supervise(): Promise<Plan | null> {
+    return this.#serialize(async () => {
+      const state = this.#engine.state;
+      if (this.#closed || state === null || state.ready === null || this.#engine.open() !== null) return null;
+      const sv = Object.entries(state.units).find(([, unit]) => unit.kind === "sv");
+      if (sv === undefined || sv[1].intent !== "running") return null;
+      // The spec the network runs, not pending edits: those wait for a plan of their own.
+      const applied = this.#engine.appliedRecord();
+      let spec: NetworkSpec;
+      let revision: string;
+      if (applied !== null) {
+        spec = applied.spec;
+        revision = applied.plan.specRevision;
+      } else {
+        const current = await readSpec(this.#ctx.project.spec);
+        if (!current.ok) return null;
+        spec = current.spec;
+        revision = current.revision;
+      }
+      const running = runningConfiguration(this.#ctx, spec, state);
+      if (running === null) return null;
+      let crashed: { service: string; exitCode: number }[];
+      try {
+        const containers = (await Promise.all(running.layout.projects.map((project) => this.#ctx.driver.snapshot(project.project, STATUS_CALL)))).flat();
+        crashed = containers.filter((container) => container.state !== "running" && container.exitCode !== 0 && container.exitCode !== 143);
+      } catch {
+        return null;
+      }
+      if (crashed.length === 0) return null;
+      const limit = this.#options.recovery ?? RECOVERY_LIMIT;
+      const now = this.#ctx.now().getTime();
+      this.#recoveries = this.#recoveries.filter((at) => now - at < limit.windowMs);
+      const what = crashed.map((container) => `${container.service} exited with code ${container.exitCode}`).join(", ");
+      if (this.#recoveries.length >= limit.restarts) {
+        if (!this.#gaveUp)
+          this.#ctx.log(
+            `not starting the hosts again: ${what}, and they were started again ${limit.restarts} times within ${Math.round(limit.windowMs / 60_000)} minutes`,
+          );
+        this.#gaveUp = true;
+        return null;
+      }
+      this.#recoveries.push(now);
+      this.#gaveUp = false;
+      const record = makeRecoveryPlan(this.#ctx, { spec, specRevision: revision, state, title: `Start the shared processes again after a crash: ${what}` });
+      this.#ctx.log(record.plan.title);
+      return this.#engine.submit(record);
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Lookups for node access
+
+  // The endpoints a unit publishes: its kind's port bindings for its port block, on 127.0.0.1.
+  // Node access asks on every request, so it is answered from memory. Throws for a unit state does
+  // not know, which node access reports as unreachable.
+  endpointsOf(unit: string): Endpoint[] {
+    const state = this.#engine.state;
+    const spec = this.#engine.open()?.spec ?? this.#lastSpec;
+    const ref = state === null ? null : refOf(state, unit);
+    if (spec === null || ref === null) throw new Error(`the network has no unit ${unit} yet`);
+    const key = `${ref.id}|${ref.kind}|${ref.block}|${spec.runtime.portBase}`;
+    const known = this.#endpoints.get(key);
+    if (known !== undefined) return known;
+    const endpoints = contributionOf(this.#ctx, spec, { ...ref, secret: null }).ports.map(endpointOf);
+    this.#endpoints.set(key, endpoints);
+    return endpoints;
+  }
+
+  // The sv unit's id, from the spec as last read. Empty before a valid spec was read.
+  svUnit(): string {
+    const spec = this.#engine.open()?.spec ?? this.#lastSpec;
+    return spec?.units.find((unit) => unit.kind === "sv")?.id ?? "";
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Plans
+
+  // A plan from the spec as it is on disk, after a hand edit.
+  planFromSpec(): Promise<Plan> {
+    return this.#serialize(async () => {
+      const current = await this.#currentSpec();
+      this.#assertReplaceable();
+      return this.#plan(current, {});
+    });
+  }
+
+  plans(): Plan[] {
+    return this.#engine.plans();
+  }
+
+  plan(id: string): Plan {
+    const plan = this.#engine.plan(id);
+    if (plan === null) throw new ServiceError("not-found", `no plan ${id}`);
+    return plan;
+  }
+
+  approve(id: string, approval: Approval): Promise<Plan> {
+    return this.#serialize(async () => {
+      const plan = this.plan(id);
+      // A new spec revision cancels approvals that have not started (PLAN.md section 7.4).
+      await this.#requireRevision(id, plan.specRevision);
+      return this.#engine.approve(id, approval);
+    });
+  }
+
+  decide(id: string, step: string, decision: Decision): Promise<Plan> {
+    return this.#serialize(async () => {
+      const plan = this.plan(id);
+      await this.#requireRevision(id, plan.specRevision);
+      return this.#engine.decide(id, step, decision);
+    });
+  }
+
+  // A cancelled removal puts its units back into the spec, with their seed entries, when the spec
+  // is still the one the plan was made for. Nothing of theirs was deleted: a removal that has
+  // started cannot be cancelled.
+  // An approval or decision applies to the spec revision its plan was made for. A spec that changed,
+  // or that does not parse, so its revision is unknown, refuses it.
+  async #requireRevision(id: string, revision: string): Promise<void> {
+    const current = await readSpec(this.#ctx.project.spec);
+    if (!current.ok)
+      throw new ServiceError("invalid-spec", `${this.#ctx.project.spec} does not parse, so plan ${id} cannot be approved until it does`, current.problems);
+    if (current.revision !== revision) throw new ServiceError("stale-revision", `the spec changed since plan ${id} was made. Make a new plan`);
+  }
+
+  cancel(id: string): Promise<Plan> {
+    return this.#serialize(async () => {
+      const plan = await this.#engine.cancel(id);
+      const restore = this.#engine.record(id)?.restoreOnCancel;
+      if (plan.state !== "cancelled" || restore === undefined) return plan;
+      const current = await readSpec(this.#ctx.project.spec);
+      if (!current.ok || current.revision !== plan.specRevision) {
+        this.#ctx.log(`plan ${id} was cancelled, and ${restore.removed.join(", ")} stay out of the spec: it changed since the plan was made`);
+        return plan;
+      }
+      const restored = restoreRemoved(current.raw, restore.before, restore.removed);
+      const checked = await checkSpec(restored);
+      if (!checked.ok) {
+        this.#ctx.log(
+          `plan ${id} was cancelled, but ${restore.removed.join(", ")} cannot be put back: ${checked.problems.map((problem) => problem.message).join("; ")}`,
+        );
+        return plan;
+      }
+      await writeSpec(this.#ctx.project.spec, restored);
+      this.#ctx.log(`plan ${id} was cancelled: ${restore.removed.join(", ")} are back in the spec`);
+      return plan;
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Logs
+
+  async unitLogs(id: string, options: { tail?: number } = {}): Promise<LogLine[]> {
+    const { spec } = await this.#currentSpec();
+    const state = this.#engine.state;
+    const kind = spec.units.find((unit) => unit.id === id)?.kind ?? state?.units[id]?.kind;
+    if (kind === undefined) throw new ServiceError("not-found", `no unit ${id}`);
+    const hosts = this.#ctx.layout.hostsOf(kind);
+    const running = runningConfiguration(this.#ctx, spec, state);
+    if (running === null) return [];
+    const ids = [...new Set([...spec.units.map((unit) => unit.id), ...Object.keys(state?.units ?? {})])].filter(
+      (unit) => (spec.units.find((item) => item.id === unit)?.kind ?? state?.units[unit]?.kind) !== "sv",
+    );
+    const now = this.#ctx.now().toISOString();
+    const lines: LogLine[] = [];
+    try {
+      for (const project of running.layout.projects) {
+        for (const container of await this.#ctx.driver.snapshot(project.project, STATUS_CALL)) {
+          if (!hosts.includes(container.service)) continue;
+          const text = await this.#ctx.driver.logs(container.name, { tail: options.tail ?? 500, ...STATUS_CALL });
+          lines.push(...text.map((line) => parseLogLine(line, container.service, ids, now)));
+        }
+      }
+    } catch (error) {
+      throw new ServiceError("node-unreachable", `Docker cannot be asked for logs: ${messageOf(error)}`, { source: "docker" });
+    }
+    return linesFor(lines, id, kind === "sv").sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Publishing
+
+  // Publishes the network snapshot soon, if it changed. Called after every step.
+  schedulePublish(): void {
+    if (this.#closed || this.#publishTimer !== null) return;
+    this.#publishTimer = setTimeout(() => {
+      this.#publishTimer = null;
+      void this.publishSnapshot();
+    }, this.#options.publishDelayMs ?? 250);
+  }
+
+  // Derives the snapshot and publishes it on the `network` topic and to every follower that has not
+  // had it yet. Runs one at a time, so snapshots arrive in the order they were derived.
+  publishSnapshot(): Promise<void> {
+    if (this.#publishQueued !== null) return this.#publishQueued;
+    const queued = this.#publishing.then(() => {
+      this.#publishQueued = null;
+      return this.#publishNow();
+    });
+    this.#publishQueued = queued;
+    this.#publishing = queued.catch(() => undefined);
+    return queued;
+  }
+
+  async #publishNow(): Promise<void> {
+    if (this.#closed || (this.#bus.subscribers === 0 && this.#followers.size === 0)) return;
+    let snapshot: NetworkSnapshot;
+    try {
+      snapshot = await this.snapshot();
+    } catch (error) {
+      this.#ctx.log(`status not published: ${messageOf(error)}`);
+      return;
+    }
+    if (this.#closed) return;
+    const comparable = canonicalJson({ ...snapshot, observedAt: null });
+    if (comparable !== this.#lastPublished) {
+      this.#lastPublished = comparable;
+      this.#bus.publish(CORE_TOPICS.network, snapshot);
+    }
+    for (const follower of [...this.#followers]) {
+      if (follower.last === comparable || !this.#followers.has(follower)) continue;
+      follower.last = comparable;
+      try {
+        follower.listener(snapshot);
+      } catch (error) {
+        this.#ctx.log(`a network subscriber failed: ${messageOf(error)}`);
+      }
+    }
+  }
+
+  // NetworkService.subscribe: the current snapshot soon, then every one that differs. Status is
+  // polled while anyone follows.
+  subscribe(listener: (snapshot: NetworkSnapshot) => void): () => void {
+    if (this.#closed) return () => undefined;
+    const follower: Follower = { listener, last: null };
+    this.#followers.add(follower);
+    const unwatch = this.watch(this.#options.followIntervalMs ?? 5_000);
+    this.schedulePublish();
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      this.#followers.delete(follower);
+      unwatch();
+    };
+  }
+
+  // Polls status while someone watches, so crashes and outside changes are seen, at the shortest
+  // interval any watcher asked for. Returns the stop.
+  watch(intervalMs: number): () => void {
+    this.#watchIntervals.push(intervalMs);
+    this.#resetPoll();
+    let stopped = false;
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      this.#watchIntervals.splice(this.#watchIntervals.indexOf(intervalMs), 1);
+      this.#resetPoll();
+      if (this.#watchIntervals.length === 0) this.#lastPublished = null;
+    };
+  }
+
+  #resetPoll(): void {
+    const every = this.#closed || this.#watchIntervals.length === 0 ? null : Math.min(...this.#watchIntervals);
+    if (every === this.#pollEvery) return;
+    if (this.#pollTimer !== null) clearInterval(this.#pollTimer);
+    this.#pollTimer = every === null ? null : setInterval(() => void this.publishSnapshot(), every);
+    this.#pollEvery = every;
+  }
+
+  async close(): Promise<void> {
+    this.#closed = true;
+    this.#followers.clear();
+    if (this.#publishTimer !== null) clearTimeout(this.#publishTimer);
+    if (this.#pollTimer !== null) clearInterval(this.#pollTimer);
+    this.#pollTimer = null;
+    this.#pollEvery = null;
+    await this.#serial.catch(() => undefined);
+    await this.#publishing;
+    await this.#engine.close();
+  }
+
+  // ---------------------------------------------------------------------------------------------
+
+  async #currentSpec(): Promise<CurrentSpec> {
+    const read = await readSpec(this.#ctx.project.spec);
+    if (!read.ok) throw new ServiceError("invalid-spec", `${this.#ctx.project.spec} is not a valid spec`, read.problems);
+    this.#lastSpec = read.spec;
+    return { spec: read.spec, raw: read.raw, revision: read.revision };
+  }
+
+  #assertReplaceable(): void {
+    // Checked before the spec is written, so a refused change leaves the file alone.
+    const open = this.#engine.open();
+    if (open !== null && !this.#engine.replaceable()) {
+      throw new ServiceError("busy", `plan ${open.plan.id} is in progress. Wait for it to finish, or cancel it`);
+    }
+  }
+
+  async #plan(current: CurrentSpec, intents: Record<string, RunIntent>, restore?: PlanRecord["restoreOnCancel"]): Promise<Plan> {
+    // The seed's files are read before anything changes, so a missing DAR refuses the plan.
+    const seed = await seedInputs(current.spec, dirname(this.#ctx.project.spec));
+    if (seed.problems.length > 0) throw new ServiceError("invalid-spec", "the seed cannot be applied", seed.problems);
+    if (this.#options.frozen === true) await this.#checkFrozen(current.spec, seed.dars);
+    // Asked before anything changes, so a refusal cancels no plan.
+    await this.#requireHosts(current.spec);
+    await this.#requireOwnProject(current.spec);
+    const replaced = await this.#engine.replaceOpen();
+    if (this.#options.frozen !== true) await this.#lockDars(seed.dars);
+    const requested = { ...(replaced?.requestedIntents ?? {}), ...intents };
+    // Intents for units the spec no longer has are dropped with them.
+    for (const id of Object.keys(requested)) if (!current.spec.units.some((unit) => unit.id === id)) delete requested[id];
+    const state = this.#engine.state;
+    let lock = null;
+    try {
+      lock = await lockFile(this.#ctx.project.lock).read();
+    } catch (error) {
+      this.#ctx.log(`the lock cannot be read, so port blocks are assigned without it: ${messageOf(error)}`);
+    }
+    const hostsRunning = await this.#requireHosts(current.spec);
+    const record = makePlan(this.#ctx, {
+      spec: current.spec,
+      specRevision: current.revision,
+      state,
+      lock,
+      intents: requested,
+      hostsRunning,
+      dockerMiB: await this.#dockerMemory(),
+      seed: seed.wanted,
+    });
+    if (restore !== undefined) record.restoreOnCancel = restore;
+    return this.#engine.submit(record);
+  }
+
+  // In development the lock follows the DARs: each one's checksum and main package, and only those
+  // the spec names. What changed is logged.
+  async #lockDars(dars: Record<string, { sha256: string; mainPackageId: string }>): Promise<void> {
+    const before = await updateLock(this.#ctx, (lock) => ({ ...lock, dars }));
+    for (const [path, entry] of Object.entries(dars)) {
+      const old = before?.dars[path];
+      if (old === undefined) this.#ctx.log(`the lock now pins ${path} at ${entry.sha256}`);
+      else if (old.sha256 !== entry.sha256) this.#ctx.log(`${path} changed: the lock now pins ${entry.sha256}, it pinned ${old.sha256}`);
+    }
+  }
+
+  // With --frozen, a DAR whose bytes differ from the lock, or that the lock does not name, refuses
+  // the plan (PLAN.md section 15).
+  async #checkFrozen(spec: NetworkSpec, dars: Record<string, { sha256: string; mainPackageId: string }>): Promise<void> {
+    let lock;
+    try {
+      lock = await lockFile(this.#ctx.project.lock).read();
+    } catch (error) {
+      throw new ServiceError("invalid-spec", `with --frozen the lock must be readable: ${messageOf(error)}`);
+    }
+    const problems: { path: string; message: string }[] = [];
+    spec.seed.dars.forEach((dar, index) => {
+      const locked = lock?.dars[dar.path];
+      const now = dars[dar.path];
+      if (locked === undefined) problems.push({ path: `seed.dars.${index}.path`, message: `${dar.path} is not in the lock` });
+      else if (now !== undefined && now.sha256 !== locked.sha256)
+        problems.push({ path: `seed.dars.${index}.path`, message: `${dar.path} has sha256 ${now.sha256}, and the lock pins ${locked.sha256}` });
+    });
+    if (problems.length > 0) throw new ServiceError("invalid-spec", "with --frozen, every DAR must match the lock", problems);
+  }
+
+  // Docker's memory, for a plan's estimate: from the last pre-flight, or asked for now. Null when
+  // Docker cannot be asked.
+  async #dockerMemory(): Promise<number | null> {
+    const known = this.#engine.dockerMiB ?? this.#dockerMiB;
+    if (known !== null) return known;
+    try {
+      const result = await this.#ctx.driver.preflight({ neededMiB: 0, ports: [], minCompose: this.#ctx.stack.manifest.minCompose }, STATUS_CALL);
+      if (result.dockerMiB > 0) this.#dockerMiB = result.dockerMiB;
+    } catch (error) {
+      this.#ctx.log(`Docker's memory is not known: ${messageOf(error)}`);
+    }
+    return this.#dockerMiB;
+  }
+
+  // A plan never takes over a Compose project another network created (ownership.ts).
+  async #requireOwnProject(spec: NetworkSpec): Promise<void> {
+    const state = this.#engine.state;
+    const projects = runningConfiguration(this.#ctx, spec, state)?.layout.projects.map((project) => project.project) ?? [];
+    const problems = await ownershipProblems(this.#ctx, state, projects);
+    if (problems.length > 0) throw new ServiceError("invalid-spec", "the network's Compose project belongs to another network", problems);
+  }
+
+  // What a change costs depends on whether the hosts run. When Docker cannot say, no plan is made:
+  // taking the hosts for stopped would start or restart them without asking.
+  async #requireHosts(spec: NetworkSpec): Promise<boolean> {
+    const hostsRunning = await this.#hostsRunning(spec, this.#engine.state);
+    if (hostsRunning === null) {
+      throw new ServiceError("node-unreachable", "Docker cannot be asked whether the network's hosts run, so no plan is made. Start Docker and ask again", {
+        source: "docker",
+      });
+    }
+    return hostsRunning;
+  }
+
+  // Whether every host of the running configuration runs. Null when Docker cannot be asked.
+  async #hostsRunning(spec: NetworkSpec, state: NetworkState | null): Promise<boolean | null> {
+    if (state === null || state.ready === null) return false;
+    const running = runningConfiguration(this.#ctx, spec, state);
+    if (running === null) return null;
+    const hosts = new Set(state.ready.units.flatMap((id) => this.#ctx.layout.hostsOf(state.units[id]?.kind ?? "validator")));
+    try {
+      const containers = (await Promise.all(running.layout.projects.map((project) => this.#ctx.driver.snapshot(project.project, STATUS_CALL)))).flat();
+      if (hosts.size === 0) return containers.some((container) => container.state === "running");
+      return [...hosts].every((host) => containers.some((container) => container.service === host && container.state === "running"));
+    } catch {
+      return null;
+    }
+  }
+
+  #serialize<T>(work: () => Promise<T>): Promise<T> {
+    if (this.#closed) return Promise.reject(new ServiceError("internal", "the daemon is stopping"));
+    const next = this.#serial.then(work, work);
+    this.#serial = next.catch(() => undefined);
+    return next;
+  }
+}

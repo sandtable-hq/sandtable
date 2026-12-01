@@ -1,0 +1,2 @@
+2026-11-30T17:28:47.193001234Z WARN  c.d.c.r.DbStorage - Database connection retry 1
+2026-11-30T17:28:52.410772093Z ERROR c.d.c.p.ParticipantNode:participant=issuer - Failed to connect, retrying

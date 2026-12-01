@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/updates/update-by-id"
+  },
+  "response": {
+    "status": 404,
+    "contentType": "application/json",
+    "body": {
+      "code": "UPDATE_NOT_FOUND",
+      "cause": "Update not found, or not visible.",
+      "correlationId": null,
+      "traceId": "d1c357090dab0393ddb2f0db9879270d",
+      "context": {
+        "participant": "bank-a",
+        "category": "11",
+        "definite_answer": "false",
+        "tid": "d1c357090dab0393ddb2f0db9879270d",
+        "update_id": "12202e5b703495f6c41471eff06f0b7397b55d7a41ae4e1fc88da9fb0c4afbdd4d02"
+      },
+      "resources": [],
+      "errorCategory": 11,
+      "grpcCodeValue": 5,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

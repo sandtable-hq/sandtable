@@ -1,5 +1,5 @@
 {
-  "name": "@canton-workbench/ui",
+  "name": "@sandtable/ui",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,11 +8,17 @@
     "./theme.css": "./src/theme.css",
     "./plan": "./src/plan.ts",
     "./status": "./src/status.ts",
-    "./network-layout": "./src/network-layout.ts"
+    "./memory": "./src/memory.ts",
+    "./network-layout": "./src/network-layout.ts",
+    "./icons": "./src/icons.ts",
+    "./format": "./src/format.ts"
   },
   "scripts": {
     "test": "node --test",
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0"
   },
   "peerDependencies": {
     "react": "19.3.1"

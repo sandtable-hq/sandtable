@@ -1,0 +1,159 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/updates/update-by-id"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "update": {
+        "Transaction": {
+          "value": {
+            "updateId": "122017a0484a448f37565b9504ff15feac5b07eb1f8bd50ef0d214c6569483082a35",
+            "commandId": "cmd-tree",
+            "workflowId": "wf-1",
+            "effectiveAt": "2026-11-30T18:40:00.000000Z",
+            "offset": 340,
+            "synchronizerId": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49",
+            "recordTime": "2026-11-30T18:40:00.100000Z",
+            "events": [
+              {
+                "ExercisedEvent": {
+                  "offset": 340,
+                  "nodeId": 0,
+                  "contractId": "00fcce7b46118ec3445435bdac26002f5950af751eb6ed5638636a0a3f2c6a32f8ca1012f9676bcb3f218291c8fa02edbfd93414b6418a0dfadc6a7353598cfa6e633374",
+                  "templateId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089:App:Thing",
+                  "choice": "Root",
+                  "choiceArgument": {},
+                  "actingParties": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "consuming": false,
+                  "witnessParties": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "lastDescendantNodeId": 4,
+                  "exerciseResult": null,
+                  "packageName": "app",
+                  "implementedInterfaces": [],
+                  "acsDelta": false
+                }
+              },
+              {
+                "ExercisedEvent": {
+                  "offset": 340,
+                  "nodeId": 1,
+                  "contractId": "0040f656385b592884438b0b745c9df3f69feb67566b5dcb13028539c96953e994ca1012ce51ee98a743fd26fac31821061399c2a574c9fdc0fe7ff6904dc7eadebbb4bf",
+                  "templateId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089:App:Thing",
+                  "choice": "Inner",
+                  "choiceArgument": {},
+                  "actingParties": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "consuming": false,
+                  "witnessParties": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "lastDescendantNodeId": 2,
+                  "exerciseResult": null,
+                  "packageName": "app",
+                  "implementedInterfaces": [],
+                  "acsDelta": false
+                }
+              },
+              {
+                "CreatedEvent": {
+                  "offset": 340,
+                  "nodeId": 2,
+                  "contractId": "001b2a1ef21f429727bcafd18afaad01b08b00fa99c9da2b8e811d3a1b64fb1ca7ca1012b50b67c7ba871b7f29b84624db7b973f6ee77a569c5aecc516932f65a07291fb",
+                  "templateId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089:App:Thing",
+                  "createArgument": {
+                    "owner": "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+                    "n": "2"
+                  },
+                  "witnessParties": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "signatories": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "createdAt": "2026-11-30T18:40:00.000000Z",
+                  "packageName": "app",
+                  "representativePackageId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089",
+                  "acsDelta": true
+                }
+              },
+              {
+                "ExercisedEvent": {
+                  "offset": 340,
+                  "nodeId": 3,
+                  "contractId": "0011e4a6d91d5b09648f8592bcbb77aecd205c7a8d39a15450b0afcc8fb1de7bbeca1012f605243ad2584e7651c2bd7daf9cf437a3579e1ac26039422f45143896f4bd0f",
+                  "templateId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089:App:Thing",
+                  "choice": "Consume",
+                  "choiceArgument": {},
+                  "actingParties": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "consuming": true,
+                  "witnessParties": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "lastDescendantNodeId": 4,
+                  "exerciseResult": null,
+                  "packageName": "app",
+                  "implementedInterfaces": [],
+                  "acsDelta": true
+                }
+              },
+              {
+                "CreatedEvent": {
+                  "offset": 340,
+                  "nodeId": 4,
+                  "contractId": "00a85937a3a7ce2c19dc78cc4c125a2cf428eef84726e75c812ec3383ecadef07fca10129a00e3d48cc5673c18acd8ba3c92d5aeed92d4b1665061315fa792e5a3f432d6",
+                  "templateId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089:App:Thing",
+                  "createArgument": {
+                    "owner": "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+                    "n": "4"
+                  },
+                  "witnessParties": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "signatories": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "createdAt": "2026-11-30T18:40:00.000000Z",
+                  "packageName": "app",
+                  "representativePackageId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089",
+                  "acsDelta": true
+                }
+              },
+              {
+                "CreatedEvent": {
+                  "offset": 340,
+                  "nodeId": 5,
+                  "contractId": "0048ba32020fdc340d378b4945e83c4ab51be86d2f5f9946cc707dab45bb58ab2aca10125abd3292980a799db8f97f95a20feeba0a2a9d45b627ff052bb3c56ab1067934",
+                  "templateId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089:App:Thing",
+                  "createArgument": {
+                    "owner": "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+                    "n": "5"
+                  },
+                  "witnessParties": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "signatories": [
+                    "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "createdAt": "2026-11-30T18:40:00.000000Z",
+                  "packageName": "app",
+                  "representativePackageId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089",
+                  "acsDelta": true
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

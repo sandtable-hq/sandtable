@@ -1,5 +1,5 @@
 {
-  "name": "canton-workbench",
+  "name": "sandtable",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,16 +10,21 @@
     "apps/*",
     "packages/*",
     "units/*",
+    "layouts/*",
     "features/*",
     "tools/*"
   ],
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && npm run -s typecheck -w apps/web",
+    "typecheck": "tsc -p tsconfig.json && npm run -s typecheck -w apps/web && npm run -s typecheck -w apps/docs",
     "test": "node --disable-warning=ExperimentalWarning --test \"**/*.test.ts\"",
     "lint": "NODE_OPTIONS=--disable-warning=ExperimentalWarning eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "checks": "node tools/checks/src/main.ts",
+    "qualify": "node --disable-warning=ExperimentalWarning e2e/harness/main.ts",
+    "demo": "node --disable-warning=ExperimentalWarning apps/daemon/testing/demo.ts",
+    "docs": "npm run dev -w apps/docs",
+    "docs:generate": "node --disable-warning=ExperimentalWarning apps/docs/scripts/generate.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run checks && npm test"
   },
   "devDependencies": {

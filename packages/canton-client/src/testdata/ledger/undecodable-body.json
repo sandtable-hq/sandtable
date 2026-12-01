@@ -1,0 +1,11 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/updates/get-updates-page"
+  },
+  "response": {
+    "status": 400,
+    "contentType": "text/plain; charset=UTF-8",
+    "body": "Invalid value for: body (Missing required field at 'updateFormat')"
+  }
+}

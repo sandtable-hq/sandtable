@@ -1,21 +1,45 @@
+/*
+ * The containing block of what is positioned inside, such as text for screen readers, so a wide
+ * table scrolls in here and never widens the page.
+ */
 .wrap {
+  position: relative;
+  container-type: inline-size;
+  min-width: 0;
   overflow-x: auto;
-  border: 1px solid var(--wb-color-border);
-  border-radius: var(--wb-radius-md);
-  background: var(--wb-color-surface);
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-lg);
+  /*
+   * Scroll shadows: when the table is wider than its card, a soft shade at the edge that has more
+   * to show says it scrolls. The surface-colored covers move with the content ("local") and hide
+   * the shades ("scroll") at an edge that is reached.
+   */
+  background:
+    linear-gradient(to right, var(--st-color-surface) 40%, transparent) left center / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--st-color-surface) 40%, transparent) right center / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--st-color-text) 16%, transparent), transparent) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--st-color-text) 16%, transparent), transparent) right center / 12px 100% no-repeat scroll,
+    var(--st-color-surface);
+  box-shadow: var(--st-shadow-sm);
+}
+
+.scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: var(--wb-text-md);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--st-text-md);
 }
 
 .caption {
-  padding: var(--wb-space-2) var(--wb-space-3);
+  padding: var(--st-space-3) 20px;
   caption-side: top;
+  font-weight: var(--st-weight-semibold);
   text-align: start;
-  font-weight: 600;
 }
 
 .hiddenCaption {
@@ -29,28 +53,51 @@
 
 .table th,
 .table td {
-  padding: 7px var(--wb-space-3);
-  border-bottom: 1px solid var(--wb-color-border);
+  padding: 10px var(--st-space-4);
+  border-bottom: 1px solid var(--st-color-border);
   text-align: start;
   vertical-align: middle;
 }
 
-.dense th,
-.dense td {
-  padding: 4px var(--wb-space-2);
+.table th:first-child,
+.table td:first-child {
+  padding-left: 20px;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 20px;
 }
 
 .table th {
-  background: var(--wb-color-surface-sunken);
-  color: var(--wb-color-text-muted);
-  font-size: var(--wb-text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 40px;
+  padding-top: 0;
+  padding-bottom: 0;
+  background: var(--st-color-surface);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
+  white-space: nowrap;
+}
+
+.dense th,
+.dense td {
+  padding: 6px var(--st-space-3);
+}
+
+.dense th {
+  height: 34px;
 }
 
 .table tbody tr:last-child td {
-  border-bottom: none;
+  border-bottom: 0;
+}
+
+.table tbody tr:not(.loadingRow):hover td {
+  background: var(--st-color-surface-hover);
 }
 
 .end {
@@ -61,22 +108,46 @@
   text-align: center !important;
 }
 
+.numeric {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .selectable {
   cursor: pointer;
 }
 
-.selectable:hover {
-  background: var(--wb-color-surface-hover);
+.selectable:focus-visible {
+  outline: 2px solid var(--st-color-focus);
+  outline-offset: -2px;
 }
 
-.selected,
-.selected:hover {
-  background: var(--wb-color-accent-soft);
-  box-shadow: inset 3px 0 0 var(--wb-color-accent);
+.selected td,
+.table tbody tr.selected:hover td {
+  background: var(--st-color-accent-soft);
+}
+
+.selected td:first-child {
+  box-shadow: inset 2px 0 0 var(--st-color-accent);
 }
 
 .empty {
-  padding: var(--wb-space-5) !important;
-  color: var(--wb-color-text-muted);
+  padding: var(--st-space-6) var(--st-space-5) !important;
+  color: var(--st-color-text-muted);
   text-align: center !important;
+}
+
+.table tbody tr:hover .empty {
+  background: none;
+}
+
+.loadingRow td {
+  height: 44px;
+}
+
+/* A column that gives way when the table is narrow. */
+@container (max-width: 720px) {
+  .dropWhenNarrow {
+    display: none;
+  }
 }

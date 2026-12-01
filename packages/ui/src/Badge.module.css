@@ -1,16 +1,38 @@
 .badge {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 5px;
-  padding: 1px 8px 1px 6px;
+  height: 22px;
+  padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: var(--wb-radius-pill);
+  border-radius: var(--st-radius-pill);
   background: var(--bg);
   color: var(--fg);
-  font-size: var(--wb-text-xs);
-  font-weight: 600;
-  line-height: 18px;
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
   white-space: nowrap;
+  vertical-align: middle;
+}
+
+.badge:has(.glyph),
+.badge:has(.icon) {
+  padding-left: 6px;
+}
+
+.icon {
+  flex: none;
+  color: var(--fg);
+}
+
+.group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  vertical-align: middle;
 }
 
 .badge.unknownStyle {
@@ -18,13 +40,18 @@
 }
 
 .sm {
-  padding: 0 6px 0 5px;
-  line-height: 16px;
+  height: 20px;
+  padding: 0 7px;
+}
+
+.sm:has(.glyph),
+.sm:has(.icon) {
+  padding-left: 5px;
 }
 
 .detail {
-  font-weight: 400;
-  opacity: 0.85;
+  color: var(--st-color-text-muted);
+  font-weight: var(--st-weight-regular);
 }
 
 .glyph {
@@ -36,7 +63,7 @@
 
 .spin {
   transform-origin: 6px 6px;
-  animation: spin 900ms linear infinite;
+  animation: spin var(--st-duration-spin) linear infinite;
 }
 
 @keyframes spin {

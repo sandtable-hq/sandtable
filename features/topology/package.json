@@ -1,0 +1,17 @@
+{
+  "name": "@sandtable/feature-topology",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Party hosting and the vetting matrix from the Ledger API, and synchronizer members and topology transactions from the Admin API.",
+  "exports": {
+    "./shared": "./shared/index.ts",
+    "./server": "./server/index.ts",
+    "./web": "./web/index.tsx"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0",
+    "@sandtable/ui": "0.0.0",
+    "react": "19.3.1"
+  }
+}

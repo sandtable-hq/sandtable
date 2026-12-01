@@ -1,0 +1,244 @@
+{
+  "recordVersion": 1,
+  "configHash": "4c1ed16eef86",
+  "project": "st-demo",
+  "dir": "/sandtable/demo",
+  "units": [
+    {
+      "id": "global",
+      "kind": "sv",
+      "databases": [],
+      "endpoints": [
+        {
+          "name": "ledger-api",
+          "service": "canton",
+          "host": 21001,
+          "container": 4901
+        },
+        {
+          "name": "admin-api",
+          "service": "canton",
+          "host": 21002,
+          "container": 4902
+        },
+        {
+          "name": "json-api",
+          "service": "canton",
+          "host": 21075,
+          "container": 4975
+        },
+        {
+          "name": "sequencer-public-api",
+          "service": "canton",
+          "host": 21008,
+          "container": 5008
+        },
+        {
+          "name": "sequencer-admin-api",
+          "service": "canton",
+          "host": 21009,
+          "container": 5009
+        },
+        {
+          "name": "mediator-admin-api",
+          "service": "canton",
+          "host": 21007,
+          "container": 5007
+        },
+        {
+          "name": "scan-api",
+          "service": "splice",
+          "host": 21012,
+          "container": 5012
+        },
+        {
+          "name": "sv-api",
+          "service": "splice",
+          "host": 21014,
+          "container": 5014
+        },
+        {
+          "name": "validator-api",
+          "service": "splice",
+          "host": 21003,
+          "container": 4903
+        },
+        {
+          "name": "web-ui",
+          "service": "nginx",
+          "host": 21080,
+          "container": 4000
+        }
+      ]
+    },
+    {
+      "id": "bank-a",
+      "kind": "validator",
+      "databases": [
+        "participant-bank-a",
+        "validator-bank-a"
+      ],
+      "endpoints": [
+        {
+          "name": "ledger-api",
+          "service": "canton",
+          "host": 21101,
+          "container": 21101
+        },
+        {
+          "name": "admin-api",
+          "service": "canton",
+          "host": 21102,
+          "container": 21102
+        },
+        {
+          "name": "validator-api",
+          "service": "splice",
+          "host": 21103,
+          "container": 21103
+        },
+        {
+          "name": "json-api",
+          "service": "canton",
+          "host": 21175,
+          "container": 21175
+        }
+      ]
+    },
+    {
+      "id": "bank-b",
+      "kind": "validator",
+      "databases": [
+        "participant-bank-b",
+        "validator-bank-b"
+      ],
+      "endpoints": [
+        {
+          "name": "ledger-api",
+          "service": "canton",
+          "host": 21201,
+          "container": 21201
+        },
+        {
+          "name": "admin-api",
+          "service": "canton",
+          "host": 21202,
+          "container": 21202
+        },
+        {
+          "name": "validator-api",
+          "service": "splice",
+          "host": 21203,
+          "container": 21203
+        },
+        {
+          "name": "json-api",
+          "service": "canton",
+          "host": 21275,
+          "container": 21275
+        }
+      ]
+    },
+    {
+      "id": "issuer",
+      "kind": "validator",
+      "databases": [
+        "participant-issuer",
+        "validator-issuer"
+      ],
+      "endpoints": [
+        {
+          "name": "ledger-api",
+          "service": "canton",
+          "host": 21301,
+          "container": 21301
+        },
+        {
+          "name": "admin-api",
+          "service": "canton",
+          "host": 21302,
+          "container": 21302
+        },
+        {
+          "name": "validator-api",
+          "service": "splice",
+          "host": 21303,
+          "container": 21303
+        },
+        {
+          "name": "json-api",
+          "service": "canton",
+          "host": 21375,
+          "container": 21375
+        }
+      ]
+    }
+  ],
+  "services": {
+    "postgres": {
+      "fingerprint": "fa902f8d5b53146a",
+      "ports": []
+    },
+    "canton": {
+      "fingerprint": "f9ae1ad1fd7b13f0",
+      "ports": [
+        "127.0.0.1:21001:4901",
+        "127.0.0.1:21002:4902",
+        "127.0.0.1:21075:4975",
+        "127.0.0.1:21008:5008",
+        "127.0.0.1:21009:5009",
+        "127.0.0.1:21007:5007",
+        "127.0.0.1:21101:21101",
+        "127.0.0.1:21102:21102",
+        "127.0.0.1:21175:21175",
+        "127.0.0.1:21201:21201",
+        "127.0.0.1:21202:21202",
+        "127.0.0.1:21275:21275",
+        "127.0.0.1:21301:21301",
+        "127.0.0.1:21302:21302",
+        "127.0.0.1:21375:21375"
+      ]
+    },
+    "splice": {
+      "fingerprint": "040de99fb4381921",
+      "ports": [
+        "127.0.0.1:21012:5012",
+        "127.0.0.1:21014:5014",
+        "127.0.0.1:21003:4903",
+        "127.0.0.1:21103:21103",
+        "127.0.0.1:21203:21203",
+        "127.0.0.1:21303:21303"
+      ]
+    },
+    "nginx": {
+      "fingerprint": "54f49e227c5716a5",
+      "ports": [
+        "127.0.0.1:21080:4000"
+      ]
+    },
+    "sv-web-ui": {
+      "fingerprint": "42b169b822ec8c93",
+      "ports": []
+    },
+    "scan-web-ui": {
+      "fingerprint": "fbfc455cd16a1dc4",
+      "ports": []
+    },
+    "wallet-web-ui-sv": {
+      "fingerprint": "96805650ec0b1a2b",
+      "ports": []
+    }
+  },
+  "memory": {
+    "canton": {
+      "heapMiB": 1240,
+      "limitMiB": 2776
+    },
+    "splice": {
+      "heapMiB": 832,
+      "limitMiB": 2368
+    }
+  },
+  "estimateMiB": 5100,
+  "databaseConnections": 314
+}

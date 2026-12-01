@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/parties"
+  },
+  "response": {
+    "status": 503,
+    "contentType": "application/json",
+    "body": {
+      "code": "SERVICE_NOT_RUNNING",
+      "cause": "Ledger API server is shutting down.",
+      "correlationId": null,
+      "traceId": "962614443709beea16c69f0fd4ed4456",
+      "context": {
+        "participant": "bank-a",
+        "category": "1",
+        "definite_answer": "false",
+        "tid": "962614443709beea16c69f0fd4ed4456"
+      },
+      "resources": [],
+      "errorCategory": 1,
+      "grpcCodeValue": 14,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/commands/submit-and-wait-for-transaction"
+  },
+  "response": {
+    "status": 404,
+    "contentType": "application/json",
+    "body": {
+      "code": "CONTRACT_NOT_FOUND",
+      "cause": "Contract could not be found with id 00fcce7b46118ec3445435bdac26002f5950af751eb6ed5638636a0a3f2c6a32f8ca1012f9676bcb3f218291c8fa02edbfd93414b6418a0dfadc6a7353598cfa6e633374",
+      "correlationId": null,
+      "traceId": "d1c4bd0abc3b014a09949543dc62b198",
+      "context": {
+        "participant": "bank-a",
+        "category": "11",
+        "definite_answer": "false",
+        "tid": "d1c4bd0abc3b014a09949543dc62b198"
+      },
+      "resources": [],
+      "errorCategory": 11,
+      "grpcCodeValue": 5,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

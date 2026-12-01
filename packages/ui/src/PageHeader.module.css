@@ -1,0 +1,64 @@
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--st-space-5);
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--st-space-3) var(--st-space-5);
+}
+
+.text {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 24em;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2) var(--st-space-3);
+}
+
+.title {
+  margin: 0;
+  color: var(--st-color-text);
+  font-size: var(--st-text-2xl);
+  font-weight: var(--st-weight-semibold);
+  letter-spacing: var(--st-tracking-title);
+  line-height: 1.2;
+}
+
+.description {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-md);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-1) var(--st-space-4);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+.withTabs {
+  gap: var(--st-space-4);
+}

@@ -43,9 +43,9 @@ const rules = {
 /** @type {import("eslint").Linter.Config[]} */
 export default [
   {
-    // Output directories from .gitignore, agent worktrees (whole checkouts under .claude/), and .tsx
-    // files, which Node's type stripper cannot read.
-    ignores: ["**/dist/", "**/build/", "**/out/", "**/release/", "**/coverage/", "**/.workbench/", ".claude/", "**/*.tsx"],
+    // Output directories from .gitignore, state folders (.workbench/ holds the M0 spike's files), agent
+    // worktrees (whole checkouts under .claude/), and .tsx files, which Node's type stripper cannot read.
+    ignores: ["**/dist/", "**/build/", "**/out/", "**/release/", "**/coverage/", "**/.sandtable/", "**/.workbench/", ".claude/", "**/*.tsx"],
   },
   {
     files: ["**/*.ts", "**/*.mts", "**/*.cts"],

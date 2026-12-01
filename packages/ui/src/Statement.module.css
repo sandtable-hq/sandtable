@@ -1,0 +1,45 @@
+.statement {
+  display: flex;
+  gap: var(--st-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 10px var(--st-space-3);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface-sunken);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.icon {
+  flex: none;
+  margin-top: 3px;
+}
+
+.body {
+  display: grid;
+  gap: var(--st-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.body p,
+.body ul,
+.body ol {
+  margin: 0;
+}
+
+.body ul,
+.body ol {
+  display: grid;
+  gap: 4px;
+  padding-left: 1.25em;
+}
+
+.body li::marker {
+  color: var(--st-color-text-faint);
+}
+
+.title {
+  color: var(--st-color-text);
+  font-weight: var(--st-weight-medium);
+}

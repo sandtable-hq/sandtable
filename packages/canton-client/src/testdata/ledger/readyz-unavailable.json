@@ -1,0 +1,11 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/readyz"
+  },
+  "response": {
+    "status": 503,
+    "contentType": "text/plain; charset=UTF-8",
+    "body": "NOT_SERVING"
+  }
+}

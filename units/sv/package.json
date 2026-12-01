@@ -1,0 +1,13 @@
+{
+  "name": "@sandtable/unit-sv",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The sv unit kind: upstream LocalNet's sv role, which founds the network and runs its synchronizer, SV app, and Scan.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0"
+  }
+}

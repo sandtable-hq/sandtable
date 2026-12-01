@@ -1,0 +1,95 @@
+services:
+  postgres:
+    container_name: "st-demo-postgres"
+    restart: "no"
+    labels:
+      sandtable.network: "demo"
+      sandtable.layout: "shared"
+      sandtable.dir: "/sandtable/demo"
+    ports: !override []
+  canton:
+    container_name: "st-demo-canton"
+    restart: "no"
+    labels:
+      sandtable.network: "demo"
+      sandtable.layout: "shared"
+      sandtable.dir: "/sandtable/demo"
+      sandtable.config: "4c1ed16eef86"
+    mem_limit: "2776m"
+    environment:
+      _JAVA_OPTIONS: "-XX:-UseCompressedOops -Xms512m -Xmx1240m -XX:-UseBASE64Intrinsics"
+      ADDITIONAL_CONFIG_SANDTABLE_GLOBAL: "canton.participants.sv.storage.parameters.max-connections = 16\ncanton.participants.sv.parameters.ledger-api-server.indexer.ingestion-parallelism = 4"
+      ADDITIONAL_CONFIG_SANDTABLE_BANK_A: "canton.participants.bank-a.storage.parameters.max-connections = 8\ncanton.participants.bank-a.parameters.ledger-api-server.indexer.ingestion-parallelism = 2"
+      ADDITIONAL_CONFIG_SANDTABLE_BANK_B: "canton.participants.bank-b.storage.parameters.max-connections = 8\ncanton.participants.bank-b.parameters.ledger-api-server.indexer.ingestion-parallelism = 2"
+      ADDITIONAL_CONFIG_SANDTABLE_ISSUER: "canton.participants.issuer.storage.parameters.max-connections = 8\ncanton.participants.issuer.parameters.ledger-api-server.indexer.ingestion-parallelism = 2"
+    ports: !override
+      - "127.0.0.1:21001:4901"
+      - "127.0.0.1:21002:4902"
+      - "127.0.0.1:21075:4975"
+      - "127.0.0.1:21008:5008"
+      - "127.0.0.1:21009:5009"
+      - "127.0.0.1:21007:5007"
+      - "127.0.0.1:21101:21101"
+      - "127.0.0.1:21102:21102"
+      - "127.0.0.1:21175:21175"
+      - "127.0.0.1:21201:21201"
+      - "127.0.0.1:21202:21202"
+      - "127.0.0.1:21275:21275"
+      - "127.0.0.1:21301:21301"
+      - "127.0.0.1:21302:21302"
+      - "127.0.0.1:21375:21375"
+    volumes:
+      - "/sandtable/demo/config/4c1ed16eef86/canton:/app/app-user/on:ro"
+  splice:
+    container_name: "st-demo-splice"
+    restart: "no"
+    labels:
+      sandtable.network: "demo"
+      sandtable.layout: "shared"
+      sandtable.dir: "/sandtable/demo"
+      sandtable.config: "4c1ed16eef86"
+    mem_limit: "2368m"
+    environment:
+      _JAVA_OPTIONS: "-XX:-UseCompressedOops -Xms512m -Xmx832m -XX:-UseBASE64Intrinsics"
+      SANDTABLE_ONBOARDING_SECRET_BANK_A: "secret-bank-a"
+      SANDTABLE_ONBOARDING_SECRET_BANK_B: "secret-bank-b"
+      SANDTABLE_ONBOARDING_SECRET_ISSUER: "secret-issuer"
+    ports: !override
+      - "127.0.0.1:21012:5012"
+      - "127.0.0.1:21014:5014"
+      - "127.0.0.1:21003:4903"
+      - "127.0.0.1:21103:21103"
+      - "127.0.0.1:21203:21203"
+      - "127.0.0.1:21303:21303"
+    volumes:
+      - "/sandtable/demo/config/4c1ed16eef86/splice:/app/app-user/on:ro"
+  nginx:
+    container_name: "st-demo-nginx"
+    restart: "no"
+    labels:
+      sandtable.network: "demo"
+      sandtable.layout: "shared"
+      sandtable.dir: "/sandtable/demo"
+    ports: !override
+      - "127.0.0.1:21080:4000"
+  sv-web-ui:
+    container_name: "st-demo-sv-web-ui"
+    restart: "no"
+    labels:
+      sandtable.network: "demo"
+      sandtable.layout: "shared"
+      sandtable.dir: "/sandtable/demo"
+  scan-web-ui:
+    container_name: "st-demo-scan-web-ui"
+    restart: "no"
+    labels:
+      sandtable.network: "demo"
+      sandtable.layout: "shared"
+      sandtable.dir: "/sandtable/demo"
+  wallet-web-ui-sv:
+    container_name: "st-demo-wallet-web-ui-sv"
+    restart: "no"
+    labels:
+      sandtable.network: "demo"
+      sandtable.layout: "shared"
+      sandtable.dir: "/sandtable/demo"

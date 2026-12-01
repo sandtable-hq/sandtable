@@ -1,0 +1,4 @@
+2026-11-30T17:28:44.000120511Z Starting Canton version pinned
+2026-11-30T17:28:52.410772093Z INFO  c.d.c.p.ParticipantNode:participant=bank-a - Participant node bank-a is ready
+2026-11-30T17:28:52.410772093Z INFO  c.d.c.p.ParticipantNode:participant=bank-b - Participant node bank-b is ready
+2026-11-30T17:29:03.884301977Z INFO  c.d.c.CantonApp - All nodes are running

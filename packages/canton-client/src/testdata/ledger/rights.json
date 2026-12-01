@@ -1,0 +1,81 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/users/bank-a/rights"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "rights": [
+        {
+          "kind": {
+            "CanActAs": {
+              "value": {
+                "party": "st-banka-1::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+              }
+            }
+          }
+        },
+        {
+          "kind": {
+            "CanReadAs": {
+              "value": {
+                "party": "DSO::1220ffea6ae4973038b17fc2a818b64008a2f9e3e35eb1799e56581b759e750e8892"
+              }
+            }
+          }
+        },
+        {
+          "kind": {
+            "CanExecuteAs": {
+              "value": {
+                "party": "st-banka-1::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+              }
+            }
+          }
+        },
+        {
+          "kind": {
+            "CanReadAsAnyParty": {
+              "value": {}
+            }
+          }
+        },
+        {
+          "kind": {
+            "CanActAsAnyParty": {
+              "value": {}
+            }
+          }
+        },
+        {
+          "kind": {
+            "CanExecuteAsAnyParty": {
+              "value": {}
+            }
+          }
+        },
+        {
+          "kind": {
+            "ParticipantAdmin": {
+              "value": {}
+            }
+          }
+        },
+        {
+          "kind": {
+            "IdentityProviderAdmin": {
+              "value": {}
+            }
+          }
+        },
+        {
+          "kind": {
+            "Empty": {}
+          }
+        }
+      ]
+    }
+  }
+}

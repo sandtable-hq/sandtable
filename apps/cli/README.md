@@ -1,0 +1,47 @@
+# @sandtable/cli
+
+`sandtable`: a thin client over the daemon's control API (PLAN.md sections 7.4 and 10.6). It never changes a network itself. Workstream D.
+
+```
+node apps/cli/src/main.ts <command> [arguments] [--root <dir> | --spec <file>] [--json]
+```
+
+`--root` names the project directory (default: the current directory). `--spec` names the spec file when it is not `sandtable.json`; its folder is then the project directory.
+
+It finds the daemon for the project's network through `.sandtable/<network>/daemon.json`, which the daemon writes owner-only with its port and session token, and sends the token as `Authorization: Bearer <token>`. When no daemon runs, it says how to start one.
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `status` | Hosts and units with their observed status, departed units, memory |
+| `plan` | A plan from `sandtable.json` as it is on disk. Safe steps start; the rest wait |
+| `plans` | Plans, newest first |
+| `approve <id> [steps...]` | Prints what the steps interrupt or lose, then approves them for the plan's spec revision. Without steps, the disruptive steps that wait; a plan with steps that delete data, or uncertain steps, is approved only by naming them (the command to do so is printed) or with `--approve-destructive`. `--wait` follows the plan |
+| `decide <id> <step> <decision>` | For a step that ended uncertain: `rerun` it, `mark-done` after you checked its effect is there, or `reset` its unit's seed records and cancel the plan |
+| `cancel [id]` | Cancels a plan, by default the open one |
+| `logs <id> [--tail n]` | A unit's lines from the hosts it runs in |
+| `env` | Endpoints, party ids, and admin tokens, as JSON |
+| `up` | Sets every unit's run intent to running, prints the plan and what it interrupts or loses, asks before approving it, and follows it. Without a terminal to ask at, `--yes` approves. Steps that delete data, such as removing a unit that left the spec, are approved only with `--approve-destructive`; otherwise nothing is approved, it prints how to approve them, and exits 3 |
+| `down` | Sets every unit's run intent to stopped, prints what it interrupts, asks (or takes `--yes`), approves, and follows. Data is kept |
+
+`--json` prints what the daemon answered. Exit codes: 0 done, 1 failed, 2 usage, 3 a plan waits for an approval the command did not give.
+
+## The command table
+
+Every command is a `CliCommand` (model `modules.ts`): a name, a summary, a route, and arguments. The core's are in `src/commands.ts`. A feature lists its own as `cliCommands` in `features/<name>/shared/index.ts`; `discoverCliCommands` finds them and `buildTable` adds them after the core's, refusing a taken name or a route outside `/api/<feature>`. `sandtable help` lists both.
+
+The core's commands have runners that print for people. A feature's command is run by `callRoute`: positional words fill its arguments in order, a `variadic` last argument takes every remaining word (into a JSON list in the body, or the query string once each), `--<name> <value>` names one, path arguments fill the path, query arguments the query string, and body arguments a JSON body. The answer is printed as JSON. So every route a feature adds is reachable from the command line without the CLI knowing the feature.
+
+Each argument is read by its `kind` (model `CLI_ARGUMENT_KINDS`):
+
+| Kind | Read as |
+| --- | --- |
+| `string` | The text as given |
+| `boolean` | A flag: `--name` alone is true; `--name=false`, or `--name false`, is false. A positional word must be `true` or `false`. In the query string, `true` or `false` |
+| `list` | Split at commas, empty items dropped: a JSON list in the body, one query parameter each |
+| `json` | Parsed as JSON; text that is not JSON is a usage error (exit 2) |
+| `file` | A path made absolute against the current directory, so the daemon reads the file meant |
+| none | A body value is parsed as JSON when it reads as JSON, otherwise the text; a path or query value is the text |
+
+Which flags take no value depends on the command, so the CLI finds the command first and then reads its arguments with the command's boolean arguments known.

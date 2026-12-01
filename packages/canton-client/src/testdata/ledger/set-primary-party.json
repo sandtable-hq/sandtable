@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/v2/users/alice-app",
+    "body": {
+      "user": {
+        "id": "alice-app",
+        "primaryParty": "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+        "identityProviderId": ""
+      },
+      "updateMask": { "paths": ["primary_party"], "unknownFields": { "fields": {} } }
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "user": {
+        "id": "alice-app",
+        "primaryParty": "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+        "isDeactivated": false,
+        "metadata": { "resourceVersion": "2", "annotations": {} },
+        "identityProviderId": ""
+      }
+    }
+  }
+}

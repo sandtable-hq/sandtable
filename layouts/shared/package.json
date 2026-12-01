@@ -1,0 +1,17 @@
+{
+  "name": "@sandtable/layout-shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The shared layout: every Canton node in one process, every Splice app in another, one Postgres, from upstream LocalNet's files.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0"
+  },
+  "devDependencies": {
+    "@sandtable/unit-sv": "0.0.0",
+    "@sandtable/unit-validator": "0.0.0"
+  }
+}

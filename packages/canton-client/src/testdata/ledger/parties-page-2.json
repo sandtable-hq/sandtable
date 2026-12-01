@@ -1,0 +1,36 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/parties",
+    "query": {
+      "pageToken": "cGFnZS0y"
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "partyDetails": [
+        {
+          "party": "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+          "isLocal": true,
+          "localMetadata": {
+            "resourceVersion": "0",
+            "annotations": {}
+          },
+          "identityProviderId": ""
+        },
+        {
+          "party": "st-bankb-1::1220cb20211c7ce665f5bcd822caaa8bbaca382e04e4ce6259662fae5bc5e3f9e509",
+          "isLocal": false,
+          "localMetadata": {
+            "resourceVersion": "0",
+            "annotations": {}
+          },
+          "identityProviderId": ""
+        }
+      ],
+      "nextPageToken": ""
+    }
+  }
+}

@@ -1,0 +1,80 @@
+.list {
+  margin: 0;
+  min-width: 0;
+}
+
+.label {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.value {
+  min-width: 0;
+  margin: 0;
+  color: var(--st-color-text);
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Labels in a column at the left. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
+  gap: 10px var(--st-space-5);
+}
+
+.columns .item {
+  display: contents;
+}
+
+.columns .label {
+  padding-top: 1px;
+}
+
+/* Label over value, several to a row. */
+.stacked {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr));
+  gap: var(--st-space-4) var(--st-space-5);
+}
+
+.stacked .item {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stacked .label {
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
+}
+
+/* One line of pairs. */
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-1) var(--st-space-5);
+  font-size: var(--st-text-sm);
+}
+
+.inline .item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.inline .label {
+  flex: none;
+  white-space: nowrap;
+}
+
+.inline .value {
+  min-width: 0;
+  font-size: var(--st-text-sm);
+}

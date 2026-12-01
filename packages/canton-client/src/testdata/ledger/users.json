@@ -1,0 +1,48 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/users"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "users": [
+        {
+          "id": "ledger-api-user",
+          "primaryParty": "",
+          "isDeactivated": false,
+          "metadata": {
+            "resourceVersion": "0",
+            "annotations": {}
+          },
+          "identityProviderId": "",
+          "primaryPartyAuthentication": false
+        },
+        {
+          "id": "bank-a",
+          "primaryParty": "st-banka-1::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+          "isDeactivated": false,
+          "metadata": {
+            "resourceVersion": "0",
+            "annotations": {}
+          },
+          "identityProviderId": "",
+          "primaryPartyAuthentication": false
+        },
+        {
+          "id": "st-reader",
+          "primaryParty": "",
+          "isDeactivated": false,
+          "metadata": {
+            "resourceVersion": "0",
+            "annotations": {}
+          },
+          "identityProviderId": "",
+          "primaryPartyAuthentication": false
+        }
+      ],
+      "nextPageToken": ""
+    }
+  }
+}

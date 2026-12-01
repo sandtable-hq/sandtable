@@ -1,0 +1,18 @@
+{
+  "name": "@sandtable/canton-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The only code that speaks Canton and Splice wire formats: the JSON Ledger API and the Splice HTTP APIs, behind the NodeAccess interface of @sandtable/model.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "record": "node scripts/record-testdata.ts"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0",
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1"
+  }
+}

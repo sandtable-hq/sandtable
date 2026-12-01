@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/commands/submit-and-wait-for-transaction"
+  },
+  "response": {
+    "status": 400,
+    "contentType": "application/json",
+    "body": {
+      "code": "DAML_INTERPRETATION_ERROR",
+      "cause": "Interpretation error: Error: User abort: not allowed",
+      "correlationId": null,
+      "traceId": "425507b30b7a2ff3dc4b100a924c12f2",
+      "context": {
+        "participant": "bank-a",
+        "category": "9",
+        "definite_answer": "false",
+        "tid": "425507b30b7a2ff3dc4b100a924c12f2"
+      },
+      "resources": [],
+      "errorCategory": 9,
+      "grpcCodeValue": 9,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

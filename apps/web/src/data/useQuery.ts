@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import type { QueryCache, QueryOptions, QueryResult } from "../provisional-contracts.ts";
+import type { QueryCache, QueryOptions, QueryResult } from "@sandtable/model";
 
 /**
  * Reads one cache entry and loads it when it is missing or stale. The loader

@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/users/nobody/rights"
+  },
+  "response": {
+    "status": 404,
+    "contentType": "application/json",
+    "body": {
+      "code": "USER_NOT_FOUND",
+      "cause": "Failed to list user rights: nobody",
+      "correlationId": null,
+      "traceId": "7922c902e7937bec89cb62d9677b5a1f",
+      "context": {
+        "participant": "bank-a",
+        "category": "11",
+        "definite_answer": "false",
+        "tid": "7922c902e7937bec89cb62d9677b5a1f",
+        "user_id": "nobody"
+      },
+      "resources": [],
+      "errorCategory": 11,
+      "grpcCodeValue": 5,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

@@ -4,11 +4,12 @@ One folder per feature. Each holds everything for that feature: control API rout
 
 | Folder | Purpose | Milestone |
 | --- | --- | --- |
-| `network/` | Network view: add, park, bring back, take offline, remove units. Plans and approvals. Logs, endpoints, tokens. `workbench env` | M1 |
+| `network/` | Network view: add, park, bring back, take offline, remove units. Plans and approvals. Logs, endpoints, tokens. `sandtable env` | M1 |
 | `deploy/` | DAR upload, command submission, later script runner and watch mode | M2 |
 | `ledger/` | Update list, view per party and per validator, transaction tree, active contracts, later the privacy view | M2 |
 | `topology/` | Party hosting and the vetting matrix from the Ledger API. From M3, synchronizer members and the transaction timeline from the Admin API | M2 |
-| `permissions/` | Users, rights, auth modes | M3 |
+| `agents/` | Agent access: a token per coding agent, read or operate, for the MCP server in `apps/mcp`. Revoking a token disconnects its agent | Agents |
+| `permissions/` | Users and rights per validator, who can act or read as each party, and checks that show denied cases as denied. Auth modes other than upstream's come later | M3 |
 | `synchronizers/` | Add synchronizers, a canvas to draw and delete links, reassignment | M4 |
 | `traffic/` | Measured, estimated, and projected traffic. Scenario runner | M5 |
 
@@ -24,6 +25,7 @@ features/<name>/
 Rules:
 
 - `web/` and `server/` never import each other. Both may import `shared/`.
+- Tests next to web code (`web/**/*.test.ts`) are type-checked with Node types by `apps/web/tsconfig.node.json`, so pure view logic and its tests can live in `web/`.
 - A feature does not import another feature. What features share lives in `packages/services` and arrives through the feature's context.
 - Features reach nodes only through `packages/canton-client`. A vertical adds its own adapter files there.
 - Routes live under `/api/<name>`. A feature describes its CLI commands in `shared/`, and the CLI builds its command table from them.

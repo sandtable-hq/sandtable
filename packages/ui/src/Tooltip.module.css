@@ -1,0 +1,45 @@
+.wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.tip {
+  position: absolute;
+  left: 50%;
+  z-index: var(--st-z-toast);
+  width: max-content;
+  max-width: min(260px, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: var(--st-radius-sm);
+  background: var(--st-color-text);
+  box-shadow: var(--st-shadow-md);
+  color: var(--st-color-surface);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translate(calc(-50% + var(--st-tip-shift, 0px)), 2px);
+  transition:
+    opacity var(--st-duration-fast) var(--st-ease),
+    transform var(--st-duration-fast) var(--st-ease),
+    visibility 0s linear var(--st-duration-fast);
+}
+
+.top {
+  bottom: calc(100% + 6px);
+}
+
+.bottom {
+  top: calc(100% + 6px);
+  transform: translate(calc(-50% + var(--st-tip-shift, 0px)), -2px);
+}
+
+.open {
+  visibility: visible;
+  opacity: 1;
+  transform: translate(calc(-50% + var(--st-tip-shift, 0px)), 0);
+  transition-delay: 300ms, 300ms, 0s;
+}

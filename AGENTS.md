@@ -18,7 +18,7 @@ Read [PLAN.md](PLAN.md) first. It is the source of truth for scope, architecture
 ## Ownership
 
 - Each workstream owns the directories listed for it in the Workstreams section of PLAN.md. Edit only what your workstream owns, plus its tests.
-- `packages/contracts` is shared. Propose changes to it separately and wait for review before building on them.
+- `packages/model` is shared. Propose changes to it separately and wait for review before building on them.
 
 ## Modularity
 
@@ -26,7 +26,7 @@ Read [PLAN.md](PLAN.md) first. It is the source of truth for scope, architecture
 - Layouts live in `layouts/<name>` and implement `Layout`. A layout turns what the units need into Compose projects and says what a change costs.
 - Features live in `features/<name>` with three entry points: `shared/` (types, no Node or browser imports), `server/` (exports a `ServerModule`), and `web/` (exports a `WebModule`). `web/` and `server/` never import each other.
 - No feature imports another feature. Shared behavior goes through the services a feature receives in its context. No unit kind imports another unit kind.
-- Only `packages/canton-client` speaks Canton and Splice wire formats. Everything else uses the domain model from `packages/contracts`. Every adapter call takes an explicit actor.
+- Only `packages/canton-client` speaks Canton and Splice wire formats. Everything else uses the domain model from `packages/model`. Every adapter call takes an explicit actor.
 - No Splice or Canton version strings outside `stacks/`.
 
 ## Upstream files
@@ -57,6 +57,13 @@ Read [PLAN.md](PLAN.md) first. It is the source of truth for scope, architecture
 - Every change has tests that run without Docker, using `packages/testkit` and `fixtures/`.
 - Tests that need a live network belong to a qualification suite in `e2e/`.
 - Do not start Docker, pull images, or bring up a network unless your task says so. Networks are large. See the budgets in PLAN.md.
+
+## Documentation
+
+- `docs/site` is the user documentation, one Markdown page per topic with the order in `docs/site/nav.json`. `npm run docs` serves it. See `docs/site/contributing/docs.md`.
+- Every change that adds or changes behavior a user can see, such as a command, route, screen, spec field, flag, or tool, updates the matching page in the same change.
+- Keep the docs matching the code at all times: a change is not done while a page describes something else.
+- The command, route, spec field, and MCP tool references are generated from the code. Refresh them with `npm run docs:generate`. `npm test` fails when they are stale.
 
 ## Style
 

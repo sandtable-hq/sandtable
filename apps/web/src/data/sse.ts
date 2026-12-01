@@ -4,7 +4,7 @@
 //
 // The parser follows the WHATWG HTML "event stream interpretation" rules.
 
-import type { StreamState } from "../provisional-contracts.ts";
+import type { StreamState } from "@sandtable/model";
 
 export interface SseMessage {
   /** The `event` field, "message" when absent. */

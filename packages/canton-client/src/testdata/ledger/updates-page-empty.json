@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/updates/get-updates-page"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "lowestPageOffsetExclusive": 331,
+      "highestPageOffsetInclusive": 331
+    }
+  }
+}

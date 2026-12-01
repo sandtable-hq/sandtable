@@ -1,0 +1,271 @@
+/* ---- Page ---------------------------------------------------------------------------------- */
+
+.screen {
+  display: grid;
+  gap: var(--st-space-5);
+}
+
+.view {
+  display: grid;
+  gap: var(--st-space-4);
+}
+
+/* The list at the left, the selected item and what was read at the right. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  gap: var(--st-space-4);
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.column {
+  display: grid;
+  gap: var(--st-space-4);
+  min-width: 0;
+}
+
+/* ---- Text ---------------------------------------------------------------------------------- */
+
+.muted {
+  color: var(--st-color-text-muted);
+  font-weight: var(--st-weight-regular);
+}
+
+p.muted {
+  margin: 0;
+}
+
+.footnote {
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.count {
+  margin-left: 6px;
+  color: var(--st-color-text-muted);
+  font-weight: var(--st-weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+.details {
+  display: grid;
+  gap: var(--st-space-4);
+  min-width: 0;
+}
+
+/* A part of a card under a small heading, set off by a hairline. */
+.section {
+  display: grid;
+  gap: var(--st-space-3);
+  min-width: 0;
+  padding-top: var(--st-space-4);
+  border-top: 1px solid var(--st-color-border);
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-semibold);
+}
+
+.plain {
+  display: grid;
+  gap: var(--st-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--st-text-sm);
+}
+
+.hostRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--st-space-1) var(--st-space-3);
+  min-width: 0;
+}
+
+/* ---- Cards with a list --------------------------------------------------------------------- */
+
+/* Filters above a table, inside a flush card. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--st-space-3);
+  padding: var(--st-space-3) 20px var(--st-space-4);
+  border-bottom: 1px solid var(--st-color-border);
+}
+
+.grow {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.search {
+  flex: 0 1 320px;
+  min-width: 200px;
+}
+
+.select {
+  flex: 0 1 200px;
+  min-width: 160px;
+}
+
+.filter {
+  flex: 1 1 136px;
+  min-width: 128px;
+}
+
+.filterSearch {
+  flex: 1.5 1 200px;
+  min-width: 180px;
+}
+
+.loadingRows {
+  display: grid;
+  gap: var(--st-space-5);
+  padding: var(--st-space-5) 20px var(--st-space-6);
+}
+
+.footerRow {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-space-2) var(--st-space-5);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-2) var(--st-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+/* ---- Cells --------------------------------------------------------------------------------- */
+
+.stack {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--st-space-1) var(--st-space-2);
+  min-width: 0;
+}
+
+.nameText {
+  color: var(--st-color-text);
+  font-weight: var(--st-weight-medium);
+}
+
+/* Unit and node names are short; they never break at a hyphen. */
+.unitName {
+  color: var(--st-color-text);
+  font-weight: var(--st-weight-medium);
+  white-space: nowrap;
+}
+
+.subLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--st-space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* An id under a name, a size smaller. */
+.subId code,
+.subText {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-1);
+}
+
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--st-space-2);
+  font-size: var(--st-text-sm);
+}
+
+.what {
+  overflow-wrap: anywhere;
+}
+
+.ended {
+  color: var(--st-color-text-muted);
+}
+
+/* ---- Members ------------------------------------------------------------------------------- */
+
+.titleId {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+.subtable + .subtable {
+  border-top: 1px solid var(--st-color-border);
+}
+
+.tableTitle {
+  margin: 0;
+  padding: var(--st-space-4) 20px var(--st-space-1);
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-semibold);
+}
+
+/* A table under a heading inside a flush card loses its own frame: the card is the frame. */
+.subtable > [data-wb-table] {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Panels the view scrolls to keep a little room above them, and clear the top bar on narrow screens. */
+.reveal {
+  min-width: 0;
+  scroll-margin-top: var(--st-space-4);
+}
+
+@media (max-width: 900px) {
+  .reveal {
+    scroll-margin-top: calc(56px + var(--st-space-4));
+  }
+}

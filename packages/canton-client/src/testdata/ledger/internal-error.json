@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/parties"
+  },
+  "response": {
+    "status": 500,
+    "contentType": "application/json",
+    "body": {
+      "code": "INTERNAL",
+      "cause": "An internal error occurred",
+      "correlationId": null,
+      "traceId": "95b148287381f86de20aa209ef048e14",
+      "context": {
+        "participant": "bank-a",
+        "category": "4",
+        "definite_answer": "false",
+        "tid": "95b148287381f86de20aa209ef048e14"
+      },
+      "resources": [],
+      "errorCategory": 4,
+      "grpcCodeValue": 13,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

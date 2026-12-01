@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Button } from "./Button.tsx";
+import { Button, IconButton } from "./Button.tsx";
 import { cx } from "./cx.ts";
+import { Icon } from "./Icon.tsx";
 import styles from "./Dialog.module.css";
 import tones from "./tones.module.css";
 
@@ -12,7 +13,7 @@ export interface DialogProps {
   description?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
-  /** Colors the top edge: warn for disruptive, danger for destructive. */
+  /** Marks the dialog with the tone's icon: warn for disruptive, danger for destructive. */
   tone?: "warn" | "danger" | undefined;
   size?: "md" | "lg" | undefined;
 }
@@ -49,18 +50,23 @@ export function Dialog({ open, onClose, title, description, children, footer, to
       {open ? (
         <div className={styles.inner}>
           <header className={styles.header}>
-            <h2 id={titleId} className={styles.title}>
-              {title}
-            </h2>
-            <Button variant="ghost" size="sm" className={styles.close} onClick={onClose} aria-label="Close">
-              ✕
-            </Button>
+            {tone ? (
+              <span className={styles.toneMark}>
+                <Icon name="alert" size={18} />
+              </span>
+            ) : null}
+            <div className={styles.heading}>
+              <h2 id={titleId} className={styles.title}>
+                {title}
+              </h2>
+              {description ? (
+                <p id={descriptionId} className={styles.description}>
+                  {description}
+                </p>
+              ) : null}
+            </div>
+            <IconButton icon="x" size="sm" label="Close" className={styles.close} onClick={onClose} />
           </header>
-          {description ? (
-            <p id={descriptionId} className={styles.description}>
-              {description}
-            </p>
-          ) : null}
           {children ? <div className={styles.body}>{children}</div> : null}
           {footer ? <footer className={styles.footer}>{footer}</footer> : null}
         </div>
@@ -105,7 +111,10 @@ export function ConfirmDialog({ open, title, consequences, confirmLabel, tone, b
       }
     >
       <section className={cx(styles.consequences, tones[tone])} aria-label="What this interrupts or loses">
-        <h3>{tone === "danger" ? "Data will be lost" : "This interrupts running nodes"}</h3>
+        <h3>
+          <Icon name="alert" size={14} />
+          {tone === "danger" ? "Data will be lost" : "This interrupts running nodes"}
+        </h3>
         <ul>
           {consequences.map((line, i) => (
             <li key={i}>{line}</li>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="How to use Sandtable: a local development environment for Canton Network applications." />
+    <title>Sandtable docs</title>
+    <script>
+      // Apply the saved theme before the first paint. Same key as src/theme.ts.
+      try {
+        var theme = localStorage.getItem("sandtable.docs.theme");
+        if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>The documentation needs JavaScript. Every page is also a Markdown file in docs/site in the repository.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

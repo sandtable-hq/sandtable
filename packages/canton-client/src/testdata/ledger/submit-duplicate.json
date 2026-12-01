@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/commands/submit-and-wait-for-transaction"
+  },
+  "response": {
+    "status": 409,
+    "contentType": "application/json",
+    "body": {
+      "code": "DUPLICATE_COMMAND",
+      "cause": "A command with the given command id has already been successfully processed",
+      "correlationId": null,
+      "traceId": "66a81425ff8f34dda6570118910ec273",
+      "context": {
+        "participant": "bank-a",
+        "category": "10",
+        "definite_answer": "false",
+        "tid": "66a81425ff8f34dda6570118910ec273",
+        "existing_submission_id": "dfe520a10be345a8d2a258543c88c4de",
+        "completion_offset": "345"
+      },
+      "resources": [],
+      "errorCategory": 10,
+      "grpcCodeValue": 6,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

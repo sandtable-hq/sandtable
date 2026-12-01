@@ -1,0 +1,32 @@
+.bone {
+  display: block;
+  width: 100%;
+  height: 0.875em;
+  border-radius: var(--st-radius-sm);
+  background: linear-gradient(90deg, var(--st-color-skeleton) 30%, var(--st-color-skeleton-shine) 50%, var(--st-color-skeleton) 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+.circle {
+  border-radius: 50%;
+}
+
+.lines {
+  display: grid;
+  gap: 8px;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bone {
+    animation: none;
+  }
+}

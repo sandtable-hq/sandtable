@@ -1,0 +1,16 @@
+{
+  "name": "@sandtable/unit-validator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The validator unit kind: one participant, one Splice validator app, two databases.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0"
+  },
+  "devDependencies": {
+    "@sandtable/testkit": "0.0.0"
+  }
+}

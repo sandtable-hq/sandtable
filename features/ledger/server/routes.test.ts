@@ -1,0 +1,424 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { API_ERROR_STATUS, NodeError, type RegisteredRoute, type RouteDef } from "@sandtable/model";
+import { ledgerRoutes, type ActiveContractsPage, type LedgerCollectorStatus, type UpdateLookup, type UpdatePage } from "../shared/index.ts";
+import { DEFAULT_COLLECTOR_OPTIONS, UnitCollector } from "./collector.ts";
+import { RouteError } from "./errors.ts";
+import ledger, { createLedgerModule, type LedgerServerModule } from "./index.ts";
+import { ALICE, at, BOB, DSO, FakeContext, makeUpdate, SYNC, T0, unitSnapshot, type FakeLedger } from "./testing.ts";
+
+function find(module: LedgerServerModule, def: RouteDef<unknown, unknown, unknown>): RegisteredRoute {
+  const found = module.routes.find((r) => r.method === def.method && r.path === def.path);
+  assert.ok(found, `${def.method} ${def.path} is registered`);
+  return found;
+}
+
+// Calls a route the way the daemon does: the body is validated with the route's schema first.
+async function call<Response>(
+  module: LedgerServerModule,
+  ctx: FakeContext,
+  def: RouteDef<unknown, unknown, Response>,
+  params: Record<string, string>,
+  body?: unknown,
+): Promise<Response> {
+  const route = find(module, def);
+  const parsed = route.body ? route.body.parse(body) : undefined;
+  return (await route.handle({ params, body: parsed, query: {}, signal: new AbortController().signal }, ctx)) as Response;
+}
+
+async function rejects(promise: Promise<unknown>, code: string, pattern?: RegExp): Promise<RouteError> {
+  try {
+    await promise;
+  } catch (error) {
+    assert.ok(error instanceof RouteError, `a RouteError, got ${String(error)}`);
+    assert.equal(error.code, code);
+    if (pattern) assert.match(error.message, pattern);
+    return error;
+  }
+  assert.fail("expected the route to fail");
+}
+
+// Fills the index of a unit by running its collector against its fake ledger until it is live.
+async function collect(module: LedgerServerModule, ctx: FakeContext, unit: string): Promise<void> {
+  const snapshot = ctx.snapshot.units.find((u) => u.id === unit);
+  assert.ok(snapshot?.instanceId);
+  const index = module.index.instance(unit, snapshot.instanceId, at(T0));
+  const collector = new UnitCollector(
+    index,
+    ctx.nodes,
+    { ...DEFAULT_COLLECTOR_OPTIONS, pageSize: 4 },
+    { now: () => T0, frontier: () => null, changed: () => {} },
+  );
+  collector.setPresence({ kind: "active" });
+  for (let i = 0; i < 50 && (await collector.step()) === 0; i += 1);
+}
+
+function network(): { module: LedgerServerModule; ctx: FakeContext; a: FakeLedger; b: FakeLedger; sv: FakeLedger } {
+  const module = createLedgerModule({ limits: { maxHeaders: 6 } });
+  const ctx = new FakeContext([
+    unitSnapshot("global"),
+    unitSnapshot("bank-a"),
+    unitSnapshot("bank-b"),
+    unitSnapshot("bank-c", { status: "stopped", intent: "stopped" }),
+    unitSnapshot("private-1", { kind: "synchronizer" }),
+  ]);
+  const a = ctx.nodes.add("bank-a");
+  const b = ctx.nodes.add("bank-b");
+  const sv = ctx.nodes.add("global");
+  ctx.nodes.add("bank-c");
+  // bank-a: ten updates. Offsets 2, 5, and 8 are shared with bank-b, 9 with the SV.
+  for (let offset = 1; offset <= 10; offset += 1) {
+    const parties = offset % 3 === 2 ? [ALICE, BOB] : offset === 9 ? [ALICE, DSO] : [ALICE];
+    a.add(makeUpdate(offset, { parties, updateId: `tx-${offset}` }));
+  }
+  b.add(makeUpdate(3, { parties: [ALICE, BOB], updateId: "tx-2" }), makeUpdate(4, { parties: [ALICE, BOB], updateId: "tx-5" }));
+  sv.add(makeUpdate(40, { parties: [ALICE, DSO], updateId: "tx-9" }));
+  return { module, ctx, a, b, sv };
+}
+
+test("the default export is the ledger module with its routes under /api/ledger", () => {
+  assert.equal(ledger.name, "ledger");
+  assert.equal(ledger.routes.length, Object.keys(ledgerRoutes).length);
+  for (const route of ledger.routes) assert.ok(route.path.startsWith("/api/ledger/"), route.path);
+  for (const def of Object.values(ledgerRoutes)) find(ledger, def);
+  assert.deepEqual(
+    ledger.collectors?.map((c) => c.name),
+    ["ledger-updates"],
+  );
+});
+
+test("collectors: one status per participant unit, idle where nothing is collected yet", async () => {
+  const { module, ctx } = network();
+  await collect(module, ctx, "bank-a");
+  const statuses = await call<LedgerCollectorStatus[]>(module, ctx, ledgerRoutes.collectors, {});
+  assert.deepEqual(
+    statuses.map((s) => [s.unit, s.state]),
+    [
+      ["global", "idle"],
+      ["bank-a", "live"],
+      ["bank-b", "idle"],
+      ["bank-c", "idle"],
+    ],
+  );
+  assert.equal(statuses.find((s) => s.unit === "bank-c")?.detail, "The validator is parked.");
+
+  // The network status cannot be read: the index still answers.
+  ctx.snapshotError = new Error("Docker is not running");
+  const known = await call<LedgerCollectorStatus[]>(module, ctx, ledgerRoutes.collectors, {});
+  assert.deepEqual(
+    known.map((s) => s.unit),
+    ["bank-a"],
+  );
+});
+
+test("updates: newest first from the index, then older history from the node", async () => {
+  const { module, ctx, a } = network();
+  await collect(module, ctx, "bank-a");
+  // The cap is six headers, so the index covers offsets 5 to 10.
+
+  const newest = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { limit: 4 });
+  assert.equal(newest.source, "index");
+  assert.deepEqual(
+    newest.headers.map((h) => h.offset),
+    [10, 9, 8, 7],
+  );
+  assert.equal(newest.nextBefore, 7);
+  assert.equal(newest.collector.state, "live");
+  assert.equal(newest.collector.coverageStartOffset, 5);
+  assert.equal(newest.headers[0]?.unit, "bank-a");
+
+  const second = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { limit: 4, before: newest.nextBefore });
+  assert.equal(second.source, "index");
+  assert.deepEqual(
+    second.headers.map((h) => h.offset),
+    [6, 5],
+  );
+  assert.equal(second.nextBefore, 5, "older history is on the node");
+
+  const calls = a.calls.length;
+  const third = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { limit: 3, before: second.nextBefore });
+  assert.equal(third.source, "node");
+  assert.deepEqual(
+    third.headers.map((h) => h.offset),
+    [4, 3, 2],
+  );
+  assert.equal(third.nextBefore, 2);
+  assert.deepEqual(a.calls.slice(calls), [
+    { method: "latestPrunedOffset", input: null },
+    { method: "updatesPage", input: { afterOffset: 1, maxPageSize: 3, filter: { kind: "any-party" } } },
+  ]);
+  assert.equal(third.prunedUpTo, null);
+
+  const last = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { limit: 3, before: 2 });
+  assert.deepEqual(
+    last.headers.map((h) => h.offset),
+    [1],
+  );
+  assert.equal(last.nextBefore, null);
+});
+
+test("updates: nothing older is offered below what the node pruned", async () => {
+  const { module, ctx, a } = network();
+  a.prune(4);
+  await collect(module, ctx, "bank-a");
+  // The index starts right after the pruned offsets, so there is nothing older to read.
+  const all = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { limit: 10 });
+  assert.deepEqual(
+    all.headers.map((h) => h.offset),
+    [10, 9, 8, 7, 6, 5],
+  );
+  assert.equal(all.nextBefore, null);
+  assert.equal(all.prunedUpTo, 4);
+  assert.deepEqual(all.collector.prunedGap, { fromOffset: 1, toOffset: 4 });
+
+  // Read from the node, the window stops at the pruning offset instead of failing below it.
+  const page = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-b" }, { limit: 50 });
+  assert.equal(page.source, "node");
+  ctx.nodes.ledgers.get("bank-b")?.prune(3);
+  const pruned = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-b" }, { limit: 50 });
+  assert.deepEqual(
+    pruned.headers.map((h) => h.offset),
+    [4],
+  );
+  assert.equal(pruned.nextBefore, null);
+  assert.equal(pruned.prunedUpTo, 3);
+  const below = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-b" }, { before: 3 });
+  assert.deepEqual(below.headers, []);
+  assert.equal(below.nextBefore, null);
+});
+
+test("updates for one party: witnessed updates from the index, and the party's filter on the node", async () => {
+  const { module, ctx, a } = network();
+  await collect(module, ctx, "bank-a");
+  const bob = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { party: BOB });
+  assert.equal(bob.party, BOB);
+  assert.deepEqual(
+    bob.headers.map((h) => h.offset),
+    [8, 5],
+  );
+  assert.equal(bob.nextBefore, 5);
+  const older = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { party: BOB, before: 5 });
+  assert.equal(older.source, "node");
+  assert.deepEqual(
+    older.headers.map((h) => h.offset),
+    [2],
+  );
+  const input = a.callsOf("updatesPage").pop() as { filter: unknown };
+  assert.deepEqual(input.filter, { kind: "parties", parties: [BOB] });
+});
+
+test("updates for a unit not collected yet are read from the node, from its ledger end", async () => {
+  const { module, ctx } = network();
+  const page = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-b" }, {});
+  assert.equal(page.source, "node");
+  assert.deepEqual(
+    page.headers.map((h) => h.offset),
+    [4, 3],
+  );
+  assert.equal(page.nextBefore, null);
+  assert.equal(page.collector.state, "idle");
+});
+
+test("updates of a stopped unit: the index answers as of the last read, the node is not asked", async () => {
+  const { module, ctx } = network();
+  await collect(module, ctx, "bank-a");
+  module.index.find("bank-a")!.state = "paused";
+  ctx.setUnits([unitSnapshot("bank-a", { status: "stopped", intent: "stopped" })]);
+  const page = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { limit: 2 });
+  assert.deepEqual(
+    page.headers.map((h) => h.offset),
+    [10, 9],
+  );
+  assert.equal(page.collector.state, "paused");
+  await rejects(call(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { before: 5 }), "node-unreachable", /parked/);
+});
+
+test("updates of a removed unit come from its departed index", async () => {
+  const { module, ctx } = network();
+  await collect(module, ctx, "bank-a");
+  module.index.depart("bank-a", at(T0));
+  ctx.setUnits([unitSnapshot("bank-b")]);
+  const page = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { limit: 10 });
+  assert.equal(page.departed, true);
+  assert.equal(page.headers.length, 6);
+  assert.equal(page.nextBefore, null);
+});
+
+test("updates: unknown units, units without a ledger, and failing nodes are errors with codes", async () => {
+  const { module, ctx, b } = network();
+  const missing = await rejects(call(module, ctx, ledgerRoutes.updates, { unit: "nobody" }, {}), "not-found");
+  assert.equal(API_ERROR_STATUS[missing.code], 404);
+  await rejects(call(module, ctx, ledgerRoutes.updates, { unit: "private-1" }, {}), "invalid-request", /no participant/);
+  b.failNext("ledgerEnd", new NodeError("unreachable", "connection refused"));
+  const down = await rejects(call(module, ctx, ledgerRoutes.updates, { unit: "bank-b" }, {}), "node-unreachable", /connection refused/);
+  assert.deepEqual(down.details, { unit: "bank-b", reason: "unreachable", code: null });
+  b.failNext("ledgerEnd", new NodeError("unauthorized", "no right"));
+  // Not "unauthorized": that code means the session token, and would sign the web app out.
+  await rejects(call(module, ctx, ledgerRoutes.updates, { unit: "bank-b" }, {}), "node-unreachable", /reader user/);
+  ctx.snapshotError = new Error("Docker is not running");
+  await rejects(call(module, ctx, ledgerRoutes.updates, { unit: "bank-b" }, {}), "internal", /network status/);
+});
+
+test("lookup: every participant is asked, and each answer is found, not found, or unknown with a reason", async () => {
+  const { module, ctx } = network();
+  const lookup = await call<UpdateLookup>(module, ctx, ledgerRoutes.lookup, { updateId: "tx-2" }, {});
+  assert.equal(lookup.updateId, "tx-2");
+  assert.deepEqual(
+    lookup.results.map((r) => [r.unit, r.outcome]),
+    [
+      ["global", "not-found"],
+      ["bank-a", "found"],
+      ["bank-b", "found"],
+      ["bank-c", "unknown"],
+    ],
+  );
+  const onA = lookup.results.find((r) => r.unit === "bank-a");
+  const onB = lookup.results.find((r) => r.unit === "bank-b");
+  assert.ok(onA?.outcome === "found" && onB?.outcome === "found");
+  // The same update id on two participants, at different offsets.
+  assert.equal(onA.update.header.offset, 2);
+  assert.equal(onB.update.header.offset, 3);
+  assert.equal(onB.update.header.unit, "bank-b");
+  assert.equal(onA.update.events.length, 2);
+  const parked = lookup.results.find((r) => r.unit === "bank-c");
+  assert.ok(parked?.outcome === "unknown");
+  assert.equal(parked.reason, "The validator is parked.");
+});
+
+test("lookup for one party on one unit uses the party's filter on the node", async () => {
+  const { module, ctx, a } = network();
+  const asDso = await call<UpdateLookup>(module, ctx, ledgerRoutes.lookup, { updateId: "tx-2" }, { unit: "bank-a", party: DSO });
+  assert.deepEqual(asDso.results, [{ unit: "bank-a", outcome: "not-found" }]);
+  assert.deepEqual(a.callsOf("updateById").pop(), { updateId: "tx-2", filter: { kind: "parties", parties: [DSO] } });
+
+  const asBob = await call<UpdateLookup>(module, ctx, ledgerRoutes.lookup, { updateId: "tx-2" }, { unit: "bank-a", party: BOB });
+  assert.equal(asBob.party, BOB);
+  const result = asBob.results[0];
+  assert.ok(result?.outcome === "found");
+  assert.ok(result.update.events.every((e) => e.witnesses.includes(BOB)));
+});
+
+test("lookup: node failures are unknown with the reason, never not found", async () => {
+  const { module, ctx, a, b } = network();
+  a.failNext("updateById", new NodeError("unreachable", "connection refused"));
+  b.failNext("updateById", new NodeError("unauthorized", "token expired"));
+  const lookup = await call<UpdateLookup>(module, ctx, ledgerRoutes.lookup, { updateId: "tx-2" }, {});
+  const reasons = Object.fromEntries(lookup.results.map((r) => [r.unit, r.outcome === "unknown" ? r.reason : r.outcome]));
+  assert.equal(reasons["bank-a"], "connection refused");
+  assert.match(reasons["bank-b"] ?? "", /refused Sandtable's reader user/);
+
+  a.failNext("updateById", new NodeError("not-found", "Update not found", "UPDATE_NOT_FOUND"));
+  const one = await call<UpdateLookup>(module, ctx, ledgerRoutes.lookup, { updateId: "tx-2" }, { unit: "bank-a" });
+  assert.deepEqual(one.results, [{ unit: "bank-a", outcome: "not-found" }]);
+
+  await rejects(call(module, ctx, ledgerRoutes.lookup, { updateId: "tx-2" }, { unit: "nobody" }), "not-found");
+  ctx.snapshotError = new Error("Docker is not running");
+  await rejects(call(module, ctx, ledgerRoutes.lookup, { updateId: "tx-2" }, {}), "internal", /Name a unit/);
+  const named = await call<UpdateLookup>(module, ctx, ledgerRoutes.lookup, { updateId: "tx-2" }, { unit: "bank-a" });
+  assert.equal(named.results[0]?.outcome, "found", "with a unit named, the node is asked anyway");
+});
+
+test("active contracts: at a stated offset, paged, optionally for one party", async () => {
+  const { module, ctx, a } = network();
+  const contract = (n: number, signatory: string, created: number, archived?: number) => ({
+    contractId: `c${n}`,
+    templateId: "pkg1:Main:Iou",
+    synchronizerId: SYNC,
+    signatories: [signatory],
+    observers: [],
+    payload: { n },
+    createdAtOffset: created,
+    ...(archived === undefined ? {} : { archivedAtOffset: archived }),
+  });
+  a.contracts = [contract(1, ALICE, 1), contract(2, BOB, 2), contract(3, ALICE, 3, 9), contract(4, ALICE, 8)];
+
+  const first = await call<ActiveContractsPage>(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { pageSize: 2 });
+  assert.equal(first.atOffset, 10, "the ledger end, stated");
+  assert.deepEqual(
+    first.contracts.map((c) => c.contractId),
+    ["c1", "c2"],
+  );
+  assert.equal(first.nextPageToken, "2");
+  const second = await call<ActiveContractsPage>(
+    module,
+    ctx,
+    ledgerRoutes.activeContracts,
+    { unit: "bank-a" },
+    { pageSize: 2, offset: first.atOffset, pageToken: first.nextPageToken },
+  );
+  assert.deepEqual(
+    second.contracts.map((c) => c.contractId),
+    ["c4"],
+  );
+  assert.equal(second.nextPageToken, null);
+
+  const past = await call<ActiveContractsPage>(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { offset: 5, party: ALICE });
+  assert.deepEqual(
+    past.contracts.map((c) => c.contractId),
+    ["c1", "c3"],
+  );
+  assert.equal(past.party, ALICE);
+
+  await rejects(call(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { pageToken: "2" }), "invalid-request", /offset/);
+  await rejects(call(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-c" }, {}), "node-unreachable", /parked/);
+  a.prunedUpTo = 4;
+  await rejects(call(module, ctx, ledgerRoutes.activeContracts, { unit: "bank-a" }, { offset: 2 }), "invalid-request", /pruned/);
+});
+
+test("parties: the node's list, with aliases from the environment, local parties first", async () => {
+  const { module, ctx, a } = network();
+  a.knownParties = [
+    { party: DSO, local: false },
+    { party: BOB, local: false },
+    { party: "op::1220", local: true },
+    { party: ALICE, local: true },
+  ];
+  ctx.envValue = {
+    network: "demo",
+    audience: "aud",
+    units: [
+      { id: "bank-a", endpoints: [], parties: { alice: ALICE }, adminToken: "t" },
+      { id: "bank-b", endpoints: [], parties: { bob: BOB }, adminToken: "t" },
+    ],
+  };
+  const parties = await call<{ id: string; unit: string | null; alias: string | null; local: boolean; inSpec: boolean }[]>(module, ctx, ledgerRoutes.parties, {
+    unit: "bank-a",
+  });
+  assert.deepEqual(parties, [
+    { id: ALICE, unit: "bank-a", alias: "alice", local: true, inSpec: true },
+    { id: "op::1220", unit: "bank-a", alias: null, local: true, inSpec: false },
+    { id: BOB, unit: "bank-b", alias: "bob", local: false, inSpec: true },
+    { id: DSO, unit: null, alias: null, local: false, inSpec: false },
+  ]);
+
+  ctx.envError = new Error("state unreadable");
+  const plain = await call<{ alias: string | null }[]>(module, ctx, ledgerRoutes.parties, { unit: "bank-a" });
+  assert.equal(plain.length, 4);
+  assert.ok(plain.every((p) => p.alias === null));
+});
+
+test("bodies: absent means no filters, numbers may be text, and unknown fields are refused", () => {
+  const updates = find(ledger, ledgerRoutes.updates).body;
+  assert.ok(updates);
+  assert.deepEqual(updates.parse(undefined), {});
+  assert.deepEqual(updates.parse({ before: "120", limit: "5", party: ALICE }), { before: 120, limit: 5, party: ALICE });
+  assert.throws(() => updates.parse({ befor: 3 }));
+  assert.throws(() => updates.parse({ limit: 0 }));
+  assert.throws(() => updates.parse({ limit: 501 }));
+  assert.throws(() => updates.parse({ before: "soon" }));
+  const contracts = find(ledger, ledgerRoutes.activeContracts).body;
+  assert.deepEqual(contracts?.parse({ offset: "0", pageSize: "10" }), { offset: 0, pageSize: 10 });
+  assert.equal(find(ledger, ledgerRoutes.collectors).body, undefined);
+});
+
+test("parties are listed as the participant admin user: the reader user may not list parties", async () => {
+  const { module, ctx, a } = network();
+  a.knownParties = [{ party: ALICE, local: true }];
+  ctx.envValue = { network: "demo", audience: "aud", units: [] };
+  ctx.nodes.actors.length = 0;
+  await call(module, ctx, ledgerRoutes.parties, { unit: "bank-a" });
+  assert.deepEqual(
+    ctx.nodes.actors.filter((actor) => actor.unit === "bank-a").map((actor) => actor.userId),
+    ["ledger-api-user"],
+  );
+});

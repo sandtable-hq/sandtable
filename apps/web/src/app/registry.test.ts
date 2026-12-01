@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { WebModule } from "../provisional-contracts.ts";
+import type { WebModule } from "@sandtable/model";
 import { arrangeModules, findModule, homePath } from "./registry.ts";
 
-function module(name: string, path: string, order = 0, section: "main" | "development" = "main"): WebModule {
-  return { name, nav: { label: name, path, order, section }, screen: async () => () => null };
+function module(name: string, path: string, order = 0, section: "main" | "development" = "main"): WebModule<string> {
+  return { name, nav: { label: name, path, order, section }, screen: async () => `screen of ${name}` };
 }
 
 test("modules are ordered by section, then order", () => {

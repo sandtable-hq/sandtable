@@ -1,0 +1,228 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { route, type CliCommand, type HttpMethod, type Plan } from "@sandtable/model";
+import {
+  ArgumentError,
+  CORE_TOOLS,
+  DaemonRefused,
+  buildTools,
+  commandTool,
+  confirmationOf,
+  createSandtableServer,
+  toolNameOf,
+  type AgentClient,
+  type Tool,
+} from "../src/index.ts";
+
+interface Seen {
+  method: HttpMethod;
+  path: string;
+  body: unknown;
+}
+
+function fakeClient(answer: (seen: Seen) => unknown): AgentClient & { seen: Seen[] } {
+  const seen: Seen[] = [];
+  return {
+    project: { root: "/project" },
+    seen,
+    async call<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+      const request = { method, path, body };
+      seen.push(request);
+      return answer(request) as T;
+    },
+  };
+}
+
+const tool = (name: string): Tool => {
+  const found = CORE_TOOLS.find((candidate) => candidate.description.name === name);
+  assert.ok(found, name);
+  return found;
+};
+
+const plan: Plan = {
+  id: "plan-7",
+  title: "Remove bank-b",
+  specRevision: "rev-3",
+  createdAt: "2026-12-01T10:00:00Z",
+  state: "awaiting-approval",
+  steps: [
+    {
+      id: "stop",
+      class: "disruptive",
+      title: "Stop bank-b",
+      unit: "bank-b",
+      interrupts: "bank-b's ledger",
+      loses: null,
+      state: "awaiting-approval",
+      detail: null,
+    },
+    {
+      id: "wipe",
+      class: "destructive",
+      title: "Delete bank-b's data",
+      unit: "bank-b",
+      interrupts: null,
+      loses: "bank-b's contracts",
+      state: "awaiting-approval",
+      detail: null,
+    },
+    { id: "done", class: "safe", title: "Write state", unit: null, interrupts: null, loses: null, state: "pending", detail: null },
+  ],
+  restart: null,
+  memory: null,
+  adds: [],
+  removes: ["bank-b"],
+};
+
+test("tool names: the feature first unless the command starts with it, and only the characters MCP allows", () => {
+  assert.equal(toolNameOf("deploy", "deploy dar"), "deploy_dar");
+  assert.equal(toolNameOf("network", "add"), "network_add");
+  assert.equal(toolNameOf("permissions", "user  create"), "permissions_user_create");
+  assert.equal(toolNameOf("x", "a.b c"), "x_a_b_c");
+});
+
+test("a feature command becomes a tool whose arguments are read the way the CLI reads them", async () => {
+  const command: CliCommand = {
+    name: "thing make",
+    summary: "Makes a thing",
+    route: route("POST", "/api/thing/:unit/make"),
+    arguments: [
+      { name: "unit", description: "The unit", required: true, in: "path" },
+      { name: "tags", description: "Tags", required: false, in: "query", variadic: true },
+      { name: "dar", description: "The DAR", required: false, in: "body", kind: "file" },
+      { name: "on", description: "Validators", required: false, in: "body", kind: "list" },
+      { name: "args", description: "Arguments", required: false, in: "body", kind: "json" },
+      { name: "flag", description: "A flag", required: false, in: "body", kind: "boolean" },
+      { name: "loose", description: "Anything", required: false, in: "body" },
+    ],
+  };
+  const made = commandTool("thing", command);
+  assert.equal(made.description.name, "thing_make");
+  assert.equal(made.access, "change");
+  assert.deepEqual(made.description.inputSchema["required"], ["unit"]);
+  assert.deepEqual((made.description.inputSchema["properties"] as Record<string, unknown>)["tags"], {
+    type: "array",
+    items: { type: "string" },
+    description: "Tags.",
+  });
+
+  const client = fakeClient(() => ({ ok: true }));
+  await made.run({ unit: "bank a", tags: ["x", "y"], dar: "dars/app.dar", on: "bank-a, bank-b", args: '{"n":1}', flag: "true", loose: "true" }, client);
+  assert.deepEqual(client.seen[0], {
+    method: "POST",
+    path: "/api/thing/bank%20a/make?tags=x&tags=y",
+    body: { dar: "/project/dars/app.dar", on: ["bank-a", "bank-b"], args: { n: 1 }, flag: true, loose: true },
+  });
+  await assert.rejects(made.run({}, client), (error: unknown) => error instanceof ArgumentError && /needs unit/.test(error.message));
+  await assert.rejects(made.run({ unit: "u", colour: "red" }, client), /takes no colour/);
+  await assert.rejects(made.run({ unit: "u", flag: "maybe" }, client), /true or false/);
+
+  const reading = commandTool("thing", { name: "things", summary: "Lists things", route: route("GET", "/api/thing"), arguments: [] });
+  assert.equal(reading.access, "read");
+  assert.equal(reading.description.annotations?.readOnlyHint, true);
+});
+
+test("routes for the session only are never tools, and two tools with one name stop the server", () => {
+  const tools = buildTools([
+    { feature: "keys", commands: [{ name: "keys", summary: "Lists keys", route: route("GET", "/api/keys", "session"), arguments: [] }] },
+    { feature: "notes", commands: [{ name: "notes", summary: "Lists notes", route: route("GET", "/api/notes"), arguments: [] }] },
+  ]);
+  assert.ok(!tools.some((candidate) => candidate.description.name.startsWith("keys")));
+  assert.ok(tools.some((candidate) => candidate.description.name === "notes"));
+  assert.throws(
+    () => buildTools([{ feature: "network", commands: [{ name: "status", summary: "x", route: route("GET", "/api/network/x"), arguments: [] }] }]),
+    /two tools are named network_status/,
+  );
+});
+
+test("approve_plan states what the steps interrupt and lose, and approves only with the code for those steps of that revision", async () => {
+  const client = fakeClient((seen) => (seen.method === "GET" ? plan : { ...plan, state: "running" }));
+  const approve = tool("approve_plan");
+  const first = await approve.run({ plan: "plan-7" }, client);
+  assert.ok("text" in first);
+  assert.match(first.text, /- stop \(disruptive\): Stop bank-b\.\n {2}Interrupts: bank-b's ledger\./);
+  assert.match(first.text, /- wipe \(destructive\): Delete bank-b's data\.\n {2}Loses: bank-b's contracts\. This cannot be undone\./);
+  assert.match(first.text, /Nothing is approved yet/);
+  const code = confirmationOf(plan, ["stop", "wipe"]);
+  assert.ok(first.text.includes(code));
+  assert.ok(client.seen.every((seen) => seen.method === "GET"));
+
+  // A code for other steps approves nothing.
+  const other = await approve.run({ plan: "plan-7", steps: ["stop"], confirmation: code }, client);
+  assert.ok("text" in other && /does not match/.test(other.text));
+  assert.ok(client.seen.every((seen) => seen.method === "GET"));
+
+  const done = await approve.run({ plan: "plan-7", confirmation: code }, client);
+  assert.ok("text" in done && done.text.startsWith("Approved stop, wipe."));
+  assert.deepEqual(client.seen.at(-1), { method: "POST", path: "/api/plans/plan-7/approve", body: { specRevision: "rev-3", steps: ["stop", "wipe"] } });
+  await assert.rejects(approve.run({ plan: "plan-7", steps: ["done"] }, client), /does not wait for approval/);
+});
+
+test("change_network makes its changes against the current revision unless told one", async () => {
+  const client = fakeClient((seen) => (seen.method === "GET" ? { specRevision: "rev-9" } : plan));
+  const answer = await tool("change_network").run({ changes: [{ op: "remove-unit", id: "bank-b" }] }, client);
+  assert.deepEqual(client.seen[1], {
+    method: "POST",
+    path: "/api/network/changes",
+    body: { baseRevision: "rev-9", changes: [{ op: "remove-unit", id: "bank-b" }] },
+  });
+  assert.ok("text" in answer && /waits for approval of stop, wipe/.test(answer.text));
+  await assert.rejects(tool("change_network").run({ changes: [{ op: "fly", id: "x" }] }, client), ArgumentError);
+});
+
+test("the server offers what the agent's access allows, explains failures, and cuts long answers", async () => {
+  let access: "read" | "operate" = "read";
+  const client = fakeClient((seen) => {
+    if (seen.path === "/api/access") return { kind: "agent", name: "bot", access };
+    if (seen.path === "/api/env") throw new DaemonRefused(401, "unauthorized", "no", undefined);
+    if (seen.path === "/api/plans") return "x".repeat(200_000);
+    return {};
+  });
+  let clock = 0;
+  const server = createSandtableServer({ client, tools: CORE_TOOLS, version: "1", now: () => clock });
+  const reading = (await server.list()).map((description) => description.name);
+  assert.deepEqual(reading, ["network_status", "network_env", "list_plans", "get_plan", "unit_logs"]);
+  assert.match(await server.instructions(), /agent bot, with read access/);
+  access = "operate";
+  clock += 60_000;
+  assert.equal((await server.list()).length, CORE_TOOLS.length);
+
+  const refused = await server.call("network_env", {});
+  assert.equal(refused.isError, true);
+  assert.match(refused.content[0]?.text ?? "", /may have been revoked/);
+  const long = await server.call("list_plans", {});
+  assert.ok((long.content[0]?.text.length ?? 0) < 100_200);
+  assert.match(long.content[0]?.text ?? "", /cut at 100000 characters/);
+  const bad = await server.call("get_plan", {});
+  assert.equal(bad.isError, true);
+  assert.match(bad.content[0]?.text ?? "", /plan/);
+  await assert.rejects(server.call("nope", {}), /Unknown tool: nope/);
+});
+
+test("a daemon that does not answer in time is reported, not waited for", async () => {
+  const { createServer } = await import("node:http");
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { agentClient, DaemonUnavailable } = await import("../src/index.ts");
+  const silent = createServer(() => undefined);
+  await new Promise<void>((resolveListen) => silent.listen(0, "127.0.0.1", resolveListen));
+  const port = (silent.address() as { port: number }).port;
+  const root = await mkdtemp(join(tmpdir(), "st-mcp-timeout-"));
+  try {
+    await mkdir(join(root, ".sandtable", "demo"), { recursive: true });
+    await writeFile(
+      join(root, ".sandtable", "demo", "daemon.json"),
+      JSON.stringify({ pid: process.pid, network: "demo", port, url: `http://127.0.0.1:${port}`, token: "t".repeat(32), startedAt: new Date().toISOString() }),
+    );
+    const client = agentClient({ root, network: "demo" }, "sta_x");
+    await assert.rejects(
+      client.call("GET", "/api/network", undefined, { timeoutMs: 200 }),
+      (error: unknown) => error instanceof DaemonUnavailable && /did not answer GET \/api\/network/.test(error.message),
+    );
+  } finally {
+    silent.closeAllConnections();
+    silent.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

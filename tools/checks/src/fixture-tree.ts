@@ -11,7 +11,7 @@ export const ALLOWLIST = JSON.stringify({
 // Writes a small repository into a fresh temporary directory, removed when the test ends.
 // Keys are repository-relative paths, values are file contents.
 export async function tree(t: TestContext, files: Record<string, string>): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "workbench-checks-"));
+  const root = await mkdtemp(join(tmpdir(), "sandtable-checks-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   for (const [path, content] of Object.entries(files)) {
     await mkdir(dirname(join(root, path)), { recursive: true });

@@ -1,0 +1,11 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/parties"
+  },
+  "response": {
+    "status": 502,
+    "contentType": "text/html",
+    "body": "<html><body>Bad Gateway</body></html>"
+  }
+}

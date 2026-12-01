@@ -1,0 +1,99 @@
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.drop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: var(--st-space-5) var(--st-space-4);
+  border: 1px dashed var(--st-color-border-control);
+  border-radius: var(--st-radius-lg);
+  background: var(--st-color-surface-sunken);
+  text-align: center;
+  transition:
+    border-color var(--st-duration-fast) var(--st-ease),
+    background-color var(--st-duration-fast) var(--st-ease);
+}
+
+.drop:hover,
+.over {
+  border-color: var(--st-color-accent);
+  background: var(--st-color-accent-soft);
+}
+
+.drop:focus-within {
+  border-color: var(--st-color-focus);
+  box-shadow: 0 0 0 3px var(--st-color-focus-ring);
+}
+
+.invalid {
+  border-color: var(--st-tone-danger-fg);
+}
+
+.disabled {
+  opacity: 0.5;
+}
+
+.disabled:hover {
+  border-color: var(--st-color-border-control);
+  background: var(--st-color-surface-sunken);
+}
+
+/* The native input covers the target, so a click anywhere on it opens the picker. */
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 4px;
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface);
+  box-shadow: var(--st-shadow-xs);
+  color: var(--st-color-text-muted);
+}
+
+.title {
+  max-width: 100%;
+  color: var(--st-color-text);
+  font-weight: var(--st-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--st-tone-danger-fg);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+}
+
+.errorIcon {
+  flex: none;
+  margin-top: 2.5px;
+}

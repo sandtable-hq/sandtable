@@ -1,21 +1,65 @@
-# Canton Workbench
+# Sandtable
 
-A local development environment for Canton Network applications: describe a network in one file, run it on real Splice and Canton images, add and remove nodes while it runs, and inspect topology, ledger projections, permissions, and traffic from a UI.
+A local development environment for Canton Network applications. Like the sand table planners lay out to play a scenario through before the real thing, it lets you describe a network in one file, run it on real Splice and Canton images, add and remove nodes while it runs, and inspect topology, ledger projections, permissions, and traffic from a UI.
 
-Status: planning. No code yet. The next step is the M0 spike described in the plan.
+Status: M1 and M2 are built and M3 mostly, on fakes and recorded output: the daemon, the CLI, the web UI, the shared layout, seed, deploy with forms from DAR types, the ledger and privacy views, topology from the Ledger and Admin APIs, permissions, and taking a validator offline, and agent access through MCP. Qualification against a live network is next. `npm run demo` shows every screen without Docker.
 
 ## Start here
 
 - [PLAN.md](PLAN.md): what we are building, the architecture, milestones, and the workstreams.
 - [AGENTS.md](AGENTS.md): rules every contributor and coding agent follows.
 - [dependency-allowlist.json](dependency-allowlist.json): the complete set of packages this project may depend on.
+- [docs/site](docs/site/start/overview.md): the user documentation, including how to [connect a coding agent over MCP](docs/site/agents/mcp.md). `npm run docs` serves it at http://127.0.0.1:5180, and `npm run build -w apps/docs` builds it into `apps/docs/dist`.
+
+## Run it
+
+With Docker running and Node 22.18 or newer, from the repository:
+
+```
+npm install
+npm run build -w apps/web                         # the UI the daemon serves; optional, the API works without it
+mkdir -p my-net && cp presets/minimal.json my-net/sandtable.json
+node apps/daemon/src/main.ts --spec my-net/sandtable.json
+```
+
+The daemon listens on 127.0.0.1 and prints a URL such as `http://127.0.0.1:52011/#token=...`. Open it in a browser: the token in the fragment is this session's key, so keep it to yourself. On its first start the daemon fetches the upstream files the stack pins into `my-net/.sandtable/cache/upstream/` and checks each against the manifest. Nothing starts until you ask.
+
+In another terminal, the CLI finds the daemon through `my-net/.sandtable/<network>/daemon.json`:
+
+```
+npx sandtable up --root my-net                    # create and start the network: prints what it interrupts, approves, follows it
+npx sandtable status --root my-net
+npx sandtable plan --root my-net                  # after editing sandtable.json by hand
+npx sandtable approve <plan> --root my-net        # approves every step that waits, after printing what each interrupts or loses
+npx sandtable logs validator-1 --root my-net
+npx sandtable env --root my-net                   # endpoints, party ids, and tokens for your application
+npx sandtable down --root my-net                  # stop every node, keeping data
+npx sandtable help                                # every command, the features' included
+```
+
+Steps that delete data, such as removing a validator, run only after you approve them by name, or with `up --approve-destructive`. `presets/ten-validators.json` is the larger network; see the memory budgets below.
+
+## See it without Docker
+
+```
+npm install
+npm run demo                                      # or: npm run demo -- --scenario busy
+```
+
+The demo runs the real daemon, layout, unit kinds, and features on the testkit's fake Docker and fake nodes. It brings up an SV and three validators (`bank-a`, `bank-b`, `issuer`) through the daemon's own API, seeds parties, users, and a DAR, and submits about forty transactions, so every screen has something to show. With `--scenario busy`, `issuer` is also parked and a plan that adds `bank-c` waits for approval. It listens on port 4600 (`--port 0` for any free port) and prints the URL with the token. The daemon serves the UI when `apps/web/dist` exists; otherwise run the dev server against it, as the demo prints:
+
+```
+SANDTABLE_DAEMON_URL=http://127.0.0.1:4600 npm run dev -w apps/web
+```
+
+and open `http://127.0.0.1:5173/#token=<token>`. The CLI works too, with the `--root` the demo prints. Ctrl-C stops it and removes its temporary folder. Nothing in it is a real node: see `apps/daemon/README.md` for what it does not show.
 
 ## Layout
 
 | Directory | Purpose |
 | --- | --- |
-| `apps/` | Runnable programs: daemon, web UI, desktop shell, CLI |
-| `packages/` | Shared libraries: contracts, runtime driver, Canton adapters, services, store, UI kit, testkit |
+| `apps/` | Runnable programs: daemon, web UI, desktop shell, CLI, documentation site |
+| `packages/` | Shared libraries: model, runtime driver, Canton adapters, services, store, UI kit, testkit |
 | `units/` | One folder per node kind (sv, validator, synchronizer): what a node needs |
 | `layouts/` | How nodes map to processes. The default shares processes |
 | `features/` | One folder per feature, with separate shared, server, and web entry points |
@@ -24,7 +68,7 @@ Status: planning. No code yet. The next step is the M0 spike described in the pl
 | `fixtures/` | Recorded API responses per stack, used by tests |
 | `e2e/` | Qualification suites that run against a real network, and the M0 experiment scripts |
 | `tools/` | Maintenance scripts: upgrade automation and repository checks |
-| `docs/` | Findings and user documentation |
+| `docs/` | Findings, and the user documentation in `docs/site` |
 
 Each directory has a README describing what belongs in it and who owns it.
 

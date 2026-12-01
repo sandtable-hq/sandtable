@@ -1,0 +1,20 @@
+{
+  "name": "@sandtable/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "sandtable-mcp: Sandtable as an MCP server over stdio, for coding agents. A client of the daemon's control API, with an agent's own token.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./main": "./src/main.ts"
+  },
+  "bin": {
+    "sandtable-mcp": "src/main.ts"
+  },
+  "dependencies": {
+    "@sandtable/cli": "0.0.0",
+    "@sandtable/model": "0.0.0",
+    "@sandtable/store": "0.0.0",
+    "zod": "4.6.7"
+  }
+}

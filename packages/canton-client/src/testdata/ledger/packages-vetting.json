@@ -1,0 +1,53 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/package-vetting/list",
+    "body": {
+      "packageMetadataFilter": {
+        "packageIds": [
+          "a6c49435c39c7d5b8719d0d7be30633fb1299cd88906dc44478da7edd5442810",
+          "03114908d9c05864e655229fad9f1804ee154ecd9681e36ba9b220c0dcda30ec",
+          "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089"
+        ]
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "vettedPackages": [
+        {
+          "participantId": "bank-a::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+          "synchronizerId": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49",
+          "topologySerial": 3,
+          "packages": [
+            {
+              "packageId": "a6c49435c39c7d5b8719d0d7be30633fb1299cd88906dc44478da7edd5442810",
+              "packageName": "splice-amulet",
+              "packageVersion": "1.0.0"
+            },
+            {
+              "packageId": "03114908d9c05864e655229fad9f1804ee154ecd9681e36ba9b220c0dcda30ec",
+              "packageName": "splice-wallet",
+              "packageVersion": "1.0.0"
+            }
+          ]
+        },
+        {
+          "participantId": "sv::122036b52502a9d9af80cd17fcd1cf5bbe6249e404319ebee17feebc0046eb86db82",
+          "synchronizerId": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49",
+          "topologySerial": 3,
+          "packages": [
+            {
+              "packageId": "a6c49435c39c7d5b8719d0d7be30633fb1299cd88906dc44478da7edd5442810",
+              "packageName": "splice-amulet",
+              "packageVersion": "1.0.0"
+            }
+          ]
+        }
+      ],
+      "nextPageToken": ""
+    }
+  }
+}

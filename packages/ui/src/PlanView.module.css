@@ -1,139 +1,177 @@
 .plan {
   display: flex;
   flex-direction: column;
-  gap: var(--wb-space-3);
+  gap: var(--st-space-3);
+  min-width: 0;
 }
 
 .head {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--wb-space-2);
+  gap: var(--st-space-2) var(--st-space-3);
 }
 
 .title {
   margin: 0;
   flex: 1;
   min-width: 12em;
-  font-size: var(--wb-text-lg);
-  font-weight: 650;
+  font-size: var(--st-text-lg);
+  font-weight: var(--st-weight-semibold);
+  letter-spacing: var(--st-tracking-tight);
 }
 
 .meta {
-  color: var(--wb-color-text-muted);
-  font-size: var(--wb-text-sm);
+  margin-top: -4px;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
 }
 
 .memory {
   display: grid;
-  gap: 6px;
-  font-size: var(--wb-text-sm);
+  gap: var(--st-space-2);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
 }
 
-.meter {
-  position: relative;
-  height: 8px;
-  overflow: hidden;
-  border-radius: var(--wb-radius-pill);
-  background: var(--wb-color-surface-sunken);
-  box-shadow: inset 0 0 0 1px var(--wb-color-border);
-}
-
-.meterBefore,
-.meterAfter {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: var(--wb-radius-pill);
-}
-
-.meterAfter {
-  background: var(--wb-color-accent);
-  opacity: 0.45;
-}
-
-.meterBefore {
-  background: var(--wb-color-accent);
-}
-
-.meterHigh .meterAfter,
-.meterHigh .meterBefore {
-  background: var(--wb-tone-warn-fg);
-}
+/* ---- Steps on a rail ---- */
 
 .steps {
-  margin: 0;
+  margin: var(--st-space-1) 0 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--wb-color-border);
-  border-radius: var(--wb-radius-md);
-  counter-reset: step;
 }
 
 .step {
+  position: relative;
   display: grid;
-  grid-template-columns: 1.75em minmax(0, 1fr) auto;
-  gap: 2px var(--wb-space-2);
-  padding: var(--wb-space-2) var(--wb-space-3);
-  border-bottom: 1px solid var(--wb-color-border);
-  counter-increment: step;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--st-space-3);
+  padding: 0 0 var(--st-space-4);
 }
 
 .step:last-child {
-  border-bottom: none;
+  padding-bottom: 0;
 }
 
-.step::before {
-  content: counter(step) ".";
-  grid-row: 1 / span 3;
-  color: var(--wb-color-text-faint);
+/* The rail between markers. */
+.step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 28px;
+  bottom: 4px;
+  left: 11.5px;
+  width: 1px;
+  background: var(--st-color-border);
+}
+
+.marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--st-color-border-strong);
+  border-radius: 50%;
+  background: var(--st-color-surface);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
   font-variant-numeric: tabular-nums;
+}
+
+.markerToned {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.stepMain {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 2px;
 }
 
 .stepTitle {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: var(--wb-space-2);
+  gap: 2px var(--st-space-2);
   min-width: 0;
+  color: var(--st-color-text);
+  font-weight: var(--st-weight-medium);
 }
 
-.stepState {
-  grid-column: 3;
-  grid-row: 1;
-  justify-self: end;
+.stepBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.unit {
+  color: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-regular);
 }
 
 .effect {
-  grid-column: 2 / span 2;
   margin: 0;
-  color: var(--wb-color-text-muted);
-  font-size: var(--wb-text-sm);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
 }
 
 .effect strong {
   color: var(--fg);
-  font-weight: 600;
+  font-weight: var(--st-weight-semibold);
 }
 
-.unit {
-  color: var(--wb-color-text-muted);
-  font-family: var(--wb-font-mono);
-  font-size: var(--wb-text-sm);
+/* A run of done steps on one line, which opens to show them. */
+.doneToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin: -2px -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--st-radius-sm);
+  background: none;
+  color: var(--st-color-text-muted);
+  font: inherit;
+  font-weight: var(--st-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--st-duration-fast) var(--st-ease),
+    color var(--st-duration-fast) var(--st-ease);
 }
 
-.current {
-  background: var(--wb-color-accent-soft);
+.doneToggle:hover {
+  background: var(--st-color-surface-hover);
+  color: var(--st-color-text);
+}
+
+.doneToggle:focus-visible {
+  outline: 2px solid var(--st-color-focus);
+  outline-offset: 1px;
+}
+
+.current .stepTitle {
+  color: var(--st-tone-busy-fg);
 }
 
 .summary {
   margin: 0;
-  color: var(--wb-color-text-muted);
-  font-size: var(--wb-text-sm);
+  padding-top: var(--st-space-3);
+  border-top: 1px solid var(--st-color-border);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--wb-space-2);
+  gap: var(--st-space-2);
 }

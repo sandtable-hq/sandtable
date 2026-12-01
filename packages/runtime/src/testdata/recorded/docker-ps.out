@@ -1,0 +1,7 @@
+{"ID":"1b14a9d63305","Names":"wb-e12-splice","State":"exited"}
+{"ID":"91bec40570df","Names":"wb-e12-canton","State":"exited"}
+{"ID":"0d110caf57af","Names":"wb-e12-nginx","State":"exited"}
+{"ID":"f530568161e2","Names":"wb-e12-sv-web-ui","State":"exited"}
+{"ID":"1c13fb627418","Names":"wb-e12-wallet-web-ui-sv","State":"exited"}
+{"ID":"58a4893cc7c3","Names":"wb-e12-scan-web-ui","State":"exited"}
+{"ID":"91c7f25b3b24","Names":"wb-e12-postgres","State":"exited"}

@@ -1,0 +1,637 @@
+/* ---- Page ---------------------------------------------------------------------------------- */
+
+.screen {
+  display: grid;
+  gap: var(--st-space-5);
+}
+
+/*
+ * The picture at the top left, the selected item, its plan, and recent plans at the right, and the
+ * logs, tables, and memory under the picture. In one column, the right side comes right after the
+ * picture, so what a click on a node or "Add validators" opens is in view.
+ */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "picture side"
+    "rest side";
+  gap: var(--st-space-4);
+  align-items: start;
+}
+
+.picture {
+  grid-area: picture;
+  min-width: 0;
+}
+
+.side,
+.rest {
+  display: grid;
+  gap: var(--st-space-4);
+  min-width: 0;
+}
+
+.side {
+  grid-area: side;
+}
+
+.rest {
+  grid-area: rest;
+}
+
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "picture"
+      "side"
+      "rest";
+  }
+}
+
+/* ---- Text ---------------------------------------------------------------------------------- */
+
+.stack {
+  display: grid;
+  gap: var(--st-space-4);
+  min-width: 0;
+}
+
+.stackTight {
+  display: grid;
+  gap: var(--st-space-2);
+  min-width: 0;
+}
+
+.text {
+  margin: 0;
+  color: var(--st-color-text);
+}
+
+.muted {
+  margin: 0;
+  color: var(--st-color-text-muted);
+}
+
+.footnote {
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.mono {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+}
+
+.tabular,
+.figure {
+  font-variant-numeric: tabular-nums;
+}
+
+.figure {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.inlineCode {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  color: var(--st-color-text);
+}
+
+.count {
+  margin-left: 6px;
+  color: var(--st-color-text-muted);
+  font-weight: var(--st-weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A part of a card under a small heading, set off by a hairline. */
+.section {
+  display: grid;
+  gap: var(--st-space-3);
+  min-width: 0;
+  padding-top: var(--st-space-4);
+  border-top: 1px solid var(--st-color-border);
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-semibold);
+}
+
+/* A badge with a sentence next to it. */
+.note {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--st-space-2);
+  font-size: var(--st-text-sm);
+}
+
+.note > p {
+  flex: 1 1 16em;
+}
+
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+.lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.25em;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.lines li::marker {
+  color: var(--st-color-text-faint);
+}
+
+.problems {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.25em;
+  color: var(--st-tone-danger-fg);
+  font-size: var(--st-text-sm);
+}
+
+.notes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.25em;
+  color: var(--st-tone-attention-fg);
+  font-size: var(--st-text-sm);
+}
+
+/* ---- The picture --------------------------------------------------------------------------- */
+
+.hosts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-2) var(--st-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.host {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+.hostName {
+  color: var(--st-color-text);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+}
+
+.canvas {
+  padding: var(--st-space-2) var(--st-space-4);
+}
+
+.canvasLoading {
+  display: grid;
+  justify-items: center;
+  gap: var(--st-space-7);
+  padding: var(--st-space-8) var(--st-space-4);
+}
+
+.canvasLoadingRow {
+  display: flex;
+  gap: var(--st-space-8);
+}
+
+.legend {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--st-space-1) var(--st-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+.legendLine {
+  width: 16px;
+  height: 0;
+  border-top: 2px solid var(--st-color-border-strong);
+}
+
+.legendLine.down {
+  border-top-style: dotted;
+  border-top-color: var(--st-tone-neutral-border);
+}
+
+.legendLine.pending {
+  border-top-style: dashed;
+  border-top-color: var(--st-color-accent);
+}
+
+/* ---- Tables -------------------------------------------------------------------------------- */
+
+.unitCell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--st-space-2);
+  white-space: nowrap;
+}
+
+.nowrap,
+.hostsCell {
+  white-space: nowrap;
+}
+
+.hostsCell {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.unitId {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+}
+
+/* ---- A unit -------------------------------------------------------------------------------- */
+
+.statusBlock {
+  display: grid;
+  justify-items: start;
+  gap: var(--st-space-2);
+}
+
+.endpoints {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.endpoint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--st-space-2);
+  padding: 10px 0;
+  border-top: 1px solid var(--st-color-border);
+}
+
+.endpoint:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.endpoint:last-child {
+  padding-bottom: 0;
+}
+
+.endpointName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-1) var(--st-space-2);
+  min-width: 0;
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+}
+
+.protocol {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-regular);
+}
+
+.address {
+  grid-column: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+}
+
+.endpointCopy {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+/* A well inside the card: the token and its controls. */
+.token {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--st-space-1);
+  padding: 6px 6px 6px var(--st-space-3);
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface-sunken);
+}
+
+.token code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--st-color-text);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+}
+
+/* ---- Memory -------------------------------------------------------------------------------- */
+
+.memoryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--st-space-5) var(--st-space-7);
+}
+
+.meterBlock {
+  display: grid;
+  gap: var(--st-space-2);
+  font-size: var(--st-text-sm);
+}
+
+.memoryHosts {
+  display: grid;
+  gap: var(--st-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memoryHosts li {
+  display: grid;
+  gap: 6px;
+}
+
+.memoryRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--st-space-1) var(--st-space-3);
+}
+
+.verdict {
+  display: flex;
+  align-items: baseline;
+  gap: var(--st-space-2);
+}
+
+.verdict > :first-child {
+  flex: none;
+}
+
+/* ---- Plans --------------------------------------------------------------------------------- */
+
+.planMeta {
+  display: inline;
+  line-height: 1.7;
+}
+
+.approvalSteps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  list-style: none;
+  font-size: var(--st-text-sm);
+}
+
+.approvalSteps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px var(--st-space-3);
+  padding: 10px var(--st-space-4);
+}
+
+.approvalSteps li + li {
+  border-top: 1px solid var(--st-color-border);
+}
+
+.stepId {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+}
+
+.stepTitle {
+  min-width: 0;
+}
+
+.stepUnit {
+  margin-left: var(--st-space-2);
+  color: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+}
+
+.planList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planList li + li {
+  border-top: 1px solid var(--st-color-border);
+}
+
+.planItem {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-3);
+  width: 100%;
+  padding: 10px var(--st-space-3) 10px 20px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--st-duration-fast) var(--st-ease);
+}
+
+.planItem:hover {
+  background: var(--st-color-surface-hover);
+}
+
+.planItem:focus-visible {
+  outline: 2px solid var(--st-color-focus);
+  outline-offset: -2px;
+}
+
+.planItem[aria-current="true"] {
+  background: var(--st-color-accent-soft);
+  box-shadow: inset 2px 0 0 var(--st-color-accent);
+}
+
+.planText {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.planTitle {
+  overflow: hidden;
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.planDate {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.planChevron {
+  flex: none;
+  color: var(--st-color-text-faint);
+}
+
+/* ---- Logs ---------------------------------------------------------------------------------- */
+
+.logToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--st-space-3);
+  padding: var(--st-space-3) 20px;
+  border-bottom: 1px solid var(--st-color-border);
+}
+
+.logFilter {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+.logError {
+  padding: var(--st-space-4) 20px;
+}
+
+.logBox {
+  height: 320px;
+  overflow: auto;
+  padding: var(--st-space-2) 0;
+  background: var(--st-color-surface-sunken);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  line-height: 1.6;
+}
+
+.logBox:focus-visible {
+  outline: 2px solid var(--st-color-focus);
+  outline-offset: -2px;
+}
+
+.logLoading {
+  display: grid;
+  gap: 10px;
+  padding: var(--st-space-2) 20px;
+}
+
+.logLines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.logLine {
+  display: grid;
+  grid-template-columns: max-content max-content 5ch minmax(0, 1fr);
+  gap: var(--st-space-3);
+  padding: 0 20px;
+}
+
+.logLine:hover {
+  background: var(--st-color-surface-hover);
+}
+
+.logTime,
+.logHost {
+  color: var(--st-color-text-faint);
+}
+
+.logText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.logLevel {
+  color: var(--st-color-text-muted);
+}
+
+.logLevel.warn,
+.logLine.warn .logText {
+  color: var(--st-tone-warn-fg);
+}
+
+.logLevel.danger,
+.logLine.danger .logText {
+  color: var(--st-tone-danger-fg);
+}
+
+.logEmpty {
+  margin: 0;
+  padding: var(--st-space-2) 20px;
+  color: var(--st-color-text-muted);
+  font-family: var(--st-font-sans);
+  font-size: var(--st-text-sm);
+}
+
+.logStatus {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.legendHint {
+  margin-left: auto;
+}
+
+/* Panels the screen scrolls to keep a little room above them, and clear the top bar on narrow screens. */
+.reveal {
+  min-width: 0;
+  scroll-margin-top: var(--st-space-4);
+}
+
+@media (max-width: 900px) {
+  .reveal {
+    scroll-margin-top: calc(56px + var(--st-space-4));
+  }
+}

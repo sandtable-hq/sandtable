@@ -1,0 +1,116 @@
+services:
+  postgres:
+    container_name: "st-e12-postgres"
+    labels:
+      sandtable.network: "e12"
+      sandtable.layout: "shared"
+    ports: !override []
+  canton:
+    container_name: "st-e12-canton"
+    restart: "no"
+    labels:
+      sandtable.network: "e12"
+      sandtable.layout: "shared"
+      sandtable.config: "2da0a66d8775"
+    mem_limit: "3826m"
+    environment:
+      _JAVA_OPTIONS: "-XX:-UseCompressedOops -Xms512m -Xmx2290m -XX:-UseBASE64Intrinsics"
+      ADDITIONAL_CONFIG_SANDTABLE_SV_POOLS: "canton.participants.sv.storage.parameters.max-connections = 16\ncanton.participants.sv.parameters.ledger-api-server.indexer.ingestion-parallelism = 4"
+    ports: !override
+      - "127.0.0.1:21001:4901"
+      - "127.0.0.1:21002:4902"
+      - "127.0.0.1:21075:4975"
+      - "127.0.0.1:21008:5008"
+      - "127.0.0.1:21009:5009"
+      - "127.0.0.1:21007:5007"
+      - "127.0.0.1:21101:21101"
+      - "127.0.0.1:21102:21102"
+      - "127.0.0.1:21175:21175"
+      - "127.0.0.1:21201:21201"
+      - "127.0.0.1:21202:21202"
+      - "127.0.0.1:21275:21275"
+      - "127.0.0.1:21301:21301"
+      - "127.0.0.1:21302:21302"
+      - "127.0.0.1:21375:21375"
+      - "127.0.0.1:21401:21401"
+      - "127.0.0.1:21402:21402"
+      - "127.0.0.1:21475:21475"
+      - "127.0.0.1:21501:21501"
+      - "127.0.0.1:21502:21502"
+      - "127.0.0.1:21575:21575"
+      - "127.0.0.1:21601:21601"
+      - "127.0.0.1:21602:21602"
+      - "127.0.0.1:21675:21675"
+      - "127.0.0.1:21701:21701"
+      - "127.0.0.1:21702:21702"
+      - "127.0.0.1:21775:21775"
+      - "127.0.0.1:21801:21801"
+      - "127.0.0.1:21802:21802"
+      - "127.0.0.1:21875:21875"
+      - "127.0.0.1:21901:21901"
+      - "127.0.0.1:21902:21902"
+      - "127.0.0.1:21975:21975"
+      - "127.0.0.1:22001:22001"
+      - "127.0.0.1:22002:22002"
+      - "127.0.0.1:22075:22075"
+    volumes:
+      - "/sandtable/e12/config/2da0a66d8775/canton:/app/app-user/on:ro"
+  splice:
+    container_name: "st-e12-splice"
+    restart: "no"
+    labels:
+      sandtable.network: "e12"
+      sandtable.layout: "shared"
+      sandtable.config: "2da0a66d8775"
+    mem_limit: "2592m"
+    environment:
+      _JAVA_OPTIONS: "-XX:-UseCompressedOops -Xms512m -Xmx1056m -XX:-UseBASE64Intrinsics"
+      SANDTABLE_ONBOARDING_SECRET_BANK_A: "<secret>"
+      SANDTABLE_ONBOARDING_SECRET_BANK_B: "<secret>"
+      SANDTABLE_ONBOARDING_SECRET_ISSUER: "<secret>"
+      SANDTABLE_ONBOARDING_SECRET_C1: "<secret>"
+      SANDTABLE_ONBOARDING_SECRET_C2: "<secret>"
+      SANDTABLE_ONBOARDING_SECRET_C3: "<secret>"
+      SANDTABLE_ONBOARDING_SECRET_C4: "<secret>"
+      SANDTABLE_ONBOARDING_SECRET_C5: "<secret>"
+      SANDTABLE_ONBOARDING_SECRET_C6: "<secret>"
+      SANDTABLE_ONBOARDING_SECRET_C7: "<secret>"
+    ports: !override
+      - "127.0.0.1:21012:5012"
+      - "127.0.0.1:21014:5014"
+      - "127.0.0.1:21003:4903"
+      - "127.0.0.1:21103:21103"
+      - "127.0.0.1:21203:21203"
+      - "127.0.0.1:21303:21303"
+      - "127.0.0.1:21403:21403"
+      - "127.0.0.1:21503:21503"
+      - "127.0.0.1:21603:21603"
+      - "127.0.0.1:21703:21703"
+      - "127.0.0.1:21803:21803"
+      - "127.0.0.1:21903:21903"
+      - "127.0.0.1:22003:22003"
+    volumes:
+      - "/sandtable/e12/config/2da0a66d8775/splice:/app/app-user/on:ro"
+  nginx:
+    container_name: "st-e12-nginx"
+    restart: "no"
+    labels:
+      sandtable.network: "e12"
+      sandtable.layout: "shared"
+    ports: !override
+      - "127.0.0.1:21080:4000"
+  sv-web-ui:
+    container_name: "st-e12-sv-web-ui"
+    labels:
+      sandtable.network: "e12"
+      sandtable.layout: "shared"
+  scan-web-ui:
+    container_name: "st-e12-scan-web-ui"
+    labels:
+      sandtable.network: "e12"
+      sandtable.layout: "shared"
+  wallet-web-ui-sv:
+    container_name: "st-e12-wallet-web-ui-sv"
+    labels:
+      sandtable.network: "e12"
+      sandtable.layout: "shared"

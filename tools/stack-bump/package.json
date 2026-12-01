@@ -1,0 +1,15 @@
+{
+  "name": "@sandtable/stack-bump",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Creates a stack manifest for a new upstream release and a review report of every upstream file that changed. Node built-ins only.",
+  "scripts": {
+    "bump": "node src/main.ts"
+  },
+  "dependencies": {
+    "@sandtable/layout-shared": "0.0.0",
+    "@sandtable/model": "0.0.0",
+    "@sandtable/runtime": "0.0.0"
+  }
+}

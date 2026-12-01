@@ -1,0 +1,42 @@
+-- The Daml model of the privacy qualification suite (e2e/privacy/privacy.qual.ts).
+--
+-- Asset is the two-party workflow: an issuer and an owner on two validators. Reference is kept by a
+-- third party. Rename fetches a Reference, which makes its keeper an informee of the fetch only: the
+-- keeper's participant confirms that part of the transaction, but the Ledger API has no event for a
+-- fetch, so it has nothing to return for the keeper.
+module Privacy where
+
+template Asset
+  with
+    issuer : Party
+    owner : Party
+    name : Text
+  where
+    signatory issuer
+    observer owner
+
+    -- The owner hands the asset on. Issuer and owner both see it.
+    choice Give : ContractId Asset
+      with
+        newOwner : Party
+      controller owner
+      do create this with owner = newOwner
+
+    -- The issuer renames the asset after a reference another party keeps.
+    choice Rename : ContractId Asset
+      with
+        reference : ContractId Reference
+      controller issuer
+      do
+        ref <- fetch reference
+        create this with name = ref.text
+
+-- Kept by its keeper, and readable by the reader, who may fetch it.
+template Reference
+  with
+    keeper : Party
+    reader : Party
+    text : Text
+  where
+    signatory keeper
+    observer reader

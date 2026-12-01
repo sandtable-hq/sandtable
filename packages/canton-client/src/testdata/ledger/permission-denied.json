@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/parties"
+  },
+  "response": {
+    "status": 403,
+    "contentType": "application/json",
+    "body": {
+      "code": "NA",
+      "cause": "A security-sensitive error has been received",
+      "correlationId": null,
+      "traceId": "55e3153614ea713e7381569d9ccd1335",
+      "context": {
+        "participant": "bank-a",
+        "category": "6",
+        "definite_answer": "false",
+        "tid": "55e3153614ea713e7381569d9ccd1335"
+      },
+      "resources": [],
+      "errorCategory": 6,
+      "grpcCodeValue": 7,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

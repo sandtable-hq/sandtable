@@ -1,13 +1,12 @@
-// Plan presentation: step classes, step states, and the sentences a plan shows
-// before it runs. Pure, so it is tested without a browser.
-//
-// PROVISIONAL: `StepClass` and `PlanStepState` mirror PLAN.md sections 7.4 and
-// 7.5 until packages/contracts exists.
+// Plan presentation: step classes, step states, and the sentences a plan shows before it runs.
+// Pure, so it is tested without a browser. The vocabularies (STEP_CLASSES, PLAN_STEP_STATES) and
+// the plan types come from @sandtable/model. This file holds only how they are shown.
 
+import { STEP_CLASSES, type MemoryEstimate, type PlanRestart, type PlanStep, type PlanStepState, type StepClass } from "@sandtable/model";
+import { formatMiB, shareOf } from "./memory.ts";
 import type { Tone } from "./status.ts";
 
-export const STEP_CLASSES = ["safe", "disruptive", "destructive"] as const;
-export type StepClass = (typeof STEP_CLASSES)[number];
+export { formatMiB } from "./memory.ts";
 
 export interface ClassPresentation {
   label: string;
@@ -26,9 +25,6 @@ export function presentClass(stepClass: StepClass): ClassPresentation {
   return CLASS_PRESENTATION[stepClass];
 }
 
-export const PLAN_STEP_STATES = ["pending", "awaiting-approval", "running", "done", "failed", "uncertain", "cancelled"] as const;
-export type PlanStepState = (typeof PLAN_STEP_STATES)[number];
-
 const STEP_STATE_PRESENTATION: Record<PlanStepState, { label: string; tone: Tone }> = {
   pending: { label: "pending", tone: "neutral" },
   "awaiting-approval": { label: "awaiting approval", tone: "warn" },
@@ -43,30 +39,18 @@ export function presentStepState(state: PlanStepState): { label: string; tone: T
   return STEP_STATE_PRESENTATION[state];
 }
 
-/** The part of a step the plan sentences need. */
+/** The part of a step the plan sentences need. A model `PlanStep` is one. */
 export interface ClassifiedStep {
   class: StepClass;
   title: string;
   /** What this step interrupts. A disruptive step should say. */
-  interrupts?: string | null | undefined;
+  interrupts?: PlanStep["interrupts"] | undefined;
   /** What this step deletes. A destructive step should say. */
-  loses?: string | null | undefined;
+  loses?: PlanStep["loses"] | undefined;
 }
 
-/** A restart of the shared processes, as the layout reports it for a plan. */
-export interface SharedRestart {
-  /** The host processes that restart, for example canton and splice. */
-  hosts: readonly string[];
-  /** How long nodes are away, in seconds. */
-  expectedSeconds: number;
-}
-
-export interface MemoryEstimate {
-  beforeMiB: number;
-  afterMiB: number;
-  /** Memory available to Docker. */
-  limitMiB: number;
-}
+/** A restart of the shared processes, as the layout reports it for a plan. A model `PlanRestart` is one. */
+export type SharedRestart = Pick<PlanRestart, "hosts" | "expectedSeconds">;
 
 const SEVERITY: Record<StepClass, number> = { safe: 0, disruptive: 1, destructive: 2 };
 
@@ -144,11 +128,6 @@ export function consequences(steps: readonly ClassifiedStep[], restart?: SharedR
   return lines;
 }
 
-/** Memory in GiB with one decimal, the unit Docker Desktop shows. */
-export function formatMiB(mib: number): string {
-  return `${(mib / 1024).toFixed(1)} GiB`;
-}
-
 export function describeMemory(estimate: MemoryEstimate): string {
   const verb = estimate.afterMiB >= estimate.beforeMiB ? "grows" : "shrinks";
   return (
@@ -159,6 +138,47 @@ export function describeMemory(estimate: MemoryEstimate): string {
 
 /** The share of Docker's memory the plan would use, clamped to 0..1. */
 export function memoryShare(estimate: MemoryEstimate): number {
-  if (estimate.limitMiB <= 0) return 1;
-  return Math.min(1, Math.max(0, estimate.afterMiB / estimate.limitMiB));
+  return shareOf(estimate.afterMiB, estimate.limitMiB);
+}
+
+/** A step in the order the plan lists it, with its number from 1. */
+export interface NumberedStep<Step> {
+  step: Step;
+  number: number;
+}
+
+/** A row of a drawn plan: one step, or a run of finished steps folded into one line. */
+export type PlanRow<Step> = ({ kind: "step" } & NumberedStep<Step>) | { kind: "done"; steps: NumberedStep<Step>[] };
+
+/**
+ * The rows of a plan, with every run of at least `min` consecutive done steps folded into one row.
+ * Steps that run, wait, failed, are uncertain, or were cancelled are never folded, so what is
+ * happening, what is left, and what went wrong stay in view.
+ */
+export function foldDoneSteps<Step extends { state?: PlanStepState | undefined }>(steps: readonly Step[], min = 2): PlanRow<Step>[] {
+  const rows: PlanRow<Step>[] = [];
+  let run: NumberedStep<Step>[] = [];
+  const flush = () => {
+    if (run.length >= min) rows.push({ kind: "done", steps: run });
+    else for (const entry of run) rows.push({ kind: "step", ...entry });
+    run = [];
+  };
+  steps.forEach((step, index) => {
+    if (step.state === "done") {
+      run.push({ step, number: index + 1 });
+      return;
+    }
+    flush();
+    rows.push({ kind: "step", step, number: index + 1 });
+  });
+  flush();
+  return rows;
+}
+
+/** The line a folded run of done steps shows: "6 steps done (1 to 6)". */
+export function describeDoneRun(numbers: readonly number[]): string {
+  const first = numbers[0];
+  const last = numbers[numbers.length - 1];
+  const range = first === undefined || last === undefined ? "" : first === last ? ` (${first})` : ` (${first} to ${last})`;
+  return `${numbers.length} ${numbers.length === 1 ? "step" : "steps"} done${range}`;
 }

@@ -1,0 +1,10 @@
+{
+  "apiVersion": "sandtable/v1",
+  "name": "minimal",
+  "stack": "splice-0.10.3",
+  "runtime": { "layout": "shared", "portBase": 20000 },
+  "units": [
+    { "id": "global", "kind": "sv" },
+    { "id": "validator-1", "kind": "validator" }
+  ]
+}

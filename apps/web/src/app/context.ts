@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
+import type { WebContext } from "@sandtable/model";
 import { useQuery } from "../data/useQuery.ts";
-import type { WebContext } from "../provisional-contracts.ts";
 import type { Services } from "./services.ts";
 
 /** The context every screen receives. Its hooks close over the shell's services. */

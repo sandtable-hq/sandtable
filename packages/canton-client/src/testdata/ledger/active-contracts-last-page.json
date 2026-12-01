@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/state/active-contracts-page"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "activeContracts": [],
+      "activeAtOffset": 331,
+      "nextPageToken": ""
+    }
+  }
+}

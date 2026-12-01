@@ -1,45 +1,90 @@
-// @canton-workbench/ui: in-house components on native elements, CSS modules, and SVG.
-// Import the theme once at the app root: import "@canton-workbench/ui/theme.css".
+// @sandtable/ui: in-house components on native elements, CSS modules, and SVG.
+// Import the theme once at the app root: import "@sandtable/ui/theme.css".
+// DESIGN.md says which component to use when.
+//
+// The kit presents the model's vocabularies (statuses, activities, step classes, step states). It
+// does not re-export them: import those from @sandtable/model.
 
-export { Badge, GlyphPaths, StatusBadge, StatusGlyph } from "./Badge.tsx";
-export type { BadgeProps, StatusBadgeProps, StatusGlyphProps } from "./Badge.tsx";
-export { Button } from "./Button.tsx";
-export type { ButtonProps, ButtonVariant } from "./Button.tsx";
+export { ActivityBadge, Badge, GlyphPaths, StatusBadge, StatusGlyph } from "./Badge.tsx";
+export type { ActivityBadgeProps, BadgeProps, StatusBadgeProps, StatusGlyphProps } from "./Badge.tsx";
+export { Button, ButtonLink, IconButton, Spinner } from "./Button.tsx";
+export type { ButtonLinkProps, ButtonProps, ButtonSize, ButtonVariant, IconButtonProps, SpinnerProps } from "./Button.tsx";
+export { Callout } from "./Callout.tsx";
+export type { CalloutProps } from "./Callout.tsx";
+export { Card, Panel } from "./Card.tsx";
+export type { CardProps, PanelProps } from "./Card.tsx";
+export { CopyButton, Id } from "./Copy.tsx";
+export type { CopyButtonProps, IdProps } from "./Copy.tsx";
 export { ConfirmDialog, Dialog } from "./Dialog.tsx";
 export type { ConfirmDialogProps, DialogProps } from "./Dialog.tsx";
-export { CheckboxField, SegmentedControl, SelectField, TextField } from "./Field.tsx";
-export type { CheckboxFieldProps, SegmentedControlProps, SelectFieldProps, SelectOption, TextFieldProps } from "./Field.tsx";
+export { EmptyState } from "./EmptyState.tsx";
+export type { EmptyStateProps } from "./EmptyState.tsx";
+export { FileDrop } from "./FileDrop.tsx";
+export type { FileDropProps } from "./FileDrop.tsx";
+export { CheckboxField, FieldRow, RadioGroup, SegmentedControl, SelectField, SwitchField, TextareaField, TextField } from "./Field.tsx";
+export type {
+  CheckboxFieldProps,
+  FieldRowProps,
+  RadioGroupProps,
+  RadioOption,
+  SegmentedControlProps,
+  SegmentedOption,
+  SelectFieldProps,
+  SelectOption,
+  SelectOptionGroup,
+  SwitchFieldProps,
+  TextareaFieldProps,
+  TextFieldProps,
+} from "./Field.tsx";
+export { Icon } from "./Icon.tsx";
+export type { IconProps } from "./Icon.tsx";
+export { KeyValue } from "./KeyValue.tsx";
+export type { KeyValueItem, KeyValueProps } from "./KeyValue.tsx";
+export { Meter } from "./Meter.tsx";
+export type { MeterProps } from "./Meter.tsx";
 export { NetworkView } from "./NetworkView.tsx";
 export type { NetworkEdgeState, NetworkViewEdge, NetworkViewNode, NetworkViewProps } from "./NetworkView.tsx";
-export { Callout, Panel, VisuallyHidden } from "./Panel.tsx";
-export type { CalloutProps, PanelProps } from "./Panel.tsx";
+export { PageHeader } from "./PageHeader.tsx";
+export type { PageHeaderProps } from "./PageHeader.tsx";
 export { PlanView } from "./PlanView.tsx";
 export type { PlanViewProps, PlanViewStep } from "./PlanView.tsx";
+export { Skeleton } from "./Skeleton.tsx";
+export { Statement } from "./Statement.tsx";
+export type { StatementProps } from "./Statement.tsx";
+export type { SkeletonProps } from "./Skeleton.tsx";
 export { Table } from "./Table.tsx";
 export type { Column, TableProps } from "./Table.tsx";
-export { ToastProvider, useToast } from "./Toast.tsx";
+export { Tabs } from "./Tabs.tsx";
+export type { TabItem, TabsProps } from "./Tabs.tsx";
+export { ToastProvider, useOptionalToast, useToast } from "./Toast.tsx";
 export type { Toaster, ToastInput, ToastTone } from "./Toast.tsx";
+export { Tooltip } from "./Tooltip.tsx";
+export type { TooltipProps } from "./Tooltip.tsx";
+export { VisuallyHidden } from "./VisuallyHidden.tsx";
 
 export { cx } from "./cx.ts";
+export { truncateMiddle } from "./format.ts";
+export { ICON_NAMES, iconParts, isIconName } from "./icons.ts";
+export type { IconName, IconPart } from "./icons.ts";
+export { describeHostMemory, describeMemoryUse, formatMiB, HIGH_MEMORY_SHARE, shareOf } from "./memory.ts";
 export { initials, layoutNetwork, ringCapacity, trimSegment } from "./network-layout.ts";
 export type { LayoutNode, NetworkLayout, NodeKind, PlacedNode, Point } from "./network-layout.ts";
 export {
   consequences,
   countByClass,
+  describeDoneRun,
   describeMemory,
   describeRestart,
+  foldDoneSteps,
   formatApproxSeconds,
-  formatMiB,
   joinNames,
   memoryShare,
   needsApproval,
-  PLAN_STEP_STATES,
   presentClass,
   presentStepState,
-  STEP_CLASSES,
   summarizeSteps,
   worstClass,
 } from "./plan.ts";
-export type { ClassifiedStep, ClassPresentation, MemoryEstimate, PlanStepState, SharedRestart, StepClass } from "./plan.ts";
-export { glyphParts, isObservedStatus, OBSERVED_STATUSES, presentStatus, toObservedStatus } from "./status.ts";
-export type { GlyphPart, GlyphShape, ObservedStatus, StatusPresentation, Tone } from "./status.ts";
+export type { ClassifiedStep, ClassPresentation, NumberedStep, PlanRow, SharedRestart } from "./plan.ts";
+export { glyphParts, isObservedStatus, isUnitActivity, presentActivity, presentStatus, toObservedStatus } from "./status.ts";
+export type { ActivityPresentation, GlyphPart, GlyphShape, StatusPresentation, Tone } from "./status.ts";

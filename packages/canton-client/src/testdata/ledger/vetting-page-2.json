@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/package-vetting/list",
+    "body": {
+      "pageToken": "dmV0dGluZy0y"
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "vettedPackages": [
+        {
+          "participantId": "issuer::122053ea40e64d4acecb08feb10266b24c0fbdf2f42dfdf7d82e420a95f6621e1e6d",
+          "synchronizerId": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49",
+          "topologySerial": 3,
+          "packages": [
+            {
+              "packageId": "a6c49435c39c7d5b8719d0d7be30633fb1299cd88906dc44478da7edd5442810"
+            }
+          ]
+        }
+      ],
+      "nextPageToken": ""
+    }
+  }
+}

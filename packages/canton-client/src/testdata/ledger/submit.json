@@ -1,0 +1,46 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/commands/submit-and-wait-for-transaction"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "transaction": {
+        "updateId": "122060222cc32e6f305a9f37ebbc2b435962b325ed513a97fff4b65a184a15e202ff",
+        "commandId": "st-op-7-step-3",
+        "workflowId": "",
+        "effectiveAt": "2026-11-30T18:45:00.000000Z",
+        "offset": 345,
+        "synchronizerId": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49",
+        "recordTime": "2026-11-30T18:45:00.200000Z",
+        "events": [
+          {
+            "CreatedEvent": {
+              "offset": 345,
+              "nodeId": 0,
+              "contractId": "00f20cd933aa386753ebfd96516a988c64f0bbe63982dcc7f983f00b1bccd43559ca10127772515095a720afb38cfee15e7ae997d52696e1009b133090da09d7bf9fb018",
+              "templateId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089:App:Thing",
+              "createArgument": {
+                "owner": "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+                "n": "0"
+              },
+              "witnessParties": [
+                "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+              ],
+              "signatories": [
+                "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+              ],
+              "createdAt": "2026-11-30T18:40:00.000000Z",
+              "packageName": "app",
+              "representativePackageId": "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089",
+              "acsDelta": true
+            }
+          }
+        ],
+        "paidTrafficCost": 3870
+      }
+    }
+  }
+}

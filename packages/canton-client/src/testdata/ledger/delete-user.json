@@ -1,0 +1,11 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/v2/users/alice-app"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {}
+  }
+}

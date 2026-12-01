@@ -1,0 +1,93 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/updates/update-by-id"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "update": {
+        "Transaction": {
+          "value": {
+            "updateId": "12202e5b703495f6c41471eff06f0b7397b55d7a41ae4e1fc88da9fb0c4afbdd4d02",
+            "commandId": "e6-1796063797777",
+            "workflowId": "",
+            "effectiveAt": "2026-11-30T18:36:37.601123Z",
+            "offset": 327,
+            "synchronizerId": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49",
+            "recordTime": "2026-11-30T18:36:37.777303Z",
+            "events": [
+              {
+                "ExercisedEvent": {
+                  "offset": 327,
+                  "nodeId": 0,
+                  "contractId": "000c541605b714d098ea8acb02c016802e4f7585f8cf9e372db42478728dfd7745ca101234ae437d89ce8f3d67b7a6a0f59705f24fa18f268ac8c1d31d4645481f80c01d",
+                  "templateId": "03114908d9c05864e655229fad9f1804ee154ecd9681e36ba9b220c0dcda30ec:Splice.Wallet.Install:WalletAppInstall",
+                  "choice": "WalletAppInstall_CreateTransferOffer",
+                  "choiceArgument": {
+                    "receiver": "st-bankb-1::1220cb20211c7ce665f5bcd822caaa8bbaca382e04e4ce6259662fae5bc5e3f9e509",
+                    "amount": {
+                      "amount": "10.0",
+                      "unit": "AmuletUnit"
+                    },
+                    "description": "E6",
+                    "trackingId": "e6-1796063797777"
+                  },
+                  "actingParties": [
+                    "st-banka-1::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "consuming": false,
+                  "witnessParties": [
+                    "st-banka-1::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "lastDescendantNodeId": 1,
+                  "exerciseResult": {
+                    "transferOffer": "001ac5e4ac0d55c5d6a3c457208a3f287374f06358f2002f219ed64847854964e6ca10123b9305c18ecad5b8f5321ba0e68def4556218b98676f59835ae3f8e73b7a4d8b"
+                  },
+                  "packageName": "splice-wallet",
+                  "implementedInterfaces": [],
+                  "acsDelta": false
+                }
+              },
+              {
+                "CreatedEvent": {
+                  "offset": 327,
+                  "nodeId": 1,
+                  "contractId": "001ac5e4ac0d55c5d6a3c457208a3f287374f06358f2002f219ed64847854964e6ca10123b9305c18ecad5b8f5321ba0e68def4556218b98676f59835ae3f8e73b7a4d8b",
+                  "templateId": "03114908d9c05864e655229fad9f1804ee154ecd9681e36ba9b220c0dcda30ec:Splice.Wallet.TransferOffer:TransferOffer",
+                  "createArgument": {
+                    "sender": "st-banka-1::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+                    "receiver": "st-bankb-1::1220cb20211c7ce665f5bcd822caaa8bbaca382e04e4ce6259662fae5bc5e3f9e509",
+                    "dso": "DSO::1220ffea6ae4973038b17fc2a818b64008a2f9e3e35eb1799e56581b759e750e8892",
+                    "amount": {
+                      "amount": "10.0",
+                      "unit": "AmuletUnit"
+                    },
+                    "description": "E6",
+                    "trackingId": "e6-1796063797777"
+                  },
+                  "witnessParties": [
+                    "st-banka-1::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+                    "st-bankb-1::1220cb20211c7ce665f5bcd822caaa8bbaca382e04e4ce6259662fae5bc5e3f9e509"
+                  ],
+                  "signatories": [
+                    "st-banka-1::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+                  ],
+                  "observers": [
+                    "st-bankb-1::1220cb20211c7ce665f5bcd822caaa8bbaca382e04e4ce6259662fae5bc5e3f9e509"
+                  ],
+                  "createdAt": "2026-11-30T18:36:37.601123Z",
+                  "packageName": "splice-wallet",
+                  "representativePackageId": "03114908d9c05864e655229fad9f1804ee154ecd9681e36ba9b220c0dcda30ec",
+                  "acsDelta": true
+                }
+              }
+            ],
+            "paidTrafficCost": 5104
+          }
+        }
+      }
+    }
+  }
+}

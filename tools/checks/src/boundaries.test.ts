@@ -8,13 +8,13 @@ import { words } from "./rules.ts";
 const CLEAN: Record<string, string> = {
   "dependency-allowlist.json": ALLOWLIST,
   "package.json": manifest({ name: "repo", workspaces: ["features/*", "units/*", "packages/*"] }),
-  "packages/contracts/package.json": manifest({ name: "@repo/contracts", exports: { ".": "./src/index.ts" } }),
-  "packages/contracts/src/index.ts": "export interface Route { path: string }\n",
+  "packages/model/package.json": manifest({ name: "@repo/model", exports: { ".": "./src/index.ts" } }),
+  "packages/model/src/index.ts": "export interface Route { path: string }\n",
   "packages/runtime/package.json": manifest({ name: "@repo/runtime" }),
   "packages/runtime/src/compose.ts": 'import { spawn } from "node:child_process";\nexport const composeUp = () => spawn("docker", ["compose", "up"]);\n',
   "features/ledger/package.json": manifest({ name: "@repo/ledger", exports: { "./shared": "./shared/index.ts", "./*": "./*/index.ts" } }),
   "features/ledger/shared/index.ts":
-    'import type { Route } from "@repo/contracts";\nimport { other } from "./other.ts";\nexport const routes: Route[] = [other];\n',
+    'import type { Route } from "@repo/model";\nimport { other } from "./other.ts";\nexport const routes: Route[] = [other];\n',
   "features/ledger/shared/other.ts": 'export const other = { path: "/api/ledger" };\n',
   "features/ledger/shared/index.test.ts":
     'import assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { routes } from "./index.ts";\ntest("x", () => assert.ok(routes));\n',
@@ -25,7 +25,7 @@ const CLEAN: Record<string, string> = {
   "features/topology/web/index.ts": "export const screen = 1;\n",
   "units/validator/package.json": manifest({ name: "@repo/validator" }),
   "units/validator/index.ts": [
-    'import type { Route } from "@repo/contracts";',
+    'import type { Route } from "@repo/model";',
     "// The layout turns these needs into Docker Compose services. Comments are exempt.",
     'export const contribute = () => ({ databases: ["participant", "validator"], ports: [5001] });',
     'export const composedOf = (parts: string[]): string => parts.join("");',
@@ -35,6 +35,13 @@ const CLEAN: Record<string, string> = {
   "units/validator/README.md": "Turned into Compose services by a layout.\n",
   "units/sv/index.ts": 'export const kind = "sv";\n',
   "units/README.md": "A unit kind never refers to Compose.\n",
+  "packages/testkit/package.json": manifest({ name: "@repo/testkit", exports: { ".": "./src/index.ts" } }),
+  "packages/testkit/src/index.ts": 'import type { Route } from "@repo/model";\nexport const fake: Route = { path: "/" };\n',
+  "packages/runtime/src/compose.test.ts": 'import { fake } from "@repo/testkit";\nexport { fake };\n',
+  "packages/runtime/src/testing/driver.ts": 'import { fake } from "../../../testkit/src/index.ts";\nexport { fake };\n',
+  "apps/web/src/app.spec.ts": 'import { fake } from "@repo/testkit";\nexport { fake };\n',
+  "e2e/lifecycle/lifecycle.qual.ts": 'import { fake } from "@repo/testkit";\nexport { fake };\n',
+  "e2e/harness/suite.ts": 'import { fake } from "../../packages/testkit/src/index.ts";\nexport { fake };\n',
 };
 
 async function violations(t: TestContext, changes: Record<string, string>): Promise<string[]> {
@@ -109,6 +116,31 @@ test("shared/ imports no Node built-ins and no platform-bound module, except in 
       'features/ledger/shared/a.ts:4 [feature-shared-platform] shared/ imports the Node-only package "@grpc/grpc-js"',
       'features/ledger/shared/a.ts:5 [feature-shared-platform] shared/ imports packages/runtime/, which is bound to a platform ("../../../packages/runtime/src/compose.ts")',
     ],
+  );
+});
+
+test("code that is not a test importing the testkit is reported", async (t) => {
+  assert.deepEqual(
+    await violations(t, {
+      "packages/runtime/src/driver.ts": 'import { fake } from "@repo/testkit";\nexport { fake };\n',
+      "apps/web/src/mock/daemon.ts": '\nimport type { Route } from "../../../../packages/testkit/src/index.ts";\n',
+      "packages/runtime/src/attest.ts": 'import { fake } from "@repo/testkit";\nexport { fake };\n',
+    }),
+    [
+      'apps/web/src/mock/daemon.ts:2 [testkit-only-in-tests] apps/web/src/mock/daemon.ts is not test code and imports packages/testkit ("../../../../packages/testkit/src/index.ts"). Fakes and fixtures stay out of what ships',
+      'packages/runtime/src/attest.ts:1 [testkit-only-in-tests] packages/runtime/src/attest.ts is not test code and imports packages/testkit ("@repo/testkit"). Fakes and fixtures stay out of what ships',
+      'packages/runtime/src/driver.ts:1 [testkit-only-in-tests] packages/runtime/src/driver.ts is not test code and imports packages/testkit ("@repo/testkit"). Fakes and fixtures stay out of what ships',
+    ],
+  );
+});
+
+test("qualification suites and Playwright specs count as tests where tests are exempt", async (t) => {
+  assert.deepEqual(
+    await violations(t, {
+      "features/ledger/shared/flow.qual.ts": 'import { spawn } from "node:child_process";\nexport { spawn };\n',
+      "features/ledger/shared/flow.spec.ts": 'import { readFile } from "node:fs/promises";\nexport { readFile };\n',
+    }),
+    [],
   );
 });
 

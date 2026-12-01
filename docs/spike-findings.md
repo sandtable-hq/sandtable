@@ -1,5 +1,7 @@
 # M0 spike findings
 
+Sandtable was called Canton Workbench when these experiments ran. The names the spike gave real resources keep their old form: the `wb-e12` network and its containers and volumes, other `wb-` projects, and the files under `.workbench/`.
+
 Results of the experiments in the Milestones section of [PLAN.md](../PLAN.md). Scripts are in [e2e/spike](../e2e/spike). Raw results of each run are written to `.workbench/spike/results/`, which is not committed.
 
 Last updated 2026-11-30.
@@ -10,7 +12,7 @@ Last updated 2026-11-30.
 | --- | --- | --- |
 | E1 | SV unit alone | Passed. See F8 |
 | E2 | Three validators, isolated and linked | Passed with one real validator, including a stop and start of the hub (F10). Naming passed with three skeleton validators, with a negative control (F11, F12). Two real validators at once not run: not enough Docker memory |
-| E3 | Intent survives restarts | Exit codes after a stop recorded (F10). Docker restart not run |
+| E3 | Intent survives restarts | Partly passed. After an unplanned Docker Desktop failure and a restart, nothing started by itself (F20). A deliberate restart with a stopped network, and the label test, not run |
 | E4 | Interrupted operations | Passed. See F15 |
 | E5 | Remove and re-add | Passed. See F16 |
 | E6 | Read paths | Passed. See F19 |
@@ -20,7 +22,7 @@ Last updated 2026-11-30.
 | E10 | Budgets | sv unit and one validator measured. Targets missed. See F9 |
 | E11 | Validators sharing Java processes (added after E10) | Passed. An SV and ten real validators run in 6.9 GB. See F13 |
 | E12 | Every validator generated | Passed. See F14 |
-| E13 | Park, bring back, take offline | Parking passed. See F16. Taking offline needs the Admin API and waits for it |
+| E13 | Park, bring back, take offline | Parking passed. See F16. Taking offline is built over the Admin API, with its scenario in `e2e/network/offline.qual.ts`; not run yet |
 | E14 | Postgres connections (added after E13) | Passed. See F18 |
 
 ## Findings so far
@@ -102,7 +104,7 @@ Also from the review, checked here against the 3.7.5 OpenAPI document and the up
 
 When Docker Desktop was started for E1, an unrelated project on this machine, built on upstream LocalNet, came up by itself: its `canton` and `splice` containers carry `restart: always` and started with 4 GB and 3 GB limits. Its Postgres has no restart policy and stayed down, so its nginx went into a restart loop.
 
-This is the behavior section 7.8 of the plan rules out for workbench units: a network that starts at every Docker start, half of it, and against nothing the developer asked for. Those containers were stopped, with their data kept, before E1 ran.
+This is the behavior section 7.8 of the plan rules out for Sandtable's units: a network that starts at every Docker start, half of it, and against nothing the developer asked for. Those containers were stopped, with their data kept, before E1 ran.
 
 Docker Desktop reported 7.65 GiB of memory, not the 10 GB the budgets assume. E1 ran at 7.65 GiB.
 
@@ -412,7 +414,29 @@ Other results:
 - The paid traffic cost of the transfer offer, 5104 bytes, was returned to the participant-wide reader on bank-a as well as to a read for bank-a's party. The OpenAPI note that it is unset for a read filtering for a non-submitting party does not apply to a wildcard read on the submitting participant.
 - bank-a knows 26 parties, 2 of them local.
 - `/v2/package-vetting/list` on bank-a returned vetting entries for 12 participants: the SV, the ten validators, and the earlier identity of `c1`, which was removed in E5. So the vetting matrix for the whole network, departed participants included, can be read from any one participant. Topology in M2 does not need the Admin API.
-- The Admin API protos for the pinned version are in the `canton` image at `/app/protobuf`, 152 files.
+- The Admin API protos for the pinned version are in the `canton` image at `/app/protobuf`, 152 files. Copied out of a stopped container with `docker cp`, all 152 match the sha256 pins now in the stack manifest, and `@grpc/proto-loader` resolves their `google/protobuf` imports by itself. Daml-LF's archive protos are among them, for reading DARs later.
+
+### F20. E3, by accident: a Docker Desktop failure and a restart
+
+Not planned. At 20:41 local time on 2026-11-30, while ten agents ran type checks, tests, and dev servers next to `wb-e12` (an SV and ten validators, about 6.3 GB) on the 16 GB reference machine, Docker Desktop's VM went away. Five minutes later Docker Desktop showed "unable to start". The maintainer restarted it at about 22:15.
+
+What `docker inspect` showed afterwards:
+
+| Container | Restart policy | Exit code | OOM-killed | Finished |
+| --- | --- | --- | --- | --- |
+| `wb-e12-canton` | `no` | 137 | false | 19:41:22 UTC |
+| `wb-e12-splice` | `no` | 137 | false | 19:41:22 UTC |
+| `wb-e12-postgres` | `no` | 137 | false | 19:41:22 UTC |
+| `wb-e12-nginx` and the web UIs | `no` | 0 | false | 19:41:19 UTC |
+
+- Every host ended within the same second with 137, and none was marked OOM-killed inside the VM. The VM itself stopped, so this looks the same as a Docker restart from inside, not like an out-of-memory kill of one container (which E1 showed as 137 with OOM-killed true).
+- After Docker Desktop came back, none of the containers started by itself. `restart: "no"` holds across a Docker restart, which E3 set out to show.
+- The volumes `wb-e12_postgres` and `wb-e12_domain-upgrade-dump` are still there.
+- The daemon's rule for this case is the one it now implements: intent says running, the host is not running, so the host is `interrupted`, and nothing restarts it without a plan.
+
+Still to do for E3: a deliberate Docker restart with a network whose intent is stopped, to see it stay stopped, and the label test.
+
+Also learned: the reference machine cannot run ten agents and a ten-validator network at once. Agents' work alone (TypeScript, tests, Vite) used enough memory to take the Docker VM down. Keep parallel agent work and live networks apart.
 
 ## First guesses that the experiments will replace
 

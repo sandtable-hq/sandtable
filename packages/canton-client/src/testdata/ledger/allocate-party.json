@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v2/parties",
+    "body": {
+      "partyIdHint": "alice",
+      "identityProviderId": "",
+      "synchronizerId": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49",
+      "userId": "alice-app"
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "partyDetails": {
+        "party": "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf",
+        "isLocal": true,
+        "localMetadata": {
+          "resourceVersion": "0",
+          "annotations": {}
+        },
+        "identityProviderId": ""
+      }
+    }
+  }
+}

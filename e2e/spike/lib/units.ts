@@ -69,7 +69,7 @@ function publish(hostPort: number, containerPort: number): string {
 }
 
 function labels(input: CommonInput): YamlValue {
-  return { "workbench.network": input.network, "workbench.unit": input.unit };
+  return { "sandtable.network": input.network, "sandtable.unit": input.unit };
 }
 
 // Upstream's defaults commit 75% of the limit as initial heap and assume 8 to 12 cores.

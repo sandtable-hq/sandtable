@@ -1,0 +1,17 @@
+{
+  "name": "@sandtable/model",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "description": "Shared types, schemas, and interfaces every part of Sandtable codes against.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "schema": "node scripts/emit-schema.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

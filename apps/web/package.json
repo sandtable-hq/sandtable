@@ -1,5 +1,5 @@
 {
-  "name": "@canton-workbench/web",
+  "name": "@sandtable/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,8 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@canton-workbench/ui": "0.0.0",
+    "@sandtable/model": "0.0.0",
+    "@sandtable/ui": "0.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

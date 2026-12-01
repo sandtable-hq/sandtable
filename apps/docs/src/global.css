@@ -1,0 +1,10 @@
+/* The page behind the docs is white, or the dark surface: the docs read like a document, not an app. */
+
+html,
+body {
+  background: var(--st-color-surface);
+}
+
+kbd {
+  font-family: var(--st-font-sans);
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@sandtable/runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runs docker compose for one project at a time: lifecycle, merged config, logs, stats, pre-flight, discovery by label, and the upstream file cache.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "record-testdata": "node scripts/record-testdata.ts"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0"
+  }
+}

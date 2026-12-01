@@ -4,7 +4,7 @@ Maintenance scripts. Each is an npm workspace.
 
 | Folder | Purpose | Workstream |
 | --- | --- | --- |
-| `stack-bump/` | Creates a stack manifest for a new Splice release. Diffs every upstream file the unit kinds depend on, including `start.sh` and `.env`, and the OpenAPI entries for the endpoints we call, against the previous stack. Then runs the qualification suites | J |
+| `stack-bump/` | Creates a stack manifest for a new Splice release and a review report next to it (`stacks/<id>.bump.md`): every upstream file unchanged, changed (with a diff), added, removed, or moved, with the files Sandtable depends on most flagged. Lists the qualification suites to run; it does not run them, and it does not compare OpenAPI entries yet because manifests do not pin the OpenAPI bundle | J |
 | `checks/` | Fails if any `package.json` lists a package missing from `dependency-allowlist.json`, or if an import crosses a module boundary the plan forbids. Also holds the processor that lets ESLint read TypeScript | H |
 
 Tools use Node built-ins only.
@@ -19,7 +19,7 @@ Tools use Node built-ins only.
 | `npm run lint` | ESLint, configured in `eslint.config.js` | ESLint's recommended rules, minus those tsc already covers, plus `eqeqeq`, `no-var`, `prefer-const` |
 | `npm run format:check` | Prettier, configured in `.prettierrc.json` | Formatting. `npm run format` rewrites files |
 | `npm run checks` | `node tools/checks/src/main.ts` | The dependency allowlist and the import boundaries below |
-| `npm test` | `node --test "**/*.test.ts"` | Every unit test. Node skips `node_modules` and dot-directories |
+| `npm test` | `node --test "**/*.test.ts"` | Every unit test. Node skips `node_modules` and dot-directories. Qualification suites (`*.qual.ts`) need a network and run only with `npm run qualify`, see `e2e/README.md` |
 
 CI runs `npm ci` and `npm run check` on Node 22.18, the oldest version the repository supports. See `.github/workflows/ci.yml`.
 
@@ -37,13 +37,14 @@ Both checks read every file in the repository except `node_modules`, directories
 - Workspace packages of this repository may depend on each other freely.
 - A `package.json` that cannot be parsed, or an allowlist that is missing or malformed, fails the check.
 
-**boundaries** reads every `.ts`, `.tsx`, `.js`, and similar file. It finds static imports, re-exports, side-effect imports, `import()` and `require()` with a literal argument, and `import("...")` types, ignoring comments and strings. Imports of a workspace package by name are resolved to its directory through its `exports`, so the rules apply the same way to `../ledger/shared/index.ts` and to `@canton-workbench/ledger/shared`.
+**boundaries** reads every `.ts`, `.tsx`, `.js`, and similar file. It finds static imports, re-exports, side-effect imports, `import()` and `require()` with a literal argument, and `import("...")` types, ignoring comments and strings. Imports of a workspace package by name are resolved to its directory through its `exports`, so the rules apply the same way to `../ledger/shared/index.ts` and to `@sandtable/ledger/shared`.
 
 | Rule | Enforces |
 | --- | --- |
 | `feature-isolation` | A feature never imports another feature |
 | `feature-entry-points` | Inside a feature, `web/` imports only `web/` and `shared/`, `server/` only `server/` and `shared/`, and `shared/` only `shared/` |
-| `feature-shared-platform` | A feature's `shared/` imports no Node built-in, no Node-only or browser-only package, and nothing under `apps/`, `packages/ui`, `packages/runtime`, or `packages/store`. Test files are exempt |
+| `feature-shared-platform` | A feature's `shared/` imports no Node built-in, no Node-only or browser-only package, and nothing under `apps/`, `packages/ui`, `packages/runtime`, or `packages/store`. Test files (`*.test.*`, `*.spec.*`, `*.qual.*`) are exempt |
+| `testkit-only-in-tests` | Only test code imports `packages/testkit`: test files (`*.test.*`, `*.spec.*`, `*.qual.*`), anything under `e2e/`, folders named `test`, `tests`, or `testing` that hold shared test helpers, and the testkit itself. Fakes and fixtures never reach what ships. To develop the web app against fixtures, run the fixture daemon instead of importing it |
 | `unit-isolation` | A unit kind never imports another unit kind |
 | `unit-no-layout` | A unit kind never imports `layouts/` or `packages/runtime` |
 | `unit-no-compose` | Nothing under `units/<kind>/` mentions Docker or Compose in code, strings, file names, or non-Markdown files. The words are matched whole, also inside identifiers: `composeProject` and `DockerHub` are reported, `composedOf` is not. Comments and Markdown are exempt |

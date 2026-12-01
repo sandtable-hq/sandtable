@@ -1,0 +1,384 @@
+.screen {
+  display: grid;
+  gap: var(--st-space-5);
+  min-width: 0;
+}
+
+/* A main column and a side column for a form or a result. One column below 1100px. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  gap: var(--st-space-4);
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.column,
+.stack {
+  display: grid;
+  gap: var(--st-space-4);
+  min-width: 0;
+}
+
+.form {
+  display: grid;
+  gap: var(--st-space-4);
+  min-width: 0;
+}
+
+/* Fields side by side, folding when narrow. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--st-space-4);
+  align-items: start;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+/* A card footer with the statement at the left and the buttons at the right. */
+.footerStatement {
+  flex: 1 1 24em;
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+  text-align: start;
+}
+
+.footerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--st-space-2);
+}
+
+/* A small heading inside a card, with a rule above it after the first. */
+.section {
+  display: grid;
+  gap: var(--st-space-3);
+  min-width: 0;
+}
+
+.section + .section,
+.sectioned > section + section {
+  padding-top: var(--st-space-5);
+  border-top: 1px solid var(--st-color-border);
+}
+
+/* A form in sections, each under a small heading and a rule. */
+.sectioned {
+  gap: var(--st-space-5);
+  padding-top: var(--st-space-2);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--st-space-1) var(--st-space-3);
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-semibold);
+}
+
+.sectionHint {
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.fieldset {
+  display: grid;
+  gap: var(--st-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+}
+
+.checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--st-space-2) var(--st-space-4);
+}
+
+.monoField input {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+}
+
+/* Two lines in a table cell: the value, and a quieter line under it. */
+.cellStack {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cellTitle {
+  color: var(--st-color-text);
+  font-weight: var(--st-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.cellNote {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
+}
+
+.inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--st-space-2);
+}
+
+.mono {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.small {
+  font-size: var(--st-text-sm);
+}
+
+.muted {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 1.2em;
+  overflow-wrap: anywhere;
+}
+
+.rights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.code {
+  max-height: 320px;
+  margin: 0;
+  padding: var(--st-space-3);
+  overflow: auto;
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface-sunken);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  line-height: var(--st-leading);
+}
+
+.disclosure > summary {
+  width: fit-content;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+  cursor: pointer;
+}
+
+.disclosure > summary:hover {
+  color: var(--st-color-text);
+}
+
+.disclosure[open] > summary {
+  margin-bottom: var(--st-space-2);
+}
+
+.fieldError {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  color: var(--st-tone-danger-fg);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+}
+
+.fieldError svg {
+  flex: none;
+  margin-top: 2.5px;
+}
+
+/* ---- Outcomes: one line per validator, and the events of a transaction ---- */
+
+.outcomes {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outcome {
+  display: grid;
+  gap: 4px;
+  padding: var(--st-space-3) 0;
+  border-top: 1px solid var(--st-color-border);
+}
+
+.outcome:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.outcome:last-child {
+  padding-bottom: 0;
+}
+
+.outcomeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+.outcomeUnit {
+  font-weight: var(--st-weight-medium);
+}
+
+.outcomeDetail {
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.packages {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--st-text-sm);
+}
+
+.packages li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+.eventText {
+  min-width: 0;
+  color: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  overflow-wrap: anywhere;
+}
+
+/* A card's shape while its list loads. */
+.skeletonCard {
+  display: grid;
+  gap: var(--st-space-4);
+  padding: 20px;
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-lg);
+  background: var(--st-color-surface);
+  box-shadow: var(--st-shadow-sm);
+}
+
+/* A callout at the top of a flush card, above its table. */
+.cardNote {
+  padding: var(--st-space-3) 20px;
+  border-bottom: 1px solid var(--st-color-border);
+}
+
+.stackTight {
+  display: grid;
+  gap: var(--st-space-1);
+  min-width: 0;
+}
+
+/* ---- The command form ---- */
+
+.targetRow {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(0, 2.5fr);
+  gap: var(--st-space-4);
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .targetRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* In place of a field that cannot be shown: why. */
+.fieldNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding-top: var(--st-field-label-offset);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.fieldNote svg {
+  flex: none;
+  margin-top: 2.5px;
+}
+
+.fieldSkeleton {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* The spec column: the mark and its one action on one line. */
+.specMark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--st-space-2);
+  white-space: nowrap;
+}
+
+.userId {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
+  white-space: nowrap;
+}
+
+/* A side column that stays in view beside a long form. */
+@media (min-width: 1101px) {
+  .sticky {
+    position: sticky;
+    top: var(--st-space-5);
+  }
+}

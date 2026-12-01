@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/state/convert-record-time-to-offset",
+    "query": {
+      "record-time": "2026-11-30T17:00:00Z",
+      "synchronizer-id": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49"
+    }
+  },
+  "response": {
+    "status": 404,
+    "contentType": "application/json",
+    "body": {
+      "code": "RECORD_TIME_NOT_FOUND",
+      "cause": "The requested record time is before the earliest record time known for the synchronizer",
+      "correlationId": null,
+      "traceId": "6b6b1580ad1dc596c3c82b8824490a1a",
+      "context": {
+        "participant": "bank-a",
+        "category": "11",
+        "definite_answer": "false",
+        "tid": "6b6b1580ad1dc596c3c82b8824490a1a"
+      },
+      "resources": [],
+      "errorCategory": 11,
+      "grpcCodeValue": 5,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

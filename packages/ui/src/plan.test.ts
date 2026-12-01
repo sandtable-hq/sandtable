@@ -4,7 +4,9 @@ import {
   consequences,
   countByClass,
   describeMemory,
+  describeDoneRun,
   describeRestart,
+  foldDoneSteps,
   formatApproxSeconds,
   joinNames,
   memoryShare,
@@ -95,4 +97,20 @@ test("memory estimates are shown in GiB, with the share of Docker's memory", () 
   assert.ok(Math.abs(memoryShare(estimate) - 5530 / 7834) < 1e-9);
   assert.equal(memoryShare({ beforeMiB: 1, afterMiB: 9000, limitMiB: 7834 }), 1);
   assert.equal(memoryShare({ beforeMiB: 1, afterMiB: 1, limitMiB: 0 }), 1);
+});
+
+test("runs of done steps fold into one row, and steps that run, wait, or went wrong never do", () => {
+  const states = ["done", "done", "done", "running", "pending", "done", "failed", "done", "done", "uncertain", "awaiting-approval", "cancelled"] as const;
+  const steps = states.map((state, i) => ({ id: String(i + 1), state }));
+  const rows = foldDoneSteps(steps);
+  assert.deepEqual(
+    rows.map((row) => (row.kind === "done" ? `done ${row.steps.map((s) => s.number).join(",")}` : `${row.number} ${row.step.state}`)),
+    ["done 1,2,3", "4 running", "5 pending", "6 done", "7 failed", "done 8,9", "10 uncertain", "11 awaiting-approval", "12 cancelled"],
+  );
+  // A plan with nothing done, and a plan of one done step, are drawn step by step.
+  assert.ok(foldDoneSteps([{ state: "pending" }, { state: "awaiting-approval" }]).every((row) => row.kind === "step"));
+  assert.ok(foldDoneSteps([{ state: "done" }]).every((row) => row.kind === "step"));
+  assert.equal(foldDoneSteps([{ state: "done" }, { state: "done" }], 3).length, 2);
+  assert.equal(describeDoneRun([1, 2, 3, 4, 5, 6]), "6 steps done (1 to 6)");
+  assert.equal(describeDoneRun([4]), "1 step done (4)");
 });

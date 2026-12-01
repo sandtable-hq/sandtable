@@ -1,0 +1,101 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-lg);
+  background: var(--st-color-surface);
+  box-shadow: var(--st-shadow-sm);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--st-space-2) var(--st-space-3);
+  padding: var(--st-space-4) 20px 0;
+}
+
+.flushCard > .header {
+  min-height: 52px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--st-color-border);
+}
+
+.card > .header:last-child {
+  padding-bottom: var(--st-space-4);
+}
+
+/* Wide enough that, on a phone, the actions move under the title rather than squeeze its description. */
+.heading {
+  flex: 1 1 16em;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--st-color-text);
+  font-size: 0.9375rem;
+  font-weight: var(--st-weight-semibold);
+  letter-spacing: var(--st-tracking-tight);
+  line-height: var(--st-leading-tight);
+}
+
+.description {
+  margin: 2px 0 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+.body {
+  min-width: 0;
+  padding: var(--st-space-3) 20px 20px;
+}
+
+.card > .body:first-child {
+  padding-top: 20px;
+}
+
+.flush {
+  padding: 0 !important;
+}
+
+/* A flush body clips its content to the card's corners. `clip` keeps sticky table headers working. */
+.flush:last-child {
+  overflow: clip;
+  border-radius: 0 0 calc(var(--st-radius-lg) - 1px) calc(var(--st-radius-lg) - 1px);
+}
+
+.flush:first-child {
+  overflow: clip;
+  border-top-left-radius: calc(var(--st-radius-lg) - 1px);
+  border-top-right-radius: calc(var(--st-radius-lg) - 1px);
+}
+
+/* A table in a flush card loses its own frame: the card is the frame. */
+.flush > [data-wb-table] {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--st-space-2);
+  padding: var(--st-space-3) 20px;
+  border-top: 1px solid var(--st-color-border);
+  border-radius: 0 0 calc(var(--st-radius-lg) - 1px) calc(var(--st-radius-lg) - 1px);
+  background: var(--st-color-surface-sunken);
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}

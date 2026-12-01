@@ -1,12 +1,12 @@
 // Everything the shell creates once and hands to screens.
 
+import { EVENTS_PATH, TOKEN_HEADER, tokenHeaderValue, type ApiClient, type QueryCache } from "@sandtable/model";
 import { createQueryCache } from "../data/cache.ts";
 import { createEventHub, type EventHubControl } from "../data/events.ts";
 import { createApiClient, type FetchLike } from "../data/http.ts";
 import { connectEventStream } from "../data/sse.ts";
 import type { TokenStore } from "../data/token.ts";
 import type { HistoryRouter } from "../router/history.ts";
-import { EVENTS_PATH, TOKEN_HEADER, tokenHeaderValue, type ApiClient, type QueryCache } from "../provisional-contracts.ts";
 import { syncCoreResources } from "./core-sync.ts";
 
 export interface Services {

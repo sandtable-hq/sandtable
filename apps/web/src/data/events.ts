@@ -1,7 +1,7 @@
 // Fans messages from the one event stream out to topic subscribers, and keeps
 // the stream state for the header and for screens.
 
-import type { EventHub, StreamState } from "../provisional-contracts.ts";
+import type { EventHub, StreamState } from "@sandtable/model";
 import type { SseMessage } from "./sse.ts";
 
 export interface EventHubControl {

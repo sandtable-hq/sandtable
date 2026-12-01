@@ -13,5 +13,5 @@
     "../../features/*/web/**/*.ts",
     "../../features/*/web/**/*.tsx"
   ],
-  "exclude": ["src/**/*.test.ts"]
+  "exclude": ["src/**/*.test.ts", "../../features/*/web/**/*.test.ts"]
 }

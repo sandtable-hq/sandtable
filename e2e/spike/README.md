@@ -48,7 +48,7 @@ lib/
 networks/      network descriptions for e12-shared.ts
 ```
 
-Everything written at run time goes under `.workbench/`, which is git-ignored:
+Everything written at run time goes under `.workbench/`, which is git-ignored. The spike ran before the project was named Sandtable, and keeps that folder and its `wb-` names so its results and resources stay where they are:
 
 ```
 .workbench/cache/upstream/<stack-id>/      verified upstream files, never edited

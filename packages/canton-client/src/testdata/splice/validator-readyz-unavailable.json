@@ -1,0 +1,11 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/validator/readyz"
+  },
+  "response": {
+    "status": 503,
+    "contentType": "text/plain; charset=UTF-8",
+    "body": ""
+  }
+}

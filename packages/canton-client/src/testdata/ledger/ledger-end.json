@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/state/ledger-end",
+    "query": {
+      "synchronizer_id": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49"
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "offset": 331,
+      "synchronizerTimes": [
+        {
+          "synchronizerId": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49",
+          "recordTime": "2026-11-30T18:36:44.019862Z"
+        }
+      ]
+    }
+  }
+}

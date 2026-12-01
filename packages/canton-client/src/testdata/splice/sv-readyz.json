@@ -1,0 +1,11 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/sv/readyz"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "text/plain; charset=UTF-8",
+    "body": ""
+  }
+}

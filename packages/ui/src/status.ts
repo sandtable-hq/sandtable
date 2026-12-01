@@ -1,31 +1,14 @@
-// Observed statuses of a unit and how the kit presents them.
-//
-// PROVISIONAL: the list of statuses mirrors PLAN.md section 7.3 until
-// packages/contracts exists. Then `ObservedStatus` is imported from there and
-// only the presentation in this file stays in the kit.
+// How the kit presents observed statuses and unit activities. The vocabularies themselves
+// (OBSERVED_STATUSES, UNIT_STATUSES, HOST_STATUSES, UNIT_ACTIVITIES) come from
+// @sandtable/model. This file holds only the words, tones, and shapes the kit draws.
 
-export const OBSERVED_STATUSES = [
-  "absent",
-  "creating",
-  "joining",
-  "removing",
-  "running",
-  "degraded",
-  "stopped",
-  "interrupted",
-  "failed",
-  "orphaned",
-  "stray",
-  "unknown",
-] as const;
-
-export type ObservedStatus = (typeof OBSERVED_STATUSES)[number];
+import { OBSERVED_STATUSES, UNIT_ACTIVITIES, type ObservedStatus, type UnitActivity } from "@sandtable/model";
 
 /** Color family. Every tone has a foreground, a soft background, and a border token in theme.css. */
 export type Tone = "ok" | "busy" | "warn" | "danger" | "neutral" | "attention" | "unknown";
 
 /** A small shape drawn next to the label, so a status never depends on color alone. */
-export type GlyphShape = "dot" | "ring" | "half" | "square" | "triangle" | "cross" | "diamond" | "spinner" | "question";
+export type GlyphShape = "dot" | "ring" | "half" | "square" | "triangle" | "cross" | "diamond" | "spinner" | "question" | "struck";
 
 export interface StatusPresentation {
   label: string;
@@ -112,7 +95,14 @@ const PRESENTATION: Record<ObservedStatus, StatusPresentation> = {
     label: "stray",
     tone: "attention",
     glyph: "diamond",
-    meaning: "Running, but intent is stopped. Something other than the workbench started it.",
+    meaning: "Running, but intent is stopped. Something other than Sandtable started it.",
+    busy: false,
+  },
+  departed: {
+    label: "departed",
+    tone: "neutral",
+    glyph: "struck",
+    meaning: "Removed. Its license, topology transactions, and party hostings remain on the synchronizer.",
     busy: false,
   },
   unknown: {
@@ -141,6 +131,31 @@ export function toObservedStatus(value: unknown): ObservedStatus {
   return isObservedStatus(value) ? value : "unknown";
 }
 
+export interface ActivityPresentation {
+  label: string;
+  tone: Tone;
+  glyph: GlyphShape;
+  meaning: string;
+}
+
+const ACTIVITY_PRESENTATION: Record<UnitActivity, ActivityPresentation> = {
+  restarting: {
+    label: "restarting",
+    tone: "busy",
+    glyph: "spinner",
+    meaning: "The shared processes it runs in are restarting for a plan. It is away for a minute or two. The status next to it is the one it had before.",
+  },
+};
+
+/** What is happening to a unit right now, shown next to its status. */
+export function presentActivity(activity: UnitActivity): ActivityPresentation {
+  return ACTIVITY_PRESENTATION[activity];
+}
+
+export function isUnitActivity(value: unknown): value is UnitActivity {
+  return typeof value === "string" && (UNIT_ACTIVITIES as readonly string[]).includes(value);
+}
+
 export interface GlyphPart {
   /** Path data in a 12 by 12 box. */
   d: string;
@@ -163,6 +178,8 @@ const GLYPHS: Record<GlyphShape, readonly GlyphPart[]> = {
   diamond: [{ d: "M6 1.5l4.5 4.5l-4.5 4.5l-4.5-4.5z", mode: "fill" }],
   spinner: [{ d: "M6 2a4 4 0 1 1 -4 4", mode: "stroke" }],
   question: [{ d: CIRCLE_3_5, mode: "dashed" }],
+  // A ring with a line through it: was here, is gone.
+  struck: [{ d: `${CIRCLE_3_5}M2 10L10 2`, mode: "stroke" }],
 };
 
 export function glyphParts(shape: GlyphShape): readonly GlyphPart[] {

@@ -1,0 +1,88 @@
+// The deploy screen: DARs, parties, users, and command submission, one tab each, under /deploy.
+
+import { useState } from "react";
+import { coreRoutes, type ScreenProps } from "@sandtable/model";
+import { Button, Callout, PageHeader, Tabs } from "@sandtable/ui";
+import { deployRoutes } from "../shared/routes.ts";
+import { validatorChoices } from "../shared/view.ts";
+import { QUERY_KEYS, errorMessage, useDeployEvents } from "./common.tsx";
+import { DarsTab } from "./DarsTab.tsx";
+import { PartiesTab } from "./PartiesTab.tsx";
+import { SubmitTab } from "./SubmitTab.tsx";
+import { UsersTab } from "./UsersTab.tsx";
+import styles from "./Deploy.module.css";
+
+const TABS = [
+  { path: "/dars", label: "DARs" },
+  { path: "/parties", label: "Parties" },
+  { path: "/users", label: "Users" },
+  { path: "/submit", label: "Submit" },
+] as const;
+
+type TabPath = (typeof TABS)[number]["path"];
+
+function tabOf(rest: string): TabPath {
+  return TABS.find((tab) => rest === tab.path || rest.startsWith(`${tab.path}/`))?.path ?? "/dars";
+}
+
+export function DeployScreen({ ctx, route }: ScreenProps) {
+  useDeployEvents(ctx);
+  const tab = tabOf(route.rest);
+  // The dialog the header's primary action opens: upload, allocate, or create, by tab.
+  const [creating, setCreating] = useState(false);
+  const network = ctx.useQuery(QUERY_KEYS.network, (signal) => ctx.api.call(coreRoutes.network, { signal }));
+  // Each list is read where it is shown. The header's refresh button reads the current tab's again.
+  const dars = ctx.useQuery(QUERY_KEYS.dars, (signal) => ctx.api.call(deployRoutes.dars, { signal }), { enabled: tab === "/dars" || tab === "/submit" });
+  const parties = ctx.useQuery(QUERY_KEYS.parties, (signal) => ctx.api.call(deployRoutes.parties, { signal }), {
+    enabled: tab === "/parties" || tab === "/submit",
+  });
+  const users = ctx.useQuery(QUERY_KEYS.users, (signal) => ctx.api.call(deployRoutes.users, { signal }), { enabled: tab === "/users" });
+  const validators = validatorChoices(network.data);
+  const list = tab === "/dars" ? dars : tab === "/parties" ? parties : tab === "/users" ? users : null;
+
+  return (
+    <div className={styles.screen}>
+      <PageHeader
+        title="Deploy"
+        description="Upload DARs, allocate parties, create users, and submit commands on the running network."
+        meta={list !== null && list.updatedAt !== null ? <span>Read at {new Date(list.updatedAt).toLocaleTimeString()}</span> : undefined}
+        actions={
+          list !== null ? (
+            <>
+              {list !== null ? (
+                <Button icon="refresh" busy={list.fetching} onClick={list.refetch}>
+                  Refresh
+                </Button>
+              ) : null}
+              {tab !== "/submit" ? (
+                <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
+                  {tab === "/dars" ? "Upload DAR" : tab === "/parties" ? "Allocate party" : "Create user"}
+                </Button>
+              ) : null}
+            </>
+          ) : undefined
+        }
+        tabs={
+          <Tabs
+            label="Deploy sections"
+            current={tab}
+            onSelect={(path) => {
+              setCreating(false);
+              ctx.navigate(`${route.base}${path}`);
+            }}
+            items={TABS.map((item) => ({ id: item.path, label: item.label, href: `${route.base}${item.path}` }))}
+          />
+        }
+      />
+      {network.status === "error" && network.data === undefined ? (
+        <Callout tone="unknown" title="The validators are unknown" role="status">
+          {errorMessage(network.error)}. The lists below still ask each validator.
+        </Callout>
+      ) : null}
+      {tab === "/dars" ? <DarsTab ctx={ctx} validators={validators} dars={dars} uploading={creating} onUpload={setCreating} /> : null}
+      {tab === "/parties" ? <PartiesTab ctx={ctx} validators={validators} parties={parties} allocating={creating} onAllocate={setCreating} /> : null}
+      {tab === "/users" ? <UsersTab ctx={ctx} validators={validators} users={users} creating={creating} onCreate={setCreating} /> : null}
+      {tab === "/submit" ? <SubmitTab ctx={ctx} validators={validators} parties={parties} dars={dars} /> : null}
+    </div>
+  );
+}

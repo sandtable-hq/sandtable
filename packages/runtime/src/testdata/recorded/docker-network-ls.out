@@ -1,0 +1,1 @@
+{"CreatedAt":"2026-11-30 17:28:36.459078008 +0000 UTC","Driver":"bridge","ID":"b01a73adfdac","IPv4":"true","IPv6":"false","Internal":"false","Labels":"com.docker.compose.config-hash=bfe5d2aafd3e0558f538f1f511a5cb75d3362b00ab993e9e6fa2741000b2cc50,com.docker.compose.network=default,com.docker.compose.project=wb-e12,com.docker.compose.version=5.3.1","Name":"wb-e12","Scope":"local"}

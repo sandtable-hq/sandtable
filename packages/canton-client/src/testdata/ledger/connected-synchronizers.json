@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/state/connected-synchronizers"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "connectedSynchronizers": [
+        {
+          "synchronizerAlias": "global",
+          "synchronizerId": "global-domain::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824210b9cffa49",
+          "permission": "PARTICIPANT_PERMISSION_UNSPECIFIED"
+        }
+      ]
+    }
+  }
+}

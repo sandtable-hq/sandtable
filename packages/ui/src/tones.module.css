@@ -1,36 +1,36 @@
 /* Sets --fg, --bg and --border for one tone. Components read those three. */
 .ok {
-  --fg: var(--wb-tone-ok-fg);
-  --bg: var(--wb-tone-ok-bg);
-  --border: var(--wb-tone-ok-border);
+  --fg: var(--st-tone-ok-fg);
+  --bg: var(--st-tone-ok-bg);
+  --border: var(--st-tone-ok-border);
 }
 .busy {
-  --fg: var(--wb-tone-busy-fg);
-  --bg: var(--wb-tone-busy-bg);
-  --border: var(--wb-tone-busy-border);
+  --fg: var(--st-tone-busy-fg);
+  --bg: var(--st-tone-busy-bg);
+  --border: var(--st-tone-busy-border);
 }
 .warn {
-  --fg: var(--wb-tone-warn-fg);
-  --bg: var(--wb-tone-warn-bg);
-  --border: var(--wb-tone-warn-border);
+  --fg: var(--st-tone-warn-fg);
+  --bg: var(--st-tone-warn-bg);
+  --border: var(--st-tone-warn-border);
 }
 .danger {
-  --fg: var(--wb-tone-danger-fg);
-  --bg: var(--wb-tone-danger-bg);
-  --border: var(--wb-tone-danger-border);
+  --fg: var(--st-tone-danger-fg);
+  --bg: var(--st-tone-danger-bg);
+  --border: var(--st-tone-danger-border);
 }
 .neutral {
-  --fg: var(--wb-tone-neutral-fg);
-  --bg: var(--wb-tone-neutral-bg);
-  --border: var(--wb-tone-neutral-border);
+  --fg: var(--st-tone-neutral-fg);
+  --bg: var(--st-tone-neutral-bg);
+  --border: var(--st-tone-neutral-border);
 }
 .attention {
-  --fg: var(--wb-tone-attention-fg);
-  --bg: var(--wb-tone-attention-bg);
-  --border: var(--wb-tone-attention-border);
+  --fg: var(--st-tone-attention-fg);
+  --bg: var(--st-tone-attention-bg);
+  --border: var(--st-tone-attention-border);
 }
 .unknown {
-  --fg: var(--wb-tone-unknown-fg);
-  --bg: var(--wb-tone-unknown-bg);
-  --border: var(--wb-tone-unknown-border);
+  --fg: var(--st-tone-unknown-fg);
+  --bg: var(--st-tone-unknown-bg);
+  --border: var(--st-tone-unknown-border);
 }

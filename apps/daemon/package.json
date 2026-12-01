@@ -1,0 +1,28 @@
+{
+  "name": "@sandtable/daemon",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The control plane daemon: HTTP server on 127.0.0.1, control API, event stream, module registry, and the built web app.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@sandtable/canton-client": "0.0.0",
+    "@sandtable/layout-shared": "0.0.0",
+    "@sandtable/model": "0.0.0",
+    "@sandtable/runtime": "0.0.0",
+    "@sandtable/services": "0.0.0",
+    "@sandtable/store": "0.0.0",
+    "@sandtable/unit-sv": "0.0.0",
+    "@sandtable/unit-validator": "0.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@sandtable/dar": "0.0.0",
+    "@sandtable/testkit": "0.0.0"
+  }
+}

@@ -1,0 +1,108 @@
+// Words for the reference pages that the code does not carry at run time, in Markdown. The generators fail when
+// a route, topic, error code, or spec field has no description here (or, for a route, no single CLI
+// command whose summary describes it), and when a description names something that no longer exists.
+// Write each for a person using Sandtable: what it does or means, in one or two sentences.
+
+import { DEFAULT_PORT_BASE, EPHEMERAL_PORT_START, MIN_PORT_BASE, PORT_BLOCK_SIZE, SPEC_API_VERSION } from "@sandtable/model";
+
+// Keyed by "<METHOD> <path>". Routes that one feature command calls take that command's summary
+// unless they are listed here.
+export const ROUTE_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  "GET /api/network":
+    "The network as observed now: hosts and units with their status, intent, and activity, links, departed units, memory, and the spec revision on disk and applied",
+  "GET /api/access":
+    "Who the request's token belongs to: your session, or an agent and its access. The MCP server asks it to offer only the tools an agent may call",
+  "GET /api/env": "Endpoints, party ids, and an admin token for every unit, for your application",
+  "POST /api/network/changes":
+    "Writes changes into `sandtable.json` and answers with the plan for the new revision. The body is `{ baseRevision, changes }`, where `baseRevision` is the spec revision the changes were made against",
+  "POST /api/plans/from-spec": "Makes a plan from `sandtable.json` as it is on disk, after you edit it by hand. Safe steps start; the rest wait for approval",
+  "GET /api/plans": "Every plan, newest first",
+  "GET /api/plans/:id": "One plan, with the class and state of each step",
+  "POST /api/plans/:id/approve":
+    "Approves exactly the named steps, for exactly the named spec revision. The body is `{ specRevision, steps }`. A plan made for an older revision cannot be approved",
+  "POST /api/plans/:id/cancel":
+    "Cancels a plan. Its changes stay in `sandtable.json`, except a removal: cancelling one puts the units back in the spec, if the spec has not changed since. A removal that has started cannot be cancelled",
+  "POST /api/plans/:id/steps/:step/decision":
+    "Decides what happens to a step that ended uncertain. The body is `{ specRevision, decision }`, where `decision` is `rerun`, `mark-done`, or `reset`",
+  "GET /api/units/:id/logs":
+    "A unit's log lines from the hosts it runs in. The query parameter `tail` sets how many lines to read from each host (default 500)",
+  "GET /api/events": "The event stream: Server-Sent Events for the network, plans, and every feature topic below",
+  "GET /api/deploy/dars/:sha256/types":
+    "The main package's templates, interfaces, choices, and the data types they use, read from a DAR Sandtable stored or the spec names. The Submit tab builds its forms from this",
+  "GET /api/deploy/packages/:packageId/types": "The same for one package, from whichever stored or spec DAR holds it",
+  "POST /api/deploy/submit":
+    "Submits one create or exercise command through a validator and waits for the transaction. A committed transaction cannot be undone",
+  "POST /api/topology/refresh": "Reads party hosting and package vetting from the nodes now, instead of from the cache of the last few seconds",
+};
+
+// Keyed by topic.
+export const TOPIC_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  network: "The whole network snapshot, each time it changes, the same as `GET /api/network`. Also sent first when a stream opens",
+  plan: "A plan, each time any plan changes. The open plan is also sent when a stream opens",
+  "deploy/dars": "After a DAR upload: the DAR's checksum and the units it went to",
+  "deploy/parties": "After a party is allocated: the unit and the party",
+  "deploy/users": "After a user is created or given rights through the deploy feature: the unit and the user id",
+  "deploy/submissions": "After a command is submitted: the unit, the command id, and the outcome",
+  "ledger/collectors": "Each unit's update collector status, the same list as `GET /api/ledger/collectors`, when a collector changes state or stores updates",
+  "permissions/users": "After a user is created, its rights change, or it is deleted: the unit and the user id",
+  "topology/snapshot": "Party hosting and package vetting, when a read finds something different from the read before it",
+  "topology/admin": "Members and topology transactions from the Admin API, when a read finds something different from the read before it",
+};
+
+// Keyed by error code (API_ERROR_CODES in the model).
+export const ERROR_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  unauthorized:
+    "The request has no token, or one this daemon does not accept: not its session token, and not the token of an agent it knows (an agent's token may have been revoked). Retrying does not help: use the token the daemon printed when it started, or connect the agent again",
+  forbidden:
+    "The token is valid and does not allow this: an agent with read access asked for a change, or the route is for your session only. Retrying does not help",
+  "forbidden-origin": "The Host or Origin header is not the daemon's own. Requests from other web pages are refused. Retrying does not help",
+  "not-found": "No such route, unit, plan, or object",
+  "invalid-request": "The body or the parameters are not valid. `details` lists each problem with its path",
+  "stale-revision": "`sandtable.json` changed since the request was made. Read the network or the plan again, and send the request with the new revision",
+  busy: "Another operation holds the network",
+  "invalid-spec": "The change would make the spec invalid. `details` lists each problem with its path",
+  "node-unreachable": "A node did not answer",
+  "node-refused": "A node answered and refused or failed the request. `details` carries the node's reason and code",
+  internal: "Anything else. The daemon writes it to its log",
+};
+
+// Keyed by the field's path in sandtable.json: `units[validator].connects` is the `connects` field
+// of a unit whose kind is validator, `seed.users[].rights[].actAs` the actAs form of a right.
+export const SPEC_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  apiVersion: `The spec's format. Always \`${SPEC_API_VERSION}\``,
+  name: "The network's name. It becomes part of container and database names, which is why it is short",
+  stack: "The stack the network runs: the name of a manifest in `stacks/`, without `.json`. The presets name the supported one",
+  runtime: "How the network runs",
+  "runtime.layout": "Which processes run the units. Only `shared` is built: every Canton node in one process, every Splice app in another, and one Postgres",
+  "runtime.portBase": `The first host port. Each unit gets a block of ${PORT_BLOCK_SIZE} ports from here, and the lock records which block each unit has. A multiple of ${PORT_BLOCK_SIZE}, at least ${MIN_PORT_BASE}, and every block below ${EPHEMERAL_PORT_START}. Defaults to ${DEFAULT_PORT_BASE}`,
+  units: "The network's nodes: exactly one `sv` unit, and any number of validators",
+  "units[sv]": "The super validator: the synchronizer's sequencer and mediator, its own participant, and the SV app, Scan, and its own validator app",
+  "units[sv].id": "The unit's id. Other fields name the unit by it",
+  "units[sv].kind": "Always `sv` in this form",
+  "units[validator]": "A validator: one participant and one Splice validator app, with two databases",
+  "units[validator].id":
+    "The unit's id. It names the validator's participant, databases, and party hint, so it cannot be a name upstream uses for its own nodes",
+  "units[validator].kind": "Always `validator` in this form",
+  "units[validator].connects": "The synchronizers the validator is linked to, by unit id. Defaults to the sv unit, the only synchronizer for now",
+  seed: "What the network holds once it runs: parties, users, and DARs. Seed only adds: removing an entry deletes nothing on the ledger",
+  "seed.parties": "Parties to allocate",
+  "seed.parties[].alias":
+    "The party's name in the spec, the UI, and the CLI. Its party id differs on every network, and the seed records it. Unique in the spec",
+  "seed.parties[].on": "The validator that hosts the party",
+  "seed.parties[].synchronizer": "The synchronizer to allocate the party on, by unit id. Needed only when the validator is linked to more than one",
+  "seed.users": "Ledger users to create, with their rights",
+  "seed.users[].id": "The user id. Not `ledger-api-user` or `st-reader`, which Sandtable makes for itself",
+  "seed.users[].on": "The validator the user is created on",
+  "seed.users[].rights": "The user's rights. A party right names an alias hosted on the same validator",
+  "seed.users[].rights[].actAs": "Act as the party: submit commands as it, and read what it can see",
+  "seed.users[].rights[].readAs": "Read what the party can see",
+  "seed.users[].rights[].executeAs": "Prepare and execute submissions as the party, without reading",
+  "seed.users[].rights[].actAsAnyParty": "Act as any party on the participant",
+  "seed.users[].rights[].readAsAnyParty": "Read as any party on the participant",
+  "seed.users[].rights[].executeAsAnyParty": "Execute as any party on the participant",
+  "seed.users[].rights[].participantAdmin": "Manage users, rights, parties, and packages. It does not let the user act or read as a party",
+  "seed.users[].primaryParty": "The party the user acts and reads as by default, as an alias hosted on the user's validator",
+  "seed.dars": "DARs to upload, and the validators that get each one",
+  "seed.dars[].path": "The DAR file, relative to `sandtable.json`. The lock records its checksum and main package",
+  "seed.dars[].on": "The validators to upload it to",
+};

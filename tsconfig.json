@@ -7,10 +7,11 @@
     "apps/**/*.ts",
     "packages/**/*.ts",
     "units/**/*.ts",
+    "layouts/**/*.ts",
     "features/*/shared/**/*.ts",
     "features/*/server/**/*.ts",
     "tools/**/*.ts",
     "e2e/**/*.ts"
   ],
-  "exclude": ["**/node_modules", "apps/web", "apps/desktop"]
+  "exclude": ["**/node_modules", "apps/web", "apps/desktop", "apps/docs"]
 }

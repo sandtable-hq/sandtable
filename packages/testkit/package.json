@@ -1,0 +1,16 @@
+{
+  "name": "@sandtable/testkit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fakes, fixture builders, a fixture daemon, collector scenarios, and the fixture recorder. Imported only by tests.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "fixture-daemon": "node src/fixture-daemon-main.ts"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0"
+  }
+}

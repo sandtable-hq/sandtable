@@ -1,0 +1,139 @@
+/* The template and choice pickers, side by side. */
+.pickersBlock {
+  display: grid;
+  gap: var(--st-space-2);
+  min-width: 0;
+}
+
+/* The typed fields, when there is nothing to pick or the person chose to type. */
+.typedBlock {
+  display: grid;
+  gap: var(--st-space-3);
+  min-width: 0;
+}
+
+.typedBlock > .note {
+  overflow-wrap: anywhere;
+}
+
+.pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--st-space-2) var(--st-space-4);
+  align-items: start;
+  min-width: 0;
+}
+
+/* The quiet switch between picked and typed fields, its words in line with the fields above it. */
+.modeSwitch {
+  margin-left: -10px;
+}
+
+/* The arguments section of the command form. */
+.arguments {
+  display: grid;
+  gap: var(--st-space-3);
+  min-width: 0;
+}
+
+.argumentsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-space-2) var(--st-space-3);
+  min-height: var(--st-control-sm);
+}
+
+.argumentsTitle {
+  margin: 0;
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-semibold);
+}
+
+/* Leaf fields on a grid, two or three to a row; groups take the whole row. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--st-space-4);
+  align-items: start;
+  min-width: 0;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.groupBody {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--st-space-3) var(--st-space-4);
+  align-items: start;
+  padding: var(--st-space-1) 0 var(--st-space-1) var(--st-space-4);
+  border-left: 2px solid var(--st-color-border);
+}
+
+.groupBody > .note,
+.groupBody > .formActions,
+.groupBody > .item {
+  grid-column: 1 / -1;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--st-space-2);
+  margin-bottom: var(--st-space-2);
+  padding: 0;
+  color: var(--st-color-text);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+}
+
+.type {
+  color: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-regular);
+}
+
+/* One list item or map entry: its fields, and the button that removes it. */
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--st-space-2) var(--st-space-3);
+  min-width: 0;
+}
+
+.item > :not(button) {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* Level with the item's first control: under its label (one 13px line and the field's gap). */
+.remove {
+  flex: none;
+  margin-top: calc(var(--st-field-label-offset) + 2px);
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-2);
+}
+
+.note {
+  margin: 0;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}

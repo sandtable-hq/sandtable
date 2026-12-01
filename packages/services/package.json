@@ -1,0 +1,18 @@
+{
+  "name": "@sandtable/services",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The operation engine and the services features share: network status, plans, approvals, events, collectors.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0",
+    "@sandtable/store": "0.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@sandtable/testkit": "0.0.0"
+  }
+}

@@ -2,7 +2,10 @@
 // middle, validators on rings around them. Pure and deterministic: the same
 // input always gives the same picture, so nodes do not jump between renders.
 
-export type NodeKind = "sv" | "validator" | "synchronizer";
+import type { UnitKindName } from "@sandtable/model";
+
+/** The unit kinds of the model. Every kind but `validator` is a hub. */
+export type NodeKind = UnitKindName;
 
 export interface LayoutNode {
   id: string;

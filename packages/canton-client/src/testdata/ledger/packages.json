@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v2/packages"
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "packageIds": [
+        "a6c49435c39c7d5b8719d0d7be30633fb1299cd88906dc44478da7edd5442810",
+        "03114908d9c05864e655229fad9f1804ee154ecd9681e36ba9b220c0dcda30ec",
+        "ee53be4f99cacc172696ee6f5160c63ca4fac043e56545070336746170ace089"
+      ]
+    }
+  }
+}

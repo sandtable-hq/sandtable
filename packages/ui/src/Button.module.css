@@ -1,85 +1,161 @@
 .button {
+  position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  margin: 0;
   border: 1px solid transparent;
-  border-radius: var(--wb-radius-md);
+  border-radius: var(--st-radius-md);
   font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+  font-weight: var(--st-weight-medium);
+  line-height: 1;
+  letter-spacing: 0;
+  text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
   transition:
-    background-color var(--wb-duration-fast),
-    border-color var(--wb-duration-fast),
-    color var(--wb-duration-fast);
+    background-color var(--st-duration-fast) var(--st-ease),
+    border-color var(--st-duration-fast) var(--st-ease),
+    color var(--st-duration-fast) var(--st-ease),
+    box-shadow var(--st-duration-fast) var(--st-ease);
 }
 
 .button:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+.button[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.8;
+}
+
+/* ---- Sizes ---- */
+
+.sm {
+  height: var(--st-control-sm);
+  padding: 0 10px;
+  font-size: var(--st-text-sm);
 }
 
 .md {
-  height: 32px;
+  height: var(--st-control-md);
   padding: 0 12px;
-  font-size: var(--wb-text-md);
+  font-size: var(--st-text-md);
 }
 
-.sm {
-  height: 26px;
-  padding: 0 8px;
-  font-size: var(--wb-text-sm);
+.lg {
+  height: var(--st-control-lg);
+  padding: 0 16px;
+  font-size: var(--st-text-md);
 }
+
+.iconOnly {
+  padding: 0;
+}
+
+.iconOnly.sm {
+  width: var(--st-control-sm);
+}
+
+/* Inside a chip or a badge: round, and in the color of what holds it. */
+.iconOnly.xs {
+  width: var(--st-control-xs);
+  height: var(--st-control-xs);
+  border: 0;
+  border-radius: 50%;
+}
+
+.ghost.xs {
+  color: inherit;
+}
+
+.iconOnly.md {
+  width: var(--st-control-md);
+}
+
+.iconOnly.lg {
+  width: var(--st-control-lg);
+}
+
+/* ---- Variants ---- */
 
 .primary {
-  background: var(--wb-color-accent);
-  color: var(--wb-color-accent-contrast);
+  background: var(--st-color-accent);
+  color: var(--st-color-accent-contrast);
+  box-shadow:
+    var(--st-shadow-xs),
+    inset 0 1px 0 rgb(255 255 255 / 0.12);
 }
+
 .primary:not(:disabled):hover {
-  background: var(--wb-color-accent-hover);
+  background: var(--st-color-accent-hover);
 }
 
 .secondary {
-  background: var(--wb-color-surface);
-  border-color: var(--wb-color-border-strong);
-  color: var(--wb-color-text);
+  border-color: var(--st-color-border-strong);
+  background: var(--st-color-surface);
+  color: var(--st-color-text);
+  box-shadow: var(--st-shadow-xs);
 }
+
 .secondary:not(:disabled):hover {
-  background: var(--wb-color-surface-hover);
+  background: var(--st-color-surface-hover);
+}
+
+.secondary:not(:disabled):active {
+  background: var(--st-color-surface-active);
 }
 
 .ghost {
   background: transparent;
-  color: var(--wb-color-text);
-}
-.ghost:not(:disabled):hover {
-  background: var(--wb-color-surface-hover);
+  color: var(--st-color-text-muted);
 }
 
-.warn {
-  background: var(--wb-tone-warn-fg);
-  color: var(--wb-color-surface);
+.ghost:not(:disabled):hover {
+  background: var(--st-color-surface-hover);
+  color: var(--st-color-text);
 }
+
+.ghost:not(:disabled):active {
+  background: var(--st-color-surface-active);
+}
+
+/* Disruptive: soft amber, so it stands apart from both the accent and the solid red of destructive. */
+.warn {
+  border-color: var(--st-tone-warn-border);
+  background: var(--st-tone-warn-bg);
+  color: var(--st-tone-warn-fg);
+  box-shadow: var(--st-shadow-xs);
+}
+
 .warn:not(:disabled):hover {
-  filter: brightness(1.08);
+  border-color: var(--st-tone-warn-fg);
 }
 
 .danger {
-  background: var(--wb-tone-danger-fg);
-  color: var(--wb-color-surface);
-}
-.danger:not(:disabled):hover {
-  filter: brightness(1.08);
+  background: var(--st-color-danger-solid);
+  color: var(--st-color-danger-solid-text);
+  box-shadow: var(--st-shadow-xs);
 }
 
+.danger:not(:disabled):hover {
+  background: var(--st-color-danger-solid-hover);
+}
+
+/* ---- Spinner ---- */
+
 .spinner {
-  width: 12px;
-  height: 12px;
-  border: 2px solid currentColor;
+  display: inline-block;
+  flex: none;
+  border: 1.5px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: spin 800ms linear infinite;
+  animation: spin 700ms linear infinite;
 }
 
 @keyframes spin {

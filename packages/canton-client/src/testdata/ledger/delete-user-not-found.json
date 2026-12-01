@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/v2/users/nobody"
+  },
+  "response": {
+    "status": 404,
+    "contentType": "application/json",
+    "body": {
+      "code": "USER_NOT_FOUND",
+      "cause": "Failed to delete user: nobody",
+      "correlationId": null,
+      "traceId": "3c1f0d6be0a24a51a51c7d8b5fa0b4c2",
+      "context": {
+        "participant": "bank-a",
+        "category": "11",
+        "definite_answer": "false",
+        "tid": "3c1f0d6be0a24a51a51c7d8b5fa0b4c2",
+        "user_id": "nobody"
+      },
+      "resources": [],
+      "errorCategory": 11,
+      "grpcCodeValue": 5,
+      "retryInfo": null,
+      "definiteAnswer": null
+    }
+  }
+}

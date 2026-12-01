@@ -4,7 +4,7 @@
 export type ThemePreference = "system" | "light" | "dark";
 
 /** Also read by the inline script in index.html, which applies it before the first paint. */
-export const THEME_STORAGE_KEY = "workbench.theme";
+export const THEME_STORAGE_KEY = "sandtable.theme";
 
 export function parseThemePreference(value: unknown): ThemePreference {
   return value === "light" || value === "dark" ? value : "system";

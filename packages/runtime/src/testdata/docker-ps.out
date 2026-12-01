@@ -1,0 +1,5 @@
+{"ID":"0d5935195267","Names":"st-e12-canton","State":"running"}
+{"ID":"4d58dfd5f84f","Names":"4d58dfd5f84f_st-e12-canton","State":"exited"}
+{"ID":"847a0067c1e4","Names":"st-e12-splice","State":"running"}
+{"ID":"a57660f0d560","Names":"st-e12-postgres","State":"running"}
+{"ID":"23888717451e","Names":"st-e12-nginx","State":"exited"}

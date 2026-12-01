@@ -1,17 +1,42 @@
-// Keeps the core resources in the cache current from the event stream. The
-// daemon sends a full snapshot of a resource each time it changes.
+// The core resources, `/api/network` and `/api/plans`, in the cache. The daemon sends a full
+// snapshot on the `network` and `plan` topics each time one changes, and the shell writes it into the
+// cache, so every screen that reads these keys stays current without asking again.
 
-import { CORE_QUERY_KEYS, CORE_TOPICS, type EventHub, type NetworkSnapshot, type Plan, type QueryCache } from "../provisional-contracts.ts";
+import {
+  CORE_QUERY_KEYS,
+  CORE_TOPICS,
+  NetworkSnapshotSchema,
+  PlanSchema,
+  coreRoutes,
+  type ApiClient,
+  type EventHub,
+  type NetworkSnapshot,
+  type Plan,
+  type QueryCache,
+} from "@sandtable/model";
+import { ApiError } from "../data/http.ts";
 
-// Shallow checks only: the provisional contracts have no run-time schema yet.
-export function isNetworkSnapshot(value: unknown): value is NetworkSnapshot {
-  const v = value as Partial<NetworkSnapshot> | null;
-  return typeof v === "object" && v !== null && typeof v.name === "string" && Array.isArray(v.units) && Array.isArray(v.hosts) && Array.isArray(v.links);
+// Screens import the cache keys from the model; re-exported for the shell's own modules.
+export { CORE_QUERY_KEYS };
+
+// Checked in full with the model's run-time schemas, so a malformed snapshot or plan is refused
+// instead of crashing a screen. Null when the value does not match. Fields the model does not name
+// are dropped.
+export function parseNetworkSnapshot(value: unknown): NetworkSnapshot | null {
+  const parsed = NetworkSnapshotSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
-export function isPlan(value: unknown): value is Plan {
-  const v = value as Partial<Plan> | null;
-  return typeof v === "object" && v !== null && typeof v.id === "string" && Array.isArray(v.steps);
+export function parsePlan(value: unknown): Plan | null {
+  const parsed = PlanSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+function problemOf(error: { issues: readonly { path: readonly PropertyKey[]; message: string }[] }): string {
+  const [issue] = error.issues;
+  if (issue === undefined) return "";
+  const path = issue.path.map(String).join(".");
+  return ` At ${path === "" ? "the top" : path}: ${issue.message}.`;
 }
 
 /** Replaces the plan with the same id, or appends it. */
@@ -20,13 +45,31 @@ export function upsertPlan(plans: readonly Plan[] | undefined, plan: Plan): Plan
   return list.some((p) => p.id === plan.id) ? list.map((p) => (p.id === plan.id ? plan : p)) : [...list, plan];
 }
 
+/** Loads `/api/network` and refuses an answer that does not match the model's snapshot schema. */
+export async function loadNetwork(api: ApiClient, signal: AbortSignal): Promise<NetworkSnapshot> {
+  const data: unknown = await api.call(coreRoutes.network, { signal });
+  const parsed = NetworkSnapshotSchema.safeParse(data);
+  if (!parsed.success) throw new ApiError(200, "bad-response", `The daemon's network snapshot does not have the expected shape.${problemOf(parsed.error)}`);
+  return parsed.data;
+}
+
+/** Loads `/api/plans` and refuses an answer that is not a list of plans. */
+export async function loadPlans(api: ApiClient, signal: AbortSignal): Promise<Plan[]> {
+  const data: unknown = await api.call(coreRoutes.plans, { signal });
+  const parsed = PlanSchema.array().safeParse(data);
+  if (!parsed.success) throw new ApiError(200, "bad-response", `The daemon's plan list does not have the expected shape.${problemOf(parsed.error)}`);
+  return parsed.data;
+}
+
 export function syncCoreResources(events: EventHub, cache: QueryCache, onBadData: (topic: string) => void = () => {}): () => void {
   const offNetwork = events.subscribe(CORE_TOPICS.network, (data) => {
-    if (isNetworkSnapshot(data)) cache.set(CORE_QUERY_KEYS.network, data);
+    const snapshot = parseNetworkSnapshot(data);
+    if (snapshot !== null) cache.set(CORE_QUERY_KEYS.network, snapshot);
     else onBadData(CORE_TOPICS.network);
   });
   const offPlan = events.subscribe(CORE_TOPICS.plan, (data) => {
-    if (isPlan(data)) cache.set<Plan[]>(CORE_QUERY_KEYS.plans, (plans) => upsertPlan(plans, data));
+    const plan = parsePlan(data);
+    if (plan !== null) cache.set<Plan[]>(CORE_QUERY_KEYS.plans, (plans) => upsertPlan(plans, plan));
     else onBadData(CORE_TOPICS.plan);
   });
   return () => {

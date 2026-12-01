@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/v2/users/alice-app/rights",
+    "body": {
+      "userId": "alice-app",
+      "identityProviderId": "",
+      "rights": [
+        {
+          "kind": {
+            "CanActAs": {
+              "value": {
+                "party": "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+      "newlyRevokedRights": [
+        {
+          "kind": {
+            "CanActAs": {
+              "value": {
+                "party": "alice::12206bc0f7d3b4779013b9cb9a4ab124650297668ade209437e4881091cf950bdcbf"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

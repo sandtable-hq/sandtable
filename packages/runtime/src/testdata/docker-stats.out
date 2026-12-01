@@ -1,0 +1,3 @@
+{"BlockIO":"1.37GB / 2.05GB","CPUPerc":"10.27%","Container":"0d5935195267","ID":"0d5935195267","MemPerc":"42.70%","MemUsage":"3.191GiB / 3.736GiB","Name":"st-e12-canton","NetIO":"612MB / 588MB","PIDs":"412"}
+{"BlockIO":"203MB / 41kB","CPUPerc":"30.55%","Container":"847a0067c1e4","ID":"847a0067c1e4","MemPerc":"19.42%","MemUsage":"1.486GiB / 2.531GiB","Name":"st-e12-splice","NetIO":"355MB / 401MB","PIDs":"198"}
+{"BlockIO":"9.83GB / 12.1GB","CPUPerc":"7.04%","Container":"a57660f0d560","ID":"a57660f0d560","MemPerc":"74.66%","MemUsage":"1.493GiB / 2GiB","Name":"st-e12-postgres","NetIO":"1.02GB / 1.13GB","PIDs":"528"}

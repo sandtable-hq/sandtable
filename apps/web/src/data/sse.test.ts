@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { StreamState } from "../provisional-contracts.ts";
+import type { StreamState } from "@sandtable/model";
 import { connectEventStream, readEventStream, SseParser, type SseMessage } from "./sse.ts";
 
 function parseAll(chunks: string[]): { messages: SseMessage[]; parser: SseParser } {

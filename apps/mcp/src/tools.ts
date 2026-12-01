@@ -1,0 +1,447 @@
+// The tools. The core's are written here, each with its schema, because changing the network and
+// approving plans need care an agent should not have to know about. Every feature's are built from
+// the CLI commands it declares in its shared/ folder, the way the CLI builds its table, so a new
+// feature command is a new tool without this app knowing the feature.
+
+import { createHash } from "node:crypto";
+import { isAbsolute, resolve } from "node:path";
+import { z } from "zod";
+import {
+  NetworkChangeSchema,
+  STEP_DECISIONS,
+  coreRoutes,
+  pathOf,
+  routeAccess,
+  type CliArgument,
+  type CliCommand,
+  type HttpMethod,
+  type NetworkSnapshot,
+  type Plan,
+  type PlanStep,
+  type RouteAccess,
+} from "@sandtable/model";
+import type { AgentClient } from "./daemon.ts";
+import type { ToolAnnotations, ToolDescription } from "./protocol.ts";
+
+// A tool's answer: a value, sent as JSON, or text for the model to read.
+export type ToolAnswer = { text: string } | { json: unknown };
+
+export interface Tool {
+  description: ToolDescription;
+  // Who may call it, as the route it calls declares (model ROUTE_ACCESS).
+  access: RouteAccess;
+  run(args: Record<string, unknown>, client: AgentClient): Promise<ToolAnswer>;
+}
+
+// Arguments the tool cannot use. The model gets the message and can try again.
+export class ArgumentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ArgumentError";
+  }
+}
+
+const READ: ToolAnnotations = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
+const CHANGE: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const RISKY: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
+
+// A JSON Schema for a tool's input, from a zod schema, without the $schema line a nested schema
+// does not carry.
+function inputSchemaOf(schema: z.ZodType): Record<string, unknown> {
+  const json = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Record<string, unknown>;
+  delete json["$schema"];
+  return json;
+}
+
+function parse<T>(schema: z.ZodType<T>, args: Record<string, unknown>): T {
+  const checked = schema.safeParse(args);
+  if (checked.success) return checked.data;
+  throw new ArgumentError(
+    `The arguments are not valid: ${checked.error.issues.map((issue) => `${issue.path.length === 0 ? "(arguments)" : issue.path.join(".")}: ${issue.message}`).join("; ")}`,
+  );
+}
+
+function coreTool<T extends Record<string, unknown>>(
+  definition: { name: string; title: string; description: string; access: RouteAccess; annotations: ToolAnnotations; input: z.ZodType<T> },
+  run: (args: T, client: AgentClient) => Promise<ToolAnswer>,
+): Tool {
+  return {
+    description: {
+      name: definition.name,
+      title: definition.title,
+      description: definition.description,
+      inputSchema: inputSchemaOf(definition.input),
+      annotations: { title: definition.title, ...definition.annotations },
+    },
+    access: definition.access,
+    run: async (args, client) => run(parse(definition.input, args), client),
+  };
+}
+
+const NONE = z.strictObject({});
+const planId = z.string().min(1).describe("The plan's id, as list_plans and change_network give it");
+
+export const FINAL_PLAN_STATES: readonly Plan["state"][] = ["done", "failed", "cancelled"];
+const waiting = (plan: Plan): PlanStep[] => plan.steps.filter((step) => step.state === "awaiting-approval" || step.state === "uncertain");
+
+// What a plan asks of the person, for a model to pass on.
+function nextSteps(plan: Plan): string {
+  const asks = waiting(plan);
+  if (asks.length === 0) return plan.state === "running" ? `Plan ${plan.id} is running. Follow it with get_plan.` : `Plan ${plan.id} is ${plan.state}.`;
+  return `Plan ${plan.id} waits for approval of ${asks.map((step) => step.id).join(", ")}. Call approve_plan to see what they interrupt or lose before anything is approved.`;
+}
+
+// The code an approval must repeat: it changes when the plan's revision or the steps change, so an
+// approval always matches what the person was told.
+export function confirmationOf(plan: Plan, steps: readonly string[]): string {
+  return createHash("sha256")
+    .update(`${plan.id}\n${plan.specRevision}\n${[...steps].sort().join(",")}`)
+    .digest("hex")
+    .slice(0, 8);
+}
+
+// Ends a sentence that does not end already.
+const sentence = (text: string): string => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+
+// What approving the steps does, step by step, before anything runs (AGENTS.md, Correctness).
+export function statementOf(plan: Plan, steps: readonly PlanStep[]): string {
+  const lines = [`Plan ${plan.id}, "${plan.title}". Approving these steps:`];
+  for (const step of steps) {
+    lines.push(`- ${step.id} (${step.class}): ${sentence(step.title)}`);
+    if (step.state === "uncertain") lines.push(`  Uncertain: ${sentence(step.detail ?? "it was interrupted, and whether it took effect cannot be checked")}`);
+    if (step.interrupts !== null) lines.push(`  Interrupts: ${sentence(step.interrupts)}`);
+    if (step.loses !== null) lines.push(`  Loses: ${sentence(step.loses)} This cannot be undone.`);
+  }
+  if (plan.restart !== null && steps.some((step) => step.id === plan.restart?.stepId))
+    lines.push(`It restarts the shared hosts ${plan.restart.hosts.join(", ")}: every node is away for about ${plan.restart.expectedSeconds} seconds.`);
+  return lines.join("\n");
+}
+
+export const CORE_TOOLS: readonly Tool[] = [
+  coreTool(
+    {
+      name: "network_status",
+      title: "Network status",
+      description:
+        "The network as observed now: its hosts and units (the SV and the validators), each unit's status and run intent, endpoints, memory, and the spec revision changes are made against.",
+      access: "read",
+      annotations: READ,
+      input: NONE,
+    },
+    async (_args, client) => ({ json: await client.call("GET", coreRoutes.network.path) }),
+  ),
+  coreTool(
+    {
+      name: "network_env",
+      title: "Endpoints and parties",
+      description:
+        "What an application needs to reach the network: each unit's endpoints, its parties' ids by alias, and admin tokens. The tokens are signed with upstream's public demo secret: this network never holds real value.",
+      access: "read",
+      annotations: READ,
+      input: NONE,
+    },
+    async (_args, client) => ({ json: await client.call("GET", coreRoutes.env.path) }),
+  ),
+  coreTool(
+    {
+      name: "list_plans",
+      title: "Plans",
+      description: "Every plan, newest first: its state, and each step's class and state.",
+      access: "read",
+      annotations: READ,
+      input: NONE,
+    },
+    async (_args, client) => ({ json: await client.call("GET", coreRoutes.plans.path) }),
+  ),
+  coreTool(
+    {
+      name: "get_plan",
+      title: "Plan",
+      description: "One plan: each step's class (safe, disruptive, destructive), state, what it interrupts or loses, and why a step failed.",
+      access: "read",
+      annotations: READ,
+      input: z.strictObject({ plan: planId }),
+    },
+    async ({ plan }, client) => ({ json: await client.call("GET", pathOf(coreRoutes.plan, { id: plan })) }),
+  ),
+  coreTool(
+    {
+      name: "unit_logs",
+      title: "Unit logs",
+      description: "A unit's log lines from the hosts it runs in, oldest first.",
+      access: "read",
+      annotations: READ,
+      input: z.strictObject({
+        unit: z.string().min(1).describe("The unit, such as bank-a or global"),
+        tail: z.number().int().min(1).max(10_000).optional().describe("How many lines to read from each host. Default 500"),
+      }),
+    },
+    async ({ unit, tail }, client) => ({
+      json: await client.call("GET", `${pathOf(coreRoutes.unitLogs, { id: unit })}${tail === undefined ? "" : `?tail=${tail}`}`),
+    }),
+  ),
+  coreTool(
+    {
+      name: "change_network",
+      title: "Change the network",
+      description:
+        "Writes changes into the spec (sandtable.json) and makes a plan for them: add a validator, remove a unit, set a unit's run intent (running, stopped, parked, offline), or adopt a party, user, or DAR into the seed. Safe steps start at once. Steps that interrupt nodes or delete data wait: call approve_plan for them.",
+      access: "change",
+      annotations: CHANGE,
+      input: z.strictObject({
+        changes: z.array(NetworkChangeSchema).min(1).describe("The changes, applied in order"),
+        baseRevision: z.string().min(1).optional().describe("The spec revision the changes are made against. Defaults to the current one"),
+      }),
+    },
+    async ({ changes, baseRevision }, client) => {
+      const base = baseRevision ?? (await client.call<NetworkSnapshot>("GET", coreRoutes.network.path)).specRevision;
+      const plan = await client.call<Plan>("POST", coreRoutes.changeNetwork.path, { baseRevision: base, changes });
+      return { text: `${JSON.stringify(plan, null, 2)}\n\n${nextSteps(plan)}` };
+    },
+  ),
+  coreTool(
+    {
+      name: "plan_from_spec",
+      title: "Plan from the spec",
+      description:
+        "Makes a plan from sandtable.json as it is on disk, after someone edited it by hand. Safe steps start at once; the rest wait for approve_plan.",
+      access: "change",
+      annotations: CHANGE,
+      input: NONE,
+    },
+    async (_args, client) => {
+      const plan = await client.call<Plan>("POST", coreRoutes.planFromSpec.path);
+      return { text: `${JSON.stringify(plan, null, 2)}\n\n${nextSteps(plan)}` };
+    },
+  ),
+  coreTool(
+    {
+      name: "approve_plan",
+      title: "Approve plan steps",
+      description:
+        "Approves steps of a plan that wait for approval. The first call approves nothing: it states what each step interrupts or loses and returns a confirmation code. Tell the person, and only once they agree, call again with the same steps and the code. Steps that delete data cannot be undone.",
+      access: "change",
+      annotations: RISKY,
+      input: z.strictObject({
+        plan: planId,
+        steps: z.array(z.string().min(1)).min(1).optional().describe("Step ids. Defaults to every step that waits for approval"),
+        confirmation: z.string().optional().describe("The code the first call returned, once the person agreed"),
+      }),
+    },
+    async ({ plan: id, steps, confirmation }, client) => {
+      const plan = await client.call<Plan>("GET", pathOf(coreRoutes.plan, { id }));
+      const asks = waiting(plan);
+      if (asks.length === 0) return { text: `Nothing in plan ${plan.id} waits for approval. ${nextSteps(plan)}` };
+      const named = steps ?? asks.map((step) => step.id);
+      const unknown = named.filter((step) => !asks.some((ask) => ask.id === step));
+      if (unknown.length > 0)
+        throw new ArgumentError(
+          `${unknown.join(", ")} ${unknown.length === 1 ? "does" : "do"} not wait for approval in plan ${plan.id}. Waiting: ${asks.map((step) => step.id).join(", ")}`,
+        );
+      const chosen = asks.filter((step) => named.includes(step.id));
+      const code = confirmationOf(plan, named);
+      if (confirmation !== code) {
+        const stale =
+          confirmation === undefined ? "" : "The confirmation does not match these steps of this revision of the plan, so nothing was approved.\n\n";
+        return {
+          text: `${stale}${statementOf(plan, chosen)}\n\nNothing is approved yet. Tell the person what these steps interrupt or lose. Only if they agree, call approve_plan again with plan "${plan.id}", steps ${JSON.stringify(named)}, and confirmation "${code}".`,
+        };
+      }
+      const approved = await client.call<Plan>("POST", pathOf(coreRoutes.approvePlan, { id: plan.id }), { specRevision: plan.specRevision, steps: named });
+      return { text: `Approved ${named.join(", ")}.\n\n${JSON.stringify(approved, null, 2)}\n\n${nextSteps(approved)}` };
+    },
+  ),
+  coreTool(
+    {
+      name: "decide_step",
+      title: "Decide an uncertain step",
+      description:
+        "Decides what happens to a step that ended uncertain (interrupted, and its effect cannot be checked): rerun it, mark-done (the person checked its effect is there), or reset (forget what Sandtable recorded about its unit's seed and cancel the plan, so the next plan applies the seed from the start). Ask the person which.",
+      access: "change",
+      annotations: RISKY,
+      input: z.strictObject({ plan: planId, step: z.string().min(1).describe("The uncertain step"), decision: z.enum(STEP_DECISIONS) }),
+    },
+    async ({ plan: id, step, decision }, client) => {
+      const plan = await client.call<Plan>("GET", pathOf(coreRoutes.plan, { id }));
+      const decided = await client.call<Plan>("POST", pathOf(coreRoutes.decideStep, { id: plan.id, step }), { specRevision: plan.specRevision, decision });
+      return { text: `${JSON.stringify(decided, null, 2)}\n\n${nextSteps(decided)}` };
+    },
+  ),
+  coreTool(
+    {
+      name: "cancel_plan",
+      title: "Cancel a plan",
+      description: "Cancels a plan: steps that have not started do not run. Without a plan, the one that is not finished.",
+      access: "change",
+      annotations: CHANGE,
+      input: z.strictObject({ plan: planId.optional() }),
+    },
+    async ({ plan }, client) => {
+      let id = plan;
+      if (id === undefined) {
+        const open = (await client.call<Plan[]>("GET", coreRoutes.plans.path)).find((candidate) => !FINAL_PLAN_STATES.includes(candidate.state));
+        if (open === undefined) return { text: "No plan is open, so there is nothing to cancel." };
+        id = open.id;
+      }
+      return { json: await client.call("POST", pathOf(coreRoutes.cancelPlan, { id })) };
+    },
+  ),
+];
+
+// ---------------------------------------------------------------------------------------------
+// Feature tools, from CLI commands
+
+// "deploy dar" of feature deploy is deploy_dar; "add" of feature network is network_add.
+export function toolNameOf(feature: string, command: string): string {
+  const words = command.trim().split(/\s+/);
+  const named = words[0] === feature ? words : [feature, ...words];
+  return named.join("_").replace(/[^A-Za-z0-9_-]/g, "_");
+}
+
+function argumentSchema(argument: CliArgument): Record<string, unknown> {
+  let schema: Record<string, unknown> = {};
+  let note = "";
+  switch (argument.kind) {
+    case "string":
+      schema = { type: "string" };
+      break;
+    case "boolean":
+      schema = { type: "boolean" };
+      break;
+    case "list":
+      schema = { type: "array", items: { type: "string" } };
+      break;
+    case "json":
+      schema = {};
+      note = " Any JSON value.";
+      break;
+    case "file":
+      schema = { type: "string" };
+      note = " For this tool: an absolute path on this machine, or one relative to the project directory.";
+      break;
+    case undefined:
+      if (argument.in === "body") note = " Text, or a JSON value.";
+      else schema = { type: "string" };
+      break;
+  }
+  if (argument.variadic === true && argument.kind !== "list") schema = { type: "array", items: schema };
+  return { ...schema, description: `${argument.description}.${note}`.replace(/\.\./g, ".") };
+}
+
+// The value an argument carries in the request, read the way the CLI reads the same words.
+function valueFor(argument: CliArgument, given: unknown, root: string): unknown {
+  if (argument.variadic === true && argument.kind !== "list") {
+    const items = Array.isArray(given) ? given : [given];
+    return items.map((item) => single(argument, item, root));
+  }
+  return single(argument, given, root);
+}
+
+function single(argument: CliArgument, given: unknown, root: string): unknown {
+  const name = argument.name;
+  switch (argument.kind) {
+    case "string":
+      if (typeof given === "string") return given;
+      if (typeof given === "number" || typeof given === "boolean") return String(given);
+      throw new ArgumentError(`${name} must be text`);
+    case "boolean":
+      if (typeof given === "boolean") return given;
+      if (given === "true" || given === "false") return given === "true";
+      throw new ArgumentError(`${name} must be true or false`);
+    case "list":
+      if (Array.isArray(given)) return given.map((item) => String(item).trim()).filter((item) => item !== "");
+      if (typeof given === "string")
+        return given
+          .split(",")
+          .map((item) => item.trim())
+          .filter((item) => item !== "");
+      throw new ArgumentError(`${name} must be a list of text`);
+    case "json":
+      if (typeof given !== "string") return given;
+      try {
+        return JSON.parse(given) as unknown;
+      } catch {
+        throw new ArgumentError(`${name} must be JSON`);
+      }
+    case "file":
+      if (typeof given !== "string" || given === "") throw new ArgumentError(`${name} must be a path`);
+      return isAbsolute(given) ? given : resolve(root, given);
+    case undefined:
+      if (argument.in !== "body") return given;
+      // As the CLI reads a word: JSON when it reads as JSON, otherwise the text.
+      if (typeof given !== "string") return given;
+      try {
+        return JSON.parse(given) as unknown;
+      } catch {
+        return given;
+      }
+  }
+}
+
+function asText(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+export function commandTool(feature: string, command: CliCommand): Tool {
+  const properties: Record<string, unknown> = {};
+  const required: string[] = [];
+  for (const argument of command.arguments) {
+    properties[argument.name] = argumentSchema(argument);
+    if (argument.required) required.push(argument.name);
+  }
+  const access = routeAccess(command.route);
+  const name = toolNameOf(feature, command.name);
+  return {
+    description: {
+      name,
+      title: `sandtable ${command.name}`,
+      description: `${command.summary}. The same as the command \`sandtable ${command.name}\`.`.replace(/\.\./g, "."),
+      inputSchema: { type: "object", properties, ...(required.length === 0 ? {} : { required }), additionalProperties: false },
+      annotations: { title: `sandtable ${command.name}`, ...(access === "read" ? READ : { readOnlyHint: false, openWorldHint: false }) },
+    },
+    access,
+    async run(args, client) {
+      const known = new Set(command.arguments.map((argument) => argument.name));
+      const extra = Object.keys(args).filter((key) => !known.has(key));
+      if (extra.length > 0)
+        throw new ArgumentError(
+          `${name} takes no ${extra.join(", ")}. Its arguments: ${command.arguments.map((argument) => argument.name).join(", ") || "none"}`,
+        );
+      const params: Record<string, string> = {};
+      const query = new URLSearchParams();
+      let body: Record<string, unknown> | undefined;
+      for (const argument of command.arguments) {
+        const given = args[argument.name];
+        if (given === undefined || given === null) {
+          if (argument.required) throw new ArgumentError(`${name} needs ${argument.name}: ${argument.description}`);
+          continue;
+        }
+        const value = valueFor(argument, given, client.project.root);
+        if (argument.in === "path") params[argument.name] = asText(value);
+        else if (argument.in === "query") for (const item of Array.isArray(value) ? value : [value]) query.append(argument.name, asText(item));
+        else (body ??= {})[argument.name] = value;
+      }
+      const search = query.toString();
+      const path = pathOf(command.route, params) + (search === "" ? "" : `?${search}`);
+      return { json: await client.call(command.route.method as HttpMethod, path, body) };
+    },
+  };
+}
+
+// The core's tools, then each feature's, minus those only the person's own session may call.
+// Two tools with one name stop the server from starting, as two commands with one name stop the CLI.
+export function buildTools(features: readonly { feature: string; commands: readonly CliCommand[] }[]): Tool[] {
+  const tools = [...CORE_TOOLS];
+  const names = new Set(tools.map((tool) => tool.description.name));
+  for (const { feature, commands } of features) {
+    for (const command of commands) {
+      if (routeAccess(command.route) === "session") continue;
+      const tool = commandTool(feature, command);
+      if (names.has(tool.description.name))
+        throw new Error(`two tools are named ${tool.description.name}: the command "${command.name}" of feature ${feature} clashes`);
+      names.add(tool.description.name);
+      tools.push(tool);
+    }
+  }
+  return tools;
+}
