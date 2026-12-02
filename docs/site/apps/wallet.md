@@ -2,7 +2,7 @@
 
 Sandtable includes a small wallet for the dApps you test on your local network. It speaks CIP-103, the Canton dApp Standard, as a remote wallet, so a dApp built on the dApp SDK, or on any CIP-103 client, connects to it as it would to a real wallet: it lists accounts, sends transactions for approval, and reads the ledger. Using it is optional, and it is local only: it listens on your machine's loopback address, acts as the parties your spec seeds, and runs nothing until you approve it on the **Wallet** screen.
 
-<!-- Built with the wallet feature (features/wallet). Checked against the dApp SDK's remote adapter by reading its source at canton-network/wallet 69b01e5; not yet run in a browser against a live network (e2e/wallet/wallet.qual.ts drives the endpoint over HTTP). -->
+<!-- Built with the wallet feature (features/wallet). Checked against the dApp SDK's remote adapter by reading its source at canton-network/wallet 69b01e5. In a browser, 2026-12-02, with @canton-network/dapp-sdk 1.10.0 in a Vite app against a live network: the SDK loads only with @walletconnect/sign-client installed or aliased, it does not export getPrimaryAccount, and connect() reaches the wallet and opens its window. Approving from that window is not yet run in a browser (e2e/wallet/wallet.qual.ts drives the endpoint over HTTP). -->
 
 ## What it is
 
@@ -35,12 +35,32 @@ await sdk.init({
   additionalAdapters: [new RemoteAdapter({ name: "Sandtable", rpcUrl: "http://127.0.0.1:52011/api/v0/dapp" })],
 });
 
-// On a "Connect wallet" click. Approve the connection on Sandtable's Wallet screen.
+// On a "Connect wallet" click: the SDK opens the wallet's window, which browsers allow only from a
+// click. Approve the connection on Sandtable's Wallet screen.
 await sdk.connect();
-const account = await sdk.getPrimaryAccount();
+const primary = (await sdk.listAccounts()).find((account) => account.primary);
 ```
 
 From then on your dApp calls the SDK as it would with any wallet: `sdk.listAccounts()`, `sdk.prepareExecute({ commands })`, `sdk.ledgerApi({ requestMethod: "get", resource: "/v2/state/ledger-end" })`, and the `onTxChanged` and `onAccountsChanged` events.
+
+Two things to know about the dApp SDK, as of version 1.10.0:
+
+- **Connect from a click.** `connect()` opens a small window of the wallet's, and browsers block a window that a page opens other than right after a click. Call it from your **Connect wallet** button's handler, and load the SDK before the click rather than in it.
+- **WalletConnect.** The SDK imports `@walletconnect/sign-client` when it loads, although it declares it an optional peer dependency. Unless you install it, loading the SDK fails; with Vite, the error is `Could not resolve "@walletconnect/sign-client" imported by "@canton-network/dapp-sdk"`. If your dApp connects to remote wallets only, such as Sandtable's, point the import at a stub instead. With Vite:
+
+```ts
+// vite.config.ts
+resolve: { alias: { "@walletconnect/sign-client": fileURLToPath(new URL("src/walletconnect-stub.ts", import.meta.url)) } },
+```
+
+```ts
+// src/walletconnect-stub.ts: what the SDK imports in place of WalletConnect's client.
+export default class SignClient {
+  static init(): never {
+    throw new Error("This dApp connects to remote wallets only");
+  }
+}
+```
 
 ### Where a dApp may connect from
 

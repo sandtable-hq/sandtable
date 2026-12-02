@@ -1,6 +1,6 @@
 # Your first network
 
-You will run a Canton network of three apps on your machine, send a token between people in different wallets, and see in Sandtable which apps and validators each transfer touches.
+You will run a Canton network of three apps on your machine, send a token between people in different wallets, use the token registry's own app through Sandtable's wallet, and see in Sandtable which apps and validators each transfer touches.
 
 | App | Its validator | Who is on it |
 | --- | --- | --- |
@@ -75,23 +75,50 @@ carol    wallet-b  1025.00    0.00    -
 dave     wallet-b  1000.00    0.00    -
 ```
 
-## 6. See it in Sandtable
+## 6. Use the registry's app
+
+<!-- 2026-12-02, on the tokens network: every action of the registry's app passed through its backend (mint offer, accept, send across wallets, burn and its confirmation, reject, withdraw). Through Sandtable's wallet, the app reaches the wallet and opens its window; approving the connection, switching the primary account, and approving a transaction are not yet run in a browser. -->
+
+The token registry has a web app of its own, as a real one would: a backend, and a UI that talks to the validators through a wallet. Build the UI once, and start the backend:
+
+```sh
+npm install
+npm run ui:build
+npm run backend
+```
+
+Open http://127.0.0.1:5301. What the page offers depends on the party you connect as: the registry admin mints tokens and confirms burns, and a holder sends, asks to burn, and accepts what it is sent.
+
+Connect with Sandtable's wallet, as your own dApp would:
+
+1. In Sandtable, open **Wallet**, then **Connect a dApp**, and copy the wallet's URL.
+2. In the app, paste it and choose **Connect wallet**.
+3. In Sandtable, under **Waiting for you**, pick **registry-admin** as the account the app acts as, and choose **Approve**.
+
+Now offer 50 DEMO to dave under **Mint**. The transaction waits in Sandtable for you to approve it, as every transaction the app sends will. The app never holds a ledger token: the wallet acts for it.
+
+To act as dave, change the connection's primary account to dave in Sandtable's **Wallet**, under **dApps**, and the app follows. Accept the 50 DEMO, then ask to burn 5 of them. Switch back to registry-admin and confirm the burn under **Burns to confirm**.
+
+To try the app without approving each step, choose an account under **As an example account** instead: the registry's backend then acts as that account, with the token `scripts/config.json` holds for it.
+
+## 7. See it in Sandtable
 
 Open the address `sandtable start` printed.
 
 1. **Network.** The three apps appear as named outlines around their validators. Select **Wallet A** for its panel: its validator, its parties, its users, and the token.
-2. **Ledger, then Live.** Both transfers are there. The **Apps** column says which apps each one touched: alice to bob is between the Token registry and Wallet A, and alice to carol between all three. The registry signs every holding of its token, so its validator takes part in every transfer.
+2. **Ledger, then Live.** The transfers of step 5 are there, and the app's. The **Apps** column says which apps each one touched: alice to bob is between the Token registry and Wallet A, and alice to carol between all three. The registry signs every holding of its token, so its validator takes part in every transfer.
 3. **The app filter.** Under **Apps** in the sidebar, choose **Wallet B**. Every screen now shows only Wallet B's part of the network: alice to bob is gone, and alice to carol stays.
 4. **Privacy.** Choose **Show everything** to turn the filter off, select alice to bob, and choose **Privacy view: who saw it**. Wallet B's validator holds nothing of it: only the validators of the parties in a transaction see it.
-5. **Connect.** Each app's endpoints, party ids, and users, grouped by app. This is what you give your own app's backend or UI.
+5. **Wallet, then Transactions.** What the registry's app sent through the wallet, each with its outcome, and a link to its update on the Ledger screen.
+6. **Connect.** Each app's endpoints, party ids, and users, grouped by app. This is what you give your own app's backend or UI.
 
-## 7. Stop it
+## 8. Stop it
 
 ```sh
 sandtable down
 ```
 
-Then press Ctrl-C where `sandtable start` runs. `down` stops the network and keeps its data, and `sandtable start .` brings it back with the same parties and balances.
+Then press Ctrl-C where `sandtable start` runs, and where the registry's backend runs. `down` stops the network and keeps its data, and `sandtable start .` brings it back with the same parties and balances.
 
 ## How the example is made
 
@@ -133,9 +160,12 @@ An app spec says which validators run the app, and the parties, users, and packa
 
 The scripts in `scripts/` are the apps' own code, which Sandtable does not run: they call each validator's JSON Ledger API with the values `sandtable env` wrote. A transfer takes two steps, as the token standard defines it: the sender's wallet asks the registry's transfer factory to send, and the receiver's wallet accepts.
 
+`registry/` is the registry's app, which Sandtable does not run either. Its backend serves the API the token standard asks of every token registry: a wallet calls it before it sends or answers a transfer, for the contract to exercise and for the contracts its own validator cannot see, which the registry hands over as disclosures. Its UI reaches the ledger with the dApp SDK, through Sandtable's wallet, or through the backend.
+
 ## Next
 
 - [A network composed of apps](../concepts/spec.md#a-network-composed-of-apps): write an app spec for your own app, and add it to a network.
 - [Connect your app](../apps/connect.md): every value your app can get from Sandtable, as JSON, environment variables, or a config file of your own.
+- [Test with a wallet](../apps/wallet.md): connect your own dApp to Sandtable's wallet, as the registry's app does.
 - [Using the UI](../ui/opening.md): each screen, and what the app filter keeps on it.
 - [Troubleshooting](../reference/troubleshooting.md), if something does not come up.

@@ -48,5 +48,5 @@ What you can do with a running network:
 
 ## Where to go next
 
-- [Install](install.md), then [run your first network](first-network.md): three apps, a token registry and two wallets, and a token moving between them.
+- [Install](install.md), then [run your first network](first-network.md): three apps, a token registry and two wallets, a token moving between them, and the registry's own app connected through Sandtable's wallet.
 - [Limitations](../reference/limitations.md): what Sandtable does not do, before you rely on it.

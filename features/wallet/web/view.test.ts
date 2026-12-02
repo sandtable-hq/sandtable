@@ -25,6 +25,9 @@ test("the snippet registers Sandtable as a RemoteAdapter with the endpoint's URL
   assert.match(snippet, /import \{ RemoteAdapter \} from "@canton-network\/dapp-sdk";/);
   assert.match(snippet, /additionalAdapters: \[new RemoteAdapter\(\{ name: "Sandtable", rpcUrl: "http:\/\/127\.0\.0\.1:52011\/api\/v0\/dapp" \}\)\]/);
   assert.match(snippet, /await sdk\.connect\(\);/);
+  // The SDK exports listAccounts, not getPrimaryAccount, which is the wallet's method only.
+  assert.match(snippet, /await sdk\.listAccounts\(\)\)\.find\(\(account\) => account\.primary\)/);
+  assert.doesNotMatch(snippet, /getPrimaryAccount/);
 });
 
 test("commands in words: what each creates or exercises", () => {

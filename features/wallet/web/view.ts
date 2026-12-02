@@ -9,7 +9,9 @@ export type Tone = "ok" | "busy" | "warn" | "danger" | "neutral" | "attention" |
 
 // The snippet that adds Sandtable's wallet to a dApp built on the dApp SDK, as docs.canton.network's
 // "Wallet discovery" guide registers a custom remote wallet: a RemoteAdapter with a name and the
-// rpcUrl, among `additionalAdapters` of `init`.
+// rpcUrl, among `additionalAdapters` of `init`. It calls only functions the dApp SDK 1.10.0 exports:
+// getPrimaryAccount is a wallet method the SDK does not export, so the primary account comes from
+// listAccounts.
 export function sdkSnippet(url: string): string {
   return `import * as sdk from "@canton-network/dapp-sdk";
 import { RemoteAdapter } from "@canton-network/dapp-sdk";
@@ -19,9 +21,10 @@ await sdk.init({
   additionalAdapters: [new RemoteAdapter({ name: "Sandtable", rpcUrl: "${url}" })],
 });
 
-// On a "Connect wallet" click. Approve the connection on Sandtable's Wallet screen.
+// On a "Connect wallet" click: the SDK opens the wallet's window, which browsers allow only from a
+// click. Approve the connection on Sandtable's Wallet screen.
 await sdk.connect();
-const account = await sdk.getPrimaryAccount();`;
+const primary = (await sdk.listAccounts()).find((account) => account.primary);`;
 }
 
 export function endpointBadge(endpoint: WalletEndpoint): { label: string; tone: Tone } {
