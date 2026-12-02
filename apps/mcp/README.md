@@ -11,7 +11,9 @@ Get a token, and the exact setup for your MCP client, from the Agents screen or 
 ## Tools
 
 - **Core tools**, written in `src/tools.ts`: `network_status`, `network_env` (the connection contract as JSON, or with `format` the dotenv file or shell lines `sandtable env` writes), `mint_token` (a Ledger API token for a user on a unit, from `POST /api/tokens`, whose access is change: a token carries the user's rights), `list_plans`, `get_plan`, `unit_logs`, `change_network`, `plan_from_spec`, `approve_plan`, `decide_step`, `cancel_plan`.
-- **Feature tools**, one per CLI command a feature declares in its `shared/` folder, named `<feature>_<command>` (`deploy dar` is `deploy_dar`, `add` of the network feature is `network_add`). Their arguments are read the way the CLI reads them. A new feature command becomes a tool with no change here.
+- **Feature tools**, one per CLI command a feature declares in its `shared/` folder, named `<feature>_<command>` (`deploy dar` is `deploy_dar`, `add` of the network feature is `network_add`). Their arguments are read the way the CLI reads them. A new feature command becomes a tool with no change here. Where a command's text names a flag that is one of its arguments, such as "Without --unit", the tool's text names the argument instead ("Without unit"), since that is what the agent passes.
+
+The handshake's instructions (`INSTRUCTIONS` in `src/server.ts`) tell the agent what Sandtable is, where the network is declared, how plans and approvals work, that the wallet's approvals are the person's, and the access its token has.
 
 `tools/list` offers the tools the agent's access allows (it asks the daemon through `GET /api/access`). Routes for the person's own session are never tools.
 

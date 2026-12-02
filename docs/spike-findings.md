@@ -17,7 +17,7 @@ Last updated 2026-12-02.
 | E5 | Remove and re-add | Passed. See F16 |
 | E6 | Read paths | Passed. See F19 |
 | E7 | Auth | Not run |
-| E8 | Traffic basics | Not run |
+| E8 | Traffic basics | Partly run (2026-12-02): fee settings, paid costs, and each envelope's cost from the sequencer, on a live network. See F27 and F28 |
 | E9 | Second synchronizer, light | Not run |
 | E10 | Budgets | sv unit and one validator measured. Targets missed. See F9 |
 | E11 | Validators sharing Java processes (added after E10) | Passed. An SV and ten real validators run in 6.9 GB. See F13 |
@@ -30,6 +30,8 @@ Last updated 2026-12-02.
 | E18 | PQS on a shared-layout participant (phase A0) | Partly: image, configuration, and auth settled; ingest and license not run, from a bug since fixed. See F24 |
 | E19 | What CN Quickstart's licensing app needs (phase A0) | Passed. See F25 |
 | E20 | Command completions, and with which rights (phase A0) | Passed. See F26 |
+| E21 | A party hosted on three validators with different permissions (milestone B) | Not run |
+| E22 | A decentralized namespace and a party in it (milestone B) | Not run |
 
 ## Findings so far
 
@@ -508,6 +510,36 @@ Read from cn-quickstart at commit `2cf01ce`. Of 35 needs, 16 are provided, 13 ar
 - **Retention:** nothing is pruned, so every completion stays readable. A command id is deduplicated only for its deduplication period.
 
 So the call log can learn a late rejection's reason only from completions, read as JSON. No gRPC Ledger API client is needed.
+
+## Traffic, 2026-12-02
+
+### F27. E8, partly: the cost of each envelope
+
+On the `tokens` network of the token example, an SV and three validators, after the registry app's transactions.
+
+- **Fee settings.** The local Scan's `GET /api/scan/v1/dso`, at `amulet_rules.contract.payload.configSchedule.initialValue.decentralizedSynchronizer.fees`: burst 400,000 bytes per 1,200 s, `extraTrafficPrice` 16.67, `readVsWriteScalingFactor` 4, `minTopupAmount` 200,000. These are Splice 0.10.3's defaults (F28).
+- **Paid costs.** `paidTrafficCost` on each account's transactions, read through `/v2/updates` with the account's own filter: accepting a mint offer 3,761 to 3,767 bytes, a transfer to another validator 6,778 to 6,802, a burn request 4,247, and accepting, rejecting, or withdrawing a transfer 4,256 to 4,287.
+- **Each envelope.** `SequencerTrafficInspectionService.GetTrafficSummaries` on the SV's sequencer admin API, called with the transactions' record times, returned one summary per time, and its envelopes add up to the paid cost:
+
+| Transaction | Envelopes, bytes | Total, equal to `paidTrafficCost` |
+| --- | --- | --- |
+| alice accepts a mint offer | 1,080, 146, 2,536 (one view) | 3,762 |
+| alice sends 25 to carol | 1,446, 146, 3,014, 2,184 (two views) | 6,790 |
+| carol accepts it | 1,179, 146, 2,962 (one view) | 4,287 |
+
+So a transaction's record time is the sequencing time of its confirmation request, and the cost of each envelope is available without reading logs. Not checked yet: whether a validator that runs out of traffic is refused locally, and the synchronizer's dynamic parameters themselves.
+
+### F28. The formula, who pays, and where the parameters live
+
+Read on 2026-12-02 in `digital-asset/canton` tag `v3.7.4` and `canton-network/splice` tag `0.10.3`. Splice 0.10.3 vendors Canton 3.7.2-SNAPSHOT sources but pins 3.7.4 images. The two copies of `EventCostCalculator` differ, so the formula below is 3.7.4's.
+
+- **Cost of a submission** (`EventCostCalculator.scala`): `base_event_cost` plus, per envelope, `size + floor(size × R × factor / 10000)`. `size` is the uncompressed `ClosedUncompressedEnvelope` bytes, without the recipients and signatures. `R` counts every recipient across the recipient tree, and a group counts its resolved members (`GroupAddressResolver.scala`): the mediator group its active and passive mediators. Up to protocol version 37, identical envelopes count once. The docs' traffic FAQ logs a 2,509-byte envelope to two participants with a read cost of 2, and a 137-byte one to three recipients with 0, which matches the truncation.
+- **Who pays** (`SequencerRateLimitManagerImpl.scala`): participants and mediators, not sequencers. With `free_confirmation_responses`, a participant's submission to mediators only is free (`SubmissionRequestType.scala`). Splice's SV app turns it on by default (`SvAppConfig.scala`), since Splice 0.5.11 per its release notes. SV participants and mediators get unlimited extra traffic.
+- **Base rate** (`TrafficConsumed.scala`): it refills at `burst / window` up to the burst amount, and is spent before extra traffic.
+- **Splice's parameters** (`DecentralizedSynchronizer.daml`, `SvAppConfig.scala`): `SynchronizerFeesConfig` with the defaults in F27. `burstAmount` becomes `max_base_traffic_amount`, `burstWindow` its duration, the factor is copied, and `base_event_cost` is never set.
+- **Price** (`AmuletRules.daml`): coin for traffic is `bytes / 1e6 × price / amuletPrice`, with the open round's `trafficPrice` when set, otherwise `extraTrafficPrice`.
+- **Where to read them** (Scan's OpenAPI): `GET /v1/dso` for the fees and their schedule, the round's prices, the SVs, and each SV's mediator. Scan does not publish the dynamic synchronizer parameters.
+- **A docs error.** The synchronizer traffic page computes 1,040,000 bytes for 1 MB to 10 recipients at factor 4. The formula gives 1,004,000, as the tokenomics page also says.
 
 ## First guesses that the experiments will replace
 

@@ -4,6 +4,7 @@
 
 export * from "./names.ts";
 export * from "./spec.ts";
+export * from "./hosting.ts";
 export * from "./spec-v2.ts";
 export * from "./revision.ts";
 export * from "./lock.ts";

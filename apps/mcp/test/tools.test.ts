@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
-import { route, type CliCommand, type Env, type HttpMethod, type NetworkSnapshot, type Plan } from "@sandtable/model";
+import { discoverCliCommands } from "@sandtable/cli";
+import { route, routeAccess, type CliCommand, type Env, type HttpMethod, type NetworkSnapshot, type Plan } from "@sandtable/model";
 import {
   ArgumentError,
   CORE_TOOLS,
+  asToolText,
   DaemonRefused,
   buildTools,
   commandTool,
@@ -120,6 +123,65 @@ test("a feature command becomes a tool whose arguments are read the way the CLI 
   const reading = commandTool("thing", { name: "things", summary: "Lists things", route: route("GET", "/api/thing"), arguments: [] });
   assert.equal(reading.access, "read");
   assert.equal(reading.description.annotations?.readOnlyHint, true);
+});
+
+test("a feature tool names its arguments where the CLI's text names a flag", () => {
+  const names = new Set(["unit", "confirm", "vetAllPackages"]);
+  assert.equal(asToolText("Without --unit, asks every participant", names), "Without unit, asks every participant");
+  assert.equal(asToolText("With --confirm true, revoke them", names), "With confirm true, revoke them");
+  assert.equal(asToolText("--vetAllPackages=false uploads without vetting", names), "vetAllPackages false uploads without vetting");
+  assert.equal(asToolText("as --root does", names), "as --root does", "a flag the tool does not take stays as it is");
+  const command: CliCommand = {
+    name: "acs",
+    summary: "List active contracts. Without --offset, at the ledger end",
+    route: { method: "GET", path: "/api/ledger/acs" },
+    arguments: [{ name: "offset", description: "Read at this offset, as --offset does on the CLI", required: false, in: "query" }],
+  };
+  const tool = commandTool("ledger", command).description;
+  assert.match(tool.description, /Without offset, at the ledger end/);
+  assert.match(JSON.stringify(tool.inputSchema), /as offset does on the CLI/);
+});
+
+test("every feature command an agent may call that changes something says whether it is destructive, as the tool's hint", async () => {
+  const features = await discoverCliCommands(join(import.meta.dirname, "..", "..", "..", "features"));
+  const tools = new Map(buildTools(features).map((tool) => [tool.description.name, tool]));
+  for (const { feature, commands } of features)
+    for (const command of commands) {
+      const access = routeAccess(command.route);
+      if (access !== "change") continue;
+      assert.equal(typeof command.destructive, "boolean", `${feature}: \`sandtable ${command.name}\` says whether it is destructive`);
+      const hint = tools.get(toolNameOf(feature, command.name))?.description.annotations?.destructiveHint;
+      assert.equal(hint, command.destructive, `${toolNameOf(feature, command.name)} carries it`);
+    }
+});
+
+test("an integer argument is a whole number, given as a number or as its digits", async () => {
+  const command: CliCommand = {
+    name: "page",
+    summary: "A page",
+    route: { method: "POST", path: "/api/things/page" },
+    arguments: [{ name: "limit", description: "How many", required: false, in: "body", kind: "integer" }],
+  };
+  const tool = commandTool("ledger", command);
+  assert.deepEqual((tool.description.inputSchema as { properties: Record<string, unknown> }).properties["limit"], {
+    type: "integer",
+    description: "How many.",
+  });
+  const client = fakeClient(() => ({}));
+  await tool.run({ limit: 5 }, client);
+  await tool.run({ limit: "7" }, client);
+  assert.deepEqual(
+    client.seen.map((request) => request.body),
+    [{ limit: 5 }, { limit: 7 }],
+  );
+  await assert.rejects(tool.run({ limit: "five" }, client), /limit must be a whole number/);
+});
+
+test("every core tool's arguments are described", () => {
+  for (const tool of CORE_TOOLS) {
+    const properties = (tool.description.inputSchema as { properties?: Record<string, { description?: string }> }).properties ?? {};
+    for (const [name, schema] of Object.entries(properties)) assert.ok((schema.description ?? "") !== "", `${tool.description.name}.${name} has a description`);
+  }
 });
 
 test("routes for the session only are never tools, and two tools with one name stop the server", () => {

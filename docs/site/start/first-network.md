@@ -57,7 +57,7 @@ alice accepted 1000 DEMO
 …
 ```
 
-The first command gives the example's scripts what they need to reach the network: each validator's address, the party ids, and a token for each user. Your own app connects the same way. The second launches the registry and gives each of the four people 1000 DEMO.
+The first command gives the example's scripts what they need to reach the network: each validator's address, the party ids, and a ledger access token for each user. Your own app connects the same way. The second launches the registry and gives each of the four people 1000 DEMO.
 
 ## 5. Send some tokens
 
@@ -95,11 +95,11 @@ Connect with Sandtable's wallet, as your own dApp would:
 2. In the app, paste it and choose **Connect wallet**.
 3. In Sandtable, under **Waiting for you**, pick **registry-admin** as the account the app acts as, and choose **Approve**.
 
-Now offer 50 DEMO to dave under **Mint**. The transaction waits in Sandtable for you to approve it, as every transaction the app sends will. The app never holds a ledger token: the wallet acts for it.
+Now offer 50 DEMO to dave under **Mint**. The transaction waits in Sandtable for you to approve it, as every transaction the app sends will. The app never holds a ledger access token: the wallet acts for it.
 
 To act as dave, change the connection's primary account to dave in Sandtable's **Wallet**, under **dApps**, and the app follows. Accept the 50 DEMO, then ask to burn 5 of them. Switch back to registry-admin and confirm the burn under **Burns to confirm**.
 
-To try the app without approving each step, choose an account under **As an example account** instead: the registry's backend then acts as that account, with the token `scripts/config.json` holds for it.
+To try the app without approving each step, choose an account under **As an example account** instead: the registry's backend then logs in to the ledger as that account, with the access token `scripts/config.json` holds for it, and actions run without asking you.
 
 ## 7. See it in Sandtable
 

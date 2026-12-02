@@ -106,12 +106,19 @@ export const SHARED_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "seed.parties": "Parties to allocate",
   "seed.parties[].alias":
     "The party's name in the spec, the UI, and the CLI. Its party id differs on every network, and the seed records it. Unique in the spec",
-  "seed.parties[].on": "The validator that hosts the party",
+  "seed.parties[].on": "The validator that allocates the party, and so owns it. It hosts the party with `permission`",
+  "seed.parties[].permission":
+    "How `on` hosts the party: `submission` (submit and confirm for it), `confirmation` (confirm only), or `observation` (see its transactions only). Defaults to `submission`",
+  "seed.parties[].alsoOn":
+    'Other validators that host the party, each with its permission, such as `{ "bank-b": "confirmation" }`. In an app spec, only the app\'s own validators',
+  "seed.parties[].threshold":
+    "How many hosts with `submission` or `confirmation` must confirm a transaction for the party. Defaults to 1. Above 1, no host may have `submission`: Canton then refuses the party's submissions",
   "seed.parties[].synchronizer": "The synchronizer to allocate the party on, by unit id. Needed only when the validator is linked to more than one",
   "seed.users": "Ledger users to create, with their rights",
   "seed.users[].id": "The user id. Not `ledger-api-user` or `st-reader`, which Sandtable makes for itself",
   "seed.users[].on": "The validator the user is created on",
-  "seed.users[].rights": "The user's rights. A party right names an alias hosted on the same validator",
+  "seed.users[].rights":
+    "The user's rights. A party right names an alias hosted on the user's validator: `actAs` and `executeAs` need it hosted there with `submission`, `readAs` with any permission",
   "seed.users[].rights[].actAs": "Act as the party: submit commands as it, and read what it can see",
   "seed.users[].rights[].readAs": "Read what the party can see",
   "seed.users[].rights[].executeAs": "Prepare and execute submissions as the party, without reading",
@@ -119,7 +126,7 @@ export const SHARED_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "seed.users[].rights[].readAsAnyParty": "Read as any party on the participant",
   "seed.users[].rights[].executeAsAnyParty": "Execute as any party on the participant",
   "seed.users[].rights[].participantAdmin": "Manage users, rights, parties, and packages. It does not let the user act or read as a party",
-  "seed.users[].primaryParty": "The party the user acts and reads as by default, as an alias hosted on the user's validator",
+  "seed.users[].primaryParty": "The party the user acts and reads as by default, as an alias hosted on the user's validator, with any permission",
   "seed.dars": "DARs to upload, and the validators that get each one",
   "seed.dars[path]": "A DAR file of the project",
   "seed.dars[path].path": "The DAR file, relative to `sandtable.json`. The lock records its checksum and main package",

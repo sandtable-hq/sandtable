@@ -8,4 +8,5 @@ export * from "./templates.ts";
 export * from "./parties.ts";
 export * from "./values.ts";
 export * from "./lifecycle.ts";
+export * from "./automation.ts";
 export { cliCommands } from "./cli.ts";

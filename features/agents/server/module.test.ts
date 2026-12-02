@@ -59,7 +59,7 @@ test("the module is named agents, serves its routes for the session only, and le
     tokenEnv: "SANDTABLE_AGENT_TOKEN",
     serverName: "sandtable",
   });
-  assert.match(added.setup?.claudeCode ?? "", /SANDTABLE_AGENT_TOKEN=sta_fixed-token-1234 sandtable -- \/bin\/node/);
+  assert.match(added.setup?.claudeCode ?? "", /claude mcp add --transport stdio sandtable --env SANDTABLE_AGENT_TOKEN=sta_fixed-token-1234 -- \/bin\/node/);
   assert.deepEqual(module.credentials?.verify("sta_fixed-token-1234"), { name: "claude-code", access: "read" });
   assert.ok(logs.includes("agent claude-code added, with read access"));
 

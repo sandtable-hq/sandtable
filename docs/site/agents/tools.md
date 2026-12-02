@@ -33,7 +33,7 @@ Who may call it: any agent.
 
 A Ledger API token for a ledger user on a unit, to send as \`Authorization: Bearer <token>\` to that unit's JSON or gRPC Ledger API (network\_env lists the endpoints and the users the spec seeds). It carries that user's rights. Tokens are HS256 JWTs signed with upstream's public demo secret, for a local network that never holds real value.
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -73,7 +73,7 @@ Who may call it: any agent.
 
 Writes changes into the spec (sandtable.json) and makes a plan for them: add a validator, remove a unit, set a unit's run intent (running, stopped, parked, offline), or adopt a party, user, or DAR into the seed. Safe steps start at once. Steps that interrupt nodes or delete data wait: call approve\_plan for them.
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ Each change is an object whose `op` says what it does:
 
 Makes a plan from sandtable.json as it is on disk, after someone edited it by hand. Safe steps start at once; the rest wait for approve\_plan.
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 Takes no arguments.
 
@@ -103,7 +103,7 @@ Takes no arguments.
 
 Approves steps of a plan that wait for approval. The first call approves nothing: it states what each step interrupts or loses and returns a confirmation code. Tell the person, and only once they agree, call again with the same steps and the code. Steps that delete data cannot be undone.
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It can remove or end something that exists.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -115,19 +115,19 @@ Who may call it: agents with operate access.
 
 Decides what happens to a step that ended uncertain (interrupted, and its effect cannot be checked): rerun it, mark-done (the person checked its effect is there), or reset (forget what Sandtable recorded about its unit's seed and cancel the plan, so the next plan applies the seed from the start). Ask the person which.
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It can remove or end something that exists.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `plan` | yes | text | The plan's id, as list\_plans and change\_network give it. |
 | `step` | yes | text | The uncertain step. |
-| `decision` | yes | one of `rerun`, `mark-done`, `reset` | . |
+| `decision` | yes | one of `rerun`, `mark-done`, `reset` | rerun, mark-done, or reset, as the person decided. |
 
 ### `cancel_plan`
 
 Cancels a plan: steps that have not started do not run. Without a plan, the one that is not finished.
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -141,13 +141,13 @@ One for each command of the deploy feature. Each answers with the daemon's JSON.
 
 Upload a DAR to validators and vet its packages. Adds packages, interrupts nothing, and leaves the spec as it is. The same as [`sandtable deploy dar`](../cli/reference.md#sandtable-deploy-dar).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `path` | yes | text | The DAR file, relative to the current directory. For this tool: an absolute path on this machine, or one relative to the project directory. |
 | `on` | yes | a list of text | Validators to upload to, comma-separated. |
-| `vetAllPackages` | no | true or false | Vet every package of the DAR. On by default: --vetAllPackages=false uploads without vetting. |
+| `vetAllPackages` | no | true or false | Vet every package of the DAR. On by default: vetAllPackages false uploads without vetting. |
 | `synchronizerId` | no | text | The synchronizer to vet on, when a validator is connected to more than one. |
 
 ### `deploy_dars`
@@ -174,7 +174,7 @@ Who may call it: any agent.
 
 Allocate a party on a validator, with its alias as the hint, and let Sandtable's user act as it. The spec is not changed. The same as [`sandtable party add`](../cli/reference.md#sandtable-party-add).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -196,7 +196,7 @@ Who may call it: any agent.
 
 Create a ledger user with party rights, or grant the missing rights to one that exists. The spec is not changed. The same as [`sandtable user add`](../cli/reference.md#sandtable-user-add).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -220,7 +220,7 @@ Who may call it: any agent.
 
 Create a contract and wait for the transaction. A committed transaction cannot be undone. The same as [`sandtable submit create`](../cli/reference.md#sandtable-submit-create).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -236,7 +236,7 @@ Who may call it: agents with operate access.
 
 Exercise a choice on a contract and wait for the transaction. A committed transaction cannot be undone. The same as [`sandtable submit exercise`](../cli/reference.md#sandtable-submit-exercise).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It can remove or end something that exists.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -262,7 +262,7 @@ Takes no arguments.
 
 Add a party, user, or DAR made through Sandtable to the spec's seed, and show the plan for the new revision. The same as [`sandtable spec add`](../cli/reference.md#sandtable-spec-add).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -284,37 +284,38 @@ Who may call it: any agent.
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `unit` | yes | text | The unit, such as bank-a. |
-| `party` | no | any JSON value | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
-| `after` | no | any JSON value | Only updates with an offset above this one, such as the ledger end before you acted. Text, or a JSON value. |
-| `before` | no | any JSON value | Only updates with an offset below this one, to page back. Text, or a JSON value. |
-| `limit` | no | any JSON value | How many, at most 500. Default 50. Text, or a JSON value. |
+| `party` | no | text | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. |
+| `after` | no | a number | Only updates with an offset above this one, such as the ledger end before you acted. |
+| `before` | no | a number | Only updates with an offset below this one, to page back. |
+| `limit` | no | a number | How many, at most 500. Default 50. |
+| `hideAutomation` | no | true or false | Leave out network automation: transactions of Splice templates that only the units' operator parties and the DSO party witnessed, such as rewards and rounds. The answer says how many it left out. |
 
 ### `ledger_tx`
 
-Show one update's events as the nodes return them. Without --unit, asks every participant. The same as [`sandtable tx`](../cli/reference.md#sandtable-tx).
+Show one update's events as the nodes return them. Without unit, asks every participant. The same as [`sandtable tx`](../cli/reference.md#sandtable-tx).
 
 Who may call it: any agent.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `updateId` | yes | text | The update id, the same on every participant that sees it. |
-| `unit` | no | any JSON value | Ask only this unit. Text, or a JSON value. |
-| `party` | no | any JSON value | The view of this party, as the node returns it for that party. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
+| `unit` | no | text | Ask only this unit. |
+| `party` | no | text | The view of this party, as the node returns it for that party. A party alias from the spec's seed, such as alice, or a party id. |
 
 ### `ledger_acs`
 
-List active contracts on a unit at a stated offset. Without --offset, at the ledger end, which the output states. The same as [`sandtable acs`](../cli/reference.md#sandtable-acs).
+List active contracts on a unit at a stated offset. Without offset, at the ledger end, which the output states. The same as [`sandtable acs`](../cli/reference.md#sandtable-acs).
 
 Who may call it: any agent.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `unit` | yes | text | The unit, such as bank-a. |
-| `party` | no | any JSON value | Only contracts this party is a stakeholder of. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
-| `template` | no | any JSON value | Only contracts of this template: Module:Template, #package-name:Module:Template, or a full template id. Text, or a JSON value. |
-| `offset` | no | any JSON value | The offset to read at. Use the same offset for every page. Text, or a JSON value. |
-| `pageSize` | no | any JSON value | How many, at most 500. Default 100. Text, or a JSON value. |
-| `pageToken` | no | any JSON value | The nextPageToken of the previous page. Text, or a JSON value. |
+| `party` | no | text | Only contracts this party is a stakeholder of. A party alias from the spec's seed, such as alice, or a party id. |
+| `template` | no | text | Only contracts of this template: Module:Template, #package-name:Module:Template, or a full template id. |
+| `offset` | no | a number | The offset to read at. Use the same offset for every page. |
+| `pageSize` | no | a number | How many, at most 500. Default 100. |
+| `pageToken` | no | text | The nextPageToken of the previous page. |
 
 ### `ledger_collectors`
 
@@ -346,8 +347,8 @@ Who may call it: any agent.
 | --- | --- | --- | --- |
 | `unit` | yes | text | The unit, such as bank-a. |
 | `contractId` | yes | text | The contract id. |
-| `party` | no | any JSON value | The contract as this party sees it. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
-| `template` | no | any JSON value | The contract's template, so only updates that touch it are read: Module:Template, #package-name:Module:Template, or a full template id. Text, or a JSON value. |
+| `party` | no | text | The contract as this party sees it. A party alias from the spec's seed, such as alice, or a party id. |
+| `template` | no | text | The contract's template, so only updates that touch it are read: Module:Template, #package-name:Module:Template, or a full template id. |
 
 ### `ledger_workflow`
 
@@ -359,7 +360,7 @@ Who may call it: any agent.
 | --- | --- | --- | --- |
 | `unit` | yes | text | The unit, such as bank-a. |
 | `updateId` | yes | text | The transaction's update id. |
-| `party` | no | any JSON value | As this party sees it. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
+| `party` | no | text | As this party sees it. A party alias from the spec's seed, such as alice, or a party id. |
 
 ### `ledger_types`
 
@@ -379,11 +380,12 @@ Who may call it: any agent.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
-| `unit` | no | any JSON value | Only this unit's updates. Text, or a JSON value. |
-| `party` | no | any JSON value | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
-| `template` | no | any JSON value | Only updates that touch this template: Module:Template, #package-name:Module:Template, or a full template id. Text, or a JSON value. |
-| `limit` | no | any JSON value | How many, at most 200. Default 50. Text, or a JSON value. |
+| `unit` | no | text | Only this unit's updates. |
+| `party` | no | text | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. |
+| `template` | no | text | Only updates that touch this template: Module:Template, #package-name:Module:Template, or a full template id. |
+| `limit` | no | a number | How many, at most 200. Default 50. |
 | `app` | no | text | Only updates of this app: held by its validators or witnessed by its parties. Several apps separated by commas. |
+| `hideAutomation` | no | true or false | Leave out network automation: transactions of Splice templates that only the units' operator parties and the DSO party witnessed, such as rewards and rounds. The answer says how many it left out. An update is left out only when it is automation on every unit that holds it. |
 
 ### `ledger_parties`
 
@@ -403,17 +405,17 @@ One for each command of the network feature. Each answers with the daemon's JSON
 
 Add one or more validators in one plan. Makes a plan and runs nothing until it is approved. When it runs: The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. Data is kept. The same as [`sandtable add`](../cli/reference.md#sandtable-add).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
-| `ids` | yes | any JSON value | Validator ids, separated by commas or spaces, such as bank-a,bank-b. Text, or a JSON value. |
+| `ids` | yes | a list of text | Validator ids, separated by commas or spaces, such as bank-a,bank-b. |
 
 ### `network_park`
 
 Park a validator: leave it out of the running configuration, keeping its databases, onboarding secret, and port block. Makes a plan and runs nothing until it is approved. When it runs: The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. Data is kept. The same as [`sandtable park`](../cli/reference.md#sandtable-park).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It can remove or end something that exists.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -423,7 +425,7 @@ Who may call it: agents with operate access.
 
 Bring a parked validator back, with the same identity. Makes a plan and runs nothing until it is approved. When it runs: The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. Data is kept. The same as [`sandtable resume`](../cli/reference.md#sandtable-resume).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -431,9 +433,9 @@ Who may call it: agents with operate access.
 
 ### `network_offline`
 
-Take a validator offline: disconnect its participant from its synchronizers, with no restart. Without --confirm it only says what that interrupts and changes nothing. With it, the plan runs at once, since every step is safe. Interrupts: the validator stops seeing and confirming transactions, and its apps get errors, until it is brought online. Transactions that need one of its parties to confirm them do not complete meanwhile. No other node is interrupted. Nothing is lost. The same as [`sandtable offline`](../cli/reference.md#sandtable-offline).
+Take a validator offline: disconnect its participant from its synchronizers, with no restart. Without confirm it only says what that interrupts and changes nothing. With it, the plan runs at once, since every step is safe. Interrupts: the validator stops seeing and confirming transactions, and its apps get errors, until it is brought online. Transactions that need one of its parties to confirm them do not complete meanwhile. No other node is interrupted. Nothing is lost. The same as [`sandtable offline`](../cli/reference.md#sandtable-offline).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It can remove or end something that exists.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -444,7 +446,7 @@ Who may call it: agents with operate access.
 
 Bring a validator that is offline back online: connect its participant to its synchronizers again, with no restart. Interrupts nothing; the plan runs at once. The same as [`sandtable online`](../cli/reference.md#sandtable-online).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -454,7 +456,7 @@ Who may call it: agents with operate access.
 
 Remove a validator. Makes a plan and runs nothing until it is approved. When it is approved and runs, it deletes the validator's two databases with all its ledger data and keys, its onboarding secret, and its port block. Its license and party hostings stay on the synchronizer. The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. The same as [`sandtable remove`](../cli/reference.md#sandtable-remove).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It can remove or end something that exists.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
@@ -489,51 +491,51 @@ Who may call it: any agent.
 
 Create a ledger user with any rights, or grant the rights it lacks to one that exists. The spec is not changed. The same as [`sandtable user create`](../cli/reference.md#sandtable-user-create).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
-| `id` | yes | any JSON value | The user id. Text, or a JSON value. |
-| `on` | yes | any JSON value | The validator. Text, or a JSON value. |
-| `rights` | no | any JSON value | Rights, comma-separated, such as actAs:alice,readAs:bob,participantAdmin. Text, or a JSON value. |
-| `primaryParty` | no | any JSON value | An alias or party id hosted on the validator. Text, or a JSON value. |
+| `id` | yes | text | The user id. |
+| `on` | yes | text | The validator. |
+| `rights` | no | a list of text | Rights, comma-separated, such as actAs:alice,readAs:bob,participantAdmin. |
+| `primaryParty` | no | text | An alias or party id hosted on the validator. |
 
 ### `permissions_grant`
 
 Grant rights to a user. Adds access, interrupts nothing, and leaves the spec as it is. The same as [`sandtable grant`](../cli/reference.md#sandtable-grant).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
-| `user` | yes | any JSON value | The user id. Text, or a JSON value. |
-| `rights` | yes | any JSON value | Rights, comma-separated, such as actAs:alice or readAsAnyParty. Text, or a JSON value. |
-| `on` | yes | any JSON value | The validator. Text, or a JSON value. |
+| `user` | yes | text | The user id. |
+| `rights` | yes | a list of text | Rights, comma-separated, such as actAs:alice or readAsAnyParty. |
+| `on` | yes | text | The validator. |
 
 ### `permissions_revoke`
 
-Say what stops working if rights are revoked from a user. With --confirm true, revoke them. The same as [`sandtable revoke`](../cli/reference.md#sandtable-revoke).
+Say what stops working if rights are revoked from a user. With confirm, revoke them. The same as [`sandtable revoke`](../cli/reference.md#sandtable-revoke).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It can remove or end something that exists.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
-| `user` | yes | any JSON value | The user id. Text, or a JSON value. |
-| `rights` | yes | any JSON value | Rights, comma-separated, such as actAs:alice. Text, or a JSON value. |
-| `on` | yes | any JSON value | The validator. Text, or a JSON value. |
-| `confirm` | no | any JSON value | true to revoke. Without it nothing is revoked. Text, or a JSON value. |
+| `user` | yes | text | The user id. |
+| `rights` | yes | a list of text | Rights, comma-separated, such as actAs:alice. |
+| `on` | yes | text | The validator. |
+| `confirm` | no | true or false | Revoke them. Without it nothing is revoked. |
 
 ### `permissions_user_delete`
 
-Say what stops working if a user is deleted, with its rights. With --confirm true, delete it. The same as [`sandtable user delete`](../cli/reference.md#sandtable-user-delete).
+Say what stops working if a user is deleted, with its rights. With confirm, delete it. The same as [`sandtable user delete`](../cli/reference.md#sandtable-user-delete).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It can remove or end something that exists.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
-| `user` | yes | any JSON value | The user id. Text, or a JSON value. |
-| `on` | yes | any JSON value | The validator. Text, or a JSON value. |
-| `confirm` | no | any JSON value | true to delete. Without it nothing is deleted. Text, or a JSON value. |
+| `user` | yes | text | The user id. |
+| `on` | yes | text | The validator. |
+| `confirm` | no | true or false | Delete it. Without it nothing is deleted. |
 
 ### `permissions_can`
 
@@ -543,11 +545,11 @@ Who may call it: any agent.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
-| `user` | yes | any JSON value | The user id. Text, or a JSON value. |
-| `ability` | yes | any JSON value | act-as, read-as, execute-as, act-as-any-party, read-as-any-party, execute-as-any-party, or participant-admin. Text, or a JSON value. |
-| `party` | no | any JSON value | The alias or party id, for act-as, read-as, and execute-as. Text, or a JSON value. |
-| `on` | yes | any JSON value | The validator. Text, or a JSON value. |
-| `prove` | no | any JSON value | true to also try a harmless read with the user's own token. Text, or a JSON value. |
+| `user` | yes | text | The user id. |
+| `ability` | yes | text | act-as, read-as, execute-as, act-as-any-party, read-as-any-party, execute-as-any-party, or participant-admin. |
+| `party` | no | text | The alias or party id, for act-as, read-as, and execute-as. |
+| `on` | yes | text | The validator. |
+| `prove` | no | true or false | Also try a harmless read with the user's own token. |
 
 ### `permissions_party_access`
 
@@ -565,13 +567,13 @@ Who may call it: any agent.
 
 Add a user made through Sandtable to the spec's seed, with the parties its rights name, and show the plan. The same as [`sandtable user adopt`](../cli/reference.md#sandtable-user-adopt).
 
-Who may call it: agents with operate access.
+Who may call it: agents with operate access. It only adds.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
-| `user` | yes | any JSON value | The user id. Text, or a JSON value. |
-| `on` | yes | any JSON value | The validator. Text, or a JSON value. |
-| `preview` | no | any JSON value | true to show the changes without writing them. Text, or a JSON value. |
+| `user` | yes | text | The user id. |
+| `on` | yes | text | The validator. |
+| `preview` | no | true or false | Show the changes without writing them. |
 
 ## Topology tools
 

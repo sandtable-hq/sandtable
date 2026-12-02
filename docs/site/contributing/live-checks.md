@@ -12,7 +12,7 @@ npm run a0 -- --dry-run    # checks the machine and prints the plan; asks and ru
 npm run a0                 # checks, shows the plan, asks, then runs
 ```
 
-Run it in a terminal: it asks before it starts anything. The whole run takes a little over three hours; the experiments alone, `e16` to `a0-stop`, about 16 minutes. Every figure it shows is an estimate from measurements on the reference machine, by the spike and by phase A0's first run, not a promise.
+Run it in a terminal: it asks before it starts anything. The whole run takes about three hours and forty minutes; the experiments alone, `e16` to `a0-stop`, about 22 minutes. Every figure it shows is an estimate from measurements on the reference machine, by the spike and by phase A0's first run, not a promise.
 
 ## What it runs
 
@@ -21,13 +21,14 @@ The steps run one at a time, each in its own process. Only one network runs at a
 | Steps | What they prove | Network (port base) |
 | --- | --- | --- |
 | `prepare` | The stack's upstream files are cached and verified, and the privacy suite's DAR is built with dpm | none |
-| `e16` to `e20` | The questions of phase A0's experiments, each answer recorded as a finding, a "no" included | `qual-a0` (36000) |
+| `e16` to `e22` | The questions of phase A0's experiments, and of milestone B's, E21 and E22, each answer recorded as a finding, a "no" included. `npm run a0 -- --only e21,e22` runs milestone B's alone, in about 6 minutes | `qual-a0` (36000) |
 | `a0-stop` | `qual-a0` is stopped through the control API, its data kept | `qual-a0` |
 | `shared-layout`, `runtime` | Rendering against the pinned files, and the runtime driver against a throwaway Compose project | none |
 | `topology`, `deploy`, `ledger`, `admin`, `watch`, `offline` | Reads, a DAR and a two-party transaction, the Admin API, watch mode, and taking a validator offline | `qual-a0`, which the runner starts again and holds for them |
 | `permissions` | Rights are refused and granted as the node says | `qual-perm` (33000) |
 | `samples` | `sandtable start --yes` prints Sandtable's address, brings a copy of `samples/hello` up and seeds it, gives a token the node accepts, and on Ctrl-C says what keeps running | `qual-hello` (35000) |
 | `privacy` | What each participant sees of a workflow | `qual-privacy` (32000) |
+| `hosting` | A party on three validators with their permissions: who holds its transactions, who may submit, a hosting change without a restart, and a new host refused for a party with contracts | `qual-hosting` (38000) |
 | `network` | Adding, parking, and removing validators through the daemon's routes | `qual-net` (34000), held by the runner |
 | `lifecycle` | A network comes up, grows, parks, removes, and rolls back | `qual-life` (30000) |
 | `recovery` | Crashes of the daemon and of a host, and a Docker restart | `qual-recovery` (31000) |

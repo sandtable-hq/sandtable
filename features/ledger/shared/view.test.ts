@@ -13,9 +13,11 @@ import {
   countEvents,
   defaultUnit,
   describeCoverage,
+  describeHidden,
   eventTitle,
   filterContracts,
   formatJson,
+  hidesAutomation,
   isLivePath,
   LATEST,
   ledgerKeys,
@@ -27,6 +29,7 @@ import {
   parseBefore,
   parseLiveFilter,
   parseLocation,
+  parseShowAutomation,
   parseTemplateParam,
   partyIdHead,
   partyList,
@@ -316,12 +319,42 @@ test("template and live filters live in the search string", () => {
   assert.equal(templateSearch("#a:B:C"), "?template=%23a%3AB%3AC");
   assert.equal(parseTemplateParam(templateSearch("#a:B:C")), "#a:B:C");
   assert.equal(templateSearch(null), "");
-  assert.deepEqual(parseLiveFilter("?unit=bank-a&party=alice&template=Hello:Token"), { unit: "bank-a", party: "alice", template: "Hello:Token" });
-  assert.deepEqual(parseLiveFilter(""), { unit: null, party: null, template: null });
-  assert.deepEqual(parseLiveFilter("?unit=&party=bob"), { unit: null, party: "bob", template: null });
-  const filter = { unit: "bank-a", party: null, template: "Hello:Token" };
+  assert.deepEqual(parseLiveFilter("?unit=bank-a&party=alice&template=Hello:Token"), {
+    unit: "bank-a",
+    party: "alice",
+    template: "Hello:Token",
+    showAutomation: false,
+  });
+  assert.deepEqual(parseLiveFilter(""), { unit: null, party: null, template: null, showAutomation: false });
+  assert.deepEqual(parseLiveFilter("?unit=&party=bob"), { unit: null, party: "bob", template: null, showAutomation: false });
+  const filter = { unit: "bank-a", party: null, template: "Hello:Token", showAutomation: true };
+  assert.equal(liveSearch(filter), "?unit=bank-a&template=Hello%3AToken&automation=show");
   assert.deepEqual(parseLiveFilter(liveSearch(filter)), filter);
-  assert.equal(liveSearch({ unit: null, party: null, template: null }), "");
+  assert.equal(liveSearch({ unit: null, party: null, template: null, showAutomation: false }), "");
+});
+
+test("network automation: hidden from the whole validator's lists unless the address says automation=show", () => {
+  assert.equal(parseShowAutomation("?automation=show"), true);
+  assert.equal(parseShowAutomation("?after=4&automation=show"), true);
+  assert.equal(parseShowAutomation("?automation=hide"), false);
+  assert.equal(parseShowAutomation(""), false);
+  assert.equal(listSearch({ after: 12, before: 40, showAutomation: true }), "?after=12&before=40&automation=show");
+  assert.equal(listSearch({ showAutomation: false }), "");
+  assert.equal(parseShowAutomation(listSearch({ before: 40, showAutomation: true })), true);
+  assert.equal(hidesAutomation(null, false), true);
+  assert.equal(hidesAutomation(null, true), false);
+  // A party's list shows what the party witnessed, automation or not.
+  assert.equal(hidesAutomation(ALICE, false), false);
+  assert.equal(describeHidden(0), "No network automation hidden");
+  assert.equal(describeHidden(1), "1 network automation update hidden");
+  assert.equal(describeHidden(12), "12 network automation updates hidden");
+  // Hiding is part of the cache key, and the newest page keeps the unit's prefix either way.
+  const prefix = ledgerKeys.latestPrefix("bank-a");
+  assert.notEqual(ledgerKeys.updates("bank-a", null, null, null, true), ledgerKeys.updates("bank-a", null, null, null));
+  assert.ok(ledgerKeys.updates("bank-a", null, null, 7, true).startsWith(prefix));
+  assert.notEqual(ledgerKeys.updates("bank-a", null, 40, null, true), ledgerKeys.updates("bank-a", null, 40, null));
+  const live = { unit: null, party: null, template: null, showAutomation: false };
+  assert.notEqual(ledgerKeys.live(live), ledgerKeys.live({ ...live, showAutomation: true }));
 });
 
 test("cache keys: the newest page of a unit's lists shares a prefix that older pages do not", () => {

@@ -29,13 +29,13 @@ test("finds suite folders, capabilities first in the model's order, and skips th
     { name: "deploy", capability: false },
     { name: "topology", capability: false },
   ]);
-  assert.deepEqual(plan.missing, ["recovery", "permissions", "privacy", "multiSync", "traffic"]);
+  assert.deepEqual(plan.missing, ["recovery", "permissions", "privacy", "hosting", "multiSync", "traffic"]);
 });
 
 test("with no e2e folder there are no suites and every capability is missing", async () => {
   const plan = await qualificationSuites(join(tmpdir(), "st-stack-bump-no-such-folder"));
   assert.deepEqual(plan.suites, []);
-  assert.equal(plan.missing.length, 7);
+  assert.equal(plan.missing.length, 8);
 });
 
 test("the command is the harness's", () => {

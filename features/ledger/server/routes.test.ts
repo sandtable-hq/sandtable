@@ -640,3 +640,101 @@ test("template types: from the spec's DARs, unknown when the spec cannot be read
   // The fake context's spec cannot be read.
   assert.equal(types.status, "unknown");
 });
+
+// Network automation (shared/automation.ts): Splice's own transactions that only network parties
+// witnessed. On bank-a: alice's Ious at 1 and 6, the validator's rewards at 2 and 5 and an amulet
+// merge at 3, and alice's amulet transfer at 4. The SV holds the transfer and the rewards at 5, and
+// lists only the DSO as their witness, since it hosts neither alice nor bank-a's operator.
+function automationNetwork(): { module: LedgerServerModule; ctx: FakeContext } {
+  const operatorA = "st-banka-1::1220aa";
+  const dso = "DSO::1220dd";
+  const amulet = "a6c49435:Splice.Amulet:Amulet";
+  const module = createLedgerModule();
+  const ctx = new FakeContext([unitSnapshot("global", { operatorParty: "sv1::1220cc" }), unitSnapshot("bank-a", { operatorParty: operatorA })]);
+  const a = ctx.nodes.add("bank-a");
+  const sv = ctx.nodes.add("global");
+  const time = (second: number) => at(T0 + second * 1000);
+  a.add(
+    makeUpdate(1, { parties: [ALICE], updateId: "iou-1" }),
+    makeUpdate(2, { parties: [operatorA, dso], template: amulet, updateId: "rewards-2" }),
+    makeUpdate(3, { parties: [operatorA], template: amulet, updateId: "merge-3" }),
+    makeUpdate(4, { parties: [ALICE, dso], template: amulet, updateId: "transfer-4", recordTime: time(4) }),
+    makeUpdate(5, { parties: [operatorA, dso], template: amulet, updateId: "rewards-5", recordTime: time(5) }),
+    makeUpdate(6, { parties: [ALICE], updateId: "iou-6" }),
+  );
+  sv.add(
+    makeUpdate(10, { parties: [dso], template: amulet, updateId: "transfer-4", recordTime: time(4) }),
+    makeUpdate(11, { parties: [dso], template: amulet, updateId: "rewards-5", recordTime: time(5) }),
+  );
+  return { module, ctx };
+}
+
+test("updates with hideAutomation: network automation is skipped, the page still fills, and what was skipped is counted", async () => {
+  const { module, ctx } = automationNetwork();
+  await collect(module, ctx, "bank-a");
+  const everything = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, {});
+  assert.equal(everything.headers.length, 6);
+  assert.equal(everything.hiddenAutomation, null);
+  const newest = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { hideAutomation: "true", limit: 2 });
+  assert.deepEqual(
+    newest.headers.map((h) => h.updateId),
+    ["iou-6", "transfer-4"],
+  );
+  assert.equal(newest.hiddenAutomation, 1);
+  assert.equal(newest.nextBefore, 4);
+  const older = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { hideAutomation: true, limit: 2, before: 4 });
+  assert.deepEqual(
+    older.headers.map((h) => h.updateId),
+    ["iou-1"],
+  );
+  assert.equal(older.hiddenAutomation, 2);
+  assert.equal(older.nextBefore, null);
+  // A party's list hides nothing it witnessed: alice's transfer is not automation.
+  const alice = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { party: ALICE, hideAutomation: true });
+  assert.deepEqual(
+    alice.headers.map((h) => h.updateId),
+    ["iou-6", "transfer-4", "iou-1"],
+  );
+  assert.equal(alice.hiddenAutomation, 0);
+});
+
+test("updates with hideAutomation from the node, and with no operator party known", async () => {
+  const { module, ctx } = automationNetwork();
+  // bank-a is not collected, so the page is read from the node.
+  const fromNode = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { hideAutomation: true });
+  assert.equal(fromNode.source, "node");
+  assert.deepEqual(
+    fromNode.headers.map((h) => h.updateId),
+    ["iou-6", "transfer-4", "iou-1"],
+  );
+  assert.equal(fromNode.hiddenAutomation, 3);
+  // No unit reports its operator party: only the DSO is known as a network party, so the updates
+  // bank-a's operator witnessed are kept.
+  ctx.snapshot = { ...ctx.snapshot, units: ctx.snapshot.units.map((unit) => ({ ...unit, operatorParty: null })) };
+  const unknown = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { hideAutomation: true });
+  assert.equal(unknown.headers.length, 6);
+  assert.equal(unknown.hiddenAutomation, 0);
+});
+
+test("live with hideAutomation: an update is left out only when it is automation on every unit that holds it", async () => {
+  const { module, ctx } = automationNetwork();
+  await collect(module, ctx, "bank-a");
+  await collect(module, ctx, "global");
+  const live = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { hideAutomation: true });
+  // The transfer is automation on the SV, not on bank-a, so it is listed with both units.
+  assert.deepEqual(
+    live.headers.map((h) => `${h.unit} ${h.updateId}`),
+    ["bank-a iou-6", "bank-a transfer-4", "global transfer-4", "bank-a iou-1"],
+  );
+  assert.deepEqual(live.automation, { networkParties: ["sv1::1220cc", "st-banka-1::1220aa"], hidden: 3 });
+  // Only those newer than the oldest one listed are counted when the list is full.
+  const two = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { hideAutomation: true, limit: 2 });
+  assert.deepEqual(
+    two.headers.map((h) => `${h.unit} ${h.updateId}`),
+    ["bank-a iou-6", "bank-a transfer-4"],
+  );
+  assert.equal(two.automation?.hidden, 1);
+  const shown = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, {});
+  assert.equal(shown.automation, null);
+  assert.equal(new Set(shown.headers.map((h) => h.updateId)).size, 6);
+});

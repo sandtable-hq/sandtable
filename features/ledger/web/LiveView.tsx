@@ -2,14 +2,17 @@
 // update id with every unit that holds it. It opens with the newest ones from Sandtable's index and
 // then follows the event stream: each update a live collector stores arrives on ledger/updates and
 // is added if it matches the filter, which the daemon resolved (an alias to its party id, a package
-// name to its package ids). Nothing is polled.
+// name to its package ids). Nothing is polled. Without a party filter, network automation
+// (shared/automation.ts) is hidden unless the address says `automation=show`; what arrives is judged
+// by the network parties the daemon judged the first list by.
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Badge, Button, Callout, Card, EmptyState, FieldRow, SelectField, Table, TextField, type Column } from "@sandtable/ui";
 import type { AppFilter, UpdateHeader, WebContext } from "@sandtable/model";
 import {
   appsOfUpdate,
   collectorFor,
+  hidesAutomation,
   LEDGER_TOPICS,
   ledgerKeys,
   ledgerRoutes,
@@ -17,13 +20,14 @@ import {
   liveSearch,
   mergeLive,
   templateList,
+  withoutAutomation,
   type LedgerCollectorStatus,
   type LiveBatch,
   type LiveFilter,
   type LiveRow,
   type LiveSnapshot,
 } from "../shared/index.ts";
-import { AppTags, CollectorBadge, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, UpdateLink } from "./parts.tsx";
+import { AppTags, AutomationSwitch, CollectorBadge, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, UpdateLink } from "./parts.tsx";
 import styles from "./LedgerScreen.module.css";
 
 const LIMIT = 100;
@@ -46,9 +50,16 @@ interface Arrived {
 
 export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
   const key = ledgerKeys.live(filter);
+  const hide = hidesAutomation(filter.party, filter.showAutomation);
   const query = ctx.useQuery(key, (signal) =>
     ctx.api.call(ledgerRoutes.live, {
-      body: { unit: filter.unit ?? undefined, party: filter.party ?? undefined, template: filter.template ?? undefined, limit: LIMIT },
+      body: {
+        unit: filter.unit ?? undefined,
+        party: filter.party ?? undefined,
+        template: filter.template ?? undefined,
+        limit: LIMIT,
+        hideAutomation: hide || undefined,
+      },
       signal,
     }),
   );
@@ -78,7 +89,14 @@ export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
   );
 
   const appFilter = ctx.useAppFilter();
-  const merged = query.data ? mergeLive(mergeLive([], query.data.headers, LIMIT), current.headers, LIMIT) : [];
+  const automation = query.data?.automation ?? null;
+  const networkParties = useMemo(() => new Set(automation?.networkParties ?? []), [automation]);
+  // What arrived is judged with what was listed: an update is hidden only when it is automation on
+  // every unit whose header is here.
+  const listed = [...(query.data?.headers ?? []), ...current.headers];
+  const judged = automation === null ? { headers: listed, hidden: [] } : withoutAutomation(listed, networkParties);
+  const hidden = automation === null ? null : automation.hidden + judged.hidden.length;
+  const merged = query.data ? mergeLive([], judged.headers, LIMIT) : [];
   // Each row with the apps it belongs to; under the app filter, only the rows of a selected app.
   const appsOfRow = (row: LiveRow): string[] => appsOfUpdate(appFilter, { units: row.seenOn.map((seen) => seen.unit), parties: row.witnesses });
   const rows = merged.filter((row) => appFilter.showsApps(appsOfRow(row)));
@@ -113,13 +131,21 @@ export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
           </p>
         </Callout>
       ) : null}
+      {filter.party === null ? (
+        <AutomationSwitch
+          hide={hide}
+          hidden={hidden}
+          where="among the newest"
+          onChange={(next) => onFilter(liveSearch({ ...filter, showAutomation: !next }))}
+        />
+      ) : null}
       <RefreshNote query={query} />
       {!query.data ? (
         <Pending query={query} what="the newest updates" />
       ) : (
         <Card
           title="Live"
-          description={describe(query.data.filter, filter)}
+          description={describe(query.data.filter, filter, query.data.automation !== null)}
           flush
           actions={<FollowBadge collectors={query.data.collectors} unit={filter.unit} />}
           footer={
@@ -153,12 +179,12 @@ export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
   );
 }
 
-function describe(resolved: LiveSnapshot["filter"], asked: LiveFilter): string {
-  const parts: string[] = [];
-  if (resolved.unit !== null) parts.push(`on ${resolved.unit}`);
+function describe(resolved: LiveSnapshot["filter"], asked: LiveFilter, withoutAutomation: boolean): string {
+  const parts = [resolved.unit === null ? "on every unit" : `on ${resolved.unit}`];
   if (asked.party !== null) parts.push(`that ${asked.party} witnessed`);
   if (resolved.template !== null) parts.push(`that touch ${resolved.template.text}`);
-  return `Updates ${parts.length === 0 ? "on every unit" : parts.join(", ")}, as Sandtable's collectors read them.`;
+  if (withoutAutomation) parts.push("other than network automation");
+  return `Updates ${parts.join(", ")}, as Sandtable's collectors read them.`;
 }
 
 // The Apps column is there when the network has apps.

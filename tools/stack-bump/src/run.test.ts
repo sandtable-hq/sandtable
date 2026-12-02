@@ -106,7 +106,7 @@ test("the report lists every file's fate, the files to review first, and the sui
   assert.match(report, /^```sh\nnpm run qualify -- lifecycle --stack splice-9\.9\.2\nnpm run qualify -- ledger --stack splice-9\.9\.2\n```$/m);
   assert.match(report, /^```sh\nnpm run qualify -- shared-layout --stack splice-9\.9\.2\n```$/m);
   assert.match(report, /stack-bump does not run these/);
-  assert.match(report, /Capabilities with no suite yet, which stay unqualified on this stack: recovery, permissions, privacy, multiSync, traffic\./);
+  assert.match(report, /Capabilities with no suite yet, which stay unqualified on this stack: recovery, permissions, privacy, hosting, multiSync, traffic\./);
   assert.match(report, /\| Minimum Compose \| 9\.0\.0 \| 9\.0\.0 \(carried over\) \|/);
   assert.match(report, /Minimum Compose is the previous stack's, because no option named it\. .* pass `--min-compose` if it differs\./);
   assert.match(report, /OpenAPI entries .* not pinned/);

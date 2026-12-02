@@ -93,7 +93,7 @@ While it follows a plan, the CLI prints each step as it starts and ends. A step 
 
 Long steps have deadlines, from one to fifteen minutes, after which they fail and say why, so a plan never waits forever. If a plan fails while you are still reading it, the command says so and names the step that failed, instead of approving it.
 - **`offline <id>`** without `--confirm` prints what going offline interrupts and changes nothing. With it, the plan runs at once, since every step is safe.
-- **`revoke`** and **`user delete`** without `--confirm true` say what would stop working and change nothing.
+- **`revoke`** and **`user delete`** without `--confirm` say what would stop working and change nothing.
 - **`decide <plan> <step> rerun|mark-done|reset`** settles a step that ended uncertain. See [Plans and approvals](../concepts/plans.md#uncertain-steps).
 - **`cancel [plan]`** cancels a plan, by default the one that is not finished.
 

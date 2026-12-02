@@ -1,4 +1,5 @@
-// The experiments of phase A0 (PLAN.md section 18), as `npm run a0` lists, estimates, and runs them.
+// The experiments of phase A0 and of milestone B's phase B0 (PLAN.md section 18), as `npm run a0`
+// lists, estimates, and runs them.
 // E15, the JSON Ledger API behind v5's app gateway, answered on the first run (F21 in
 // docs/spike-findings.md) and was removed with the gateway in PLAN.md v6.
 // Each runs on the shared qual-a0 network (network.ts) and records its answers as findings
@@ -113,6 +114,28 @@ export const EXPERIMENTS: readonly Experiment[] = [
     asks: "Reading command completions, and with which rights",
     // Measured: 41 s.
     minutes: 1,
+    extraMemoryMB: 0,
+    downloads: [],
+    env: [],
+  },
+  {
+    id: "E21",
+    title: "A party hosted on three participants with different permissions (milestone B)",
+    file: "e21-hosting.qual.ts",
+    asks: "Whose signatures multi-hosting takes, what a host without the package does, and what a threshold above 1 allows",
+    // Not run yet: three hosting changes waited on, two uploads, a few submissions.
+    minutes: 3,
+    extraMemoryMB: 0,
+    downloads: [],
+    env: [],
+  },
+  {
+    id: "E22",
+    title: "A decentralized namespace and a party in it (milestone B)",
+    file: "e22-namespace.qual.ts",
+    asks: "Whether participants' own namespaces define a decentralized namespace, and a party in it that confirms with two of three hosts",
+    // Not run yet: a definition and two hosting changes waited on, and four submissions.
+    minutes: 3,
     extraMemoryMB: 0,
     downloads: [],
     env: [],

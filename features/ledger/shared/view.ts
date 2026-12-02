@@ -416,13 +416,32 @@ export function parseAfter(search: string): number | null {
   return offsetParam(search, "after", 0);
 }
 
-// The search string of an update list: `after` first, as a guide writes it.
-export function listSearch(page: { before?: number | null; after?: number | null }): string {
+// The search string of an update list: `after` first, as a guide writes it, and `automation=show`
+// when the list shows network automation.
+export function listSearch(page: { before?: number | null; after?: number | null; showAutomation?: boolean }): string {
   const params = new URLSearchParams();
   if (page.after !== null && page.after !== undefined) params.set("after", String(page.after));
   if (page.before !== null && page.before !== undefined) params.set("before", String(page.before));
+  if (page.showAutomation === true) params.set("automation", "show");
   const text = params.toString();
   return text === "" ? "" : `?${text}`;
+}
+
+// Network automation (automation.ts) is hidden from a whole validator's list and from the live view
+// unless the search string says `automation=show`.
+export function parseShowAutomation(search: string): boolean {
+  return new URLSearchParams(search).get("automation") === "show";
+}
+
+// Whether a list hides network automation: only for the whole validator, since a party's list shows
+// what that party chose to see.
+export function hidesAutomation(party: string | null, showAutomation: boolean): boolean {
+  return party === null && !showAutomation;
+}
+
+// The words for what a list hid: "12 network automation updates hidden".
+export function describeHidden(hidden: number): string {
+  return hidden === 0 ? "No network automation hidden" : `${count(hidden, "network automation update")} hidden`;
 }
 
 export function beforeSearch(before: number | null): string {
@@ -444,6 +463,8 @@ export interface LiveFilter {
   unit: string | null;
   party: string | null;
   template: string | null;
+  // `automation=show`: network automation is listed too.
+  showAutomation: boolean;
 }
 
 export const LIVE_PATH = "/live";
@@ -458,7 +479,7 @@ export function parseLiveFilter(search: string): LiveFilter {
     const value = params.get(name)?.trim();
     return value === undefined || value === "" ? null : value;
   };
-  return { unit: read("unit"), party: read("party"), template: read("template") };
+  return { unit: read("unit"), party: read("party"), template: read("template"), showAutomation: params.get("automation") === "show" };
 }
 
 export function liveSearch(filter: LiveFilter): string {
@@ -466,6 +487,7 @@ export function liveSearch(filter: LiveFilter): string {
   if (filter.unit !== null) params.set("unit", filter.unit);
   if (filter.party !== null) params.set("party", filter.party);
   if (filter.template !== null) params.set("template", filter.template);
+  if (filter.showAutomation) params.set("automation", "show");
   const text = params.toString();
   return text === "" ? "" : `?${text}`;
 }
@@ -476,10 +498,10 @@ export function liveSearch(filter: LiveFilter): string {
 export const ledgerKeys = {
   collectors: "ledger/collectors",
   latestPrefix: (unit: string): string => `ledger/updates-latest/${unit}/`,
-  updates: (unit: string, party: string | null, before: number | null, after: number | null = null): string =>
+  updates: (unit: string, party: string | null, before: number | null, after: number | null = null, hideAutomation = false): string =>
     before === null
-      ? `ledger/updates-latest/${unit}/${party ?? "*"}${after === null ? "" : `/after/${after}`}`
-      : `ledger/updates/${unit}/${party ?? "*"}/${before}${after === null ? "" : `/after/${after}`}`,
+      ? `ledger/updates-latest/${unit}/${party ?? "*"}${after === null ? "" : `/after/${after}`}${hideAutomation ? "/no-automation" : ""}`
+      : `ledger/updates/${unit}/${party ?? "*"}/${before}${after === null ? "" : `/after/${after}`}${hideAutomation ? "/no-automation" : ""}`,
   latest: (unit: string, party: string | null, after: number | null): string => `ledger/updates-latest/${unit}/latest/${party ?? "*"}/${after ?? "start"}`,
   lookup: (updateId: string, unit: string | null, party: string | null): string => `ledger/lookup/${unit ?? "*"}/${party ?? "*"}/${updateId}`,
   contracts: (unit: string, party: string | null, offset: number | null, pageToken: string | null, template: string | null = null): string =>
@@ -488,7 +510,8 @@ export const ledgerKeys = {
     `ledger/updates-latest/${unit}/contract/${party ?? "*"}/${template ?? "*"}/${contractId}`,
   workflow: (unit: string, party: string | null, updateId: string): string => `ledger/updates-latest/${unit}/workflow/${party ?? "*"}/${updateId}`,
   templateTypes: (templateId: string): string => `ledger/types/${templateId}`,
-  live: (filter: LiveFilter): string => `ledger/live/${filter.unit ?? "*"}/${filter.party ?? "*"}/${filter.template ?? "*"}`,
+  live: (filter: LiveFilter): string =>
+    `ledger/live/${filter.unit ?? "*"}/${filter.party ?? "*"}/${filter.template ?? "*"}${filter.showAutomation ? "/with-automation" : ""}`,
   env: "ledger/env",
   parties: (unit: string): string => `ledger/parties/${unit}`,
   // One entry for the whole matrix: every row is asked again when the selection changes, because a

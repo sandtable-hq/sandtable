@@ -12,7 +12,7 @@ The `seed` part of the spec says what the network holds once it runs: the partie
 
 ## Order
 
-Units come up first. Then, on each validator, in three steps: its parties, then its users with their rights and primary parties, then its DARs, each vetted. Inside each step, entries run in the order you wrote them.
+Units come up first. Then, on each validator, in four steps: its parties, then their hosting on other validators, then its users with their rights and primary parties, then its DARs, each vetted. Inside each step, entries run in the order you wrote them.
 
 ## Parties and aliases
 
@@ -20,9 +20,50 @@ You declare a party by its **alias**, the name you use in the spec, the UI, the 
 
 Allocating the same hint twice would fail or make a second party, so the seed first looks for a party with that hint on the participant and takes it if there is one. That is what makes seeding safe to repeat after a crash.
 
+## A party on several validators
+
+A party can be hosted by more than one validator. `on` is the validator that allocates it, and so owns it. `alsoOn` lists the others, each with how it hosts the party:
+
+| Permission | The validator |
+| --- | --- |
+| `submission` | Submits commands for the party, and confirms its transactions |
+| `confirmation` | Confirms the party's transactions and receives them, but does not submit |
+| `observation` | Receives the party's transactions, and confirms nothing |
+
+`permission` sets how `on` hosts the party, `submission` by default. `threshold` is how many hosts with `submission` or `confirmation` must confirm a transaction for the party, 1 by default.
+
+One validator that acts for the party, and two that confirm for it, any one of which is enough:
+
+```json
+{ "alias": "treasury", "on": "bank-a", "alsoOn": { "bank-b": "confirmation", "bank-c": "confirmation" } }
+```
+
+A party whose transactions need two of its three hosts to confirm:
+
+```json
+{
+  "alias": "treasury",
+  "on": "bank-a",
+  "permission": "confirmation",
+  "alsoOn": { "bank-b": "confirmation", "bank-c": "confirmation" },
+  "threshold": 2
+}
+```
+
+`sandtable check` holds a party to Canton's rules:
+
+- Every host is a validator of the spec. In an app spec, it is one of the app's own validators.
+- At least one host confirms, and the threshold is at most the number of hosts with `submission` or `confirmation`.
+- With a threshold above 1, no host has `submission`: Canton refuses such a party's submissions (`DECENTRALIZED_PARTY_CANNOT_SUBMIT`). Such a party acts through contracts created while its threshold was 1, as the DSO party does.
+- A user acts as the party (`actAs`, `executeAs`) only on a host with `submission`, and reads as it (`readAs`, `primaryParty`) on any host.
+
+Give every host the DARs of the party's contracts, by listing it in their `on`: a host must have vetted a contract's package to take part in its transactions.
+
+The seed allocates the party on `on`, then hosts it on the others: each host signs the same hosting change, and nothing restarts. Changing a party's hosts, permissions, or threshold later is a plan step, also without a restart. Adding a host to a party that already has contracts is refused for now: its contracts would have to be copied to the new host first.
+
 ## Users and rights
 
-A user names its validator and a list of rights. Party rights name aliases hosted on the same validator:
+A user names its validator and a list of rights. Party rights name aliases hosted on the same validator. Acting as a party needs it hosted there with `submission`, and reading it, any permission:
 
 | Right | Allows |
 | --- | --- |

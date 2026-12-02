@@ -41,6 +41,10 @@ interface Schema {
   items?: Schema;
   oneOf?: Schema[];
   anyOf?: Schema[];
+  enum?: unknown[];
+  // A map, such as a party's other hosts: what its keys and values are.
+  propertyNames?: Schema;
+  additionalProperties?: Schema | boolean;
 }
 
 // The model's naming rules, by the pattern the schema carries.
@@ -102,15 +106,22 @@ class Walker {
     if (schema.oneOf !== undefined || schema.anyOf !== undefined) return `one of its forms, see [${code(path)}](${this.anchorOf(code(path))})`;
     switch (schema.type) {
       case "string":
-        return "string";
+        return schema.enum === undefined ? "string" : `one of ${schema.enum.map((value) => code(String(value))).join(", ")}`;
       case "integer":
         return "integer";
       case "number":
         return "number";
       case "boolean":
         return "boolean";
-      case "object":
+      case "object": {
+        // A map has no fields of its own to detail: say what its keys and values are.
+        const values = schema.additionalProperties;
+        if (schema.properties === undefined && typeof values === "object") {
+          const keys = schema.propertyNames?.pattern === UNIT_ID.source ? "a unit id" : "a name";
+          return `object: each key ${keys}, each value ${this.typeOf(`${path}.*`, values)}`;
+        }
         return `object, see [${code(path)}](${this.anchorOf(code(path))})`;
+      }
       case "array": {
         const items = schema.items ?? {};
         const least = schema.minItems !== undefined && schema.minItems > 0 ? `, at least ${schema.minItems}` : "";

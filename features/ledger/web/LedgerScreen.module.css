@@ -618,6 +618,10 @@
   flex-wrap: wrap;
 }
 
+.automationSwitch {
+  margin: 0;
+}
+
 /* ---- Decoded values ---- */
 
 .decoded {

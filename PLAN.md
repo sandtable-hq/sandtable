@@ -2,9 +2,19 @@
 
 Named Sandtable on 2026-12-01. It was Canton Workbench until then.
 
-Status: v6, approved by the maintainer on 2026-12-02. Supersedes v5. Nothing of v6 is built yet.
+Status: v7, approved by the maintainer on 2026-12-02. Supersedes v6.
 
 **Reading the tags.** `[V]` means verified in this pass. Appendix A says how. `[M0]` means not verified yet: the M0 spike must prove it before anything depends on it. `[A0]` means not verified yet: an experiment of phase A0 must prove it before milestone A builds on it. Untagged statements are design decisions.
+
+## What changed in v7
+
+v7 sets what comes after milestone A, in the order the maintainer chose: a party hosted on several validators, namespaces that several validators own, traffic that reproduces how the synchronizer charges, and external parties.
+
+1. **Milestone B, party hosting and namespaces** (sections 4 and 18). A party can be hosted on several validators, each with its own permission, under a confirmation threshold, and it can belong to a namespace that several validators own. Both are declared in the spec and created with the network.
+2. **Traffic reproduces the sequencer's formula** (sections 4, 14, and 17). M5 computes the cost of every envelope with Canton's own formula, checks it byte for byte against the local sequencer, projects each transaction onto MainNet's parameters and size, and prices it. A qualification suite and a dated snapshot of MainNet's parameters keep both current.
+3. **External parties become milestone X** (section 18). They are how a party with a threshold above 1 submits.
+4. **Order** (decision 34). A, then B, M5, and X, then M4 and M6.
+5. **Corrections** (section 4). Confirmation responses are free on Splice networks, and the MainNet fee values v6 quoted are the docs' example output, not confirmed live values.
 
 ## What changed in v6
 
@@ -223,12 +233,22 @@ Image sizes from the registry, compressed, for ARM64 `[V]`: `canton-participant`
 
 ### Traffic `[V]`
 
-- Traffic is every message a participant has sequenced: confirmation requests, confirmation responses, topology transactions, periodic ACS commitments. Built-in workflows such as reward collection also spend it.
-- SV participants and mediators have unlimited traffic.
-- The free base rate is a burst amount that refills over a window. Paid extra traffic is used only when the base rate is exhausted.
-- Parameters live on `AmuletRules` and change by SV vote. Published values on all three networks: burst 400,000 bytes per 20 minutes, extra traffic 60 USD per MB, minimum top-up 200,000 bytes, read-versus-write scaling factor 4.
-- Scan reports `total_consumed`, `total_limit`, and `total_purchased` per member at `/v0/domains/{domain_id}/members/{member_id}/traffic-status`.
+- **Who pays.** The sender of each submission to the sequencer pays for it. Participants and mediators are charged, sequencers are not, and SV participants and mediators have unlimited traffic. A transaction costs its submitter the confirmation request. Confirmation responses are free on Splice networks: the SV app sets the synchronizer's `free_confirmation_responses` by default since Splice 0.5.11. ACS commitments and topology transactions are charged, and built-in workflows such as reward collection and top-ups spend traffic too.
+- **The formula** (Canton 3.7.4, `EventCostCalculator`). A submission costs `base_event_cost` plus, for each envelope, `size + floor(size × R × read_vs_write_scaling_factor / 10000)`. `size` is the envelope's uncompressed payload. `R` counts its recipients, a group such as the mediator group counted as its members. The sequencer computes it with the topology at sequencing time. Up to protocol version 37, identical envelopes are counted once.
+- **What a confirmation request holds.** An informee message to the mediator group, an envelope per view with the view encrypted and its key encrypted for each recipient participant, and root hash messages. Each informee participant adds recipients and encrypted keys.
+- **Free and paid traffic.** The base rate refills up to a burst amount over a window and is spent first. Extra traffic is bought in Canton Coin at `bytes / 1e6 × price / amuletPrice`, where the price is the open mining round's `trafficPrice` when set, otherwise `extraTrafficPrice`.
+- **Parameters.** `AmuletRules` holds `decentralizedSynchronizer.fees` and its scheduled changes, and the SV apps write them into the synchronizer's dynamic parameters. Splice 0.10.3's defaults, which a local network runs: burst 400,000 bytes per 20 minutes, 16.67 USD per MB, minimum top-up 200,000 bytes, factor 4. Splice never sets `base_event_cost`, so it is 0. The docs show 60 USD per MB for MainNet as example output. The live MainNet values are not confirmed `[M0]`.
+- **Where to read them.** Scan `GET /v1/dso`: the fees and their schedule under `amulet_rules`, `amuletPrice` and `trafficPrice` on `latest_mining_round`, the SVs in `dso_rules`, and each SV's mediator in `sv_node_states`. Scan does not publish the synchronizer's dynamic parameters, so MainNet's protocol version, `base_event_cost`, and `free_confirmation_responses` are assumptions `[M0]`.
+- **What nodes report.** `paidTrafficCost` on the submitter's completion and transaction, for the confirmation request only. `TrafficControlService` for a participant's balances. The sequencer's `SequencerTrafficInspectionService.GetTrafficSummaries` gives each envelope's cost for a sequencing time; a transaction's record time is that time, and the envelopes add up to `paidTrafficCost` (checked live, F27 in the spike findings). Scan `traffic-status` per member, and Scan `/v0/events` with traffic summaries where an SV records them.
 - The prepare-time cost estimate is documented as usually within about 10% for one transaction under listed conditions, and request amplification is excluded.
+
+### Parties and namespaces `[V]`
+
+- **Hosting.** A party-to-participant mapping lists the participants that host a party, each with a permission, and a confirmation threshold. Submission includes Confirmation, which includes Observation. The party's owner and every new host sign it. The pinned Admin API has `TopologyManagerWriteService.Authorize`, which proposes a mapping or co-signs one by its hash.
+- **Threshold.** The mediator needs confirmations from that many hosts with Submission or Confirmation. With threshold 1, one host can submit and the others confirm as well. A local party with a threshold above 1 cannot submit: the Ledger API refuses with `DECENTRALIZED_PARTY_CANNOT_SUBMIT`. Such a party acts through contracts created while its threshold was 1, as the DSO party does, or as an external party that signs its own transactions. Since Canton 3.7.3 a change is refused if the hosts with Submission or Confirmation cannot reach the threshold.
+- **A new host for a party that has contracts** is party replication: the contracts are exported and imported while the new host is disconnected. Hosting declared before the party has contracts needs none of it.
+- **Decentralized namespaces.** Each owner participant generates a namespace key (`VaultService.GenerateSigningKey`) and publishes a delegation for it. Every owner publishes the same `DecentralizedNamespaceDefinition`: creating it needs all owners, changing it a threshold. Its id is a SHA-256 over the sorted owner namespaces, by an algorithm the docs give. A party `prefix::<namespace>` is then hosted with signatures from a threshold of owners and from each host. The DSO party lives in one.
+- **External parties.** `GenerateExternalPartyTopology` takes the other confirming participants, the observing ones, and a threshold, and `AllocateExternalParty` takes the topology transactions with the party's signature. They submit through interactive submission: prepare, sign, execute.
 
 ## 5. Existing tools
 
@@ -591,7 +611,7 @@ For a transaction and a validator, the privacy view shows exactly one of:
 ### 8.4 Topology and traffic
 
 - **Topology** is polled per node and per store. Rows are keyed by store, mapping kind, mapping key, and serial. Reading it from each validator as well as from the SV shows propagation.
-- **Traffic** is sampled per member per synchronizer on an interval and at operation boundaries. Per-transaction cost comes from the submitter's updates.
+- **Traffic** is sampled per member per synchronizer on an interval and at operation boundaries. Per transaction: the submitter's `paidTrafficCost`, and each envelope's cost from the SV's sequencer, looked up by the transaction's record time.
 
 ### 8.5 Retention
 
@@ -978,8 +998,12 @@ A feature has three entry points. `shared/` holds route types and has no Node or
 | Cost estimate before submitting | `/v2/interactive-submission/prepare` | `[V]` |
 | Cost paid per transaction | `paidTrafficCost` on the submitter's completion, and on its transaction when read with the submitting party's filter | `[V]` |
 | Traffic totals per member | Scan traffic-status. Participant `TrafficControlService` | `[V]` |
-| Traffic per message, per member | Sequencer-side traffic state, or sequencer log lines by trace id as upstream's SV docs describe | `[M0]` |
-| Traffic parameters | Scan amulet rules, `decentralizedSynchronizer.fees` | `[V]` |
+| Traffic per envelope | The SV's sequencer, `SequencerTrafficInspectionService.GetTrafficSummaries`, by the transaction's record time | `[V]` |
+| Traffic parameters | Scan `GET /v1/dso`: `amulet_rules`, `decentralizedSynchronizer.fees`, and the mining round's prices | `[V]` |
+| MainNet traffic parameters | A MainNet Scan's `GET /v1/dso`, read by a maintainer command, or entered by hand with its source | `[M0]` |
+| Hosting a party | `TopologyManagerWriteService.Authorize` on the owner and on each host | `[V]` |
+| Decentralized namespaces | `VaultService.GenerateSigningKey`, `Authorize`, `ListDecentralizedNamespaceDefinition` | `[V]` |
+| External parties | Ledger API `GenerateExternalPartyTopology`, `AllocateExternalParty`, and interactive submission | `[V]` |
 
 ## 15. Reproducibility
 
@@ -1007,7 +1031,9 @@ A stack is not supported as a whole. It is qualified per capability by a suite t
 | permissions | Submitting without act-as is refused. Reading without read-as is refused. Granting and revoking change the outcome |
 | privacy | With a two-party workflow between two validators, an uninvolved third participant shows "no events", and "unknown" while it is stopped. A case with a fetch-only informee is included |
 | multiSync | A second synchronizer is added, two validators link to it, a contract is created there and reassigned |
-| traffic | Paid cost is present, member totals move by at least that, a top-up happens when configured |
+| hosting | A party hosted on three validators with Submission, Confirmation, and Observation: each host receives the views, and only the Submission host submits. A threshold change. A party in a namespace of three owners, created with threshold 1 and raised to 2, confirms with two of three hosts |
+| traffic | For the token example's transactions, the formula reproduces the cost of every envelope the SV's sequencer reports, and the envelopes add up to `paidTrafficCost`. Member totals move by at least the paid cost. A top-up happens when configured |
+| externalParties | An external party hosted on two validators with threshold 2 submits through prepare and execute, signed by Sandtable's wallet |
 
 Checking that responses have the right shape remains the cheapest layer, run on every change against fixtures. It shows shape compatibility, not correct behavior.
 
@@ -1020,26 +1046,37 @@ Checking that responses have the right shape remains the cheapest layer, run on 
 
 ## 17. Traffic methodology
 
-Three outputs, always shown separately.
+A local network runs the same sequencer code as MainNet, so the cost of a local transaction is exact for that network. What differs on MainNet is the parameters and the number of SVs. Sandtable shows four things, always apart.
 
-**Measured.** Facts from the network.
+**Exact, on this network.** Facts from the nodes.
 
-- Per submission: `paidTrafficCost`, the cost the submitter paid for the confirmation request.
-- Per member: consumed and limit over time, and the change across a window.
-- Per window, the member's change is split into the part attributed to observed submissions and the rest. The rest is confirmation responses for other parties' transactions, topology transactions, ACS commitments, and automation such as reward collection and top-ups.
-- Measurements are taken on validators. SV participants have unlimited traffic.
+- Per transaction: each envelope's cost from the SV's sequencer, and their sum, which equals `paidTrafficCost`. Each envelope's size is recovered from its cost, its recipients, and the factor, and the formula must give the cost back exactly.
+- Per member: balances over time from `TrafficControlService`, the change across a window, and the part not attributed to observed submissions: ACS commitments, topology transactions, and automation such as reward collection and top-ups.
 
-**Estimated.** The prepare-time estimate for one transaction, shown next to the measured cost once it runs. The tool keeps the error distribution per template and choice. The documented caveats are listed with it, and it is never presented as a bound on anything larger than one transaction.
+**Projected to MainNet.** The same transaction, recomputed.
 
-**Projected.** A model, labeled as one.
+- Recipients: the mediator group counted as MainNet's mediators, and for a view the DSO party sees, MainNet's SV participants.
+- Size: each recipient participant adds an encrypted key to a view's envelope. The bytes per recipient are measured locally by hosting a party on one, two, and three validators (milestone B).
+- Parameters: from the dated snapshot of MainNet's below.
+- Compared with MainNet where possible: Scan `/v0/events` publishes per-envelope traffic summaries of real transactions where SVs record them, so the projection of a workflow that runs on both, such as a token standard transfer, is compared with MainNet's own numbers `[M0]`.
 
-- Inputs: a workload mix in transactions per day per measured type, a timing profile from evenly spread to fully bursty, which validator submits and which confirm, measured background traffic per validator, a failure and retry rate, the traffic parameters, and the coin price.
-- Outputs: bytes per day by category, how much the free allowance covers, purchased traffic, number of top-ups given the minimum top-up, and cost per month in USD and coin.
-- Every output is a range between the evenly spread and bursty profiles, printed with the assumptions that produced it.
+**Priced.** Bytes in USD and coin: the free allowance and its refill, extra traffic at the round's traffic price or `extraTrafficPrice`, top-ups in steps of the minimum top-up, and the coin price.
 
-**Known gaps between local and real networks.** A local network has one SV. Transactions that involve the DSO party, which includes Canton Coin transfers, are larger on a network with many SVs, so local numbers for them are lower bounds. Protocol version and synchronizer parameters can differ. Calibrating against DevNet is a later feature.
+- For a workload: a mix of transactions per day, a timing profile from evenly spread to fully bursty, which validator submits, measured background traffic, and a retry rate.
+- Outputs: bytes per day by category, how much the free allowance covers, purchased traffic, top-ups, and cost per month in USD and coin. Each is a range between the evenly spread and bursty profiles, printed with the assumptions that produced it.
 
-**Open questions for M0.** Whether traffic is enforced on a local SV by default, how a local validator funds top-ups, and where the fee parameters can be set on a single-SV network.
+**Estimated.** Once milestone X brings interactive submission, the prepare-time estimate is shown next to the exact cost, and its error is kept per template and choice. It is never presented as a bound on anything larger than one transaction.
+
+**Keeping it current.**
+
+- The stack manifest records the formula's source: the Canton tag, and the files and lines it comes from. A stack whose formula changed is a reviewed change to the copy and to the manifest.
+- The traffic qualification suite fails when the copy no longer reproduces every envelope's cost, so a stack cannot be qualified for traffic until the copy follows.
+- MainNet's parameters live in `stacks/networks/mainnet.json`, with the date they were read and the Scan they came from. A maintainer command reads them again and writes the file for review. The UI shows that date, and warns when it is older than 30 days.
+- A maintainer page lists what to re-check on a stack upgrade: the upstream files, the parameters, and the suite.
+
+**Documentation.** A user page says what is charged and who pays, gives the formula with a worked example from a real local transaction, separates exact, projected, and priced, and states each difference from MainNet with its size.
+
+**Known gaps.** MainNet's protocol version, `base_event_cost`, and `free_confirmation_responses` are not published, so projections assume those of Splice's SV app and say so. A projection is for one transaction shape on the snapshot's parameters, not a bound.
 
 ## 18. Milestones
 
@@ -1123,17 +1160,42 @@ Every capability lands as a feature folder, so it is reachable from the CLI, off
 
 **Exit.** A person writes an app spec for their registry and one for their DEX, each in its own repository, composes them with a wallet validator for traders, and starts the network with one command. They connect their own UIs and backends from Connect, and follow a trade across both apps with the app filter.
 
-### M4. Synchronizers
+### B. Party hosting and namespaces
 
-After milestone A. Opens with E9. The synchronizer unit kind, a canvas where links are drawn and deleted, the multi-synchronizer flag, how parties and DARs span synchronizers in the spec, reassignment in the UI.
+After milestone A and before M5, which uses it to measure what each extra host costs (section 17).
 
-**Exit.** The multiSync suite passes.
+| Phase | Builds | Exit |
+| --- | --- | --- |
+| B0. Proof | Experiments on a live network. E21: a party with no contracts hosted on three validators through `Authorize`, with Submission, Confirmation, and Observation and threshold 1, and a transaction each host receives; a threshold above 1 refused for a party that submits. E22: a namespace owned by three validators, a party in it hosted with threshold 1, a contract created, the threshold raised to 2, and a choice the party confirms with two of three hosts | Findings written |
+| B1. Hosting | The model change first, reviewed on its own: a seed party gains its other hosts, each with a permission, and a threshold. Checks: the threshold is reachable, a local party with a threshold above 1 has no Submission host, every host has the party's DARs, and `actAs` is granted only on Submission hosts. Seed steps on the owner and each host, probe, act, probe, with no restart. Changing the hosts or threshold of a party with no contracts. A new host for a party that has contracts is refused with the reason | The hosting suite's hosting cases pass |
+| B2. Namespaces | The model change: namespaces with their owners and a threshold, and parties that name one. Namespace keys generated on each owner, the delegations, the definition, and the hosting signed by a threshold of owners. The Topology screen lists decentralized namespaces, the DSO's included | The hosting suite passes |
+
+Each phase ends with the spec reference, the seed concept page, and the Topology screen page matching the code.
 
 ### M5. Traffic
 
-Opens with E8. Section 17 in full: measured, estimated, projected, with the scenario runner.
+After milestone B. Opens with E8, partly run on 2026-12-02 (F27). Section 17 in full.
 
-**Exit.** A report shows the three outputs separately. On an idle validator the unattributed rate stays within a stated tolerance of a baseline measured separately. Under load, the cost attributed to observed submissions never exceeds the member's change. Every projection lists its assumptions. The traffic suite passes.
+| Phase | Builds | Exit |
+| --- | --- | --- |
+| T1. Exact | The formula in `features/traffic/shared`, its source in the stack manifest. Each transaction's envelopes from the SV's sequencer on the Ledger screen, member balances over time, and the unattributed rest. CLI and MCP | The traffic suite passes |
+| T2. MainNet parameters and price | `stacks/networks/mainnet.json` and the command that refreshes it. Bytes priced in USD and coin, with the free allowance | A snapshot read from a MainNet Scan, or entered by hand with its source |
+| T3. Projection | Recipients and sizes recomputed for MainNet, with the bytes per recipient measured on multi-hosted parties. Compared with MainNet's own traffic summaries for a token standard transfer, where Scan publishes them | The comparison and its error written down |
+| T4. Workloads and docs | The workload projection, the user page, and the maintainer page | A report shows exact, projected, and priced separately, each projection with its assumptions |
+
+**Exit.** On an idle validator the unattributed rate stays within a stated tolerance of a baseline measured separately. The traffic suite passes on the active stack. Every projection lists its assumptions.
+
+### X. External parties
+
+After M5. Parties whose key Sandtable holds: an Ed25519 key per party, generated with `node:crypto` and kept in the network's state directory, readable by the user only, for local networks only. Allocation through `GenerateExternalPartyTopology` and `AllocateExternalParty`, with confirming and observing hosts and a threshold, declared in the spec like any other hosting. Submission through prepare and execute, signed by Sandtable's wallet once the person approves, with the prepare-time cost estimate shown next to the exact cost. This is how a party with a threshold above 1 submits.
+
+**Exit.** The externalParties suite passes.
+
+### M4. Synchronizers
+
+After milestones B, M5, and X (decision 34). Opens with E9. The synchronizer unit kind, a canvas where links are drawn and deleted, the multi-synchronizer flag, how parties and DARs span synchronizers in the spec, reassignment in the UI.
+
+**Exit.** The multiSync suite passes.
 
 ### M6. Packaging and upgrades
 
@@ -1143,7 +1205,7 @@ Signed and notarized macOS app. `stack-bump` and its scheduled job. Qualificatio
 
 ### Later
 
-The isolated layout as an option per unit, for nodes to stop, limit, or crash alone. Spare participant slots, so that adding a validator restarts only the Splice host. Fault injection, external parties and interactive submission, snapshot and restore, add-on units, more than one SV, read-only attach to a remote validator, DevNet calibration for traffic, hosted team mode.
+The isolated layout as an option per unit, for nodes to stop, limit, or crash alone. Spare participant slots, so that adding a validator restarts only the Splice host. Fault injection, snapshot and restore, add-on units, more than one SV, read-only attach to a remote validator, party replication for a party that already has contracts, hosted team mode.
 
 ## 19. Workstreams
 
@@ -1170,7 +1232,7 @@ A vertical adds its own adapter functions in its own files under `packages/canto
 - **Wave 2.** D integrates A, B, and C. The network vertical builds the network view. Lifecycle and recovery suites. This completes M1.
 - **Wave 3, parallel.** Deploy, ledger, and topology verticals. This completes M2.
 - **Wave 4, parallel.** Privacy and permissions work, then the synchronizers vertical with `units/synchronizer`.
-- **Wave 5.** Traffic.
+- **Wave 5, v7.** Milestone B: B1's and B2's model changes reviewed first, then the topology writes in `packages/canton-client`, the seed steps in `units/validator`, and the Topology screen. Then M5's phases, T1 and T2 in parallel, T3 and T4 after. Then X.
 - **Wave 6.** I and J.
 - **Milestone A under v6.** A6's model change first, reviewed on its own. Then, in parallel: D loads, resolves, and watches the specs, writes the lock, and builds `sandtable start` and the removals; F builds the groups and the app filter in the shell; the connect, ledger, topology, permissions, deploy, and wallet verticals apply the filter; H rewrites the fixtures and qualification specs and writes `samples/hello`. A7's pan and zoom needs nothing first and can start at once.
 
@@ -1211,7 +1273,9 @@ These are mirrored in `AGENTS.md`.
 | Disk fills up | Disk in pre-flight, `gc`, image size measured in E10 |
 | Scripts are not repeatable | Uncertain state, never rerun automatically, idempotent flag, guidance in docs |
 | Admin API protos change between Canton versions | Adapter seam, protos pinned per stack, qualification |
-| Per-message traffic attribution may need log scraping | One adapter function, labeled in the UI, member totals from Scan as the stable base |
+| The traffic formula changes between Canton versions | Its source pinned in the stack manifest, and a suite that compares every envelope's cost with the sequencer's |
+| MainNet parameters that are not published | Stated as assumptions on every projection, using Splice's defaults, with the snapshot's date shown |
+| A new host for a party with contracts needs replication | Refused with the reason, until replication is planned |
 | In-house UI kit and canvas cost more up front | Scope the kit to what the features need, native elements first |
 | Generated forms and full template lists need a Daml-LF reader | Not in the first release. JSON arguments, with names typed or picked from templates already seen on the ledger, until M3 |
 | Scripts and watch mode need `dpm` and a JVM on the host | Optional. Checked in pre-flight. Everything else works without them |
@@ -1264,6 +1328,13 @@ Taken by the maintainer on 2026-12-02 for v6, and approved as written:
 32. Sandtable does not host apps. The app gateway, examples, opening from URLs, recent examples, guides, the review step, and the call log are removed. The person runs each app's UI and backend; Sandtable gives endpoints and views by app. The CIP-103 wallet stays (27).
 33. Apps show as named groups on the network view, and every screen can be filtered by app.
 
+Taken for v7 on 2026-12-02, approved by the maintainer. 34 is the maintainer's own:
+
+34. After milestone A: B, party hosting and namespaces; then M5, traffic; then X, external parties; then M4 and M6.
+35. Traffic reproduces Canton's cost formula and checks it per envelope against the local sequencer. MainNet figures are projections from a dated parameter snapshot, never shown as measured.
+36. Hosting and namespaces are declared in the spec and created with the network. Changing the hosts of a party that has contracts waits for party replication.
+37. Sandtable holds the keys of external parties itself, for local networks only.
+
 ## 22. Questions for the maintainer
 
 Decided on 2026-11-30: Docker Desktop stays at 7.65 GiB, and shared processes are the default layout.
@@ -1279,6 +1350,9 @@ Still open, none blocking:
 7. **Tagging a node with an app (v6).** A validator outside every app, such as the traders' wallet validator, could name the apps it serves, so that filtering by the DEX includes it while the network view keeps it outside the DEX's group. Is that wanted, or does a node outside every app show only under "no app"?
 8. **The start command (v6).** `sandtable start [folder]` replaces `sandtable open` for a local folder. Is the name right, or should `open` stay?
 9. **The hello sample (v6).** `samples/hello`, a network spec and one app spec, replaces the hello example for the docs and the qualification suites, which run on a copy of it today. Keep it, or write a new sample, such as a registry and a DEX?
+
+10. **MainNet parameters (v7).** May the maintainer command that refreshes MainNet's traffic parameters call a public MainNet Scan, and which one? If none answers without an allowlist, the snapshot is entered by hand from a Scan the maintainer can reach.
+11. **Party replication (v7).** A new host for a party that already has contracts needs its contracts exported and imported. Plan it, or keep it refused?
 
 ## Appendix A: evidence log
 
@@ -1310,6 +1384,14 @@ All on 2026-11-30.
 | Naming with skeleton validators | Three skeleton validators next to the real SV and a real validator, asked from inside what each name resolves to. A negative control links two skeletons the upstream way | Section 6.4 |
 
 Still not run: two real validators together, a Docker restart, and E4 to E6.
+
+For v7, on 2026-12-02:
+
+| What | How | Outcome |
+| --- | --- | --- |
+| Traffic formula and who pays | `digital-asset/canton` tag `v3.7.4`: `EventCostCalculator`, `GroupAddressResolver`, `TrafficConsumed`, `SequencerRateLimitManagerImpl`, `SubmissionRequestType`. `canton-network/splice` tag `0.10.3`: `SvAppConfig`, `DecentralizedSynchronizer.daml`, `AmuletRules.daml`, Scan's OpenAPI. The docs' synchronizer traffic page and Splice 0.5.11 release notes. The pinned protos for the traffic parameters and the sequencer's traffic inspection service | Section 4, F28 |
+| Traffic on a live network | The token example on a Sandtable network: the local Scan's `GET /v1/dso`, `paidTrafficCost` from each account's transactions, and the SV's sequencer's `GetTrafficSummaries` by record time | Section 4, F27 |
+| Hosting, thresholds, namespaces, external parties | docs.canton.network: party management, multi-hosting, external party onboarding, error codes, and the Canton 3.7.3 release notes. The pinned protos for `Authorize`, `GenerateSigningKey`, `ListDecentralizedNamespaceDefinition`, `PartyToParticipant`, and external party allocation | Section 4 |
 
 ## Appendix B: how the external review was handled
 

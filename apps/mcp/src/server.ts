@@ -15,9 +15,11 @@ const CALLER_TTL_MS = 10_000;
 const CALLER_TIMEOUT_MS = 3_000;
 
 export const INSTRUCTIONS = [
-  "Sandtable runs a local Canton Network for development: a super validator (sv) and validators, each a participant with parties, users, DARs, and a ledger.",
-  "Read the network with network_status, network_env, list_plans, and unit_logs, and each feature's tools: the ledger (updates, transactions, active contracts, privacy), topology, deploy (DARs, parties, users), and permissions.",
-  "Every change to the network becomes a plan. Safe steps run at once. Steps that interrupt nodes or delete data wait for approval: approve_plan states what they interrupt or lose before anything is approved. Tell the person and approve only what they agreed to.",
+  "Sandtable runs a local Canton Network for development: a super validator (sv) and validators, each a participant with parties, users, DARs, and a ledger. A network can be composed of apps: an app is its validators, and the parties, users, and DARs its app spec declares on them.",
+  "The network is declared in the project's sandtable.json and the app specs it names: its validators, and a seed of parties, users, and DARs. A seed party can be hosted on several validators with alsoOn, permission, and threshold. After the files are edited, plan_from_spec makes the plan. change_network writes the common changes itself.",
+  "Read the network with network_status (units, apps, and the spec revision), network_env (endpoints, party ids by alias, and users: what the person's own app connects with), list_plans, and unit_logs, and each feature's tools: the ledger (updates, transactions, active contracts, privacy, workflows), topology (hosting, vetting, members, transactions), deploy (DARs, parties, users, commands), permissions (users, rights, who may act as a party), and the wallet. Tools that list things take app, to keep one app's part.",
+  "Every change to the network becomes a plan. Safe steps run at once. Steps that interrupt nodes or delete data wait for approval: approve_plan states what they interrupt or lose and returns a code, and approves nothing until it is called again with it. Tell the person, and approve only what they agreed to.",
+  "Sandtable's CIP-103 wallet serves the person's dApps. Its connections and transactions are approved by the person on the Wallet screen, never through these tools.",
   "Credentials here are upstream's public demo defaults. Never use this network for anything of real value.",
 ].join("\n");
 

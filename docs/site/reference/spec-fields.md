@@ -72,7 +72,10 @@ An app spec published on its own, fetched by `sandtable start` and `sandtable ch
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `alias` | string | yes |  | The party's name in the spec, the UI, and the CLI. Its party id differs on every network, and the seed records it. Unique in the spec. Format: 1 to 64 letters, digits, underscores, or hyphens, starting with a letter. |
-| `on` | string | yes |  | The validator that hosts the party. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
+| `on` | string | yes |  | The validator that allocates the party, and so owns it. It hosts the party with `permission`. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
+| `permission` | one of `submission`, `confirmation`, `observation` | no |  | How `on` hosts the party: `submission` (submit and confirm for it), `confirmation` (confirm only), or `observation` (see its transactions only). Defaults to `submission`. |
+| `alsoOn` | object: each key a unit id, each value one of `submission`, `confirmation`, `observation` | no |  | Other validators that host the party, each with its permission, such as `{ "bank-b": "confirmation" }`. In an app spec, only the app's own validators. |
+| `threshold` | integer | no |  | How many hosts with `submission` or `confirmation` must confirm a transaction for the party. Defaults to 1. Above 1, no host may have `submission`: Canton then refuses the party's submissions. |
 | `synchronizer` | string | no |  | The synchronizer to allocate the party on, by unit id. Needed only when the validator is linked to more than one. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
 
 ## `seed.users[]`
@@ -81,8 +84,8 @@ An app spec published on its own, fetched by `sandtable start` and `sandtable ch
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |  | The user id. Not `ledger-api-user` or `st-reader`, which Sandtable makes for itself. Format: 1 to 128 lowercase letters, digits, or the characters @^$.!\`-#+'~\_\|:. |
 | `on` | string | yes |  | The validator the user is created on. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
-| `rights` | list, see [`seed.users[].rights[]`](#seedusersrights) | yes |  | The user's rights. A party right names an alias hosted on the same validator. |
-| `primaryParty` | string | no |  | The party the user acts and reads as by default, as an alias hosted on the user's validator. Format: 1 to 64 letters, digits, underscores, or hyphens, starting with a letter. |
+| `rights` | list, see [`seed.users[].rights[]`](#seedusersrights) | yes |  | The user's rights. A party right names an alias hosted on the user's validator: `actAs` and `executeAs` need it hosted there with `submission`, `readAs` with any permission. |
+| `primaryParty` | string | no |  | The party the user acts and reads as by default, as an alias hosted on the user's validator, with any permission. Format: 1 to 64 letters, digits, underscores, or hyphens, starting with a letter. |
 
 ## `seed.users[].rights[]`
 

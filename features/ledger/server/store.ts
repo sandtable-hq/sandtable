@@ -116,19 +116,29 @@ export class UnitIndex {
 
   // Headers with an offset below `before` and above `after`, newest first, optionally only those a
   // party witnessed. `more` says whether the index holds older matching headers than the last one
-  // returned, above `after`.
-  page(query: { before: number | null; after?: number | null; limit: number; party: string | null }): { headers: UpdateHeader[]; more: boolean } {
+  // returned, above `after`. Headers `hide` picks are skipped and counted in `hidden`, up to the
+  // last one returned, or to `after` when there is no more.
+  page(query: { before: number | null; after?: number | null; limit: number; party: string | null; hide?: (header: UpdateHeader) => boolean }): {
+    headers: UpdateHeader[];
+    more: boolean;
+    hidden: number;
+  } {
     const headers: UpdateHeader[] = [];
     const after = query.after ?? null;
+    let hidden = 0;
     let i = query.before === null ? this.offsets.length - 1 : this.lastIndexBelow(query.before);
     for (; i >= 0; i -= 1) {
       const entry = this.entries.get(this.offsets[i] as number) as Entry;
       if (after !== null && entry.header.offset <= after) break;
       if (query.party !== null && !entry.header.witnesses.includes(query.party)) continue;
-      if (headers.length === query.limit) return { headers, more: true };
+      if (headers.length === query.limit) return { headers, more: true, hidden };
+      if (query.hide?.(entry.header) === true) {
+        hidden += 1;
+        continue;
+      }
       headers.push(entry.header);
     }
-    return { headers, more: false };
+    return { headers, more: false, hidden };
   }
 
   // The newest `limit` headers that match, newest first.

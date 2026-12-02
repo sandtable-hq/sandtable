@@ -44,6 +44,7 @@ export const NETWORKS = {
   hello: { name: "qual-hello", portBase: 35000, validators: 2, blocks: 4, suite: "samples", spec: qual("samples", "hello", "sandtable.json") },
   perm: { name: "qual-perm", portBase: 33000, validators: 1, blocks: 2, suite: "permissions", spec: qual("permissions", "sandtable.json") },
   privacy: { name: "qual-privacy", portBase: 32000, validators: 4, blocks: 5, suite: "privacy", spec: qual("privacy", "sandtable.json") },
+  hosting: { name: "qual-hosting", portBase: 38000, validators: 3, blocks: 4, suite: "hosting", spec: qual("hosting", "sandtable.json") },
   // The network suite's own network, held open by the runner: it adds validators it leaves behind,
   // so it runs where nothing else rewrites the spec.
   net: { name: "qual-net", portBase: 34000, validators: 3, blocks: 4, suite: "network", spec: qual("network", "sandtable.json") },
@@ -382,6 +383,20 @@ export function buildSteps(input: CatalogInput): Step[] {
       requires: ["prepare"],
       rerun:
         "Running it again rewrites its spec to three validators, so the plan that brings it up removes bank-d, which the last run added, with its data on that test network",
+    }),
+    suiteStep({
+      id: "hosting",
+      title: "A party on several validators",
+      proves:
+        "The seed hosts a party on three validators with their permissions, its transactions reach every host, only the submission host submits, a hosting change restarts nothing, and a new host for a party with contracts is refused",
+      files: ["e2e/hosting/hosting.qual.ts"],
+      minutes: 20,
+      network: NETWORKS.hosting,
+      host: null,
+      downloads: [],
+      env: [],
+      needs: [],
+      disruptive: null,
     }),
     suiteStep({
       id: "network",

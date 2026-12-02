@@ -1,11 +1,12 @@
 // Small pieces the ledger screens share. Logic lives in shared/.
 
 import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
-import { Badge, Button, Callout, cx, Id, KeyValue, Skeleton, VisuallyHidden, type IconName, type KeyValueItem } from "@sandtable/ui";
+import { Badge, Button, Callout, cx, Id, KeyValue, Skeleton, SwitchField, VisuallyHidden, type IconName, type KeyValueItem } from "@sandtable/ui";
 import type { AppFilter, QueryResult, UpdateKind } from "@sandtable/model";
 import {
   describeApps,
   describeCoverage,
+  describeHidden,
   ledgerHref,
   partyIdHead,
   presentCollector,
@@ -272,4 +273,29 @@ export function Facts({ items, layout = "columns" }: { items: [string, ReactNode
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// The switch that hides network automation (shared/automation.ts), with how many updates it hid.
+// `where` finishes the count's sentence, such as "on this page".
+export function AutomationSwitch({
+  hide,
+  hidden,
+  where,
+  onChange,
+}: {
+  hide: boolean;
+  hidden: number | null;
+  where: string;
+  onChange: (hide: boolean) => void;
+}) {
+  const what = "Splice's own transactions among the network's parties, such as rewards, liveness records, and rounds";
+  return (
+    <SwitchField
+      className={styles.automationSwitch}
+      label="Hide network automation"
+      hint={hide && hidden !== null ? `${what}. ${describeHidden(hidden)} ${where}.` : `${what}.`}
+      checked={hide}
+      onChange={(event) => onChange(event.target.checked)}
+    />
+  );
 }

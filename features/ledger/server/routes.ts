@@ -16,6 +16,7 @@ import {
   type ServerContext,
   type UnitSnapshot,
   type UpdateFilter,
+  type UpdateHeader,
 } from "@sandtable/model";
 import {
   ActiveContractsRequestSchema,
@@ -25,15 +26,19 @@ import {
   DEFAULT_CONTRACT_PAGE,
   DEFAULT_LIVE,
   DEFAULT_UPDATE_PAGE,
+  isNetworkAutomation,
   ledgerRoutes,
   LiveRequestSchema,
   needsPackageNames,
+  networkPartiesOf,
   parseTemplateRef,
   resolveTemplateRef,
   templateMatches,
   UpdateLookupRequestSchema,
   UpdatePageRequestSchema,
+  withoutAutomation,
   WorkflowRequestSchema,
+  type LiveSnapshot,
   type ResolvedTemplateRef,
   type UnitUpdateResult,
   type UpdatePage,
@@ -63,6 +68,14 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
   const types = deps.types ?? createTemplateTypes();
   const tracer = deps.tracer ?? new ContractTracer(index);
 
+  // The network's parties besides the DSO, which network automation is judged by (automation.ts):
+  // the units' operator parties, from the snapshot the collectors last saw when the network cannot
+  // be read. Without either, only the DSO party is known, so less is hidden.
+  const networkParties = async (ctx: ServerContext): Promise<Set<string>> => {
+    const snapshot = await ctx.network.snapshot().catch(() => deps.lastSnapshot());
+    return new Set(networkPartiesOf(snapshot?.units ?? []));
+  };
+
   const collectors = handler(ledgerRoutes.collectors, undefined, async ({ query }, ctx) => {
     // `app` (PLAN.md v6, phase A8): the collectors of those apps' validators.
     const filter = await appFilterFor(ctx.network, query["app"]);
@@ -78,6 +91,9 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
     const before = body.before ?? null;
     const after = body.after ?? null;
     const ix = located.index;
+    const parties = body.hideAutomation === true ? await networkParties(ctx) : null;
+    const hide = parties === null ? undefined : (header: UpdateHeader) => isNetworkAutomation(header, parties);
+    const none = hide === undefined ? null : 0;
     const page = {
       unit: located.id,
       instanceId: ix?.instanceId ?? located.unit?.instanceId ?? null,
@@ -88,11 +104,11 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
       collector: ix ? ix.status() : notCollected(located.unit as UnitSnapshot),
     };
     const nothingBetween = before !== null && after !== null && before - 1 <= after;
-    if (nothingBetween) return { ...page, headers: [], source: "index", nextBefore: null, prunedUpTo: ix?.prunedGap?.toOffset ?? null };
+    if (nothingBetween) return { ...page, headers: [], source: "index", nextBefore: null, prunedUpTo: ix?.prunedGap?.toOffset ?? null, hiddenAutomation: none };
 
     // From the index, while the page lies inside the range it covers.
     if (ix && ix.coveredAfter !== null && (before === null || before - 1 > ix.coveredAfter)) {
-      const found = ix.page({ before, after, limit, party });
+      const found = ix.page({ before, after, limit, party, ...(hide === undefined ? {} : { hide }) });
       const last = found.headers[found.headers.length - 1];
       const prunedUpTo = ix.prunedGap?.toOffset ?? null;
       let nextBefore: number | null = null;
@@ -101,10 +117,10 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
       // the page stops above it.
       else if (ix.coveredAfter > 0 && !located.departed && ix.coveredAfter !== prunedUpTo && (after === null || after < ix.coveredAfter))
         nextBefore = ix.coveredAfter + 1;
-      return { ...page, headers: found.headers, source: "index", nextBefore, prunedUpTo };
+      return { ...page, headers: found.headers, source: "index", nextBefore, prunedUpTo, hiddenAutomation: hide === undefined ? null : found.hidden };
     }
     // A removed unit's node cannot be asked for older history.
-    if (located.departed) return { ...page, headers: [], source: "index", nextBefore: null, prunedUpTo: null };
+    if (located.departed) return { ...page, headers: [], source: "index", nextBefore: null, prunedUpTo: null, hiddenAutomation: none };
 
     // From the node: the `limit` offsets below `before`. Offsets increase strictly, so that window
     // holds at most `limit` updates, and one page returns all of them.
@@ -117,13 +133,15 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
       const floor = Math.max(pruned, after ?? 0);
       const lowest = Math.max(floor, upper - 1 - limit);
       const prunedUpTo = pruned > 0 ? pruned : null;
-      if (upper - 1 <= floor) return { ...page, headers: [], source: "node", nextBefore: null, prunedUpTo };
+      if (upper - 1 <= floor) return { ...page, headers: [], source: "node", nextBefore: null, prunedUpTo, hiddenAutomation: none };
       const read = await api.updatesPage({ afterOffset: lowest, maxPageSize: limit, filter: filterFor(party) });
-      const headers = read.updates
+      const all = read.updates
         .filter((update) => update.header.offset < upper)
         .map((update) => headerOf(located.id, update))
         .sort((a, b) => b.offset - a.offset);
-      return { ...page, headers, source: "node", nextBefore: lowest > floor ? lowest + 1 : null, prunedUpTo };
+      const headers = hide === undefined ? all : all.filter((header) => !hide(header));
+      const hiddenAutomation = hide === undefined ? null : all.length - headers.length;
+      return { ...page, headers, source: "node", nextBefore: lowest > floor ? lowest + 1 : null, prunedUpTo, hiddenAutomation };
     } catch (error) {
       throw nodeFailure(error, located.id, "reading updates");
     }
@@ -262,17 +280,31 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
     // more are read from each unit, since an update's apps are known only across the units that hold it.
     const asked = await appFilterFor(ctx.network, body.app);
     const apps = asked ?? (snapshot !== null && snapshot.apps.length > 0 ? appFilterOf(snapshot.apps, await ctx.network.env().catch(() => null), []) : null);
-    const candidates = index
+    const parties = body.hideAutomation === true ? await networkParties(ctx) : null;
+    const matches = (header: UpdateHeader): boolean =>
+      (party === null || header.witnesses.includes(party)) && (template === null || header.templates.some((id) => templateMatches(template, id)));
+    // Without automation: each unit's newest headers that are not automation there, with the
+    // automation headers newer than the last of them, so an update that is automation on one unit
+    // and not on another is listed with every unit that holds it.
+    const read = index
       .currentUnits()
       .filter((ix) => unit === null || ix.unit === unit)
-      .flatMap((ix) =>
-        ix.newest(
-          (header) =>
-            (party === null || header.witnesses.includes(party)) && (template === null || header.templates.some((id) => templateMatches(template, id))),
+      .flatMap((ix) => {
+        const skipped: UpdateHeader[] = [];
+        const found = ix.newest(
+          (header) => {
+            if (!matches(header)) return false;
+            if (parties === null || !isNetworkAutomation(header, parties)) return true;
+            skipped.push(header);
+            return false;
+          },
           asked === null ? limit : MAX_LIVE,
-        ),
-      )
+        );
+        return [...found, ...skipped];
+      })
       .sort((a, b) => b.recordTime.localeCompare(a.recordTime) || a.unit.localeCompare(b.unit));
+    const judged = parties === null ? { headers: read, hidden: [] } : withoutAutomation(read, parties);
+    const candidates = judged.headers;
     const appsOf: Record<string, string[]> = {};
     if (apps !== null) {
       const seen = new Map<string, { units: string[]; parties: string[] }>();
@@ -290,10 +322,32 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
     const headers = (asked === null ? candidates : candidates.filter((header) => asked.showsApps(appsOf[header.updateId] ?? []))).slice(0, limit);
     const listed = new Set(headers.map((header) => header.updateId));
     const shownApps = Object.fromEntries(Object.entries(appsOf).filter(([updateId]) => listed.has(updateId)));
-    return { headers, filter: { unit, party, template }, collectors: statuses, apps: shownApps };
+    return {
+      headers,
+      filter: { unit, party, template },
+      collectors: statuses,
+      apps: shownApps,
+      automation: automationOf(parties, judged.hidden, read, headers, limit),
+    };
   });
 
   return [collectors, updates, lookup, activeContracts, parties, templateTypes, contract, workflow, live];
+}
+
+// What the live view hid: the update ids left out that are newer than the oldest header listed, or
+// all of them when the list is not full.
+function automationOf(
+  parties: ReadonlySet<string> | null,
+  hidden: readonly string[],
+  read: readonly UpdateHeader[],
+  listed: readonly UpdateHeader[],
+  limit: number,
+): LiveSnapshot["automation"] {
+  if (parties === null) return null;
+  const oldest = listed.length >= limit ? (listed[listed.length - 1]?.recordTime ?? null) : null;
+  const ids = new Set(hidden);
+  const newer = new Set(read.filter((header) => ids.has(header.updateId) && (oldest === null || header.recordTime >= oldest)).map((header) => header.updateId));
+  return { networkParties: [...parties], hidden: newer.size };
 }
 
 // The packages the units list, to resolve a template named by package name. A unit that cannot be

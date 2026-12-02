@@ -511,10 +511,11 @@ test("minimal with a seed: parties, a user, and a DAR; a rerun changes nothing; 
   });
   w.nodes.registerDar(dar, [{ packageId: PACKAGE, name: "app", version: "1.0.0" }]);
 
-  // The first start seeds once validator-1 has joined: its parties, then its user, then its DAR.
+  // The first start seeds once validator-1 has joined: its parties, their hosting, then its user,
+  // then its DAR.
   const plan = await w.api<Plan>("/api/plans/from-spec", post());
   const ids = plan.steps.map((step) => step.id);
-  assert.deepEqual(ids.slice(-3), ["validator-1:seed-parties", "validator-1:seed-users", "validator-1:seed-dars"]);
+  assert.deepEqual(ids.slice(-4), ["validator-1:seed-parties", "validator-1:seed-hosting", "validator-1:seed-users", "validator-1:seed-dars"]);
   assert.ok(ids.indexOf("validator-1:seed-parties") > ids.indexOf("validator-1:create-reader-user"));
   assert.ok(plan.steps.filter((step) => step.id.includes(":seed-")).every((step) => step.class === "safe"));
   const done = await approveAll(w, plan);

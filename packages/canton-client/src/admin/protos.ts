@@ -14,6 +14,12 @@ export const ADMIN_SERVICES = {
     name: "com.digitalasset.canton.topology.admin.v30.TopologyManagerReadService",
     file: "com/digitalasset/canton/topology/admin/v30/topology_manager_read_service.proto",
   },
+  // Proposes and signs topology transactions: hosting a party on several participants, and
+  // decentralized namespaces (PLAN.md milestone B).
+  topologyWrite: {
+    name: "com.digitalasset.canton.topology.admin.v30.TopologyManagerWriteService",
+    file: "com/digitalasset/canton/topology/admin/v30/topology_manager_write_service.proto",
+  },
   connectivity: {
     name: "com.digitalasset.canton.admin.participant.v30.SynchronizerConnectivityService",
     file: "com/digitalasset/canton/admin/participant/v30/synchronizer_connectivity_service.proto",

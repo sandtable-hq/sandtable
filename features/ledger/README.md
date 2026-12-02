@@ -48,7 +48,7 @@ All under `/api/ledger`. Filtered reads are `POST` with a JSON body, because `Ro
 | Route | Returns |
 | --- | --- |
 | `GET /api/ledger/collectors` | Each participant unit's collector status, then departed ones |
-| `POST /api/ledger/units/:unit/updates/page` `{ before?, limit?, party? }` | Headers, newest first, with the collector's status and where to page next |
+| `POST /api/ledger/units/:unit/updates/page` `{ before?, after?, limit?, party?, hideAutomation? }` | Headers, newest first, with the collector's status and where to page next |
 | `POST /api/ledger/updates/:updateId/lookup` `{ unit?, party? }` | What each unit's node answers for the update id: found with its events, not found, or unknown with the reason |
 | `POST /api/ledger/units/:unit/active-contracts/page` `{ offset?, party?, pageSize?, pageToken? }` | Active contracts at a stated offset. Without one, the ledger end, stated in the response |
 | `GET /api/ledger/units/:unit/parties` | The parties the participant knows, with aliases from the spec |
@@ -56,9 +56,9 @@ All under `/api/ledger`. Filtered reads are `POST` with a JSON body, because `Ro
 | `GET /api/ledger/templates/:templateId/types` | A template's fields, signatories, observers, key, and choices, with every data type they reach, from the spec's DARs: `read`, `no-dar`, or `unknown` with the reason |
 | `POST /api/ledger/units/:unit/contracts/:contractId` `{ party?, template? }` | The contract's lifecycle: created event, uses, the archive, its state, and what the search covered |
 | `POST /api/ledger/units/:unit/updates/:updateId/workflow` `{ party? }` | The update, the contracts it used and created, and the transactions before and after, with the units each was seen on and where the view ends |
-| `POST /api/ledger/live` `{ unit?, party?, template?, limit? }` | The newest headers across units that match, newest first by record time, with the filter as resolved and the collectors' statuses |
+| `POST /api/ledger/live` `{ unit?, party?, template?, limit?, app?, hideAutomation? }` | The newest headers across units that match, newest first by record time, with the filter as resolved and the collectors' statuses |
 
-`updates` also takes `after`, and `active-contracts/page` takes `template`. Every `party` is a party id or an alias from the spec's seed, resolved with the connection contract (`ctx.network.env()`) on the unit the request names first, then on any unit; the response states the id. An alias that cannot be resolved is `not-found` with the aliases there are; an env that cannot be read is `internal`. Neither falls back to every party's view.
+`updates` also takes `after`, and `active-contracts/page` takes `template`. `updates` and `live` take `hideAutomation` (below). Every `party` is a party id or an alias from the spec's seed, resolved with the connection contract (`ctx.network.env()`) on the unit the request names first, then on any unit; the response states the id. An alias that cannot be resolved is `not-found` with the aliases there are; an env that cannot be read is `internal`. Neither falls back to every party's view.
 
 A template is `Module:Template`, `#package-name:Module:Template`, or a full template id. A package name is resolved against the packages the unit lists (`LedgerApi.packages`, as the reader user): every version of that package matches. With a template, `active-contracts/page` reads the node's pages and filters them until it has `pageSize` contracts or the node has no more, at most 20 pages, and returns every match of the pages it read, so the next page token skips none.
 
@@ -66,9 +66,11 @@ Errors use the model's codes. A node that refuses `st-reader` is `node-unreachab
 
 The event topic `ledger/collectors` carries the same list as `GET /api/ledger/collectors` when a collector changes state or stores headers. `ledger/updates` carries the headers a collector stored while it was already live, `{ unit, instanceId, headers, dropped }`: updates as they happen, never history read while catching up. Each publish sends at most 100 headers per unit instance, the newest, and counts the rest in `dropped`. It is sent before the statuses that count the same headers.
 
+**Network automation** (`shared/automation.ts`). A transaction is network automation when every template it touches is in a Splice module and every party that witnessed it is a network party: a unit's operator party, from the network snapshot (the last one seen when it cannot be read), or a party whose hint is `DSO`. Anything else is kept, including anything it cannot judge. With `hideAutomation`, `updates` skips such headers as this unit's node shows them, still fills the page, and answers `hiddenAutomation`, how many it skipped up to the last header returned. `live` judges across units: an update is left out only when every unit's header of it is automation, and the automation headers of an update that is listed stay, so it keeps every unit that holds it. It answers `automation`, with the network parties it judged by, so the web judges what arrives the same way, and how many update ids it left out that are newer than the oldest header listed. Without `hideAutomation`, both list everything, as before, and answer null.
+
 ## CLI
 
-`sandtable updates <unit> [--party] [--after] [--before] [--limit]`, `sandtable tx <updateId> [--unit] [--party]`, `sandtable acs <unit> [--party] [--template] [--offset] [--pageSize] [--pageToken]`, `sandtable contract <unit> <contractId> [--party] [--template]`, `sandtable workflow <unit> <updateId> [--party]`, `sandtable ledger types <templateId>`, `sandtable ledger recent [--unit] [--party] [--template] [--limit] [--app]`, `sandtable privacy <updateId>`, `sandtable ledger collectors [--app]`, and `sandtable ledger parties <unit>`.
+`sandtable updates <unit> [--party] [--after] [--before] [--limit] [--hideAutomation]`, `sandtable tx <updateId> [--unit] [--party]`, `sandtable acs <unit> [--party] [--template] [--offset] [--pageSize] [--pageToken]`, `sandtable contract <unit> <contractId> [--party] [--template]`, `sandtable workflow <unit> <updateId> [--party]`, `sandtable ledger types <templateId>`, `sandtable ledger recent [--unit] [--party] [--template] [--limit] [--app] [--hideAutomation]`, `sandtable privacy <updateId>`, `sandtable ledger collectors [--app]`, and `sandtable ledger parties <unit>`.
 
 ## Screen
 
@@ -81,6 +83,8 @@ Phase A3 adds:
 - `contracts/<contractId>`: the lifecycle, the fields, and who sees it, from the privacy row of the creating transaction.
 - `updates/<updateId>/workflow`: the transactions before and after, and where the unit's view ends.
 - `/live?unit=&party=&template=`: the newest headers, then `ledger/updates` as it arrives, one row per update id across units.
+
+Without a party, the update list and the live view hide network automation, with a switch and the count of what was hidden; `?automation=show` turns it off and keeps that in the address. A party's view hides nothing.
 
 Everything that changes when a unit stores new updates (the newest pages, `latest`, a contract's lifecycle, a workflow) has a cache key under the unit's `latestPrefix`, so an open view reads it again.
 

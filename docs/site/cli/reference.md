@@ -487,7 +487,7 @@ From the ledger feature, in `features/ledger/shared`. Each prints the daemon's a
 List a unit's updates, newest first, from Sandtable's index. Older history is read from the node.
 
 ```sh
-sandtable updates <unit> [party] [after] [before] [limit]
+sandtable updates <unit> [party] [after] [before] [limit] [--hideAutomation]
 ```
 
 Calls `POST /api/ledger/units/:unit/updates/page`.
@@ -495,10 +495,11 @@ Calls `POST /api/ledger/units/:unit/updates/page`.
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
 | `unit` | yes | text | path | The unit, such as bank-a. |
-| `party` | no | JSON when it parses as JSON, otherwise text | body | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. |
-| `after` | no | JSON when it parses as JSON, otherwise text | body | Only updates with an offset above this one, such as the ledger end before you acted. |
-| `before` | no | JSON when it parses as JSON, otherwise text | body | Only updates with an offset below this one, to page back. |
-| `limit` | no | JSON when it parses as JSON, otherwise text | body | How many, at most 500. Default 50. |
+| `party` | no | text | body | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. |
+| `after` | no | a whole number | body | Only updates with an offset above this one, such as the ledger end before you acted. |
+| `before` | no | a whole number | body | Only updates with an offset below this one, to page back. |
+| `limit` | no | a whole number | body | How many, at most 500. Default 50. |
+| `hideAutomation` | no | a flag: `--hideAutomation` alone is true | body | Leave out network automation: transactions of Splice templates that only the units' operator parties and the DSO party witnessed, such as rewards and rounds. The answer says how many it left out. |
 
 ### `sandtable tx`
 
@@ -513,8 +514,8 @@ Calls `POST /api/ledger/updates/:updateId/lookup`.
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
 | `updateId` | yes | text | path | The update id, the same on every participant that sees it. |
-| `unit` | no | JSON when it parses as JSON, otherwise text | body | Ask only this unit. |
-| `party` | no | JSON when it parses as JSON, otherwise text | body | The view of this party, as the node returns it for that party. A party alias from the spec's seed, such as alice, or a party id. |
+| `unit` | no | text | body | Ask only this unit. |
+| `party` | no | text | body | The view of this party, as the node returns it for that party. A party alias from the spec's seed, such as alice, or a party id. |
 
 ### `sandtable acs`
 
@@ -529,11 +530,11 @@ Calls `POST /api/ledger/units/:unit/active-contracts/page`.
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
 | `unit` | yes | text | path | The unit, such as bank-a. |
-| `party` | no | JSON when it parses as JSON, otherwise text | body | Only contracts this party is a stakeholder of. A party alias from the spec's seed, such as alice, or a party id. |
-| `template` | no | JSON when it parses as JSON, otherwise text | body | Only contracts of this template: Module:Template, #package-name:Module:Template, or a full template id. |
-| `offset` | no | JSON when it parses as JSON, otherwise text | body | The offset to read at. Use the same offset for every page. |
-| `pageSize` | no | JSON when it parses as JSON, otherwise text | body | How many, at most 500. Default 100. |
-| `pageToken` | no | JSON when it parses as JSON, otherwise text | body | The nextPageToken of the previous page. |
+| `party` | no | text | body | Only contracts this party is a stakeholder of. A party alias from the spec's seed, such as alice, or a party id. |
+| `template` | no | text | body | Only contracts of this template: Module:Template, #package-name:Module:Template, or a full template id. |
+| `offset` | no | a whole number | body | The offset to read at. Use the same offset for every page. |
+| `pageSize` | no | a whole number | body | How many, at most 500. Default 100. |
+| `pageToken` | no | text | body | The nextPageToken of the previous page. |
 
 ### `sandtable ledger collectors`
 
@@ -577,8 +578,8 @@ Calls `POST /api/ledger/units/:unit/contracts/:contractId`.
 | --- | --- | --- | --- | --- |
 | `unit` | yes | text | path | The unit, such as bank-a. |
 | `contractId` | yes | text | path | The contract id. |
-| `party` | no | JSON when it parses as JSON, otherwise text | body | The contract as this party sees it. A party alias from the spec's seed, such as alice, or a party id. |
-| `template` | no | JSON when it parses as JSON, otherwise text | body | The contract's template, so only updates that touch it are read: Module:Template, #package-name:Module:Template, or a full template id. |
+| `party` | no | text | body | The contract as this party sees it. A party alias from the spec's seed, such as alice, or a party id. |
+| `template` | no | text | body | The contract's template, so only updates that touch it are read: Module:Template, #package-name:Module:Template, or a full template id. |
 
 ### `sandtable workflow`
 
@@ -594,7 +595,7 @@ Calls `POST /api/ledger/units/:unit/updates/:updateId/workflow`.
 | --- | --- | --- | --- | --- |
 | `unit` | yes | text | path | The unit, such as bank-a. |
 | `updateId` | yes | text | path | The transaction's update id. |
-| `party` | no | JSON when it parses as JSON, otherwise text | body | As this party sees it. A party alias from the spec's seed, such as alice, or a party id. |
+| `party` | no | text | body | As this party sees it. A party alias from the spec's seed, such as alice, or a party id. |
 
 ### `sandtable ledger types`
 
@@ -615,18 +616,19 @@ Calls `GET /api/ledger/templates/:templateId/types`.
 List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to.
 
 ```sh
-sandtable ledger recent [unit] [party] [template] [limit] [app]
+sandtable ledger recent [unit] [party] [template] [limit] [app] [--hideAutomation]
 ```
 
 Calls `POST /api/ledger/live`.
 
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
-| `unit` | no | JSON when it parses as JSON, otherwise text | body | Only this unit's updates. |
-| `party` | no | JSON when it parses as JSON, otherwise text | body | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. |
-| `template` | no | JSON when it parses as JSON, otherwise text | body | Only updates that touch this template: Module:Template, #package-name:Module:Template, or a full template id. |
-| `limit` | no | JSON when it parses as JSON, otherwise text | body | How many, at most 200. Default 50. |
+| `unit` | no | text | body | Only this unit's updates. |
+| `party` | no | text | body | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. |
+| `template` | no | text | body | Only updates that touch this template: Module:Template, #package-name:Module:Template, or a full template id. |
+| `limit` | no | a whole number | body | How many, at most 200. Default 50. |
 | `app` | no | text | body | Only updates of this app: held by its validators or witnessed by its parties. Several apps separated by commas. |
+| `hideAutomation` | no | a flag: `--hideAutomation` alone is true | body | Leave out network automation: transactions of Splice templates that only the units' operator parties and the DSO party witnessed, such as rewards and rounds. The answer says how many it left out. An update is left out only when it is automation on every unit that holds it. |
 
 ### `sandtable ledger parties`
 
@@ -651,14 +653,14 @@ From the network feature, in `features/network/shared`. Each prints the daemon's
 Add one or more validators in one plan. Makes a plan and runs nothing until it is approved. When it runs: The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. Data is kept.
 
 ```sh
-sandtable add <ids>
+sandtable add <ids...>
 ```
 
 Calls `POST /api/network/validators`.
 
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
-| `ids` | yes | JSON when it parses as JSON, otherwise text | body | Validator ids, separated by commas or spaces, such as bank-a,bank-b. |
+| `ids` | yes | every remaining word, each read as a comma-separated list | body | Validator ids, separated by commas or spaces, such as bank-a,bank-b. |
 
 ### `sandtable park`
 
@@ -776,10 +778,10 @@ Calls `POST /api/permissions/users`.
 
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
-| `id` | yes | JSON when it parses as JSON, otherwise text | body | The user id. |
-| `on` | yes | JSON when it parses as JSON, otherwise text | body | The validator. |
-| `rights` | no | JSON when it parses as JSON, otherwise text | body | Rights, comma-separated, such as actAs:alice,readAs:bob,participantAdmin. |
-| `primaryParty` | no | JSON when it parses as JSON, otherwise text | body | An alias or party id hosted on the validator. |
+| `id` | yes | text | body | The user id. |
+| `on` | yes | text | body | The validator. |
+| `rights` | no | a comma-separated list | body | Rights, comma-separated, such as actAs:alice,readAs:bob,participantAdmin. |
+| `primaryParty` | no | text | body | An alias or party id hosted on the validator. |
 
 ### `sandtable grant`
 
@@ -793,60 +795,60 @@ Calls `POST /api/permissions/grant`.
 
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
-| `user` | yes | JSON when it parses as JSON, otherwise text | body | The user id. |
-| `rights` | yes | JSON when it parses as JSON, otherwise text | body | Rights, comma-separated, such as actAs:alice or readAsAnyParty. |
-| `on` | yes | JSON when it parses as JSON, otherwise text | body | The validator. |
+| `user` | yes | text | body | The user id. |
+| `rights` | yes | a comma-separated list | body | Rights, comma-separated, such as actAs:alice or readAsAnyParty. |
+| `on` | yes | text | body | The validator. |
 
 ### `sandtable revoke`
 
-Say what stops working if rights are revoked from a user. With --confirm true, revoke them.
+Say what stops working if rights are revoked from a user. With --confirm, revoke them.
 
 ```sh
-sandtable revoke <user> <rights> <on> [confirm]
+sandtable revoke <user> <rights> <on> [--confirm]
 ```
 
 Calls `POST /api/permissions/revoke`.
 
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
-| `user` | yes | JSON when it parses as JSON, otherwise text | body | The user id. |
-| `rights` | yes | JSON when it parses as JSON, otherwise text | body | Rights, comma-separated, such as actAs:alice. |
-| `on` | yes | JSON when it parses as JSON, otherwise text | body | The validator. |
-| `confirm` | no | JSON when it parses as JSON, otherwise text | body | true to revoke. Without it nothing is revoked. |
+| `user` | yes | text | body | The user id. |
+| `rights` | yes | a comma-separated list | body | Rights, comma-separated, such as actAs:alice. |
+| `on` | yes | text | body | The validator. |
+| `confirm` | no | a flag: `--confirm` alone is true | body | Revoke them. Without it nothing is revoked. |
 
 ### `sandtable user delete`
 
-Say what stops working if a user is deleted, with its rights. With --confirm true, delete it.
+Say what stops working if a user is deleted, with its rights. With --confirm, delete it.
 
 ```sh
-sandtable user delete <user> <on> [confirm]
+sandtable user delete <user> <on> [--confirm]
 ```
 
 Calls `POST /api/permissions/users/delete`.
 
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
-| `user` | yes | JSON when it parses as JSON, otherwise text | body | The user id. |
-| `on` | yes | JSON when it parses as JSON, otherwise text | body | The validator. |
-| `confirm` | no | JSON when it parses as JSON, otherwise text | body | true to delete. Without it nothing is deleted. |
+| `user` | yes | text | body | The user id. |
+| `on` | yes | text | body | The validator. |
+| `confirm` | no | a flag: `--confirm` alone is true | body | Delete it. Without it nothing is deleted. |
 
 ### `sandtable can`
 
 Say whether a user can act, read, or execute as a party, or administer the participant, and why. Changes nothing.
 
 ```sh
-sandtable can <user> <ability> [party] <on> [prove]
+sandtable can <user> <ability> [party] <on> [--prove]
 ```
 
 Calls `POST /api/permissions/check`.
 
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
-| `user` | yes | JSON when it parses as JSON, otherwise text | body | The user id. |
-| `ability` | yes | JSON when it parses as JSON, otherwise text | body | act-as, read-as, execute-as, act-as-any-party, read-as-any-party, execute-as-any-party, or participant-admin. |
-| `party` | no | JSON when it parses as JSON, otherwise text | body | The alias or party id, for act-as, read-as, and execute-as. |
-| `on` | yes | JSON when it parses as JSON, otherwise text | body | The validator. |
-| `prove` | no | JSON when it parses as JSON, otherwise text | body | true to also try a harmless read with the user's own token. |
+| `user` | yes | text | body | The user id. |
+| `ability` | yes | text | body | act-as, read-as, execute-as, act-as-any-party, read-as-any-party, execute-as-any-party, or participant-admin. |
+| `party` | no | text | body | The alias or party id, for act-as, read-as, and execute-as. |
+| `on` | yes | text | body | The validator. |
+| `prove` | no | a flag: `--prove` alone is true | body | Also try a harmless read with the user's own token. |
 
 ### `sandtable party access`
 
@@ -869,16 +871,16 @@ Calls `GET /api/permissions/parties`.
 Add a user made through Sandtable to the spec's seed, with the parties its rights name, and show the plan.
 
 ```sh
-sandtable user adopt <user> <on> [preview]
+sandtable user adopt <user> <on> [--preview]
 ```
 
 Calls `POST /api/permissions/adopt`.
 
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
-| `user` | yes | JSON when it parses as JSON, otherwise text | body | The user id. |
-| `on` | yes | JSON when it parses as JSON, otherwise text | body | The validator. |
-| `preview` | no | JSON when it parses as JSON, otherwise text | body | true to show the changes without writing them. |
+| `user` | yes | text | body | The user id. |
+| `on` | yes | text | body | The validator. |
+| `preview` | no | a flag: `--preview` alone is true | body | Show the changes without writing them. |
 
 ## Topology commands
 
@@ -1023,19 +1025,19 @@ Commands from the deploy feature
   spec add <kind> <id> [on] [--preview]                                                                      Add a party, user, or DAR made through Sandtable to the spec's seed, and show the plan for the new revision
 
 Commands from the ledger feature
-  updates <unit> [party] [after] [before] [limit]                List a unit's updates, newest first, from Sandtable's index. Older history is read from the node
-  tx <updateId> [unit] [party]                                   Show one update's events as the nodes return them. Without --unit, asks every participant
-  acs <unit> [party] [template] [offset] [pageSize] [pageToken]  List active contracts on a unit at a stated offset. Without --offset, at the ledger end, which the output states
-  ledger collectors [app]                                        Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer
-  privacy <updateId>                                             Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant
-  contract <unit> <contractId> [party] [template]                Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover
-  workflow <unit> <updateId> [party]                             Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others
-  ledger types <templateId>                                      Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them
-  ledger recent [unit] [party] [template] [limit] [app]          List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to
-  ledger parties <unit>                                          List the parties a unit's participant knows, with the aliases from the spec
+  updates <unit> [party] [after] [before] [limit] [--hideAutomation]        List a unit's updates, newest first, from Sandtable's index. Older history is read from the node
+  tx <updateId> [unit] [party]                                              Show one update's events as the nodes return them. Without --unit, asks every participant
+  acs <unit> [party] [template] [offset] [pageSize] [pageToken]             List active contracts on a unit at a stated offset. Without --offset, at the ledger end, which the output states
+  ledger collectors [app]                                                   Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer
+  privacy <updateId>                                                        Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant
+  contract <unit> <contractId> [party] [template]                           Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover
+  workflow <unit> <updateId> [party]                                        Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others
+  ledger types <templateId>                                                 Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them
+  ledger recent [unit] [party] [template] [limit] [app] [--hideAutomation]  List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to
+  ledger parties <unit>                                                     List the parties a unit's participant knows, with the aliases from the spec
 
 Commands from the network feature
-  add <ids>                 Add one or more validators in one plan. Makes a plan and runs nothing until it is approved. When it runs: The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. Data is kept.
+  add <ids...>              Add one or more validators in one plan. Makes a plan and runs nothing until it is approved. When it runs: The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. Data is kept.
   park <id>                 Park a validator: leave it out of the running configuration, keeping its databases, onboarding secret, and port block. Makes a plan and runs nothing until it is approved. When it runs: The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. Data is kept.
   resume <id>               Bring a parked validator back, with the same identity. Makes a plan and runs nothing until it is approved. When it runs: The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. Data is kept.
   offline <id> [--confirm]  Take a validator offline: disconnect its participant from its synchronizers, with no restart. Without --confirm it only says what that interrupts and changes nothing. With it, the plan runs at once, since every step is safe. Interrupts: the validator stops seeing and confirming transactions, and its apps get errors, until it is brought online. Transactions that need one of its parties to confirm them do not complete meanwhile. No other node is interrupted. Nothing is lost.
@@ -1047,11 +1049,11 @@ Commands from the permissions feature
   users [unit] [app]                             List the users of every validator with their rights, and whether the spec has them
   user create <id> <on> [rights] [primaryParty]  Create a ledger user with any rights, or grant the rights it lacks to one that exists. The spec is not changed
   grant <user> <rights> <on>                     Grant rights to a user. Adds access, interrupts nothing, and leaves the spec as it is
-  revoke <user> <rights> <on> [confirm]          Say what stops working if rights are revoked from a user. With --confirm true, revoke them
-  user delete <user> <on> [confirm]              Say what stops working if a user is deleted, with its rights. With --confirm true, delete it
-  can <user> <ability> [party] <on> [prove]      Say whether a user can act, read, or execute as a party, or administer the participant, and why. Changes nothing
+  revoke <user> <rights> <on> [--confirm]        Say what stops working if rights are revoked from a user. With --confirm, revoke them
+  user delete <user> <on> [--confirm]            Say what stops working if a user is deleted, with its rights. With --confirm, delete it
+  can <user> <ability> [party] <on> [--prove]    Say whether a user can act, read, or execute as a party, or administer the participant, and why. Changes nothing
   party access [party] [unit] [app]              List which users can act, read, or execute as each party, on each validator
-  user adopt <user> <on> [preview]               Add a user made through Sandtable to the spec's seed, with the parties its rights name, and show the plan
+  user adopt <user> <on> [--preview]             Add a user made through Sandtable to the spec's seed, with the parties its rights name, and show the plan
 
 Commands from the topology feature
   parties [unit] [party] [app] [--refresh]                       List parties and the units that host them. A unit that could not be read is listed as unknown, never as not hosting.

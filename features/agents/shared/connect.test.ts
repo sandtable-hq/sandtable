@@ -19,7 +19,7 @@ test("the Claude Code command quotes what the shell would split, and carries the
   assert.equal(shellWord("it's"), "'it'\\''s'");
   assert.equal(
     claudeCodeCommand(launch, "sta_abc"),
-    "claude mcp add --transport stdio --env SANDTABLE_AGENT_TOKEN=sta_abc sandtable -- /usr/local/bin/node --disable-warning=ExperimentalWarning '/Users/me/My Repo/apps/mcp/src/main.ts' --root /Users/me/net --network demo",
+    "claude mcp add --transport stdio sandtable --env SANDTABLE_AGENT_TOKEN=sta_abc -- /usr/local/bin/node --disable-warning=ExperimentalWarning '/Users/me/My Repo/apps/mcp/src/main.ts' --root /Users/me/net --network demo",
   );
 });
 

@@ -38,6 +38,8 @@ function readAs(argument: CliArgument): string {
         return `a flag: ${code(`--${argument.name}`)} alone is true`;
       case "list":
         return "a comma-separated list";
+      case "integer":
+        return "a whole number";
       case "json":
         return "JSON";
       case "file":

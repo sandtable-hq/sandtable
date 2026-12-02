@@ -35,6 +35,7 @@ export const cliCommands: CliCommand[] = [
     name: "deploy dar",
     summary: "Upload a DAR to validators and vet its packages. Adds packages, interrupts nothing, and leaves the spec as it is",
     route: deployRoutes.uploadDar,
+    destructive: false,
     arguments: [
       { name: "path", description: "The DAR file, relative to the current directory", required: true, in: "body", kind: "file" },
       { name: "on", description: "Validators to upload to, comma-separated", required: true, in: "body", kind: "list" },
@@ -70,6 +71,7 @@ export const cliCommands: CliCommand[] = [
     name: "party add",
     summary: "Allocate a party on a validator, with its alias as the hint, and let Sandtable's user act as it. The spec is not changed",
     route: deployRoutes.allocateParty,
+    destructive: false,
     arguments: [
       { name: "alias", description: "The party's alias, which becomes its hint", required: true, in: "body", kind: "string" },
       { ...on, description: "The validator that hosts it" },
@@ -92,6 +94,7 @@ export const cliCommands: CliCommand[] = [
     name: "user add",
     summary: "Create a ledger user with party rights, or grant the missing rights to one that exists. The spec is not changed",
     route: deployRoutes.createUser,
+    destructive: false,
     arguments: [
       { name: "id", description: "The user id", required: true, in: "body", kind: "string" },
       on,
@@ -110,6 +113,7 @@ export const cliCommands: CliCommand[] = [
     name: "submit create",
     summary: "Create a contract and wait for the transaction. A committed transaction cannot be undone",
     route: deployRoutes.submit,
+    destructive: false,
     arguments: [
       { ...on, description: "The validator to submit through" },
       actAs,
@@ -124,6 +128,7 @@ export const cliCommands: CliCommand[] = [
     name: "submit exercise",
     summary: "Exercise a choice on a contract and wait for the transaction. A committed transaction cannot be undone",
     route: deployRoutes.submit,
+    destructive: true,
     arguments: [
       { ...on, description: "The validator to submit through" },
       actAs,
@@ -183,6 +188,7 @@ export const cliCommands: CliCommand[] = [
     name: "spec add",
     summary: "Add a party, user, or DAR made through Sandtable to the spec's seed, and show the plan for the new revision",
     route: deployRoutes.adopt,
+    destructive: false,
     arguments: [
       { name: "kind", description: "party, user, or dar", required: true, in: "body", kind: "string" },
       { name: "id", description: "Party id or alias, user id, or DAR checksum", required: true, in: "body", kind: "string" },

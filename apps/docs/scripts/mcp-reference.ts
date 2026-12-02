@@ -81,11 +81,18 @@ function toolSection(tool: Tool, command: string | null): string {
   return page([
     `### ${code(name)}`,
     `${text(sentence(summary))}${same}`,
-    `Who may call it: ${ACCESS_LABEL[tool.access] ?? tool.access}.`,
+    `Who may call it: ${ACCESS_LABEL[tool.access] ?? tool.access}.${effectOf(tool)}`,
     argumentTable(schema),
     changes === null ? null : `Each change is an object whose ${code("op")} says what it does:`,
     changes,
   ]).trimEnd();
+}
+
+// What a tool that changes things does to what exists, from its destructiveHint.
+function effectOf(tool: Tool): string {
+  const destructive = (tool.description.annotations as { destructiveHint?: boolean } | undefined)?.destructiveHint;
+  if (tool.access === "read" || destructive === undefined) return "";
+  return destructive ? " It can remove or end something that exists." : " It only adds.";
 }
 
 export async function mcpReferencePage(ctx: GeneratorContext): Promise<string> {

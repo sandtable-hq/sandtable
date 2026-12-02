@@ -1,0 +1,16 @@
+{
+  "stack": "splice-0.10.3",
+  "results": {
+    "hosting": {
+      "passed": false,
+      "at": "2026-12-02T19:49:51.650Z",
+      "tools": {
+        "node": "22.18.0",
+        "docker": "29.7.2",
+        "compose": "5.3.1",
+        "sandtable": "0.0.0"
+      },
+      "report": ".sandtable/qualification/reports/hosting-2026-12-02T19-40-46-900Z.json"
+    }
+  }
+}

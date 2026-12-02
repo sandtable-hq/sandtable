@@ -35,7 +35,7 @@ It prints the token, the command for Claude Code, and the JSON other clients tak
 The Agents screen shows a command like this one, with your paths and token filled in:
 
 ```bash
-claude mcp add --transport stdio --env SANDTABLE_AGENT_TOKEN=sta_… sandtable -- /usr/local/bin/node --disable-warning=ExperimentalWarning /path/to/sandtable/apps/mcp/src/main.ts --root /path/to/my-net --network my-net
+claude mcp add --transport stdio sandtable --env SANDTABLE_AGENT_TOKEN=sta_… -- /usr/local/bin/node --disable-warning=ExperimentalWarning /path/to/sandtable/apps/mcp/src/main.ts --root /path/to/my-net --network my-net
 ```
 
 Run it in a terminal, in the folder you use Claude Code from. Claude Code keeps the server in your own settings, not in the repository. Check it with `claude mcp list`.
@@ -94,6 +94,8 @@ Most MCP clients also ask you before an agent runs a tool that changes things.
 - **One tool per CLI command** of each feature, such as `deploy_dar` for `sandtable deploy dar`, `ledger_updates` for `sandtable updates`, and `network_add` for `sandtable add`.
 
 An agent with read access is offered only the tools that read. The [MCP tools reference](tools.md) lists every tool and its arguments.
+
+When the agent connects, the server also tells it what Sandtable is: that the network is declared in `sandtable.json` and its app specs, including a party hosted on several validators, that every change becomes a plan and how approvals work, that the wallet's connections and transactions are yours to approve on the Wallet screen, and the access its token has.
 
 ## When something goes wrong
 

@@ -50,6 +50,7 @@ demoCommands.push({
     { name: "data", description: "JSON", required: false, in: "body", kind: "json" },
     { name: "file", description: "A file", required: false, in: "body", kind: "file" },
     { name: "refresh", description: "A flag in the query", required: false, in: "query", kind: "boolean" },
+    { name: "count", description: "A whole number", required: false, in: "body", kind: "integer" },
   ],
 });
 const demoModule: ServerModule = {
@@ -438,12 +439,12 @@ test("a variadic argument takes every remaining word, as a list", async () => {
   assert.throws(() => buildTable([{ feature: "bad", commands: bad }]), /only its last argument may be variadic/);
 });
 
-test("argument kinds: text as given, flags without a value, lists split, JSON parsed, files made absolute", async () => {
+test("argument kinds: text as given, flags without a value, lists split, whole numbers, JSON parsed, files made absolute", async () => {
   const { h, run } = await session();
-  const all = await run("demo", "kinds", "007", "--flag", "--list", "a, b,,c", "--data", '{"x":[1]}', "--file", "dist/app.dar", "--refresh");
+  const all = await run("demo", "kinds", "007", "--flag", "--list", "a, b,,c", "--data", '{"x":[1]}', "--file", "dist/app.dar", "--refresh", "--count", "42");
   assert.equal(all.code, EXIT.ok, all.err);
   assert.deepEqual(JSON.parse(all.out), {
-    body: { name: "007", flag: true, list: ["a", "b", "c"], data: { x: [1] }, file: join(h.dir, "dist", "app.dar") },
+    body: { name: "007", flag: true, list: ["a", "b", "c"], data: { x: [1] }, file: join(h.dir, "dist", "app.dar"), count: 42 },
     query: { refresh: "true" },
   });
   // A flag before a positional word does not take it as its value; false is given with = or as the next word.
@@ -454,12 +455,15 @@ test("argument kinds: text as given, flags without a value, lists split, JSON pa
   const notBoolean = await run("demo", "kinds", "n", "maybe");
   assert.equal(notBoolean.code, EXIT.usage);
   assert.match(notBoolean.err, /--flag is a flag/);
+  const notNumber = await run("demo", "kinds", "n", "--count", "4.5");
+  assert.equal(notNumber.code, EXIT.usage);
+  assert.match(notNumber.err, /--count is a whole number, not "4.5"/);
   const notJson = await run("demo", "kinds", "n", "--data", "{x");
   assert.equal(notJson.code, EXIT.usage);
   assert.match(notJson.err, /<data> must be JSON/);
   // A file path that is absolute stays as it is.
   assert.equal(JSON.parse((await run("demo", "kinds", "n", "--file", "/abs/app.dar")).out).body.file, "/abs/app.dar");
-  assert.match((await run("help")).out, /demo kinds <name> \[--flag\] \[list\] \[data\] \[file\] \[--refresh\]/);
+  assert.match((await run("help")).out, /demo kinds <name> \[--flag\] \[list\] \[data\] \[file\] \[--refresh\] \[count\]/);
 });
 
 test("feature commands are discovered from features/<name>/shared/index.ts", async () => {

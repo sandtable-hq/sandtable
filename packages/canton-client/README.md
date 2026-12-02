@@ -84,7 +84,9 @@ src/
     sv.ts              SvAppApi
     scan.ts            ScanApi
   admin/
-    protos.ts          loading the services from a folder of .proto files, once, on first use
+    protos.ts          loading the services from a folder of .proto files, once, on first use. It
+                       loads TopologyManagerWriteService too, which experiments E21 and E22 call
+                       through e2e/experiments/admin-wire.ts until milestone B's adapters arrive
     transport.ts       one unary gRPC call: channel pool, deadline, cancellation
     errors.ts          a gRPC error to a NodeError reason, with Canton's error id as the code
     decode.ts          checked readers for decoded messages: oneofs, enums, timestamps, bytes

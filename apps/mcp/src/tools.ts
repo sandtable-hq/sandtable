@@ -313,7 +313,11 @@ export const CORE_TOOLS: readonly Tool[] = [
         "Decides what happens to a step that ended uncertain (interrupted, and its effect cannot be checked): rerun it, mark-done (the person checked its effect is there), or reset (forget what Sandtable recorded about its unit's seed and cancel the plan, so the next plan applies the seed from the start). Ask the person which.",
       access: "change",
       annotations: RISKY,
-      input: z.strictObject({ plan: planId, step: z.string().min(1).describe("The uncertain step"), decision: z.enum(STEP_DECISIONS) }),
+      input: z.strictObject({
+        plan: planId,
+        step: z.string().min(1).describe("The uncertain step"),
+        decision: z.enum(STEP_DECISIONS).describe("rerun, mark-done, or reset, as the person decided"),
+      }),
     },
     async ({ plan: id, step, decision }, client) => {
       const plan = await client.call<Plan>("GET", pathOf(coreRoutes.plan, { id }));
@@ -352,7 +356,17 @@ export function toolNameOf(feature: string, command: string): string {
   return named.join("_").replace(/[^A-Za-z0-9_-]/g, "_");
 }
 
-function argumentSchema(argument: CliArgument): Record<string, unknown> {
+// A command's summary and its arguments' descriptions are written for the CLI, which takes
+// `--offset`. A tool takes the argument `offset`, so a flag that names one of the command's
+// arguments is written as the argument: "Without --unit" reads "Without unit", and
+// "--vetAllPackages=false" reads "vetAllPackages false".
+export function asToolText(text: string, names: ReadonlySet<string>): string {
+  return text.replace(/--([A-Za-z][\w-]*)(=?)/g, (flag: string, name: string, equals: string) =>
+    names.has(name) ? `${name}${equals === "" ? "" : " "}` : flag,
+  );
+}
+
+function argumentSchema(argument: CliArgument, names: ReadonlySet<string>): Record<string, unknown> {
   let schema: Record<string, unknown> = {};
   let note = "";
   switch (argument.kind) {
@@ -364,6 +378,9 @@ function argumentSchema(argument: CliArgument): Record<string, unknown> {
       break;
     case "list":
       schema = { type: "array", items: { type: "string" } };
+      break;
+    case "integer":
+      schema = { type: "integer" };
       break;
     case "json":
       schema = {};
@@ -379,7 +396,7 @@ function argumentSchema(argument: CliArgument): Record<string, unknown> {
       break;
   }
   if (argument.variadic === true && argument.kind !== "list") schema = { type: "array", items: schema };
-  return { ...schema, description: `${argument.description}.${note}`.replace(/\.\./g, ".") };
+  return { ...schema, description: asToolText(`${argument.description}.${note}`.replace(/\.\./g, "."), names) };
 }
 
 // The value an argument carries in the request, read the way the CLI reads the same words.
@@ -410,6 +427,10 @@ function single(argument: CliArgument, given: unknown, root: string): unknown {
           .map((item) => item.trim())
           .filter((item) => item !== "");
       throw new ArgumentError(`${name} must be a list of text`);
+    case "integer":
+      if (typeof given === "number" && Number.isInteger(given)) return given;
+      if (typeof given === "string" && /^-?\d+$/.test(given.trim())) return Number(given.trim());
+      throw new ArgumentError(`${name} must be a whole number`);
     case "json":
       if (typeof given !== "string") return given;
       try {
@@ -439,8 +460,9 @@ function asText(value: unknown): string {
 export function commandTool(feature: string, command: CliCommand): Tool {
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
+  const names = new Set(command.arguments.map((argument) => argument.name));
   for (const argument of command.arguments) {
-    properties[argument.name] = argumentSchema(argument);
+    properties[argument.name] = argumentSchema(argument, names);
     if (argument.required) required.push(argument.name);
   }
   const access = routeAccess(command.route);
@@ -449,9 +471,14 @@ export function commandTool(feature: string, command: CliCommand): Tool {
     description: {
       name,
       title: `sandtable ${command.name}`,
-      description: `${command.summary}. The same as the command \`sandtable ${command.name}\`.`.replace(/\.\./g, "."),
+      description: asToolText(`${command.summary}. The same as the command \`sandtable ${command.name}\`.`.replace(/\.\./g, "."), names),
       inputSchema: { type: "object", properties, ...(required.length === 0 ? {} : { required }), additionalProperties: false },
-      annotations: { title: `sandtable ${command.name}`, ...(access === "read" ? READ : { readOnlyHint: false, openWorldHint: false }) },
+      annotations: {
+        title: `sandtable ${command.name}`,
+        ...(access === "read"
+          ? READ
+          : { readOnlyHint: false, openWorldHint: false, ...(command.destructive === undefined ? {} : { destructiveHint: command.destructive }) }),
+      },
     },
     access,
     async run(args, client) {

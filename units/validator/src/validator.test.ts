@@ -378,13 +378,14 @@ test("a validator that never got an identity departs without a participant id", 
   assert.equal("participantId" in (state.departed[0] ?? {}), false);
 });
 
-test("seeding allocates parties, then creates users, then uploads DARs, after the join", () => {
+test("seeding allocates parties, hosts them on their other validators, then creates users, then uploads DARs, after the join", () => {
   const { prepare, settle } = validatorKind.steps("seed", bankA);
   assert.deepEqual(prepare, []);
   assert.deepEqual(
     settle.map((step) => [step.id, step.class]),
     [
       ["bank-a:seed-parties", "safe"],
+      ["bank-a:seed-hosting", "safe"],
       ["bank-a:seed-users", "safe"],
       ["bank-a:seed-dars", "safe"],
     ],

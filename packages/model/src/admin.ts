@@ -60,6 +60,20 @@ export type HostingPermission = "submission" | "confirmation" | "observation";
 // onboarding flag report "onboarding" or "active".
 export type HostingState = "nominated" | "freezing" | "onboarding" | "active";
 
+// A party-to-participant mapping a participant proposes (TopologyManagerWriteService.Authorize):
+// the party's hosts with their permissions, and its threshold. It takes effect once the party's owner
+// and every new host have proposed the same mapping with the same serial, one more than the serial
+// in effect (PLAN.md milestone B).
+export interface HostingProposal {
+  // The synchronizer's store, as the proposing participant names it.
+  store: TopologyStoreRef;
+  party: string;
+  serial: number;
+  threshold: number;
+  // By participant uid, name::namespace.
+  hosts: { participant: string; permission: HostingPermission }[];
+}
+
 export type NamespaceRestriction =
   | { kind: "all" }
   | { kind: "all-but-namespace-delegations" }

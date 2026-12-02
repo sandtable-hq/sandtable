@@ -75,10 +75,10 @@ sandtable users [--unit bank-a]
 sandtable user create alice-app --on bank-a --rights actAs:alice,readAs:bob
 sandtable grant alice-app readAs:bob --on bank-a
 sandtable revoke alice-app actAs:alice --on bank-a                  # says what stops working, revokes nothing
-sandtable revoke alice-app actAs:alice --on bank-a --confirm true   # revokes
+sandtable revoke alice-app actAs:alice --on bank-a --confirm        # revokes
 sandtable user delete alice-app --on bank-a                         # says what stops working, deletes nothing
-sandtable user delete alice-app --on bank-a --confirm true          # deletes
-sandtable can alice-app act-as alice --on bank-a --prove true
+sandtable user delete alice-app --on bank-a --confirm               # deletes
+sandtable can alice-app act-as alice --on bank-a --prove
 sandtable party access alice
-sandtable user adopt alice-app --on bank-a --preview true
+sandtable user adopt alice-app --on bank-a --preview
 ```

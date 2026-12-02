@@ -158,6 +158,9 @@ const handlers: Handlers = {
       },
     }),
   },
+  topologyWrite: {
+    Authorize: () => ({ transaction: { transaction: Buffer.from("made-up transaction"), signatures: [], proposal: true, multiTransactionSignatures: [] } }),
+  },
   traffic: {
     TrafficControlState: () => ({
       trafficState: {
@@ -463,6 +466,41 @@ test("traffic: 64-bit counters as numbers, the time from microseconds, no serial
     serial: null,
   });
   assert.equal(lastRequest("TrafficControlState").synchronizerId, SYNC);
+});
+
+test("hosting: a proposal the participant signs with its own keys, not required to be fully authorized", async () => {
+  await admin().participant.proposeHosting({
+    store: { kind: "synchronizer", synchronizerId: SYNC, physical: false },
+    party: ALICE,
+    serial: 2,
+    threshold: 1,
+    hosts: [
+      { participant: BANK_A, permission: "submission" },
+      { participant: SV, permission: "observation" },
+    ],
+  });
+  const request = lastRequest("Authorize") as {
+    proposal: { change: string; serial: number; v30: unknown };
+    mustFullyAuthorize: boolean;
+    signedBy: string[];
+    store: unknown;
+  };
+  assert.equal(request.proposal.change, "TOPOLOGY_CHANGE_OP_ADD_REPLACE");
+  assert.equal(request.proposal.serial, 2);
+  assert.deepEqual(request.proposal.v30, {
+    mapping: "partyToParticipant",
+    partyToParticipant: {
+      party: ALICE,
+      threshold: 1,
+      participants: [
+        { participantUid: BANK_A, permission: "PARTICIPANT_PERMISSION_SUBMISSION", onboarding: null },
+        { participantUid: SV, permission: "PARTICIPANT_PERMISSION_OBSERVATION", onboarding: null },
+      ],
+    },
+  });
+  assert.equal(request.mustFullyAuthorize, false);
+  assert.deepEqual(request.signedBy, []);
+  assert.deepEqual(request.store, { store: "synchronizer", synchronizer: { kind: "id", id: SYNC } });
 });
 
 // ---------------------------------------------------------------------------------------------

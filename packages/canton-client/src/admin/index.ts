@@ -9,6 +9,7 @@ import { disconnect, reconnect, synchronizers } from "./connectivity.ts";
 import { adminContext } from "./context.ts";
 import { participantStatus } from "./status.ts";
 import { topologyReadApi } from "./topology.ts";
+import { proposeHosting } from "./topology-write.ts";
 import { trafficState } from "./traffic.ts";
 import type { GrpcTransport } from "./transport.ts";
 
@@ -25,6 +26,7 @@ export function adminApi(input: { unit: string; endpoints: EndpointsOf; transpor
       disconnect: (alias) => disconnect(participant, alias),
       reconnect: (alias) => reconnect(participant, alias),
       traffic: (synchronizerId) => trafficState(participant, synchronizerId),
+      proposeHosting: (proposal) => proposeHosting(participant, proposal),
     },
     sequencer: { topology: topologyReadApi(sequencer) },
     mediator: { topology: topologyReadApi(mediator) },

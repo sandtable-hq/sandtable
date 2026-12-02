@@ -102,8 +102,8 @@ Declared in `features/permissions/shared`.
 | `GET /api/permissions/users` | List the users of every validator with their rights, and whether the spec has them. | any | [sandtable users](../cli/reference.md#sandtable-users) |
 | `POST /api/permissions/users` | Create a ledger user with any rights, or grant the rights it lacks to one that exists. The spec is not changed. | operate only | [sandtable user create](../cli/reference.md#sandtable-user-create) |
 | `POST /api/permissions/grant` | Grant rights to a user. Adds access, interrupts nothing, and leaves the spec as it is. | operate only | [sandtable grant](../cli/reference.md#sandtable-grant) |
-| `POST /api/permissions/revoke` | Say what stops working if rights are revoked from a user. With --confirm true, revoke them. | operate only | [sandtable revoke](../cli/reference.md#sandtable-revoke) |
-| `POST /api/permissions/users/delete` | Say what stops working if a user is deleted, with its rights. With --confirm true, delete it. | operate only | [sandtable user delete](../cli/reference.md#sandtable-user-delete) |
+| `POST /api/permissions/revoke` | Say what stops working if rights are revoked from a user. With --confirm, revoke them. | operate only | [sandtable revoke](../cli/reference.md#sandtable-revoke) |
+| `POST /api/permissions/users/delete` | Say what stops working if a user is deleted, with its rights. With --confirm, delete it. | operate only | [sandtable user delete](../cli/reference.md#sandtable-user-delete) |
 | `POST /api/permissions/check` | Say whether a user can act, read, or execute as a party, or administer the participant, and why. Changes nothing. | any | [sandtable can](../cli/reference.md#sandtable-can) |
 | `GET /api/permissions/parties` | List which users can act, read, or execute as each party, on each validator. | any | [sandtable party access](../cli/reference.md#sandtable-party-access) |
 | `POST /api/permissions/adopt` | Add a user made through Sandtable to the spec's seed, with the parties its rights name, and show the plan. | operate only | [sandtable user adopt](../cli/reference.md#sandtable-user-adopt) |

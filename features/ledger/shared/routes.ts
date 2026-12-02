@@ -39,6 +39,8 @@ const orEmpty = (value: unknown): unknown => value ?? {};
 const party = z.string().trim().min(1);
 
 const template = z.string().trim().min(1).max(512);
+// true or false, also as text from the CLI.
+const flag = z.union([z.boolean(), z.enum(["true", "false"]).transform((value) => value === "true")]);
 
 export const UpdatePageRequestSchema = z.preprocess(
   orEmpty,
@@ -50,6 +52,8 @@ export const UpdatePageRequestSchema = z.preprocess(
     limit: z.coerce.number().int().min(1).max(MAX_UPDATE_PAGE).optional(),
     // Only updates this party witnessed. A party id or an alias.
     party: party.optional(),
+    // Leave out network automation (automation.ts), as this unit's node shows each update.
+    hideAutomation: flag.optional(),
   }),
 );
 export type UpdatePageRequest = z.output<typeof UpdatePageRequestSchema>;
@@ -107,6 +111,9 @@ export const LiveRequestSchema = z.preprocess(
     limit: z.coerce.number().int().min(1).max(MAX_LIVE).optional(),
     // The app filter (PLAN.md v6, phase A8): an app id, or several separated by commas.
     app: z.string().trim().min(1).optional(),
+    // Leave out network automation (automation.ts): updates that are automation on every unit that
+    // holds them.
+    hideAutomation: flag.optional(),
   }),
 );
 export type LiveRequest = z.output<typeof LiveRequestSchema>;
@@ -148,6 +155,9 @@ export interface UpdatePage {
   // The node pruned every offset at or below this one, so nothing older can be read. Null when
   // nothing is pruned, or not known for this page.
   prunedUpTo: number | null;
+  // With `hideAutomation`: how many updates of network automation this page left out, between the
+  // offsets it covers. Null when the request did not hide them.
+  hiddenAutomation: number | null;
   collector: LedgerCollectorStatus;
 }
 
@@ -314,6 +324,10 @@ export interface LiveSnapshot {
   // the headers listed, and those whose parties witnessed it. Two or more: it is between them. Only
   // updates of some app are listed; empty for a network of no app.
   apps: Record<string, string[]>;
+  // With `hideAutomation`: the network parties the updates were judged by (automation.ts), so the
+  // web can judge what arrives later the same way, and how many updates newer than the oldest one
+  // listed were left out. Null when the request did not hide them.
+  automation: { networkParties: string[]; hidden: number } | null;
 }
 
 // Event data on LEDGER_TOPICS.updates: updates a live collector stored, newest last. `dropped` is

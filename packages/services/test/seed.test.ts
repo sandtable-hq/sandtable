@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { parseSpec, revisionOf, type Lock, type NetworkSpec, type NetworkState, type StepDef, type UnitKind } from "@sandtable/model";
+import { hostingRevision, parseSpec, revisionOf, type Lock, type NetworkSpec, type NetworkState, type StepDef, type UnitKind } from "@sandtable/model";
 import { fakeDar } from "@sandtable/testkit";
 import {
   EventBus,
@@ -110,6 +110,31 @@ test("a unit needs seeding when an entry is missing, failed, from another versio
   assert.equal(seedPending({ ...unit, seed: { "party:alice": done } }, { "party:alice": "f2" }), true);
   assert.equal(seedPending({ ...unit, seed: { "party:alice": { ...done, status: "failed" } } }, { "party:alice": "f1" }), true);
   assert.equal(seedPending({ ...unit, parties: {}, seed: { "party:alice": done } }, { "party:alice": "f1" }), true);
+});
+
+test("a party hosted beyond its own validator is planned on it as a hosting entry, also when it goes back to one host", async () => {
+  const spread = { alias: "alice", on: "bank-a", alsoOn: { "bank-b": "confirmation" as const } };
+  const inputs = await seedInputs(specOf({ parties: [spread] }), "/nonexistent");
+  assert.deepEqual(Object.keys(inputs.wanted["bank-a"] ?? {}), ["party:alice", "hosting:alice"]);
+  assert.equal(inputs.wanted["bank-a"]?.["hosting:alice"], await hostingRevision(spread));
+  assert.equal(inputs.wanted["bank-b"], undefined);
+  // Defaults written out are not hosting beyond the validator's own.
+  const plain = await seedInputs(specOf({ parties: [{ alias: "alice", on: "bank-a", permission: "submission", threshold: 1 }] }), "/nonexistent");
+  assert.deepEqual(Object.keys(plain.wanted["bank-a"] ?? {}), ["party:alice"]);
+
+  const done = { status: "done" as const, fingerprint: "f1", at: "2026-12-02T10:00:00.000Z" };
+  const unit = {
+    instanceId: "u",
+    kind: "validator" as const,
+    intent: "running" as const,
+    block: 1,
+    parties: { alice: "alice::1" },
+    seed: { "party:alice": done, "hosting:alice": done },
+  };
+  // The party no longer asks for other hosts: the hosting is undone.
+  assert.equal(seedPending(unit, { "party:alice": "f1" }), true);
+  // A hosting record of a party no longer in the spec is left alone: seed only adds.
+  assert.equal(seedPending({ ...unit, parties: { bob: "bob::1" }, seed: { "party:bob": done, "hosting:alice": done } }, { "party:bob": "f1" }), false);
 });
 
 function seededKinds(h: Harness): Record<string, UnitKind> {

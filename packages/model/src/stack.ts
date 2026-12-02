@@ -41,7 +41,7 @@ export const StackManifestSchema = z.strictObject({
 export type StackManifest = z.infer<typeof StackManifestSchema>;
 
 // Which capabilities a stack is qualified for, `stacks/<id>.qualification.json` (PLAN.md section 16).
-export const CAPABILITIES = ["lifecycle", "recovery", "ledger", "permissions", "privacy", "multiSync", "traffic"] as const;
+export const CAPABILITIES = ["lifecycle", "recovery", "ledger", "permissions", "privacy", "hosting", "multiSync", "traffic"] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
 export const QualificationResultSchema = z.strictObject({

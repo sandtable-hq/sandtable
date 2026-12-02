@@ -128,7 +128,7 @@ export interface ScanApi {
 // The Admin API (M3), appended here so the surface above stays as it was reviewed. Its types are in
 // admin.ts.
 
-import type { AdminNodeStatus, SynchronizerConnection, TopologyQuery, TopologyStoreRef, TopologyTransaction, TrafficState } from "./admin.ts";
+import type { AdminNodeStatus, HostingProposal, SynchronizerConnection, TopologyQuery, TopologyStoreRef, TopologyTransaction, TrafficState } from "./admin.ts";
 
 // The Admin API. gRPC, published on loopback only, and without auth in every layout (PLAN.md
 // section 6.6), so its calls carry no actor. A failure is a NodeError like any other: "unreachable"
@@ -154,6 +154,9 @@ export interface ParticipantAdminApi {
   reconnect(alias: string): Promise<boolean>;
   // The participant's own traffic state on one synchronizer.
   traffic(synchronizerId: string): Promise<TrafficState>;
+  // Proposes a party's hosting, signed with the keys the participant holds for it. A step probes the
+  // mapping in effect with topology.transactions before and after.
+  proposeHosting(proposal: HostingProposal): Promise<void>;
 }
 
 export interface SynchronizerNodeAdminApi {

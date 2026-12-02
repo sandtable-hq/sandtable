@@ -68,7 +68,7 @@ test("networks have their own names and port ranges, away from each other", () =
   for (const a of ranges) for (const b of ranges) if (a !== b) assert.ok(a.range[1] < b.range[0] || b.range[1] < a.range[0], `${a.name} and ${b.name} overlap`);
   assert.deepEqual(
     networksOf(catalog()).map((network) => network.name),
-    ["qual-a0", "qual-perm", "qual-hello", "qual-privacy", "qual-net", "qual-life", "qual-recovery"],
+    ["qual-a0", "qual-perm", "qual-hello", "qual-privacy", "qual-hosting", "qual-net", "qual-life", "qual-recovery"],
   );
 });
 

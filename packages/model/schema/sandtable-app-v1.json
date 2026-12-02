@@ -54,6 +54,34 @@
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9-]{0,19}$"
               },
+              "permission": {
+                "type": "string",
+                "enum": [
+                  "submission",
+                  "confirmation",
+                  "observation"
+                ]
+              },
+              "alsoOn": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": [
+                    "submission",
+                    "confirmation",
+                    "observation"
+                  ]
+                }
+              },
+              "threshold": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
               "synchronizer": {
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9-]{0,19}$"

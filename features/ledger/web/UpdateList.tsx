@@ -1,7 +1,8 @@
 // A unit's updates, newest first, for the whole validator or one party, optionally only those after
 // an offset (`?after=`, where a guide step started). Headers come from Sandtable's index, and older
 // history from the node. The collector's state is shown with them. Updates can be picked, across
-// pages, and opened together in the privacy view.
+// pages, and opened together in the privacy view. The whole validator's list hides network
+// automation (shared/automation.ts) unless the address says `automation=show`.
 
 import { useState } from "react";
 import { Button, Card, EmptyState, IconButton, Id, Table, type Column } from "@sandtable/ui";
@@ -9,6 +10,8 @@ import type { UpdateHeader, WebContext } from "@sandtable/model";
 import {
   count,
   describeCoverage,
+  describeHidden,
+  hidesAutomation,
   ledgerKeys,
   ledgerRoutes,
   MAX_PRIVACY_ROWS,
@@ -17,7 +20,18 @@ import {
   togglePick,
   type LedgerCollectorStatus,
 } from "../shared/index.ts";
-import { CollectorNote, collectorIsCurrent, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, useLedgerNav, partyLabel } from "./parts.tsx";
+import {
+  AutomationSwitch,
+  CollectorNote,
+  collectorIsCurrent,
+  formatTime,
+  Parties,
+  Pending,
+  RefreshNote,
+  UpdateKindBadge,
+  useLedgerNav,
+  partyLabel,
+} from "./parts.tsx";
 import styles from "./LedgerScreen.module.css";
 
 const PAGE = 50;
@@ -31,18 +45,22 @@ interface UpdateListProps {
   after: number | null;
   // The collector status from the live list, which is newer than the one in the page.
   collector: LedgerCollectorStatus | null;
+  // `automation=show` in the address: the whole validator's list shows network automation too.
+  showAutomation: boolean;
+  onAutomation: (show: boolean) => void;
   onOpen: (updateId: string) => void;
   onPage: (before: number | null, after: number | null) => void;
   // Opens the privacy view of the picked updates.
   onPrivacy: (updateIds: string[]) => void;
 }
 
-export function UpdateList({ ctx, unit, party, before, after, collector, onOpen, onPage, onPrivacy }: UpdateListProps) {
+export function UpdateList({ ctx, unit, party, before, after, collector, showAutomation, onAutomation, onOpen, onPage, onPrivacy }: UpdateListProps) {
   const [picked, setPicked] = useState<string[]>([]);
-  const query = ctx.useQuery(ledgerKeys.updates(unit, party, before, after), (signal) =>
+  const hide = hidesAutomation(party, showAutomation);
+  const query = ctx.useQuery(ledgerKeys.updates(unit, party, before, after, hide), (signal) =>
     ctx.api.call(ledgerRoutes.updates, {
       params: { unit },
-      body: { before: before ?? undefined, after: after ?? undefined, party: party ?? undefined, limit: PAGE },
+      body: { before: before ?? undefined, after: after ?? undefined, party: party ?? undefined, limit: PAGE, hideAutomation: hide || undefined },
       signal,
     }),
   );
@@ -97,18 +115,21 @@ export function UpdateList({ ctx, unit, party, before, after, collector, onOpen,
 
   const indexOnly = page?.source !== "node";
   const known = status !== null && (status.state === "live" || status.state === "lagging");
+  const hidden = page?.hiddenAutomation ?? null;
   const empty =
     page === undefined || page.headers.length > 0
       ? null
-      : !indexOnly
-        ? "The node has no updates in this range."
-        : known
-          ? after !== null
-            ? `No updates${party ? " this party witnessed" : ""} after offset ${after} yet. New ones appear here as they arrive.`
-            : party
-              ? "No updates this party witnessed in the index."
-              : "No updates yet."
-          : "None in the index. The collector is not up to date, so this does not mean there are none.";
+      : hidden !== null && hidden > 0
+        ? `${describeHidden(hidden)}, and nothing else here. Turn off "Hide network automation" to list them.`
+        : !indexOnly
+          ? "The node has no updates in this range."
+          : known
+            ? after !== null
+              ? `No updates${party ? " this party witnessed" : ""} after offset ${after} yet. New ones appear here as they arrive.`
+              : party
+                ? "No updates this party witnessed in the index."
+                : "No updates yet."
+            : "None in the index. The collector is not up to date, so this does not mean there are none.";
   // The source and coverage of the list, said next to it.
   const description =
     page?.source === "node"
@@ -139,6 +160,7 @@ export function UpdateList({ ctx, unit, party, before, after, collector, onOpen,
           </Button>
         </div>
       ) : null}
+      {party === null ? <AutomationSwitch hide={hide} hidden={hidden} where="on this page" onChange={(next) => onAutomation(!next)} /> : null}
       <Card
         title={party ? `Updates ${whose} witnessed` : "Updates"}
         description={description}

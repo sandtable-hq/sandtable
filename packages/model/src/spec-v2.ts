@@ -33,6 +33,7 @@ import {
   UNIT_ID_RULE,
   partyHint,
 } from "./names.ts";
+import { hostingProblems, rightProblem } from "./hosting.ts";
 import {
   DownloadSchema,
   RuntimeSpecSchema,
@@ -308,9 +309,9 @@ export function resolveNetwork(network: NetworkFile, loaded: readonly (LoadedApp
     });
     return false;
   };
-  const hostedIn = new Map<string, Map<string, string>>();
+  const hostedIn = new Map<string, Map<string, SeedParty>>();
   for (const file of files) {
-    const hosted = new Map<string, string>();
+    const hosted = new Map<string, SeedParty>();
     hostedIn.set(file.name, hosted);
     file.seed.parties.forEach((party, index) => {
       const at = `seed.parties.${index}`;
@@ -322,14 +323,18 @@ export function resolveNetwork(network: NetworkFile, loaded: readonly (LoadedApp
           message: `alias "${party.alias}" is ${first === file.name ? "declared twice in this file" : `also declared in ${first}`}`,
         });
       else owner.aliases.set(party.alias, file.name);
-      if (onOwn(file, party.on, `${at}.on`) && !hosted.has(party.alias)) hosted.set(party.alias, party.on);
+      // Every host is one of the file's own validators, as `on` is. A party with a host elsewhere is
+      // still declared, so its users' rights are checked against its hosts.
+      for (const host of Object.keys(party.alsoOn ?? {})) if (host !== party.on) onOwn(file, host, `${at}.alsoOn.${host}`);
+      for (const problem of hostingProblems(party)) problems.push({ file: file.name, path: `${at}.${problem.field}`, message: problem.message });
+      if (onOwn(file, party.on, `${at}.on`) && !hosted.has(party.alias)) hosted.set(party.alias, party);
       if (party.synchronizer !== undefined && party.synchronizer !== sync)
         problems.push({ file: file.name, path: `${at}.synchronizer`, message: `"${party.synchronizer}" is not the network's synchronizer, "${sync}"` });
     });
   }
 
   for (const file of files) {
-    const hosted = hostedIn.get(file.name) ?? new Map<string, string>();
+    const hosted = hostedIn.get(file.name) ?? new Map<string, SeedParty>();
     const declared = new Set<string>();
     file.seed.users.forEach((user, index) => {
       const at = `seed.users.${index}`;
@@ -344,9 +349,10 @@ export function resolveNetwork(network: NetworkFile, loaded: readonly (LoadedApp
       if (SANDTABLE_USERS.includes(user.id))
         problems.push({ file: file.name, path: `${at}.id`, message: `"${user.id}" is a user Sandtable creates for itself` });
       onOwn(file, user.on, `${at}.on`);
-      const party = (named: string, path: string): void => {
-        const on = hosted.get(named);
-        if (on === undefined) {
+      // Acting as a party needs a submission host; reading it, any host.
+      const party = (named: string, needs: "act" | "read", path: string): void => {
+        const declared = hosted.get(named);
+        if (declared === undefined) {
           const other = owner.aliases.get(named);
           problems.push({
             file: file.name,
@@ -356,13 +362,18 @@ export function resolveNetwork(network: NetworkFile, loaded: readonly (LoadedApp
                 ? `"${named}" is declared in ${other}: a user's rights name parties of its own file`
                 : `no party of this file has the alias "${named}"`,
           });
-        } else if (on !== user.on) problems.push({ file: file.name, path, message: `"${named}" is hosted on ${on}, not on ${user.on}` });
+        } else {
+          const problem = rightProblem(named, declared, user.on, needs);
+          if (problem !== null) problems.push({ file: file.name, path, message: problem });
+        }
       };
       user.rights.forEach((right, position) => {
-        const named = "actAs" in right ? right.actAs : "readAs" in right ? right.readAs : "executeAs" in right ? right.executeAs : undefined;
-        if (named !== undefined) party(named, `${at}.rights.${position}`);
+        const path = `${at}.rights.${position}`;
+        if ("actAs" in right) party(right.actAs, "act", path);
+        else if ("executeAs" in right) party(right.executeAs, "act", path);
+        else if ("readAs" in right) party(right.readAs, "read", path);
       });
-      if (user.primaryParty !== undefined) party(user.primaryParty, `${at}.primaryParty`);
+      if (user.primaryParty !== undefined) party(user.primaryParty, "read", `${at}.primaryParty`);
     });
 
     file.seed.dars.forEach((dar, index) => {

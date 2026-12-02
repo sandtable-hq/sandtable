@@ -185,10 +185,11 @@ export interface ServerModule {
 //   boolean  a flag: `--name` alone is true, `--name=false` (or `--name false`) is false. A
 //            positional word must be true or false
 //   list     comma-separated values, as a list in the body, or one query parameter each
+//   integer  a whole number, such as an offset or a limit. Anything else is a usage error
 //   json     parsed as JSON. Text that is not JSON is a usage error
 //   file     a file path, made absolute against the directory the CLI runs in, so the daemon reads
 //            the file the person meant
-export const CLI_ARGUMENT_KINDS = ["string", "boolean", "list", "json", "file"] as const;
+export const CLI_ARGUMENT_KINDS = ["string", "boolean", "list", "integer", "json", "file"] as const;
 export type CliArgumentKind = (typeof CLI_ARGUMENT_KINDS)[number];
 
 export interface CliArgument {
@@ -212,4 +213,9 @@ export interface CliCommand {
   summary: string;
   route: RouteDef<unknown, unknown, unknown> | { method: RouteDef<unknown, unknown, unknown>["method"]; path: string };
   arguments: CliArgument[];
+  // For a command that changes something: true when it may remove or end what exists, such as
+  // ledger data, a contract, a right, a user, a validator, or a validator's availability, and false
+  // when it only adds. Agents see it as MCP's destructiveHint. A command an agent may call that
+  // changes something must say (apps/mcp checks it).
+  destructive?: boolean;
 }

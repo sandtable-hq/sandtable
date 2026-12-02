@@ -15,6 +15,11 @@
 // - Keys are built as the client builds them: what upstream makes the mapping unique by, joined
 //   with " / ".
 // - A node that is down, or a unit without the node, fails with NodeError "unreachable".
+// - A participant's hosting proposal (proposeHosting) takes effect once the party's owner, the
+//   participant whose namespace the party's is, and every host the mapping adds have proposed the
+//   same mapping with the serial after the one in effect, as docs.canton.network's multi-hosting
+//   procedure describes. It is then recorded on every participant that has the store. That a host
+//   being removed or changed need not sign is a guess until experiment E21 has run.
 // - Disconnecting and reconnecting go by alias. Reconnecting answers false while the synchronizer is
 //   marked unreachable. `restartParticipant` connects a participant to its registrations again, as
 //   a restart of its host does; `reconnectsBySelf` makes every disconnect come undone at once.
@@ -26,6 +31,7 @@ import {
   topologyStoreKey,
   type AdminApi,
   type AdminNodeStatus,
+  type HostingProposal,
   type SynchronizerConnection,
   type TopologyMappingContent,
   type TopologyQuery,
@@ -120,6 +126,8 @@ export class FakeAdmin {
   readonly #unreachableSynchronizers = new Set<string>();
   readonly #selfReconnecting = new Set<string>();
   readonly #faults: (FakeAdminFault & { remaining: number })[] = [];
+  // Hosting proposals not yet in effect, by store, party, serial, and content, with who proposed them.
+  readonly #hostingProposals = new Map<string, Set<string>>();
 
   constructor(options: { clock?: Clock } = {}) {
     this.#clock = options.clock ?? systemClock;
@@ -293,6 +301,7 @@ export class FakeAdmin {
             if (state === undefined) throw new NodeError("not-found", `${unit} has no traffic state on ${synchronizerId}`, "FAKE_TRAFFIC_STATE_NOT_FOUND");
             return { ...state };
           }),
+        proposeHosting: (proposal) => this.#call(unit, "participant", "proposeHosting", (node) => this.#proposeHosting(node, proposal)),
       },
       sequencer: { topology: this.#topology(unit, "sequencer") },
       mediator: { topology: this.#topology(unit, "mediator") },
@@ -317,6 +326,40 @@ export class FakeAdmin {
             .map((row) => structuredClone(row));
         }),
     };
+  }
+
+  #proposeHosting(node: FakeNode, proposal: HostingProposal): void {
+    const storeKey = topologyStoreKey(proposal.store);
+    const store = node.stores.get(storeKey);
+    if (store === undefined) throw new NodeError("not-found", `${node.uid} has no store ${storeKey}`, "FAKE_TOPOLOGY_STORE_NOT_FOUND");
+    const current = store.rows.find((row) => row.mapping === "party-to-participant" && row.key === proposal.party && row.validUntil === null && !row.proposal);
+    const expected = (current?.serial ?? 0) + 1;
+    if (proposal.serial !== expected)
+      throw new NodeError("rejected", `serial ${proposal.serial} is not the next one, ${expected}`, "FAKE_TOPOLOGY_SERIAL_MISMATCH");
+    const hosts = [...proposal.hosts].sort((a, b) => a.participant.localeCompare(b.participant));
+    const key = `${storeKey}|${proposal.party}|${proposal.serial}|${proposal.threshold}|${JSON.stringify(hosts)}`;
+    const signers = this.#hostingProposals.get(key) ?? new Set<string>();
+    signers.add(node.uid);
+    this.#hostingProposals.set(key, signers);
+    const namespace = proposal.party.slice(proposal.party.lastIndexOf("::") + 2);
+    const owner = [...this.#nodes.entries()].find(([id, candidate]) => id.endsWith("/participant") && candidate.uid.endsWith(`::${namespace}`))?.[1].uid;
+    const before = new Set(current?.content.kind === "party-to-participant" ? current.content.participants.map((host) => host.participant) : []);
+    const required = [owner, ...proposal.hosts.map((host) => host.participant).filter((participant) => !before.has(participant))];
+    if (!required.every((participant) => participant !== undefined && signers.has(participant))) return;
+    this.#hostingProposals.delete(key);
+    const transaction = this.transaction({
+      store: proposal.store,
+      serial: proposal.serial,
+      signedBy: [...signers].map((signer) => signer.slice(signer.lastIndexOf("::") + 2, signer.lastIndexOf("::") + 14)),
+      content: {
+        kind: "party-to-participant",
+        party: proposal.party,
+        threshold: proposal.threshold,
+        participants: proposal.hosts.map((host) => ({ participant: host.participant, permission: host.permission, state: "active" })),
+      },
+    });
+    for (const [id, candidate] of this.#nodes)
+      if (id.endsWith("/participant") && candidate.stores.has(storeKey)) this.record(id.slice(0, -"/participant".length), "participant", transaction);
   }
 
   #status(unit: string, node: FakeNode): AdminNodeStatus {

@@ -29,6 +29,7 @@ import {
   parseLiveFilter,
   parseLocation,
   parsePrivacyIds,
+  parseShowAutomation,
   parseTemplateParam,
   partySegment,
   presentCollector,
@@ -449,8 +450,11 @@ function UnitView({ ctx, location, search, collectors, aliases, go, openPrivacy 
           before={parseBefore(search)}
           after={parseAfter(search)}
           collector={collector}
+          showAutomation={parseShowAutomation(search)}
+          // A new choice starts again at the newest page.
+          onAutomation={(show) => go(at({ updateId: null }), listSearch({ after: parseAfter(search), showAutomation: show }))}
           onOpen={(id) => go(at({ updateId: id }))}
-          onPage={(before, after) => go(at({ updateId: null }), listSearch({ before, after }))}
+          onPage={(before, after) => go(at({ updateId: null }), listSearch({ before, after, showAutomation: parseShowAutomation(search) }))}
           onPrivacy={openPrivacy}
         />
       )}

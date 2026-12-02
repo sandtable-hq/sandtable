@@ -213,6 +213,9 @@ export function typedValue(argument: CliArgument, text: string, cwd: string): un
         .split(",")
         .map((item) => item.trim())
         .filter((item) => item !== "");
+    case "integer":
+      if (!/^-?\d+$/.test(text.trim())) throw new CliError(`--${argument.name} is a whole number, not "${text}"`, EXIT.usage);
+      return Number(text.trim());
     case "json":
       try {
         return JSON.parse(text) as unknown;

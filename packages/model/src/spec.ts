@@ -26,6 +26,7 @@ import {
   SANDTABLE_USERS,
   partyHint,
 } from "./names.ts";
+import { HOSTING_PERMISSIONS, hostingProblems, rightProblem } from "./hosting.ts";
 
 export const SPEC_API_VERSION = "sandtable/v1";
 export const DEFAULT_PORT_BASE = 20000;
@@ -59,10 +60,18 @@ export const SpecRightSchema = z.union([
   z.strictObject({ participantAdmin: z.literal(true) }),
 ]);
 
+const hostingPermission = z.enum(HOSTING_PERMISSIONS);
+
 export const SeedPartySchema = z.strictObject({
   alias,
-  // The validator that hosts it.
+  // The validator that hosts it. It allocates the party, so the party's namespace is its own.
   on: unitId,
+  // How `on` hosts it. Defaults to submission (hosting.ts has the rules).
+  permission: hostingPermission.optional(),
+  // Other validators that host it, each with its permission (PLAN.md milestone B, phase B1).
+  alsoOn: z.record(unitId, hostingPermission).optional(),
+  // How many hosts with submission or confirmation must confirm for it. Defaults to 1.
+  threshold: z.number().int().min(1).optional(),
   // Needed when the validator is linked to more than one synchronizer.
   synchronizer: unitId.optional(),
 });
@@ -245,12 +254,15 @@ export function specProblems(spec: NetworkSpec): Problem[] {
   const lastPort = portBase + PORT_BLOCK_SIZE * spec.units.length;
   if (lastPort > EPHEMERAL_PORT_START) add(["runtime", "portBase"], `port blocks up to ${lastPort} reach the ephemeral port range at ${EPHEMERAL_PORT_START}`);
 
-  const aliases = new Map<string, { index: number; on: string }>();
+  const aliases = new Map<string, SeedParty>();
   spec.seed.parties.forEach((party, index) => {
     // The first declaration wins, so later checks compare against it.
     if (aliases.has(party.alias)) add(["seed", "parties", index, "alias"], `alias "${party.alias}" is declared twice`);
-    else aliases.set(party.alias, { index, on: party.on });
+    else aliases.set(party.alias, party);
     if (!validators.has(party.on)) add(["seed", "parties", index, "on"], `"${party.on}" is not a validator in this spec`);
+    for (const host of Object.keys(party.alsoOn ?? {}))
+      if (host !== party.on && !validators.has(host)) add(["seed", "parties", index, "alsoOn", host], `"${host}" is not a validator in this spec`);
+    for (const problem of hostingProblems(party)) add(["seed", "parties", index, ...problem.field.split(".")], problem.message);
     if (party.synchronizer !== undefined && !hubs.has(party.synchronizer))
       add(["seed", "parties", index, "synchronizer"], `"${party.synchronizer}" is not a synchronizer in this spec`);
   });
@@ -262,18 +274,22 @@ export function specProblems(spec: NetworkSpec): Problem[] {
     users.add(key);
     if (SANDTABLE_USERS.includes(user.id)) add(["seed", "users", index, "id"], `"${user.id}" is a user Sandtable creates for itself`);
     if (!validators.has(user.on)) add(["seed", "users", index, "on"], `"${user.on}" is not a validator in this spec`);
-    user.rights.forEach((right, position) => {
-      const named = "actAs" in right ? right.actAs : "readAs" in right ? right.readAs : "executeAs" in right ? right.executeAs : undefined;
-      if (named === undefined) return;
+    // Acting as a party needs a submission host; reading it, any host.
+    const check = (named: string, needs: "act" | "read", path: (string | number)[]): void => {
       const party = aliases.get(named);
-      if (party === undefined) add(["seed", "users", index, "rights", position], `no party has the alias "${named}"`);
-      else if (party.on !== user.on) add(["seed", "users", index, "rights", position], `"${named}" is hosted on ${party.on}, not on ${user.on}`);
+      if (party === undefined) add(path, `no party has the alias "${named}"`);
+      else {
+        const problem = rightProblem(named, party, user.on, needs);
+        if (problem !== null) add(path, problem);
+      }
+    };
+    user.rights.forEach((right, position) => {
+      const path = ["seed", "users", index, "rights", position];
+      if ("actAs" in right) check(right.actAs, "act", path);
+      else if ("executeAs" in right) check(right.executeAs, "act", path);
+      else if ("readAs" in right) check(right.readAs, "read", path);
     });
-    if (user.primaryParty !== undefined) {
-      const party = aliases.get(user.primaryParty);
-      if (party === undefined) add(["seed", "users", index, "primaryParty"], `no party has the alias "${user.primaryParty}"`);
-      else if (party.on !== user.on) add(["seed", "users", index, "primaryParty"], `"${user.primaryParty}" is hosted on ${party.on}, not on ${user.on}`);
-    }
+    if (user.primaryParty !== undefined) check(user.primaryParty, "read", ["seed", "users", index, "primaryParty"]);
   });
 
   spec.seed.dars.forEach((dar, index) => {
