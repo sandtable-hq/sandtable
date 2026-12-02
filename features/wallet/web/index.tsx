@@ -8,7 +8,7 @@ const walletModule: WebModule<ComponentType<ScreenProps>> = {
   // The same name as WALLET_FEATURE in shared/routes.ts, written out to keep this file light.
   name: "wallet",
   // Right after Apps: a wallet for the dApps you test.
-  nav: { label: "Wallet", path: "/wallet", order: 17, section: "main" },
+  nav: { label: "Wallet", path: "/wallet", order: 54, section: "main" },
   screen: () => import("./WalletScreen.tsx").then((m) => m.WalletScreen),
 };
 

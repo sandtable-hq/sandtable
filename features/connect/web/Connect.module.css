@@ -13,22 +13,6 @@
   font-family: var(--st-font-mono);
 }
 
-/* What the unit is on the left, how to use it on the right. One column below 1100px. */
-.unitBody {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: var(--st-space-6);
-  align-items: start;
-  min-width: 0;
-}
-
-@media (max-width: 1100px) {
-  .unitBody {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--st-space-5);
-  }
-}
-
 .column {
   display: grid;
   gap: var(--st-space-5);
@@ -72,19 +56,38 @@
   list-style: none;
 }
 
-.row {
+/* One value: its name, the value with a copy button, and where it is in your project. */
+.valueRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px var(--st-space-2);
+  gap: 2px;
   padding: var(--st-space-2) 0;
   border-top: 1px solid var(--st-color-border);
 }
 
-.row:first-child,
-.pair:first-child {
+.valueRow:first-child {
   padding-top: 0;
   border-top: 0;
+}
+
+.valueLine {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+  min-width: 0;
+}
+
+.configLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--st-space-3);
+  min-width: 0;
+}
+
+.configLine code {
+  overflow-wrap: anywhere;
+  color: var(--st-color-text-faint);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
 }
 
 .rowName {
@@ -98,26 +101,11 @@
 }
 
 .value {
-  grid-column: 1;
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--st-color-text-muted);
   font-family: var(--st-font-mono);
-  font-size: var(--st-text-sm);
-}
-
-.rowCopy {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-.pair {
-  display: grid;
-  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--st-space-3);
-  padding: var(--st-space-2) 0;
-  border-top: 1px solid var(--st-color-border);
   font-size: var(--st-text-sm);
 }
 
@@ -253,46 +241,156 @@
   color: var(--st-color-text);
 }
 
-/* ---- Groups by app (phase A8) ------------------------------------------------------------- */
+/* ---- The list of validators beside the one in view ---------------------------------------- */
 
-.group {
+.layout {
   display: grid;
-  gap: var(--st-space-3);
+  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+  gap: var(--st-space-4);
+  align-items: start;
   min-width: 0;
 }
 
-.group + .group {
-  margin-top: var(--st-space-4);
+.detail {
+  display: grid;
+  gap: var(--st-space-4);
+  min-width: 0;
 }
 
-.groupHead {
+.navigator {
+  position: sticky;
+  top: var(--st-space-4);
+  display: grid;
+  gap: var(--st-space-4);
+  padding: var(--st-space-3);
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-lg);
+  background: var(--st-color-surface);
+}
+
+.navGroup {
   display: grid;
   gap: var(--st-space-1);
 }
 
-.groupTitle {
+.navTitle {
   margin: 0;
-  font-size: var(--st-text-lg);
-  font-weight: var(--st-weight-semibold);
+  padding: 0 var(--st-space-2);
+  color: var(--st-color-text-faint);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
 }
 
-.appParty {
+.navList {
   display: grid;
-  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
-  align-items: center;
-  gap: 2px var(--st-space-3);
-  padding: var(--st-space-2) 0;
-  border-top: 1px solid var(--st-color-border);
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navList > .navNote {
+  padding: 0 var(--st-space-2);
+}
+
+.navItem {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  padding: 6px var(--st-space-2);
+  border: 0;
+  border-radius: var(--st-radius-md);
+  background: transparent;
+  color: var(--st-color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.navItem:hover {
+  background: var(--st-color-surface-hover);
+}
+
+.navItem[aria-current="true"] {
+  background: var(--st-color-accent-soft);
+  color: var(--st-color-accent-text);
+}
+
+.navItem:focus-visible {
+  outline: 2px solid var(--st-color-focus);
+  outline-offset: -2px;
+}
+
+.navName {
   font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
 }
 
-.appParty:first-child {
-  padding-top: 0;
-  border-top: 0;
+.navNote {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
 }
 
-.appParty .small {
-  grid-column: 2;
-  overflow-wrap: anywhere;
+.mono {
   font-family: var(--st-font-mono);
+}
+
+.navSelect {
+  display: none;
+}
+
+/* Below 900px the list gives way to one select above the one in view. */
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .navigator {
+    display: none;
+  }
+
+  .navSelect {
+    display: grid;
+    gap: var(--st-space-1);
+  }
+
+  .navSelect select {
+    min-height: 2.5rem;
+    padding: 0 var(--st-space-3);
+    border: 1px solid var(--st-color-border-control);
+    border-radius: var(--st-radius-md);
+    background: var(--st-color-surface);
+    color: var(--st-color-text);
+    font: inherit;
+    font-family: var(--st-font-mono);
+    font-size: var(--st-text-sm);
+  }
+}
+
+.more summary {
+  cursor: pointer;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-medium);
+}
+
+.more[open] summary {
+  margin-bottom: var(--st-space-2);
+}
+
+.inlineLink,
+.unitButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--st-color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.unitButton {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-sm);
 }

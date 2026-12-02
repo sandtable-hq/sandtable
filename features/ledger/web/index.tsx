@@ -5,7 +5,7 @@ import type { ScreenProps, WebModule } from "@sandtable/model";
 
 const ledger: WebModule<ComponentType<ScreenProps>> = {
   name: "ledger",
-  nav: { label: "Ledger", path: "/ledger", order: 30, section: "main" },
+  nav: { label: "Ledger", path: "/ledger", order: 15, section: "main" },
   screen: () => import("./LedgerScreen.tsx").then((m) => m.LedgerScreen),
 };
 

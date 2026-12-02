@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { appFilterOf, type AppDef } from "@sandtable/model";
 import type { PendingRequest, WalletTransaction } from "../shared/types.ts";
 import {
+  TABS,
+  tabOf,
   accountsByApp,
   appOfAccount,
   transactionsOfApps,
@@ -121,5 +123,18 @@ test("accounts are grouped by app, and the app filter keeps the selected apps' a
   assert.deepEqual(
     transactionsOfApps([tx("alice", "bank-a", "alice-app", ["alice::1"]), tx("dex", "market", "dex-app", ["dex::2"])], dex).map((item) => item.id),
     ["dex"],
+  );
+});
+
+test("each tab has its path below /wallet, and anything else is what waits for you", () => {
+  assert.equal(tabOf(""), "");
+  assert.equal(tabOf("/"), "");
+  assert.equal(tabOf("/connect"), "/connect");
+  assert.equal(tabOf("/dapps/"), "/dapps");
+  assert.equal(tabOf("/transactions/x"), "/transactions");
+  assert.equal(tabOf("/nowhere"), "");
+  assert.deepEqual(
+    TABS.map((tab) => tab.label),
+    ["Waiting for you", "Connect a dApp", "dApps", "Transactions", "Accounts"],
   );
 });

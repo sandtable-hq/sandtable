@@ -4,9 +4,10 @@ The Connect screen: what an application needs to reach the network, per validato
 
 ## What it offers
 
-- **The Connect screen** (`/connect`, right after Network in the sidebar). One card per unit, validators first and the super validator last:
-  - its endpoints, each with a copy button, and a warning on those with no auth;
+- **The Connect screen** (`/connect`, after Permissions in the sidebar). A list of the validators, grouped by app, beside the one in view, which the address holds (`/connect/units/<id>`, `/connect/apps/<id>`; one select below 900px). For the validator in view:
+  - its Ledger API endpoints first, each with a copy button, the others folded, with a warning on those with no auth;
   - its parties by alias with their ids;
+  - under each value, its `SANDTABLE_*` variable and its template placeholder;
   - the ledger users the spec seeds on it;
   - a token picker: one of those users, the participant admin `ledger-api-user`, or a typed user id. **Mint token** shows a token with a copy button;
   - snippets for that user, switched with a segmented control: curl against the JSON Ledger API, TypeScript `fetch`, and the gRPC settings (host, port, audience, and how tokens are signed). With a minted token they carry it; without one they say how to get one.

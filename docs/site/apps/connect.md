@@ -178,19 +178,24 @@ It prints only the token, so a script can take it: `TOKEN=$(sandtable token alic
 
 ## The Connect screen
 
-**Connect**, right after **Network** in the sidebar, shows a card for each validator, and one for the super validator last. When the network is composed of apps, the cards are grouped:
+**Connect** is for wiring an app to the network: pick the validator it talks to, and everything it needs from that validator is in one place.
 
-- **Each app**, by its title, in the order the network spec lists them. First a card of what its app spec declares, under the app's id: its validators, its parties with their ids and the variable and placeholder each is under, and its users. Then a card for each of its validators.
-- **Validators of no app**: those the network spec declares itself, such as a wallet validator for the people who use the apps.
-- **Super validator**.
+On the left, the validators. When the network is composed of apps, they are grouped by app, in the order the network spec lists them, then the validators of no app, such as a wallet validator for the people who use the apps, then the super validator. Each app also has an entry of its own. Below 900 pixels wide the list is one **Show** menu above the rest. With the [app filter](../ui/opening.md#filtering-by-app) on, only the selected apps are listed.
 
-With the [app filter](../ui/opening.md#filtering-by-app) on, only the selected apps are shown. Each validator's card has:
+On the right, the validator you picked:
 
-- **Endpoints**, each with a copy button. Those with no auth, such as the Admin API, are marked.
-- **Parties** by alias, with their ids.
-- **Users** the spec seeds on the unit.
-- **Token**: pick one of those users, the participant admin, or **Another user…** to type an id, and choose **Mint token**. The token appears with a copy button.
-- **Try it**: snippets for the chosen user, as curl against the JSON Ledger API, TypeScript `fetch`, or the gRPC settings: host, port, audience, and how tokens are signed. After you mint a token, the snippets carry it; before, they show the command that mints one.
+- **Ledger API**: the JSON and gRPC Ledger API addresses, each with a copy button.
+- **Parties** by alias, with their ids and a copy button.
+- **Users** the spec seeds on the validator.
+- **Other endpoints**, folded: the Admin API and the rest. Those with no auth are marked.
+- Under every address and party id, where it is in your project: the variable `sandtable env --format dotenv` writes it as, such as `SANDTABLE_WALLET_A_JSON_API`, and the placeholder a template asks for it with, such as `{{ units.wallet-a.endpoints.json-api }}`.
+- **Use it**: pick one of the validator's users, the participant admin, or **Another user…** to type an id, and choose **Mint token**. The token appears with a copy button. **Try it** has snippets for that user, as curl against the JSON Ledger API, TypeScript `fetch`, or the gRPC settings: host, port, audience, and how tokens are signed. After you mint a token, the snippets carry it; before, they show the command that mints one.
+
+An app's entry shows what its app spec declares, under the app's id: its validators, each a link to its own entry, its parties with their ids, variables, and placeholders, and its users.
+
+**In your project**, under the one you picked, has the same values from the command line: the whole network's `.env`, the app's part of it with `--app`, a template, and a token for one of the validator's users.
+
+The address follows what you picked, so you can share a link: `/connect/units/<id>` for a validator, `/connect/apps/<id>` for an app. `/connect` opens the first validator in the list.
 
 **Download .env** and **Download env.json** in the header save the variables and the contract for the whole network, the same as `env --format dotenv` and `env`. With the app filter on, they save the selected apps' part only: their validators and their entries in `apps`, as `<network>-<app>.env` and `env-<app>.json`. Both hold admin tokens. A browser saves the first as `<network>.env`: rename it to `.env`.
 

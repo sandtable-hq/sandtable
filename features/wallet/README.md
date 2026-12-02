@@ -5,7 +5,7 @@ An optional CIP-103 wallet for the dApps a person tests on the local network: a 
 ## What it offers
 
 - **The endpoint** (`server/endpoint.ts`), on `127.0.0.1` at a port kept in `.sandtable/<network>/wallet.json` (`server/port.ts`, `server/serve.ts`): JSON-RPC 2.0 on `POST /api/v0/dapp`, the session's events as Server-Sent Events on `GET /api/v0/dapp/events`, the approval page at `/approve` (the CIP-103 `userUrl`), and a page at `/`.
-- **The Wallet screen** (`/wallet`, after Connect): the endpoint URL and a dApp SDK snippet, what waits for approval with Approve and Reject, the connected dApps with their primary account, the auto-approve switch, and Disconnect, the recent transactions with links to their updates, and the accounts.
+- **The Wallet screen** (`/wallet`, after Connect), in tabs with their counts, the URL in the header on every one: Waiting for you (`/wallet`), with Approve and Reject; Connect a dApp (`/wallet/connect`), the URL, a dApp SDK snippet, and the steps; dApps (`/wallet/dapps`), their primary account, the auto-approve switch, and Disconnect; Transactions (`/wallet/transactions`), with links to their updates; and Accounts (`/wallet/accounts`), by app. A banner on the other tabs says when requests wait.
 - **CLI:** `sandtable wallet`, from `cliCommands`. Approving has no command.
 - **Routes** under `/api/wallet`: `GET /api/wallet` for any caller that may read; approving, rejecting, a dApp's settings, and disconnecting a dApp for the person's session only. **Topic** `wallet/status`.
 

@@ -20,7 +20,7 @@ The daemon serves the UI from `apps/web/dist`. If you have not built it, it serv
 
 ## Around the screens
 
-- **The sidebar** lists the screens: Network, Connect, Wallet, Deploy, Ledger, Topology, Permissions, and Agents. Below 900 pixels wide it folds into a top bar with a menu.
+- **The sidebar** lists the screens: Network, Ledger, Deploy, Topology, Permissions, Connect, Wallet, and Agents. Below 900 pixels wide it folds into a top bar with a menu.
 - **At its foot**: the network's name and layout, whether live updates arrive (**Live**, **Connecting**, **Reconnecting**, **Offline**, or **Token rejected**), memory against what Docker has, and the theme: the system's choice, light, or dark.
 - **Live updates.** The page keeps one event stream open to the daemon. A change made anywhere, in another tab or from the CLI, shows up without a reload. After the stream reconnects, the page reads the network and the plans again, in case it missed something.
 - **Unknown is never empty.** When a read fails, a screen keeps the last data it had, says from when, and says what failed. It never shows an empty network or a zero it could not read.

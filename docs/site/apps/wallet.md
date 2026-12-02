@@ -24,7 +24,7 @@ For example, the seed of the hello sample, `samples/hello`, gives `issuer-app` a
 
 ## Point your dApp at it
 
-Open the **Wallet** screen and copy the endpoint URL. With the dApp SDK, add Sandtable as a remote wallet when your app loads; the screen has this snippet with your URL filled in:
+Open the **Wallet** screen's **Connect a dApp** tab and copy the URL. With the dApp SDK, add Sandtable as a remote wallet when your app loads; the tab has this snippet with your URL filled in:
 
 ```ts
 import * as sdk from "@canton-network/dapp-sdk";
@@ -46,6 +46,20 @@ From then on your dApp calls the SDK as it would with any wallet: `sdk.listAccou
 
 The wallet lets in pages served from your machine's loopback addresses only: your own dev server, or any other server of yours, at `localhost`, `127.0.0.1`, `[::1]`, or a name under `.localhost`, over http or https, on any port. A page from anywhere else is refused. A client that is not a browser, such as a script, sends no origin and is let in; it still needs your approval to connect.
 
+## The Wallet screen
+
+The **Wallet** screen has a tab for each thing you do with the wallet. The wallet's URL, with a copy button, is above the tabs on every one.
+
+| Tab | Address | What it is for |
+| --- | --- | --- |
+| **Waiting for you** | `/wallet` | The connections and transactions that wait for you to approve or reject them. With no dApp connected yet, it offers **Connect a dApp** |
+| **Connect a dApp** | `/wallet/connect` | Three steps: copy the URL, add it to your dApp with the snippet, and approve the connection |
+| **dApps** | `/wallet/dapps` | The connected dApps, their primary account, and auto-approve |
+| **Transactions** | `/wallet/transactions` | What the dApps sent, with each outcome |
+| **Accounts** | `/wallet/accounts` | The accounts, by app |
+
+Each tab shows how many it holds. When a request waits and you are on another tab, a banner says so, with **Review**.
+
 ## What you approve, and where
 
 Every decision is yours, on the **Wallet** screen, in the tab where Sandtable is open. The routes that approve are for your own session only, so a coding agent can never approve a connection or a transaction, and the CLI has no command for it.
@@ -65,19 +79,19 @@ What the dApp hears about a transaction, as `txChanged`:
 | `failed` with code `-32002` | Nobody approved it in time, or the validator could not be reached |
 | `failed` with code `4900` | The dApp's connection ended before you decided |
 
-**Recent transactions** on the **Wallet** screen lists the last 100 with their outcome. An executed one links to its update on the [Ledger screen](../ui/ledger.md), and a failed one shows the node's error.
+**Transactions** on the **Wallet** screen lists the last 100 with their outcome. An executed one links to its update on the [Ledger screen](../ui/ledger.md), and a failed one shows the node's error.
 
 ### Approving without asking
 
-Each connected dApp has a switch, **Approve its transactions without asking until Sandtable stops**, off by default. Turned on, every transaction from that dApp's origin runs as soon as it arrives: useful when you click through your dApp again and again. It still shows under **Recent transactions**, marked auto-approved. Turn it off, or restart Sandtable, to be asked again. Connecting always asks.
+Each connected dApp has a switch, **Approve its transactions without asking until Sandtable stops**, off by default. Turned on, every transaction from that dApp's origin runs as soon as it arrives: useful when you click through your dApp again and again. It still shows under **Transactions**, marked auto-approved. Turn it off, or restart Sandtable, to be asked again. Connecting always asks.
 
-### Connected dApps
+### dApps
 
-**Connected dApps** lists each connection with its origin and its primary account, which you can change there: the dApp hears `accountsChanged` with the new primary. **Disconnect** ends a connection; its waiting transactions end with `4900`. Connections live in memory only, so they all end when Sandtable stops, and your dApp connects again, with your approval, after a restart.
+**dApps** lists each connection with its origin and its primary account, which you can change there: the dApp hears `accountsChanged` with the new primary. **Disconnect** ends a connection; its waiting transactions end with `4900`. Connections live in memory only, so they all end when Sandtable stops, and your dApp connects again, with your approval, after a restart.
 
 ## Accounts by app
 
-When the network is composed of apps, **Accounts** has an **App** column and lists each app's accounts together, in the order the network spec lists the apps, then the accounts of no app. An account belongs to the app whose spec declares its user, or whose validator its user is on. With the [app filter](../ui/opening.md#filtering-by-app) on, **Accounts** and **Recent transactions** keep the selected apps' accounts, and the transactions that act as one of their parties. What waits for your approval, and the connected dApps, are always shown, so a filter never hides a request.
+When the network is composed of apps, **Accounts** has an **App** column and lists each app's accounts together, in the order the network spec lists the apps, then the accounts of no app. An account belongs to the app whose spec declares its user, or whose validator its user is on. With the [app filter](../ui/opening.md#filtering-by-app) on, **Accounts** and **Transactions** keep the selected apps' accounts, and the transactions that act as one of their parties. What waits for your approval, and the connected dApps, are always shown, so a filter never hides a request.
 
 ## What it cannot do
 

@@ -7,7 +7,7 @@ import type { ScreenProps, WebModule } from "@sandtable/model";
 const connectModule: WebModule<ComponentType<ScreenProps>> = {
   name: "connect",
   // Right after Network: what an application needs to reach the nodes that screen shows.
-  nav: { label: "Connect", path: "/connect", order: 15, section: "main" },
+  nav: { label: "Connect", path: "/connect", order: 52, section: "main" },
   screen: () => import("./ConnectScreen.tsx").then((m) => m.ConnectScreen),
 };
 

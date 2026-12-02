@@ -4,19 +4,26 @@ import { test } from "node:test";
 import type { Env, EnvUnit } from "@sandtable/model";
 import {
   OTHER_USER,
+  appOfUnit,
   appPartyRows,
   chosenUser,
   curlSnippet,
   defaultChoice,
   downloads,
   endpointLabel,
+  endpointValues,
   grpcSnippet,
   hostAndPort,
   kindLabel,
   ledgerEndpoints,
   orderedUnits,
   parseEnv,
+  parseSelection,
   partyRows,
+  partyValues,
+  projectCommands,
+  resolveSelection,
+  selectionPath,
   snippet,
   tokenChoices,
   typescriptSnippet,
@@ -200,4 +207,59 @@ test("an app's parties are listed by alias with the variable each is under", () 
   assert.deepEqual(appPartyRows(withApps.apps[0] ?? assert.fail()), [
     { alias: "registry-admin", id: "registry-admin::1220cc", variable: "SANDTABLE_APP_REGISTRY_PARTY_REGISTRY_ADMIN" },
   ]);
+});
+
+test("the selection is in the address, and an id the list lacks falls back to its first entry", () => {
+  assert.deepEqual(parseSelection("/units/wallet-a"), { kind: "unit", id: "wallet-a" });
+  assert.deepEqual(parseSelection("/apps/registry"), { kind: "app", id: "registry" });
+  assert.equal(parseSelection("/"), null);
+  assert.equal(parseSelection("/units"), null);
+  assert.equal(parseSelection("/units/%E0%A4%A"), null, "a broken escape is no selection");
+  assert.equal(selectionPath({ kind: "unit", id: "a b" }), "/units/a%20b");
+  const groups = unitGroups(withApps, []);
+  assert.deepEqual(resolveSelection({ kind: "unit", id: "market" }, groups), { shown: { kind: "unit", id: "market" }, missing: null });
+  assert.deepEqual(resolveSelection({ kind: "app", id: "dex" }, groups).shown, { kind: "app", id: "dex" });
+  assert.deepEqual(resolveSelection(null, groups), { shown: { kind: "unit", id: "issuer" }, missing: null }, "the first validator of the first app");
+  assert.deepEqual(resolveSelection({ kind: "unit", id: "nope" }, groups), { shown: { kind: "unit", id: "issuer" }, missing: { kind: "unit", id: "nope" } });
+  // Under the app filter, a unit of another app is not in the list.
+  assert.deepEqual(resolveSelection({ kind: "unit", id: "issuer" }, unitGroups(withApps, ["dex"])).shown, { kind: "unit", id: "market" });
+  assert.equal(appOfUnit(withApps, "issuer")?.id, "registry");
+  assert.equal(appOfUnit(withApps, "bank-a"), null);
+});
+
+test("each value says where it is in your project: the Ledger API first, then the rest", () => {
+  const values = endpointValues({
+    ...bankA,
+    endpoints: [
+      { name: "admin-api", address: "127.0.0.1:20102", protocol: "grpc", auth: "none" },
+      { name: "json-api", address: "http://127.0.0.1:20175", protocol: "http", auth: "token" },
+      { name: "ledger-api", address: "127.0.0.1:20101", protocol: "grpc", auth: "token" },
+    ],
+  });
+  assert.deepEqual(
+    values.ledger.map((value) => [value.name, value.variable, value.placeholder]),
+    [
+      ["json-api", "SANDTABLE_BANK_A_JSON_API", "{{ units.bank-a.endpoints.json-api }}"],
+      ["ledger-api", "SANDTABLE_BANK_A_LEDGER_API", "{{ units.bank-a.endpoints.ledger-api }}"],
+    ],
+  );
+  assert.deepEqual(
+    values.other.map((value) => value.name),
+    ["admin-api"],
+  );
+  assert.deepEqual(partyValues(bankA)[0], {
+    name: "alice",
+    value: "alice::1220aa",
+    variable: "SANDTABLE_BANK_A_PARTY_ALICE",
+    placeholder: "{{ units.bank-a.parties.alice }}",
+  });
+});
+
+test("the project commands follow the app and the validator in view", () => {
+  const all = projectCommands({ app: null, unit: null });
+  assert.match(all, /^sandtable env --format dotenv --out \.env$/m);
+  assert.doesNotMatch(all, /--app|sandtable token/);
+  const one = projectCommands({ app: "registry", unit: issuer });
+  assert.match(one, /^sandtable env --app registry --format dotenv --out \.env$/m);
+  assert.match(one, /^TOKEN=\$\(sandtable token registry-app --on issuer\)$/m);
 });

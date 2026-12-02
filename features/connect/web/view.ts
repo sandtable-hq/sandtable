@@ -13,6 +13,7 @@ import {
   USER_ID_RULE,
   envVariableName,
   formatDotenv,
+  hostsLedgerApi,
   shellValue,
   envOfApps,
   type Endpoint,
@@ -252,4 +253,110 @@ export function downloads(whole: Env, apps: readonly string[] = []): { dotenv: D
     dotenv = { problem: error.message };
   }
   return { dotenv, json: { name: apps.length === 0 ? "env.json" : `env${suffix}.json`, type: "application/json", text: `${JSON.stringify(env, null, 2)}\n` } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The screen's selection: one validator, or one app, in the address
+//
+//   /connect                  the first validator, in the order the list shows them
+//   /connect/units/<id>       a unit
+//   /connect/apps/<id>        an app: what its spec declares, and its validators
+
+export type ConnectSelection = { kind: "unit"; id: string } | { kind: "app"; id: string };
+
+export function parseSelection(rest: string): ConnectSelection | null {
+  const parts = rest.split("/").filter((part) => part !== "");
+  if (parts.length !== 2) return null;
+  let id: string;
+  try {
+    id = decodeURIComponent(parts[1] ?? "");
+  } catch {
+    return null;
+  }
+  if (parts[0] === "units") return { kind: "unit", id };
+  if (parts[0] === "apps") return { kind: "app", id };
+  return null;
+}
+
+export function selectionPath(selection: ConnectSelection): string {
+  return `/${selection.kind === "unit" ? "units" : "apps"}/${encodeURIComponent(selection.id)}`;
+}
+
+// What the screen shows: the selection the address asks for, when the list has it, or else the
+// first entry of the list, which is the first validator, or an app none of whose validators exists yet.
+// `missing` names what the address asked for that the list does not have.
+export function resolveSelection(
+  asked: ConnectSelection | null,
+  groups: readonly UnitGroup[],
+): { shown: ConnectSelection | null; missing: ConnectSelection | null } {
+  const has = (selection: ConnectSelection): boolean =>
+    selection.kind === "unit"
+      ? groups.some((group) => group.units.some((unit) => unit.id === selection.id))
+      : groups.some((group) => group.kind === "app" && group.app.id === selection.id);
+  if (asked !== null && has(asked)) return { shown: asked, missing: null };
+  const first = groups[0];
+  const shown: ConnectSelection | null =
+    first === undefined
+      ? null
+      : first.units[0] !== undefined
+        ? { kind: "unit", id: first.units[0].id }
+        : first.kind === "app"
+          ? { kind: "app", id: first.app.id }
+          : null;
+  return { shown, missing: asked };
+}
+
+// The app a unit runs in the env, or null.
+export function appOfUnit(env: Env, unitId: string): PublicEnvApp | null {
+  return env.apps.find((app) => app.validators.includes(unitId)) ?? null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Where each value is in your project: the variable `sandtable env --format dotenv` writes it as, and
+// the placeholder a template asks for it with
+
+export interface ConfigValue {
+  name: string;
+  value: string;
+  variable: string;
+  placeholder: string;
+}
+
+// The Ledger API endpoints first, then the rest, each with its variable and placeholder.
+export function endpointValues(unit: EnvUnit): { ledger: (ConfigValue & { endpoint: Endpoint })[]; other: (ConfigValue & { endpoint: Endpoint })[] } {
+  const values = unit.endpoints.map((endpoint) => ({
+    endpoint,
+    name: endpoint.name,
+    value: endpoint.address,
+    variable: envVariableName(unit.id, endpoint.name),
+    placeholder: `{{ units.${unit.id}.endpoints.${endpoint.name} }}`,
+  }));
+  const ledgerNames: readonly string[] = [ENDPOINT_NAMES.jsonApi, ENDPOINT_NAMES.ledgerApi];
+  return {
+    ledger: ledgerNames.flatMap((name) => values.filter((value) => value.name === name)),
+    other: values.filter((value) => !ledgerNames.includes(value.name)),
+  };
+}
+
+export function partyValues(unit: EnvUnit): ConfigValue[] {
+  return partyRows(unit).map((party) => ({
+    name: party.alias,
+    value: party.id,
+    variable: envVariableName(unit.id, "PARTY", party.alias),
+    placeholder: `{{ units.${unit.id}.parties.${party.alias} }}`,
+  }));
+}
+
+// The commands that put this selection's values in a project: the whole network's, or one app's
+// with --app, and a token for a user of the unit in view.
+export function projectCommands(selection: { app: string | null; unit: EnvUnit | null }): string {
+  const lines = ["# Every value as SANDTABLE_* variables, readable by you only", "sandtable env --format dotenv --out .env"];
+  if (selection.app !== null)
+    lines.push("", `# Only the ${selection.app} app's part: its validators and its parties`, `sandtable env --app ${selection.app} --format dotenv --out .env`);
+  lines.push("", "# Your own config file, with {{ placeholders }} filled in", "sandtable env --template app.env.tmpl --out app.env");
+  if (selection.unit !== null && hostsLedgerApi(selection.unit)) {
+    const user = selection.unit.users[0] ?? ADMIN_USER;
+    lines.push("", `# A token for ${user} on ${selection.unit.id}, for a script`, `TOKEN=$(sandtable token ${user} --on ${selection.unit.id})`);
+  }
+  return lines.join("\n");
 }

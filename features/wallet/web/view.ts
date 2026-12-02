@@ -125,3 +125,21 @@ export function dappState(dapp: ConnectedDapp): string {
   if (dapp.streams === 0) return "Connected; no event stream open";
   return "Connected";
 }
+
+// ---------------------------------------------------------------------------------------------
+// The screen's tabs, by the path below /wallet. The first, at /wallet itself, is what waits for you.
+
+export const TABS = [
+  { path: "", label: "Waiting for you" },
+  { path: "/connect", label: "Connect a dApp" },
+  { path: "/dapps", label: "dApps" },
+  { path: "/transactions", label: "Transactions" },
+  { path: "/accounts", label: "Accounts" },
+] as const;
+
+export type TabPath = (typeof TABS)[number]["path"];
+
+export function tabOf(rest: string): TabPath {
+  const path = rest.replace(/\/+$/, "");
+  return TABS.find((tab) => tab.path !== "" && (path === tab.path || path.startsWith(`${tab.path}/`)))?.path ?? "";
+}

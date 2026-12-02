@@ -163,3 +163,72 @@
   font-size: var(--st-text-sm);
   overflow-wrap: anywhere;
 }
+
+/* ---- The header: the wallet's URL on every tab ---------------------------------------------- */
+
+.headerUrl {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-1) var(--st-space-2);
+  min-width: 0;
+}
+
+.headerUrl .url {
+  font-size: var(--st-text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Connect a dApp: numbered steps --------------------------------------------------------- */
+
+.steps {
+  display: grid;
+  gap: var(--st-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  gap: var(--st-space-2);
+  min-width: 0;
+  padding-inline-start: 2.25rem;
+  counter-increment: step;
+}
+
+.step::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-color-accent-soft);
+  color: var(--st-color-accent-text);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-semibold);
+  content: counter(step);
+}
+
+.stepTitle {
+  margin: 0;
+  font-size: var(--st-text-sm);
+  font-weight: var(--st-weight-semibold);
+  line-height: 1.5rem;
+}
+
+.inlineLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--st-color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
