@@ -9,7 +9,7 @@ Your application reaches a Sandtable network as it would reach any Canton valida
 `sandtable env` prints the **connection contract**: for every unit, its kind, its endpoints, its parties by alias, the ledger users the spec seeds on it, and an admin token.
 
 ```sh
-npx sandtable env --root my-net
+sandtable env --root my-net
 ```
 
 ```json
@@ -58,7 +58,7 @@ Units the spec names but that are not created yet are left out. Ports stay with 
 `--format dotenv` writes the contract as variables, one per value. `--out` writes them to a file, readable by you only, instead of printing them:
 
 ```sh
-npx sandtable env --format dotenv --out .env --root my-net
+sandtable env --format dotenv --out .env --root my-net
 ```
 
 ```text
@@ -88,7 +88,7 @@ Ids are uppercased, and every character that is not a letter or a digit becomes 
 `--format shell` writes the same as `export` lines, quoted for a POSIX shell:
 
 ```sh
-eval "$(npx sandtable env --format shell --root my-net)"
+eval "$(sandtable env --format shell --root my-net)"
 echo "$SANDTABLE_BANK_A_JSON_API"
 ```
 
@@ -114,7 +114,7 @@ party: {{ units.bank-a.parties.alice }}
 ```
 
 ```sh
-npx sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
+sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
 ```
 
 - Each placeholder is replaced by its value as it is, without quotes. Spaces inside the braces are optional.
@@ -135,10 +135,10 @@ Run it again after the network changes, such as after you add a validator or cre
 A token acts as one ledger user, with that user's rights:
 
 ```sh
-npx sandtable token alice-app --on bank-a --root my-net
+sandtable token alice-app --on bank-a --root my-net
 ```
 
-It prints only the token, so a script can take it: `TOKEN=$(npx sandtable token alice-app --on bank-a)`. `--json` prints the audience too.
+It prints only the token, so a script can take it: `TOKEN=$(sandtable token alice-app --on bank-a)`. `--json` prints the audience too.
 
 - The users the spec's seed creates have the rights the seed gives them. `ledger-api-user` is the participant's admin: it can manage users and parties and upload DARs, but it cannot act or read as a party without a right for it.
 - A token can be minted for any user id. The node refuses it when the user does not exist there.
@@ -170,7 +170,7 @@ ALICE={{ units.bank-a.parties.alice }}
 ```
 
 ```sh
-npx sandtable env --template backend.env.tmpl --out .env --root my-net
+sandtable env --template backend.env.tmpl --out .env --root my-net
 node --env-file=.env server.ts
 ```
 
@@ -203,7 +203,7 @@ VITE_ALICE_PARTY={{ units.bank-a.parties.alice }}
 ```
 
 ```sh
-npx sandtable env --template ui.env.tmpl --out .env.local --root my-net
+sandtable env --template ui.env.tmpl --out .env.local --root my-net
 ```
 
 ```ts

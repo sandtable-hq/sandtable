@@ -96,3 +96,5 @@ export async function versionOf(at: Pick<Install, "root">): Promise<string> {
   if (typeof data.version !== "string" || data.version === "") throw new Error(`${file} has no version`);
   return data.version;
 }
+
+export { staleWebBuild, staleWebBuildMessage, type StaleWebBuild } from "./web-build.ts";

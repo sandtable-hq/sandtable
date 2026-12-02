@@ -31,6 +31,7 @@ export interface OpenOptions {
   bundled?: CliIo["bundled"];
   // How open waits for Ctrl-C. Absent: the test presses it once open says it waits.
   untilInterrupted?: CliIo["untilInterrupted"];
+  webBuildWarning?: CliIo["webBuildWarning"];
 }
 
 export async function open(h: Harness, argv: string[], options: OpenOptions = {}): Promise<Run> {
@@ -60,6 +61,7 @@ export async function open(h: Harness, argv: string[], options: OpenOptions = {}
     ...(options.home === undefined ? {} : { home: options.home }),
     ...(options.git === undefined ? {} : { git: options.git }),
     ...(options.bundled === undefined ? {} : { bundled: options.bundled }),
+    ...(options.webBuildWarning === undefined ? {} : { webBuildWarning: options.webBuildWarning }),
     ...(answers === undefined
       ? {}
       : {

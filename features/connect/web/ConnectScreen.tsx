@@ -147,7 +147,7 @@ export function ConnectScreen({ ctx }: ScreenProps) {
           <EmptyState
             icon="plug"
             title="Nothing to connect to yet"
-            description="The network has not been created. Bring it up from the Network screen or with npx sandtable up: each unit appears here once it exists."
+            description="The network has not been created. Bring it up from the Network screen or with sandtable up: each unit appears here once it exists."
             actions={
               <ButtonLink href="/network" size="sm" onNavigate={(to) => ctx.navigate(to)}>
                 Open the Network screen
@@ -333,13 +333,13 @@ function UseIt({ ctx, env, unit }: { ctx: WebContext; env: Env; unit: EnvUnit })
 function FromYourProject() {
   const commands = [
     "# Every value as SANDTABLE_* variables, readable by you only",
-    "npx sandtable env --format dotenv --out .env",
+    "sandtable env --format dotenv --out .env",
     "",
     "# Your own config file, with {{ placeholders }} filled in",
-    "npx sandtable env --template app.env.tmpl --out app.env",
+    "sandtable env --template app.env.tmpl --out app.env",
     "",
     "# A token for one user, for a script",
-    "TOKEN=$(npx sandtable token alice-app --on bank-a)",
+    "TOKEN=$(sandtable token alice-app --on bank-a)",
   ].join("\n");
   return (
     <Card title="From your project" description="The same values from the command line, in the folder with sandtable.json." level={2}>

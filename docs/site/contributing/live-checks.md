@@ -12,7 +12,7 @@ npm run a0 -- --dry-run    # checks the machine and prints the plan; asks and ru
 npm run a0                 # checks, shows the plan, asks, then runs
 ```
 
-Run it in a terminal: it asks before it starts anything. The whole run takes about four hours. Every figure it shows is an estimate from the spike's measurements on the reference machine, not a promise.
+Run it in a terminal: it asks before it starts anything. The whole run takes about three and a half hours; the experiments alone, `e15` to `a0-stop`, about 20 minutes. Every figure it shows is an estimate from measurements on the reference machine, by the spike and by phase A0's first run, not a promise.
 
 ## What it runs
 
@@ -82,7 +82,7 @@ Without a terminal it runs only with `--yes`, and then it says no to restarting 
 
 ## While it runs
 
-It prints a line for each test as it ends and a line for each step with its time and result. A step that fails does not stop the run. The run stops only when the machine cannot take the next step, and says which: Docker does not answer, the disk would fall under 2 GB, or a network an earlier step left running holds the memory and cannot be stopped. When it stops for the disk, it says what takes the space and the commands that free it, each saying what it deletes.
+It prints a line for each test as it ends and a line for each step with its time and result. A step that runs past its limit, three times its estimate and at least 30 minutes, is stopped and does not pass; its line says how many of its tests had finished, and how they did. A step that fails does not stop the run. The run stops only when the machine cannot take the next step, and says which: Docker does not answer, the disk would fall under 2 GB, or a network an earlier step left running holds the memory and cannot be stopped. When it stops for the disk, it says what takes the space and the commands that free it, each saying what it deletes.
 
 Press Ctrl-C to stop. It ends the current step, stops that step's network keeping its data, stops the networks it holds, and writes the report so far. Press Ctrl-C again to skip stopping the networks and leave everything as it is.
 

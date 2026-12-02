@@ -5,11 +5,11 @@ An example is a folder with a `sandtable.json` that declares a network, the DARs
 Open it from a folder, a git repository, or a single spec URL, or open the hello example that ships with Sandtable:
 
 ```sh
-npx sandtable open hello
-npx sandtable open ./my-example
-npx sandtable open https://github.com/acme/vaults
-npx sandtable open https://github.com/acme/vaults#v1.2.0
-npx sandtable open https://example.com/vaults/sandtable.json
+sandtable open hello
+sandtable open ./my-example
+sandtable open https://github.com/acme/vaults
+sandtable open https://github.com/acme/vaults#v1.2.0
+sandtable open https://example.com/vaults/sandtable.json
 ```
 
 ## What opening does
@@ -220,7 +220,7 @@ Sandtable keeps the last 500 calls per app in memory, so the log starts over whe
 `sandtable check` is for an example's author. It needs no daemon:
 
 ```sh
-npx sandtable check ./hello
+sandtable check ./hello
 ```
 
 It checks that the spec is valid, that every file it names exists (each DAR, each app's UI folder with its `index.html`, the guide), that a DAR has the sha256 its entry gives, and that each app's users are seeded on one of its validators. A file named by URL is downloaded and checked first, as `open` does. It prints every problem with its path in the spec, and exits with 0 when there is none. It also warns about a link in the guide that leads to no Sandtable screen, app, validator, or party; a warning does not stop the example from opening.

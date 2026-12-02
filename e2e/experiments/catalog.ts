@@ -20,7 +20,8 @@ export interface Experiment {
   file: string;
   // What PLAN.md says it must find out.
   asks: string;
-  // About how long it takes once qual-a0 is up, in minutes.
+  // About how long it takes once qual-a0 is up, in minutes, its daemon's start included: what phase
+  // A0's first run measured, rounded up (docs/spike-findings.md, "Phase A0, first live run").
   minutes: number;
   // Memory it adds to the network while it runs, in MB: containers it starts beside qual-a0.
   extraMemoryMB: number;
@@ -36,7 +37,8 @@ export const EXPERIMENTS: readonly Experiment[] = [
     title: "The JSON Ledger API behind the app gateway",
     file: "e15-proxy.qual.ts",
     asks: "The JSON Ledger API works behind a proxy, streams included",
-    minutes: 7,
+    // Measured: 4.2 min, nearly all of it the idle and closing checks' waits (148 s and 90 s).
+    minutes: 5,
     extraMemoryMB: 0,
     downloads: [],
     env: [
@@ -53,7 +55,8 @@ export const EXPERIMENTS: readonly Experiment[] = [
     title: "Containers reaching loopback ports through host.docker.internal",
     file: "e16-host-ports.qual.ts",
     asks: "Containers reach ports published on 127.0.0.1 through host.docker.internal",
-    minutes: 2,
+    // Measured: 8 s.
+    minutes: 1,
     // Four probe containers, one at a time, 64 MB each, from the stack's canton image.
     extraMemoryMB: 64,
     downloads: [],
@@ -64,7 +67,8 @@ export const EXPERIMENTS: readonly Experiment[] = [
     title: "Wallets and Canton Coin per validator",
     file: "e17-wallet.qual.ts",
     asks: "A wallet UI and wallet API per generated validator, and funding parties with Canton Coin",
-    minutes: 10,
+    // Measured: 15 s.
+    minutes: 1,
     // One throwaway wallet-web-ui container (128 MB limit, about 20 MB used), only when the stack's image is local.
     extraMemoryMB: 30,
     downloads: [],
@@ -75,7 +79,9 @@ export const EXPERIMENTS: readonly Experiment[] = [
     title: "PQS on a shared-layout participant",
     file: "e18-pqs.qual.ts",
     asks: "PQS on a shared-layout participant: image, license, token auth",
-    minutes: 10,
+    // Measured: 19 s without running PQS. Running it adds its Postgres's start and PQS's own, then
+    // the ingest, each waited for up to a few minutes; a guess until a run has done it.
+    minutes: 4,
     // PQS (1024 MB limit, 512 MB heap) and its Postgres (256 MB limit), both throwaway.
     extraMemoryMB: 1300,
     downloads: [
@@ -104,7 +110,8 @@ export const EXPERIMENTS: readonly Experiment[] = [
     title: "What CN Quickstart's licensing app needs",
     file: "e19-licensing.qual.ts",
     asks: "What CN Quickstart's licensing app needs in shared-secret mode",
-    minutes: 3,
+    // Measured: 10 s.
+    minutes: 1,
     extraMemoryMB: 0,
     downloads: [],
     env: [
@@ -120,7 +127,8 @@ export const EXPERIMENTS: readonly Experiment[] = [
     title: "Reading command completions, and with which rights",
     file: "e20-completions.qual.ts",
     asks: "Reading command completions, and with which rights",
-    minutes: 3,
+    // Measured: 41 s.
+    minutes: 1,
     extraMemoryMB: 0,
     downloads: [],
     env: [],

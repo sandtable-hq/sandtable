@@ -18,7 +18,7 @@ Sandtable demo: network demo on fake nodes, no Docker (default scenario, up in 2
 
   Open:    http://127.0.0.1:4600/#token=Xr7…
 
-  CLI:     npx sandtable status --root /var/folders/.../st-demo-tEoMoe
+  CLI:     sandtable status --root /var/folders/.../st-demo-tEoMoe
 ```
 
 Open the address in a browser. The token after `#token=` is the session's key: the page keeps it for that tab and removes it from the address bar.
@@ -56,9 +56,9 @@ npm run demo -- --scenario busy --port 0
 The demo prints the project folder it made. Pass it to the CLI with `--root`:
 
 ```sh
-npx sandtable status --root /var/folders/.../st-demo-tEoMoe
-npx sandtable plans --root /var/folders/.../st-demo-tEoMoe
-npx sandtable updates bank-a --root /var/folders/.../st-demo-tEoMoe
+sandtable status --root /var/folders/.../st-demo-tEoMoe
+sandtable plans --root /var/folders/.../st-demo-tEoMoe
+sandtable updates bank-a --root /var/folders/.../st-demo-tEoMoe
 ```
 
 ## Without building the UI

@@ -10,6 +10,7 @@ One folder per feature. Each holds everything for that feature: control API rout
 | `ledger/` | Update list, view per party and per validator, transaction tree, active contracts, later the privacy view | M2 |
 | `topology/` | Party hosting and the vetting matrix from the Ledger API. From M3, synchronizer members and the transaction timeline from the Admin API | M2 |
 | `apps/` | Apps: each app of the spec served on its own loopback port by a gateway that proxies its ledger calls with tokens for the users it declares, after the person reviews and approves the example. The Apps screen | A2 |
+| `wallet/` | An optional CIP-103 wallet for the dApps you test: a remote wallet on its own loopback port that acts as the parties the spec seeds, with every connection and transaction approved on the Wallet screen | A |
 | `agents/` | Agent access: a token per coding agent, read or operate, for the MCP server in `apps/mcp`. Revoking a token disconnects its agent | Agents |
 | `permissions/` | Users and rights per validator, who can act or read as each party, and checks that show denied cases as denied. Auth modes other than upstream's come later | M3 |
 | `synchronizers/` | Add synchronizers, a canvas to draw and delete links, reassignment | M4 |

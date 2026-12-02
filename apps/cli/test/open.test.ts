@@ -141,6 +141,15 @@ test(
   },
 );
 
+test("open: prints Sandtable's address before the review, and says when the web UI build is stale", { timeout: 120_000 }, async () => {
+  const h = await example();
+  const opened = await open(h, ["open", h.dir], { ask: "n", webBuildWarning: async () => "The web UI in apps/web/dist was built earlier" });
+  assert.match(opened.err, /The web UI in apps\/web\/dist was built earlier/);
+  assert.ok(opened.out.indexOf("Sandtable is at http://127.0.0.1:") < opened.out.indexOf("Fingerprint:"), "the address comes before the review");
+  const fresh = await open(h, ["open", h.dir], { ask: "n", webBuildWarning: async () => null });
+  assert.doesNotMatch(fresh.err, /web UI/);
+});
+
 test("open: a failure once the daemon has started stops it again", { timeout: 120_000 }, async () => {
   const h = await example();
   const failed = await open(h, ["open", h.dir, "--yes"], {

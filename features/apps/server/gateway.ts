@@ -342,6 +342,11 @@ export function createGateway(port: number, source: GatewaySource): Gateway {
     headers["authorization"] = `Bearer ${upstream.token}`;
     let status: number | null = null;
     let answered: { copy: BodyCopy | null; encoding: string | undefined } | null = null;
+    // Whether the request's body has all been handed to the node, and whether the node's answer
+    // has ended: a node that refuses a body past its size limit answers and resets the connection
+    // while the body is still being sent (E15).
+    let bodySent = false;
+    let answerEnded = false;
     const outgoing = httpRequest(
       {
         hostname: upstream.url.hostname,
@@ -356,21 +361,32 @@ export function createGateway(port: number, source: GatewaySource): Gateway {
         answered = { copy, encoding: typeof answer.headers["content-encoding"] === "string" ? answer.headers["content-encoding"] : undefined };
         if (copy !== null) answer.on("data", (chunk: Buffer) => copy.add(chunk));
         response.writeHead(status, answer.statusMessage, answeredHeaders(answer.headers));
+        answer.on("end", () => (answerEnded = true));
         answer.pipe(response);
         answer.on("error", () => response.destroy());
       },
     );
+    outgoing.on("finish", () => (bodySent = true));
     outgoing.on("error", (error) => {
+      // The node answered in full, then reset the connection while the body was still on its way:
+      // the page gets that answer as it is.
+      if (answerEnded) return;
       if (response.headersSent) {
         response.destroy();
         return;
       }
-      call.finish({
-        status: 502,
-        commands: commands(),
-        error: gatewayError(unreachable(target.unit, `${upstream.url.protocol}//${upstream.url.host}`, error)),
-      });
-      refuse(response, unreachable(target.unit, `${upstream.url.protocol}//${upstream.url.host}`, error));
+      const where = `${upstream.url.protocol}//${upstream.url.host}`;
+      const reset = (error as NodeJS.ErrnoException).code;
+      const refusal: Refusal =
+        !bodySent && (reset === "ECONNRESET" || reset === "EPIPE")
+          ? {
+              status: 413,
+              code: "node-refused",
+              message: `${target.unit}'s JSON Ledger API at ${where} closed the connection before it read the whole request body, as it does with a body past its size limit (10 MiB unless its configuration says otherwise). Send less in one request`,
+            }
+          : unreachable(target.unit, where, error);
+      call.finish({ status: refusal.status, commands: commands(), error: gatewayError(refusal) });
+      refuse(response, refusal);
     });
     // A page that goes away stops the call it made, streams included. Either way, the call is
     // recorded once its answer has ended.

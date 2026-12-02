@@ -7,6 +7,7 @@
     <title>Hello, Canton</title>
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="app.js"></script>
+    <script type="module" src="wallet-panel.js"></script>
   </head>
   <body>
     <div class="page">
@@ -83,6 +84,34 @@
             </thead>
             <tbody id="parties"></tbody>
           </table>
+        </div>
+      </section>
+
+      <section class="card" id="wallet-card" aria-labelledby="wallet-title">
+        <div class="card-head">
+          <div>
+            <h2 id="wallet-title">Wallet <span class="muted small">optional</span></h2>
+            <p class="muted small">
+              Act through Sandtable's CIP-103 wallet, as a dApp does, instead of the switcher above. Copy the URL from Sandtable's Wallet screen, connect, and
+              approve there.
+            </p>
+          </div>
+        </div>
+        <form class="wallet-form" id="wallet-form">
+          <div class="field">
+            <label for="wallet-url">Wallet URL</label>
+            <input id="wallet-url" type="url" placeholder="http://127.0.0.1:…/api/v0/dapp" autocomplete="off" spellcheck="false" required />
+          </div>
+          <button class="button primary" id="wallet-connect" type="submit">Connect</button>
+        </form>
+        <div id="wallet-note"></div>
+        <div id="wallet-session" hidden>
+          <dl class="kv" id="wallet-account"></dl>
+          <div class="wallet-actions">
+            <button class="button primary" id="wallet-issue" type="button">Issue a token through the wallet</button>
+            <button class="button ghost" id="wallet-disconnect" type="button">Disconnect</button>
+          </div>
+          <ol class="wallet-txs" id="wallet-txs" aria-label="Transactions sent through the wallet"></ol>
         </div>
       </section>
     </div>

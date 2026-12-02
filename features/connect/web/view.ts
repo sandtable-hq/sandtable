@@ -123,7 +123,7 @@ export interface SnippetInput {
 }
 
 function mintCommand(unit: string, user: string): string {
-  return `npx sandtable token ${shellValue(user)} --on ${unit}`;
+  return `sandtable token ${shellValue(user)} --on ${unit}`;
 }
 
 function usersPath(user: string): string {
@@ -152,7 +152,7 @@ export function typescriptSnippet({ unit, user, token }: SnippetInput): string {
   const variable = envVariableName(unit.id, json.name);
   const lines = [
     `// ${unit.id}'s JSON Ledger API, as ${user}.`,
-    `// ${variable}: from the .env that \`npx sandtable env --format dotenv\` writes.`,
+    `// ${variable}: from the .env that \`sandtable env --format dotenv\` writes.`,
     `// LEDGER_TOKEN: from \`${mintCommand(unit.id, user)}\`.`,
     `const ledger = process.env.${variable} ?? ${JSON.stringify(json.address)};`,
     token === null ? `const token = process.env.LEDGER_TOKEN ?? "";` : `const token = process.env.LEDGER_TOKEN ?? ${JSON.stringify(token)};`,

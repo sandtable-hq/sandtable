@@ -14,7 +14,7 @@ import { createInterface } from "node:readline";
 import { createInterface as createPromptInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { sandtableHome } from "@sandtable/home";
-import { BUNDLED_EXAMPLES, TEMPLATE_EXAMPLE, install } from "@sandtable/install";
+import { BUNDLED_EXAMPLES, TEMPLATE_EXAMPLE, install, staleWebBuild, staleWebBuildMessage } from "@sandtable/install";
 import { discoverCliCommands } from "./commands.ts";
 import { interruptWaiter } from "./interrupt.ts";
 import type { DaemonProcess, StartDaemonOptions } from "./open.ts";
@@ -40,7 +40,16 @@ process.exitCode = await runCli(argv, {
   bundled: { dir: install.examples, names: BUNDLED_EXAMPLES, template: TEMPLATE_EXAMPLE },
   // A person can be asked only at a terminal.
   ...(process.stdin.isTTY === true ? { ask: (question: string) => askAtTerminal(question) } : {}),
-  ...(opening ? { startDaemon, untilInterrupted } : {}),
+  ...(opening
+    ? {
+        startDaemon,
+        untilInterrupted,
+        webBuildWarning: async () => {
+          const stale = await staleWebBuild(install);
+          return stale === null ? null : staleWebBuildMessage(stale);
+        },
+      }
+    : {}),
   runDaemon,
 });
 // `open` may leave a follow loop waiting on a daemon it stopped: it is done.

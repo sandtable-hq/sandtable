@@ -51,7 +51,7 @@ A link whose target starts with `sandtable:` opens a Sandtable screen in the mai
 
 | Link | Opens |
 | --- | --- |
-| `sandtable:/connect` | The Connect screen. Any screen's path works the same way: `/network`, `/apps`, `/deploy`, `/ledger`, `/topology`, `/permissions`, `/agents` |
+| `sandtable:/connect` | The Connect screen. Any screen's path works the same way: `/network`, `/apps`, `/wallet`, `/deploy`, `/ledger`, `/topology`, `/permissions`, `/agents` |
 | `sandtable:/ledger/units/bank-a/updates/latest?since=step` | The newest transaction on bank-a since the step started, with its tree. When there is none yet, it says so and shows the transaction as soon as it arrives. Its privacy view, who saw it on each validator, is one click away |
 | `sandtable:/ledger/units/bank-a/parties/alice/updates/latest?since=step` | The same, as alice sees it. A party goes by its alias from `seed.parties`, or by its full id |
 | `sandtable:/ledger/units/bank-b?since=step` | bank-b's updates since the step started, newest first: often the place to show that a validator received nothing |

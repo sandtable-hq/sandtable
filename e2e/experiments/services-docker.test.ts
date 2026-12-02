@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { composeEnvDefault, isThrowawayName, runArgs, stackImage, stackPostgresImage, throwawayName } from "./services-docker.ts";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { StackManifestSchema } from "@sandtable/model";
+import { stackCacheDir } from "@sandtable/runtime";
+import { composeEnvDefault, isThrowawayName, readStack, runArgs, stackImage, stackPostgresImage, throwawayName } from "./services-docker.ts";
 
 test("throwaway names belong to one experiment of the qual-a0 network", () => {
   assert.equal(throwawayName("E18", "pqs"), "st-qual-a0-e18-pqs");
@@ -78,4 +83,20 @@ test("the stack's images are named the way upstream's compose.yaml names them", 
   assert.equal(stackImage(COMPOSE_ENV, "wallet-web-ui", "9.9.9"), "registry.example/splice/docker/wallet-web-ui:9.9.9");
   assert.equal(stackPostgresImage(COMPOSE_ENV), "postgres:99.1-test@sha256:0123");
   assert.equal(stackImage("", "wallet-web-ui", "9.9.9"), null);
+});
+
+test("readStack finds upstream's compose.env in the network's own folder first, then the repository's", async () => {
+  const repo = join(import.meta.dirname, "..", "..");
+  const stackId = "splice-0.10.3";
+  const manifest = StackManifestSchema.parse(JSON.parse(await readFile(join(repo, "stacks", `${stackId}.json`), "utf8")));
+  const project = await mkdtemp(join(tmpdir(), "st-readstack-"));
+  try {
+    const cached = join(stackCacheDir(manifest, join(project, ".sandtable", "cache", "upstream")), "localnet");
+    await mkdir(cached, { recursive: true });
+    await writeFile(join(cached, "compose.env"), "POSTGRES_VERSION=18-test\n");
+    assert.equal((await readStack(repo, stackId, [project])).composeEnv, "POSTGRES_VERSION=18-test\n");
+    assert.notEqual((await readStack(repo, stackId, [join(project, "missing")])).composeEnv, "POSTGRES_VERSION=18-test\n");
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
 });

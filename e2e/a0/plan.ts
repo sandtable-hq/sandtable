@@ -63,7 +63,7 @@ function stepTable(steps: readonly Step[]): string[] {
 }
 
 const ESTIMATES =
-  "Every time, memory, and disk figure is an estimate from the spike's measurements on the reference machine (docs/spike-findings.md), not a promise.";
+  "Every time, memory, and disk figure is an estimate from measurements on the reference machine, by the spike and by phase A0's first run (docs/spike-findings.md), not a promise.";
 
 export const FLAGS: readonly [string, string][] = [
   ["--list", "print this and exit, touching nothing"],

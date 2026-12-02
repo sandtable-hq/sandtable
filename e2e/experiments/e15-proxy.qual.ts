@@ -174,7 +174,15 @@ const browserStreams: { label: string; via: "direct" | "gateway"; socket: Browse
 
 after(async () => {
   for (const stream of rawStreams) stream.ws.destroy();
-  for (const stream of browserStreams) if (stream.closed === null && stream.socket.opened) stream.socket.close();
+  // Every page socket, opened or not: one whose handshake failed (a mismatched subprotocol) stays
+  // connected until close() is called, and kept the test process alive in the first live run.
+  for (const stream of browserStreams) {
+    try {
+      stream.socket.close();
+    } catch {
+      // Already closed.
+    }
+  }
   await net?.close();
 });
 

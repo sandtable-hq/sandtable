@@ -136,6 +136,18 @@ Declared in `features/topology/shared`.
 | `GET /api/topology/transactions` | List topology transactions per store, newest first, from the Admin API of the SV and every validator, with the nodes that hold each one. | any | [sandtable topology transactions](../cli/reference.md#sandtable-topology-transactions) |
 | `POST /api/topology/admin/refresh` | Read members and topology transactions from every node's Admin API again, instead of from the cache of the last few seconds. | any | [sandtable topology admin refresh](../cli/reference.md#sandtable-topology-admin-refresh) |
 
+## Wallet
+
+Declared in `features/wallet/shared`.
+
+| Route | What it does | Agents | Command |
+| --- | --- | --- | --- |
+| `GET /api/wallet` | Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it listens, the accounts (each seed user with a primary party), the dApps connected to it, the requests that wait for your approval on the Wallet screen, and the last transactions with their update ids or errors. | any | [sandtable wallet](../cli/reference.md#sandtable-wallet) |
+| `POST /api/wallet/requests/:id/approve` | Approves a request that waits on the Wallet screen. For a dApp that asks to connect, the body may be `{ primary }`, the party id of the account it acts and reads as by default; it defaults to the first account. For a transaction the body is `{}`, and approving submits it to the account's validator; a committed transaction cannot be undone. For your session only: an agent never approves. | none | none |
+| `POST /api/wallet/requests/:id/reject` | Rejects a request that waits on the Wallet screen. A rejected transaction never runs, and its dApp hears `txChanged` failed with code 4001. For your session only. | none | none |
+| `POST /api/wallet/dapps/:id/settings` | Changes a connected dApp's settings. The body is `{ primary?, autoApprove? }`: `primary` is the party id of its new primary account, which the dApp hears as `accountsChanged`; `autoApprove: true` runs the transactions of its origin without asking, until Sandtable stops or it is turned off. For your session only. | none | none |
+| `POST /api/wallet/dapps/:id/disconnect` | Ends a dApp's connection to the wallet. Its event stream hears `statusChanged` not connected and closes, and its transactions that still wait end with code 4900. For your session only. | none | none |
+
 ## Event topics
 
 The event stream at `GET /api/events` sends messages whose `event` is one of these topics and whose `data` is JSON.
@@ -158,6 +170,7 @@ The event stream at `GET /api/events` sends messages whose `event` is one of the
 | `permissions/users` | the permissions feature | After a user is created, its rights change, or it is deleted: the unit and the user id. |
 | `topology/snapshot` | the topology feature | Party hosting and package vetting, when a read finds something different from the read before it. |
 | `topology/admin` | the topology feature | Members and topology transactions from the Admin API, when a read finds something different from the read before it. |
+| `wallet/status` | the wallet feature | The wallet, the same as `GET /api/wallet`, each time it changes: its endpoint starts or fails, a request arrives or is decided, a dApp connects or disconnects, a transaction runs, or the accounts change. Never a token. |
 
 ## Error codes
 

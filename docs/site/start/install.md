@@ -1,6 +1,6 @@
 # Install
 
-Sandtable is an npm package. Run it with `npx`, install it in a project, or run it from a checkout of its repository.
+Run Sandtable from a checkout of its repository, with the `sandtable` command set up as below. An npm package is built from the repository, but it is not published yet and its npm name is not chosen.
 
 ## Requirements
 
@@ -14,43 +14,9 @@ Sandtable is an npm package. Run it with `npx`, install it in a project, or run 
 
 The reference machine is an Apple M1 Pro with 16 GB of memory, with 7.65 GiB given to Docker. macOS is the platform Sandtable is built on; the daemon and the web UI should run on Linux too.
 
-## With npx
-
-Nothing to install first:
-
-```sh
-npx sandtable open hello                               # the hello example that ships with Sandtable
-npx sandtable open https://github.com/<org>/<example>  # an example from its repository
-npx sandtable new my-example                           # an example of your own, from the template
-npx sandtable help                                     # every command
-```
-
-`npx` downloads the package once and keeps it in npm's cache. The package holds the CLI, the daemon, and the MCP server, compiled to JavaScript, the web UI, the stack manifests, the presets, the example template, and the hello example. It is never written to: `open hello` copies the example into your Sandtable home, `~/Sandtable` (or `SANDTABLE_HOME`), and `new` into the folder you name. See [Using the CLI](../cli/guide.md#start-with-the-examples-that-ship-with-sandtable).
-
-`sandtable open` starts Sandtable's daemon for the example itself and stops it when you press Ctrl-C.
-
-## In a project
-
-To keep one version of Sandtable with your application's code, install it as a development dependency:
-
-```sh
-npm install --save-dev sandtable
-npx sandtable help
-```
-
-The package installs two commands: `sandtable`, the CLI, and `sandtable-mcp`, the MCP server that coding agents start (see [Connect an agent](../agents/mcp.md)). The setup the Agents screen hands out names the MCP server of the package the daemon runs from, by its full path, with the Node that runs the daemon.
-
-To run the daemon on its own for a project, as [Your first network](first-network.md) does:
-
-```sh
-npx sandtable daemon --root my-net
-```
-
-It runs in the foreground, prints the address of the UI, and stops on Ctrl-C. Every flag goes to the daemon. When no daemon runs, `sandtable status` and the other commands print this command, and the daemon's full path for starting it with Node directly. The presets the first network starts from are in `node_modules/sandtable/presets/`.
-
 ## From a checkout
 
-To change Sandtable, or to run what is not released yet, run it from its repository. Node runs the TypeScript sources directly, with no build step:
+Node runs the TypeScript sources directly, with no build step:
 
 ```sh
 git clone <the repository's address> sandtable
@@ -66,16 +32,40 @@ The daemon serves the web UI from `apps/web/dist` when it exists. Build it once,
 npm run build -w apps/web
 ```
 
-Without it, the daemon serves only its API, and you can run the UI's dev server instead. See [Opening the UI](../ui/opening.md).
+Without it, the daemon serves only its API, and you can run the UI's dev server instead. See [Opening the UI](../ui/opening.md). When the build is older than the UI's sources, the daemon and `sandtable open` say so when they start.
 
-From the repository, `npx sandtable` finds the CLI, `apps/cli/src/main.ts`:
+## The sandtable command
+
+Every page of these docs runs the CLI as `sandtable`. Make that command run your checkout's CLI with an alias. Run this in the repository's root, and add the line it prints to your shell's profile (`~/.zshrc` or `~/.bashrc`) to keep it:
 
 ```sh
-npx sandtable help
-npx sandtable open hello
+echo "alias sandtable=\"node --disable-warning=ExperimentalWarning $PWD/apps/cli/src/main.ts\""
 ```
 
-You can also run it with Node directly: `node apps/cli/src/main.ts help`. The daemon is `node apps/daemon/src/main.ts`. A checkout and the package behave the same: `open hello` and `new` copy from the repository's `examples/`.
+Then, from any folder:
+
+```sh
+sandtable help
+sandtable open hello                               # the hello example that ships with Sandtable
+sandtable open https://github.com/<org>/<example>  # an example from its repository
+sandtable new my-example                           # an example of your own, from the template
+```
+
+`open hello` copies the hello example into your Sandtable home, `~/Sandtable` (or `SANDTABLE_HOME`), and `new` copies the template into the folder you name, both from the repository's `examples/`. See [Using the CLI](../cli/guide.md#start-with-the-examples-that-ship-with-sandtable). `sandtable open` starts Sandtable's daemon for the example itself and stops it when you press Ctrl-C.
+
+> **Warning** Do not run `npx sandtable` outside the repository. Inside it, `npx` finds the checkout's CLI. Anywhere else it downloads the npm package named `sandtable`, which is an unrelated project.
+
+To run the daemon on its own for a project, as [Your first network](first-network.md) does:
+
+```sh
+sandtable daemon --root my-net
+```
+
+It runs in the foreground, prints the address of the UI, and stops on Ctrl-C. Every flag goes to the daemon. When no daemon runs, `sandtable status` and the other commands print this command, and the daemon's full path for starting it with Node directly. The daemon is also `node apps/daemon/src/main.ts`, and the MCP server that coding agents start is `node apps/mcp/src/main.ts` (see [Connect an agent](../agents/mcp.md)).
+
+## The npm package
+
+`npm run package` builds the package into `release/sandtable-<version>.tgz`: the CLI, the daemon, and the MCP server compiled to JavaScript, the web UI, the stack manifests, the presets, the example template, and the hello example. Installed, it gives two commands, `sandtable` and `sandtable-mcp`, and behaves as a checkout does. It is not published yet: until it is, install the tarball itself, such as `npm install -g ./release/sandtable-<version>.tgz`.
 
 To build the package yourself, see [Build the package](../contributing/repository.md#build-the-package).
 
@@ -95,6 +85,6 @@ Before it starts anything, the daemon checks that Docker answers, that Compose i
 
 ## Next
 
-- [Open an example](../apps/open.md), such as `npx sandtable open hello`.
+- [Open an example](../apps/open.md), such as `sandtable open hello`.
 - [Try the demo](demo.md), which needs no Docker. It runs from a checkout.
 - [Run your first network](first-network.md).

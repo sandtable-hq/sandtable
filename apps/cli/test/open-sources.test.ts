@@ -100,7 +100,7 @@ test("end to end: examples/hello as a local git repository, opened by its file U
     opened.out,
     new RegExp(`DARs\\n {2}\\./${DAR} {2}sandtable-hello 0\\.1\\.0, [\\d.]+ KiB, to bank-a, bank-b\\n {4}sha256 ${sha(await readFile(join(HELLO, DAR)))}`),
   );
-  assert.match(opened.out, /Apps\n {2}hello \(Hello, Canton\) {2}UI ui: 4 files/);
+  assert.match(opened.out, /Apps\n {2}hello \(Hello, Canton\) {2}UI ui: 6 files/);
   assert.match(opened.out, /Guide: GUIDE\.md/);
   assert.deepEqual(opened.asked, ["Approve this example? [y/N] "]);
   assert.match(opened.out, /Nothing was approved\./);

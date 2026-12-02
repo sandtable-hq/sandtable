@@ -43,7 +43,7 @@
     },
     {
       "title": "Apps",
-      "pages": ["apps/connect", "apps/open", "apps/guide", "apps/write"]
+      "pages": ["apps/connect", "apps/open", "apps/guide", "apps/wallet", "apps/write"]
     },
     {
       "title": "Agents",

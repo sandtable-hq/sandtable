@@ -59,7 +59,7 @@ test("open hello copies the hello example into the home, opens the copy as far a
   assert.match(opened.out, new RegExp(`^Copying the hello example that ships with Sandtable into ${copy}$`, "m"));
   assert.match(opened.out, new RegExp(`Starting Sandtable for network hello in ${copy} \\.\\.\\.`));
   assert.match(opened.out, /Example: network hello/);
-  assert.match(opened.out, /Apps\n {2}hello \(Hello, Canton\) {2}UI ui: 4 files/);
+  assert.match(opened.out, /Apps\n {2}hello \(Hello, Canton\) {2}UI ui: 6 files/);
   assert.equal(await readFile(join(copy, "sandtable.json"), "utf8"), await readFile(join(install.examples, "hello", "sandtable.json"), "utf8"));
   assert.equal((await readMarker(copy))?.kind, "bundled");
   assert.deepEqual(

@@ -86,7 +86,7 @@ The Members and Transactions views, taking a validator offline, and forms from D
 When the shared processes do not come back after a change, Sandtable restores the configuration that last became ready, restarts again, and reports the change as failed with the reason. Every node keeps its data. Read the logs of the unit that failed:
 
 ```sh
-npx sandtable logs <unit> --root my-net
+sandtable logs <unit> --root my-net
 ```
 
 A common cause is a validator that cannot start, which stops the whole shared Splice process. The spec's naming rules catch the known causes, such as party hints.

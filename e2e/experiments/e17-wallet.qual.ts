@@ -474,7 +474,7 @@ question(
     const reused = await checkUi(reuse.origin, aliceToken);
 
     // b. The stack's wallet-web-ui image as a throwaway container, only if it is local.
-    const stack = await readStack(net.suite.ctx.root, net.suite.ctx.stack);
+    const stack = await readStack(net.suite.ctx.root, net.suite.ctx.stack, [net.exampleDir]);
     const image = stack.composeEnv === null ? null : stackImage(stack.composeEnv, "wallet-web-ui", stack.manifest.splice);
     const local = image === null ? null : await imageInfo(image);
     let own: Record<string, unknown> | null = null;

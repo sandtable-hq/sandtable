@@ -10,6 +10,7 @@
 
 import { writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import type { SuiteCounts, TestOutcome, TestStatus } from "../harness/run.ts";
 import type { StepRun } from "./collect.ts";
 import type { ChildOutcome } from "./child.ts";
 import { duration, minutes, size } from "./format.ts";
@@ -84,6 +85,20 @@ export function pendingRecord(step: Step): StepRecord {
 }
 
 const MAX_OUTPUT = 600;
+
+const countsText = (counts: SuiteCounts): string => `${counts.passed} passed, ${counts.failed} failed, ${counts.skipped} skipped`;
+
+export function tally(tests: readonly TestOutcome[]): SuiteCounts {
+  const count = (status: TestStatus): number => tests.filter((test) => test.status === status).length;
+  return {
+    tests: tests.length,
+    passed: count("passed"),
+    failed: count("failed"),
+    cancelled: count("cancelled"),
+    skipped: count("skipped"),
+    todo: count("todo"),
+  };
+}
 
 export async function runSteps(deps: RunnerDeps): Promise<RunOutcome> {
   const held = new Map<HostId, HostHandle>();
@@ -202,11 +217,17 @@ export async function runSteps(deps: RunnerDeps): Promise<RunOutcome> {
       break;
     }
     if (outcome.result === null) {
+      // What is known of a step that left no result: the tests that finished before it ended.
+      const counts = outcome.finished.length > 0 ? tally(outcome.finished) : null;
+      const finished =
+        counts === null
+          ? "No test had finished."
+          : `${counts.tests} test${counts.tests === 1 ? "" : "s"} had finished: ${countsText(counts)}.${step.kind === "experiment" ? " Their findings are in the report." : ""}`;
       const reason = outcome.timedOut
-        ? `It took longer than ${minutes(deps.timeoutMs(step) / 60_000)} and was stopped.`
-        : `Its process ended with code ${outcome.exitCode ?? "none"} without a result.${outcome.output ? ` It printed: ${outcome.output.slice(-MAX_OUTPUT)}` : ""}`;
-      update(step, { status: "failed", reason, finishedAt: finishedAt.toISOString(), durationMs: took, tests: outcome.finished, counts: null });
-      deps.out(`${step.id}: not passed after ${duration(took)}: ${reason} Log: ${rel(logFile)}`);
+        ? `It was stopped at its ${minutes(deps.timeoutMs(step) / 60_000)} limit. ${finished}${counts === null ? "" : " A test still running, or its process not exiting after the last one, held it up."}`
+        : `Its process ended with code ${outcome.exitCode ?? "none"} without a result. ${finished}${outcome.output ? ` It printed: ${outcome.output.slice(-MAX_OUTPUT)}` : ""}`;
+      update(step, { status: "failed", reason, finishedAt: finishedAt.toISOString(), durationMs: took, tests: outcome.finished, counts });
+      deps.out(`${step.id}: not passed${outcome.timedOut ? "" : ` after ${duration(took)}`}: ${reason} Log: ${rel(logFile)}`);
     } else {
       const result = outcome.result;
       const recorded =
@@ -222,8 +243,9 @@ export async function runSteps(deps: RunnerDeps): Promise<RunOutcome> {
         report: recorded.report,
         recorded: recorded.recorded,
       });
-      const counts = `${result.counts.passed} passed, ${result.counts.failed} failed, ${result.counts.skipped} skipped`;
-      deps.out(`${step.id}: ${result.passed ? "passed" : "not passed"} in ${duration(took)} (${counts}).${result.passed ? "" : ` Log: ${rel(logFile)}`}`);
+      deps.out(
+        `${step.id}: ${result.passed ? "passed" : "not passed"} in ${duration(took)} (${countsText(result.counts)}).${result.passed ? "" : ` Log: ${rel(logFile)}`}`,
+      );
     }
     leftRunning = null;
 

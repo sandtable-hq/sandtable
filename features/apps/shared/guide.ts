@@ -15,7 +15,7 @@ export const GUIDE_SCHEMES: readonly string[] = [SANDTABLE_SCHEME];
 
 // The screens a `sandtable:` link may lead to, by their first path segment: the web modules Sandtable
 // ships, as their nav paths say. features/apps/shared/guide.test.ts checks this against them.
-export const SANDTABLE_SCREENS: readonly string[] = ["/network", "/connect", "/apps", "/deploy", "/ledger", "/topology", "/permissions", "/agents"];
+export const SANDTABLE_SCREENS: readonly string[] = ["/network", "/connect", "/apps", "/wallet", "/deploy", "/ledger", "/topology", "/permissions", "/agents"];
 
 // A guide larger than this is not read: a walkthrough is text, not a book.
 export const GUIDE_MAX_BYTES = 512 * 1024;

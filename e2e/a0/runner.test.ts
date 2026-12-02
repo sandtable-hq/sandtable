@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { recordFinding } from "../harness/findings.ts";
 import { readFindings } from "../harness/findings.ts";
-import { runChild, stepArgs } from "./child.ts";
+import { runChild, stepArgs, type ChildOutcome } from "./child.ts";
 import { baseEnv } from "./env.ts";
 import type { HostManager } from "./hosts.ts";
 import { renderMarkdown, writeReport, type ReportData, type StepRecord } from "./report.ts";
@@ -84,7 +84,14 @@ function harness(
   paths: RunPaths,
   id: string,
   steps: Step[],
-  options: { check?: (step: Step) => string | null; failHost?: boolean; slowHost?: boolean; records?: Map<string, StepRecord> } = {},
+  options: {
+    check?: (step: Step) => string | null;
+    failHost?: boolean;
+    slowHost?: boolean;
+    records?: Map<string, StepRecord>;
+    // Replaces the child process, for outcomes a real one would take minutes to reach.
+    child?: (step: Step) => ChildOutcome;
+  } = {},
 ): Harness {
   const lines: string[] = [];
   const events: string[] = [];
@@ -138,8 +145,10 @@ function harness(
     }),
     hostEnv: () => baseEnv(process.env),
     hosts,
-    runStep: (step, env, logFile, signal, onTest) =>
-      runChild({ cwd: root, args: stepArgs(step.files.map((file) => join(root, file))), env, logFile, signal, onTest, graceMs: 2000 }),
+    runStep: async (step, env, logFile, signal, onTest) =>
+      options.child
+        ? options.child(step)
+        : runChild({ cwd: root, args: stepArgs(step.files.map((file) => join(root, file))), env, logFile, signal, onTest, graceMs: 2000 }),
     check: async (step) => options.check?.(step) ?? null,
     running: async (network) => {
       events.push(`running? ${network.name}`);
@@ -213,6 +222,50 @@ test("steps run in child processes into the run folder: results, logs, notes, an
   assert.match(markdown, /```text\nE13: reconnected after 30 s/);
   assert.match(markdown, /Give this file, `report\.md`, to the agent/);
   assert.equal((await stat(paths.reportMd)).mode & 0o777, 0o600);
+});
+
+test("a step stopped at its time limit, or ended without a result, says which tests had finished", async (t) => {
+  const { root, paths, id } = await workspace(t);
+  const finished = (count: number, failed = 0): ChildOutcome["finished"] =>
+    Array.from({ length: count }, (_, index) => ({
+      name: `question ${index + 1}`,
+      file: "",
+      status: index < failed ? "failed" : "passed",
+      durationMs: 1000,
+      detail: null,
+    }));
+  const steps = [
+    fakeStep("e15", "pass.qual.ts", { kind: "experiment", network: NETWORKS.a0 }),
+    fakeStep("stuck", "pass.qual.ts"),
+    fakeStep("crashed", "pass.qual.ts"),
+  ];
+  const outcomes: Record<string, ChildOutcome> = {
+    // E15's first live run: every question answered, then the process did not exit.
+    e15: { result: null, interrupted: false, timedOut: true, exitCode: null, finished: finished(14), output: "" },
+    stuck: { result: null, interrupted: false, timedOut: true, exitCode: null, finished: [], output: "" },
+    crashed: { result: null, interrupted: false, timedOut: false, exitCode: 1, finished: finished(2, 1), output: "out of memory" },
+  };
+  const run = harness(root, paths, id, steps, { child: (step) => outcomes[step.id] as ChildOutcome });
+  await runSteps(run.deps);
+
+  const e15 = run.deps.records.get("e15");
+  assert.equal(e15?.status, "failed", "a step that did not end is not passed: a test may not have finished");
+  assert.deepEqual(e15?.counts, { tests: 14, passed: 14, failed: 0, cancelled: 0, skipped: 0, todo: 0 });
+  assert.equal(
+    e15?.reason,
+    "It was stopped at its 1 min limit. 14 tests had finished: 14 passed, 0 failed, 0 skipped. Their findings are in the report. A test still running, or its process not exiting after the last one, held it up.",
+  );
+  assert.ok(
+    run.lines.some((line) => line.startsWith("e15: not passed: It was stopped at its 1 min limit. 14 tests had finished")),
+    run.lines.join("\n"),
+  );
+  assert.equal(run.deps.records.get("stuck")?.reason, "It was stopped at its 1 min limit. No test had finished.");
+  assert.equal(run.deps.records.get("stuck")?.counts, null);
+  assert.equal(
+    run.deps.records.get("crashed")?.reason,
+    "Its process ended with code 1 without a result. 2 tests had finished: 1 passed, 1 failed, 0 skipped. It printed: out of memory",
+  );
+  assert.match(await readFile(paths.reportMd, "utf8"), /\| e15 \| not passed \| 14 passed, 0 failed, 0 skipped \|/);
 });
 
 test("held networks open before their first step and close after their last, and a host that fails skips its steps", async (t) => {

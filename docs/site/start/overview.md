@@ -16,6 +16,7 @@ What you can do with a running network:
 | --- | --- |
 | [Network](../ui/network.md) | Add, park, bring back, take offline, and remove validators. Logs, endpoints, and tokens for each node |
 | [Apps](../apps/open.md) | Open an example: review what it brings, approve it, and use its UIs, each on its own address and connected to its validators |
+| [Wallet](../apps/wallet.md) | Point the dApp you test at a local CIP-103 wallet that acts as your seeded parties, and approve each connection and transaction it sends |
 | [Topology](../ui/topology.md) | Which participants host each party, which have vetted each package, synchronizer members, and topology transactions |
 | [Deploy](../ui/deploy.md) | Upload DARs, allocate parties, create users, and submit commands, with forms built from your DAR's types |
 | [Ledger](../ui/ledger.md) | Each validator's updates, a party's view, transaction trees, active contracts with their fields, a contract's lifecycle, the workflow around a transaction, updates as they happen, and who holds what of a transaction |

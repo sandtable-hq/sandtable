@@ -4,7 +4,7 @@ A working note for the maintainer, not a project document. Delete it once everyt
 
 ## Where things stand (2026-12-01)
 
-- The main working tree holds everything below, uncommitted, identical to `wb/integration` (199 commits on top of `main`). `npm run check` passes: 1761 tests, 30 skipped (they replay live recordings or need the upstream cache).
+- The main working tree holds everything below, uncommitted, identical to `wb/integration` (210 commits on top of `main`). `npm run check` passes: 1839 tests, 30 skipped (they replay live recordings or need the upstream cache).
 - New since your last look: agent access through MCP (commits 116 to 119), the documentation site, MCP pages included (commits 120 to 126), the rename to **Sandtable** (commit 127, see "The rename to Sandtable" below), and PLAN v5 with milestone A, apps and examples (commit 128). phase A1, Connect (commits 129 to 136), phase A2, Apps (commits 137 to 148), phase A3, Understand (commits 149 to 163), phase A4, Open from anywhere (commits 164 to 180), and the published package from A5 (commits 181 to 185).
 - Built and tested on fakes and recorded output: M1 (lifecycle in the shared layout), M2 (seed, deploy, ledger, topology from the Ledger API), most of M3 (privacy view, rights management, the Admin API with topology members and timelines, forms from DAR types, taking a validator offline), the stack upgrade tool, and the UI redesign. Nothing has run against a live network yet: the qualification suites in `e2e/` are written and wait for Docker.
 - No agent is running. Every branch listed below is integrated.
@@ -39,6 +39,7 @@ A working note for the maintainer, not a project document. Delete it once everyt
 
 ## Phase A0: running it (yours to do)
 
+- First run, 2026-12-02 (experiments only): E15, E16, E17, E19, E20 answered; E18 settled the image, configuration, and auth, but not ingest or license. See `docs/spike-findings.md`, F21 to F26, and the run's folder `.sandtable/a0/20261201-221517/`. To finish E18: `npm run a0 -- --only e18,a0-stop`, about 6 minutes. The first run already pulled the PQS image (556 MB on disk), so nothing is downloaded, and the stack's Postgres image is local. The qualification suites have not run.
 - Your run of `npx sandtable open examples/hello` left `examples/hello/sandtable.lock.json` (untracked, not ignored) and `examples/hello/.sandtable/` (ignored), and a stopped `st-hello-postgres` container with an empty volume. Leave the lock file out of your commits, or delete it.
 - `npm run a0 -- --dry-run` checks the machine (read-only) and prints the plan. `npm run a0` checks, shows the plan, asks, and runs: 22 steps, about 3 h 48 min, one network at a time, peak about 6 GiB. Page: `docs/site/contributing/live-checks.md`.
 - It asks: building the privacy DAR with dpm's newest SDK, 3.5.8, since dpm has no 3.7.3; E18 pulling Digital Asset's PQS image, about 305 MB; and, only with `--restart-docker`, restarting Docker for recovery's last test. That restart stops every container on this machine.
@@ -202,6 +203,17 @@ What it means for you:
 | 197 | Check Docker's own free disk before Postgres starts or the hosts restart; quote what Postgres said when it exits | `packages/model/src/runtime.ts`, `packages/runtime`, `packages/services/src/driver.ts`, `layouts/shared`, `e2e/a0`, `docs/site/reference/troubleshooting.md`, `docs/site/contributing/live-checks.md` | **Model change for review:** optional `RuntimeDriver.freeDiskMiB`, read with `df` in a throwaway container of a local image (`--rm --pull never --network none`). Refuses under 1 GiB; unknown refuses nothing. `npm run a0` now reads the same number. On your machine: 0 available of 61.2 GB inside Docker |
 | 198 | Show a long step moving: elapsed time and what it waits for, in the CLI and the UI; open prints Sandtable's address first | `packages/model/src/{plan,units}.ts`, `packages/services/src/{engine,plan-record}.ts`, `layouts/shared`, `units/{sv,validator}`, `apps/cli`, `packages/ui/src/PlanView.tsx`, docs | Asked for by you after your first start looked hung. **Model change for review:** optional `PlanStep.startedAt`, `PlanStep.progress`, and `StepContext.progress`. Checked in the browser on the UI kit page: "Running for 1m 39s: starting the shared processes…" ticks |
 | 199 | Tests: resume.test.ts waits with a deadline in time | `packages/services/test/resume.test.ts` | A timing flake under the full suite |
+| 200 | e2e: a test file whose tests have all finished exits, even with a handle left open; E15 closes every page socket | `e2e/a0/collect.ts`, `e2e/harness/run.ts`, `e2e/experiments/e15-proxy.qual.ts` | Found in your A0 run: E15 answered everything, then hung until its 39-minute timeout. Put into main during your run, before E16 started |
+| 201 | Docs and UI never say npx sandtable; a stale web build is reported when Sandtable starts | docs, README, `features/connect/web`, `packages/install/src/web-build.ts`, `apps/{cli,daemon}` | The install page now sets up `sandtable` as an alias of the checkout's CLI |
+| 202 | App gateway: a body over the node's size limit is answered 413 with the reason | `features/apps/server/gateway.ts` | From E15 |
+| 203 | e2e: E17 and E18 find the stack's upstream files in the network's own folder | `e2e/experiments/services-docker.ts` | Why E18 did not run PQS in your run |
+| 204 | Docs: the first live run of A0's experiments, F21 to F26 | `docs/spike-findings.md`, PLAN.md, `docs/site/start/status.md` | PLAN's one `[A0]` tag is now `[V]` |
+| 205 | Wallet: an optional CIP-103 wallet for the dApps you test on the local network | `features/wallet/` (new), `docs/site/apps/wallet.md`, `features/apps/shared/guide.ts`, `apps/docs/scripts/descriptions.ts`, `package-lock.json` | **Please review.** A remote CIP-103 endpoint (JSON-RPC and an event stream) on its own stable loopback port; accounts are the spec's seeded users; every connect and transaction waits for approval on the Wallet screen (session-only routes), with an opt-in auto-approve per dApp until Sandtable stops. `ledgerApi` reads only; `signMessage` refused (local parties hold no key). **Exception to the token rule (approved by you, decision 27):** the dApp SDK's EventSource puts the wallet's own session token (`stw_`, never a ledger token, origin-bound, hashed in memory) in the event stream's query string; the security page says so. Not yet seen with the real dApp SDK in a browser |
+| 206 | e2e: the wallet's qualification suite, as a step of npm run a0 | `e2e/wallet/`, `e2e/a0/steps.ts` | Not run |
+| 207 | Wallet: its nav icon, and its page says sandtable | `apps/web/src/app/nav-icons.ts`, `docs/site/apps/wallet.md` | From my review. I approved a dApp connection on the demo in the browser |
+| 208 | PLAN: decision 27, the CIP-103 wallet and its one token-in-URL exception | PLAN.md | Approved by you on 2026-12-02 |
+| 209 | Hello example: an optional Wallet card, and wallet.js, a dependency-free CIP-103 client in the template | `examples/hello/ui/`, `examples/template/ui/wallet.js`, `examples/test/wallet.test.ts`, `docs/site/apps/{wallet,write}.md`, READMEs | Asked for by you, to try the wallet end to end. The hello UI's files changed, so opening hello asks for approval again. The wallet window's hand-off is not yet seen in a real browser |
+| 210 | A0 runner: a step stopped at its limit says which tests had finished; estimates from the first run | `e2e/a0/{runner,steps,plan}.ts`, `e2e/experiments/{catalog,e18-pqs.qual}.ts`, `docs/site/contributing/live-checks.md`, `docs/spike-findings.md` | From your first A0 run's output. E15's line said only "took longer than 39 min" though all 14 checks passed. The experiments now plan at about 21 min instead of 49; the full runbook at about 3 h 22 min |
 
 ## Workstreams
 
@@ -247,6 +259,8 @@ What it means for you:
 | `wb/a0-proxy` | `e2e/experiments` E15, E16, E20 | Integrated (commit 188) |
 | `wb/a0-services` | `e2e/experiments` E17, E18, E19 | Integrated (commit 187) |
 | `wb/a0-runner` | `e2e/a0/`, `docs/site/contributing/live-checks.md` | Integrated (commits 189 to 192) |
+| `wb/fixes-1201` | Small fixes of 2026-12-01: docs without npx, the stale web build warning | Integrated (commit 201) |
+| `wb/wallet` | `features/wallet/`, `e2e/wallet/` | Integrated (commits 205, 206) |
 
 
 Rules every agent was given: AGENTS.md, plus no edits to `packages/model` (proposals come back to the lead), no new dependencies, no Docker changes (read-only commands only, and only for B), no downloads, `npm run check` before each commit, qualification suites written as `e2e/<suite>/*.qual.ts` but not run.

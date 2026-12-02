@@ -665,3 +665,15 @@ Read members and topology transactions from every node's Admin API again, instea
 Who may call it: any agent.
 
 Takes no arguments.
+
+## Wallet tools
+
+One for each command of the wallet feature. Each answers with the daemon's JSON.
+
+### `wallet`
+
+Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it listens, the accounts (each seed user with a primary party), the dApps connected to it, the requests that wait for your approval on the Wallet screen, and the last transactions with their update ids or errors. The same as [`sandtable wallet`](../cli/reference.md#sandtable-wallet).
+
+Who may call it: any agent.
+
+Takes no arguments.

@@ -39,11 +39,11 @@ test("--list names every step with its estimate, needs, downloads, and what it d
   for (const step of steps) assert.match(text, new RegExp(`^  ${step.id}: `, "m"), step.id);
   for (const [flag] of FLAGS) assert.ok(text.includes(flag), flag);
   assert.match(text, /^npm run a0: phase A0 in one command\. \d+ steps, about \d+ h( \d+ min)? in all\./);
-  assert.match(text, /estimate from the spike's measurements/);
+  assert.match(text, /estimate from measurements on the reference machine, by the spike and by phase A0's first run/);
   assert.match(text, /registry\.example\/pqs:1 \(about 300 MB, from named in the experiment's catalog entry\)/);
   assert.match(text, /e18 .*\[e2e\/experiments\/e18-pqs\.qual\.ts is not written yet\]/);
   assert.match(text, /disrupts +With --restart-docker, its last test restarts Docker, which stops every container on this machine/);
-  assert.match(text, /qual-a0 \(36000\): topology, deploy, ledger, admin, watch, offline\./);
+  assert.match(text, /qual-a0 \(36000\): topology, deploy, ledger, wallet, admin, watch, offline\./);
 });
 
 test("hosts are started before their first step and stopped after their last, and counted in the total", () => {

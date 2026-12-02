@@ -18,7 +18,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createNodeAccess, LOCALNET_AUDIENCE, signToken } from "@sandtable/canton-client";
-import { install } from "@sandtable/install";
+import { install, staleWebBuild, staleWebBuildMessage } from "@sandtable/install";
 import { sharedLayout } from "@sandtable/layout-shared";
 import { ADMIN_USER, StackManifestSchema, type StackManifest, type UnitKind } from "@sandtable/model";
 import { checkProtoFiles, checkStackFiles, createComposeDriver, ensureProtoFiles, ensureStackFiles, protoCacheDir, stackCacheDir } from "@sandtable/runtime";
@@ -60,6 +60,9 @@ if (existsSync(join(root, ".workbench")) && !existsSync(join(root, ".sandtable")
     `${root} has a .workbench/ folder from before this project was named Sandtable. Sandtable keeps its state in .sandtable/ and does not read the old folder, so a network made then is not managed here. Its containers are named wb-<network>-*: stop it with the version that made it before you start one here.`,
   );
 }
+// A checkout's web build that is older than its sources shows screens as they were. Said once at start.
+const staleWeb = await staleWebBuild(install).catch(() => null);
+if (staleWeb !== null) console.error(staleWebBuildMessage(staleWeb));
 const cacheRoot = join(root, ".sandtable", "cache", "upstream");
 const protoRoot = join(root, ".sandtable", "cache", "protos");
 // The stack loadStack read last: the Admin API's protos come from it.

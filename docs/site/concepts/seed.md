@@ -49,9 +49,9 @@ A DAR entry names a file, relative to `sandtable.json`, and the validators to up
 A party, user, or DAR you make from the Deploy or Permissions screens, or with the CLI, is not written into the spec behind your back. It shows as "not in spec", with an **Add to spec** action that shows the exact changes before it writes them:
 
 ```sh
-npx sandtable spec add party --id dave --on bank-b --preview   # show the change
-npx sandtable spec add party --id dave --on bank-b             # write it, and plan the new revision
-npx sandtable user adopt alice-app --on bank-a                  # a user, with the parties its rights name
+sandtable spec add party --id dave --on bank-b --preview   # show the change
+sandtable spec add party --id dave --on bank-b             # write it, and plan the new revision
+sandtable user adopt alice-app --on bank-a                  # a user, with the parties its rights name
 ```
 
 A user brings along the parties its rights name, when the spec does not have them yet. Some things cannot be added: a validator's operator party, Sandtable's own users, and rights that name a party hosted on another validator.

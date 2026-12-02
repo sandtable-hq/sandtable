@@ -13,6 +13,7 @@ What it does as it is: alice on bank-a sends bob on bank-b a note, and bob ackno
 | `daml/my-example-0.1.0.dar` | The built model. Commit it, so the example opens without Daml tools |
 | `ui/index.html`, `ui/app.js`, `ui/style.css` | The app: static files, no build step, no dependencies |
 | `ui/sandtable.js` | The client module: connects the app to the ledger through Sandtable. Keep it as it is |
+| `ui/wallet.js` | Optional: a client for Sandtable's CIP-103 wallet, for a UI that acts through a wallet as a dApp does. Delete it if you do not use it; keep it as it is if you do |
 | `GUIDE.md` | The walkthrough |
 
 ## The spec

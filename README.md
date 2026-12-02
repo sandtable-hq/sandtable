@@ -13,15 +13,15 @@ Status: M1 and M2 are built and M3 mostly, on fakes and recorded output: the dae
 
 ## Try it
 
-With Docker running and Node 22.18 or newer, no checkout needed:
+With Docker running and Node 22.18 or newer, and the `sandtable` command set up from a checkout as [Install](docs/site/start/install.md) shows:
 
 ```
-npx sandtable open hello                               # the hello example: two validators, a Daml model, an app, and a guide
-npx sandtable open https://github.com/<org>/<example>  # an example from its repository
-npx sandtable new my-example                           # an example of your own, from the template
+sandtable open hello                               # the hello example: two validators, a Daml model, an app, and a guide
+sandtable open https://github.com/<org>/<example>  # an example from its repository
+sandtable new my-example                           # an example of your own, from the template
 ```
 
-`open` shows what the example brings, asks before anything runs, brings the network up, and prints the address of Sandtable's UI and of each app. See [Install](docs/site/start/install.md). The package is built from this repository with `npm run package`, which writes `release/sandtable-<version>.tgz`; it is not published yet, so until then install that tarball, or run from the repository as below.
+`open` shows what the example brings, asks before anything runs, brings the network up, and prints the address of Sandtable's UI and of each app. The npm package is built from this repository with `npm run package`, which writes `release/sandtable-<version>.tgz`. It is not published yet, and its npm name is not chosen. `sandtable` on npm is an unrelated package, so do not run `npx sandtable` outside a checkout of this repository.
 
 ## Run it
 
@@ -39,15 +39,15 @@ The daemon listens on 127.0.0.1 and prints a URL such as `http://127.0.0.1:52011
 In another terminal, the CLI finds the daemon through `my-net/.sandtable/<network>/daemon.json`:
 
 ```
-npx sandtable up --root my-net                    # create and start the network: prints what it interrupts, approves, follows it
-npx sandtable status --root my-net
-npx sandtable plan --root my-net                  # after editing sandtable.json by hand
-npx sandtable approve <plan> --root my-net        # approves every step that waits, after printing what each interrupts or loses
-npx sandtable logs validator-1 --root my-net
-npx sandtable env --root my-net                   # endpoints, party ids, users, and tokens for your application
-npx sandtable env --format dotenv --out .env --root my-net   # the same as SANDTABLE_* variables; --template fills in your own file
-npx sandtable down --root my-net                  # stop every node, keeping data
-npx sandtable help                                # every command, the features' included
+sandtable up --root my-net                    # create and start the network: prints what it interrupts, approves, follows it
+sandtable status --root my-net
+sandtable plan --root my-net                  # after editing sandtable.json by hand
+sandtable approve <plan> --root my-net        # approves every step that waits, after printing what each interrupts or loses
+sandtable logs validator-1 --root my-net
+sandtable env --root my-net                   # endpoints, party ids, users, and tokens for your application
+sandtable env --format dotenv --out .env --root my-net   # the same as SANDTABLE_* variables; --template fills in your own file
+sandtable down --root my-net                  # stop every node, keeping data
+sandtable help                                # every command, the features' included
 ```
 
 Steps that delete data, such as removing a validator, run only after you approve them by name, or with `up --approve-destructive`. `presets/ten-validators.json` is the larger network; see the memory budgets below.

@@ -3,13 +3,13 @@
 // that stops it, then every qualification suite under e2e/, cheapest and least disruptive first, with
 // the recovery suite and its Docker restart last.
 //
-// Every figure here is an estimate, from the spike's measurements on the reference machine
+// Every figure here is an estimate, from measurements on the reference machine
 // (docs/spike-findings.md, F8 to F16, and PLAN.md section 3): a cold start of the SV in about 135 s, a
 // change to the set of validators in 100 to 230 s, and memory from the pre-flight model, 4.2 GB for the
 // SV and its shared processes plus 0.3 GB per validator (measured: 5.1 GB for an SV and one validator
 // with upstream's heaps, 4.7 GB for an SV and three with heaps sized from the node count). Disk per
 // network is from the spike's Postgres volumes: 0.8 GB for an SV and three validators, 0.9 GB for an
-// SV and ten.
+// SV and ten. The experiments' times are what phase A0's first run measured (catalog.ts).
 
 import { CAPABILITIES, type Capability } from "@sandtable/model";
 import { A0_NETWORK, A0_PORT_BASE, A0_SUITE, A0_UNITS } from "../experiments/network.ts";
@@ -174,7 +174,7 @@ export function buildSteps(input: CatalogInput): Step[] {
       suite: A0_SUITE,
       capability: null,
       // The first experiment brings qual-a0 up; the others find it running.
-      minutes: experiment.minutes + (index === 0 ? COLD_OPEN_MINUTES : 1),
+      minutes: experiment.minutes + (index === 0 ? COLD_OPEN_MINUTES : 0),
       memoryMiB: memoryFor(a0.validators, experiment.extraMemoryMB),
       network: a0,
       host: null,
@@ -203,7 +203,7 @@ export function buildSteps(input: CatalogInput): Step[] {
       files: ["e2e/a0/steps/stop-network.step.ts"],
       suite: A0_SUITE,
       capability: null,
-      minutes: CLOSE_MINUTES + 1,
+      minutes: CLOSE_MINUTES,
       memoryMiB: memoryFor(a0.validators),
       network: a0,
       host: null,
@@ -284,6 +284,20 @@ export function buildSteps(input: CatalogInput): Step[] {
       downloads: [],
       env: ["SANDTABLE_DAEMON_URL", "SANDTABLE_TOKEN"],
       needs: [`${a0.name} up, with a two-party transaction (the deploy step makes one)`],
+      disruptive: null,
+    }),
+    suiteStep({
+      id: "wallet",
+      title: "The wallet: CIP-103 for the dApps you test",
+      proves:
+        "Sandtable's CIP-103 endpoint, driven as the dApp SDK's remote adapter drives it: a connection and a transaction approved through the session's routes, the transaction committed with the update the event stream reports, a rejection, and ledgerApi refusing to submit",
+      files: ["e2e/wallet/wallet.qual.ts"],
+      minutes: 2,
+      network: a0,
+      host: "qual-a0",
+      downloads: [],
+      env: HOST_ENV,
+      needs: [`${a0.name} up, with the hello example's seed users and DAR`],
       disruptive: null,
     }),
     suiteStep({

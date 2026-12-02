@@ -14,6 +14,7 @@ import { guideLinkProblems, parseGuide } from "../../features/apps/shared/guide.
 const EXAMPLES = join(import.meta.dirname, "..");
 const ROOT = join(EXAMPLES, "..");
 const CLIENT = join(EXAMPLES, "template", "ui", "sandtable.js");
+const WALLET_CLIENT = join(EXAMPLES, "template", "ui", "wallet.js");
 
 // A file named by URL, as a spec published on its own names it (phase A4).
 interface Download {
@@ -133,6 +134,9 @@ for (const example of examples) {
       for (const app of spec.apps ?? []) {
         const ui = join(dir, uiDirOf(app) ?? "ui");
         assert.equal(readFileSync(join(ui, "sandtable.js"), "utf8"), readFileSync(CLIENT, "utf8"), "ui/sandtable.js matches examples/template/ui/sandtable.js");
+        // The wallet client is optional; an example that has it has the canonical copy.
+        if (existsSync(join(ui, "wallet.js")))
+          assert.equal(readFileSync(join(ui, "wallet.js"), "utf8"), readFileSync(WALLET_CLIENT, "utf8"), "ui/wallet.js matches examples/template/ui/wallet.js");
         for (const file of filesUnder(ui)) {
           const text = readFileSync(file, "utf8");
           assert.doesNotMatch(text, /(src|href)\s*=\s*["'](https?:)?\/\//, `${file} loads nothing from another origin`);

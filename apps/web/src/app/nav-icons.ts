@@ -9,6 +9,7 @@ const BY_NAME: Readonly<Record<string, IconName>> = {
   network: "network",
   connect: "plug",
   apps: "apps",
+  wallet: "transfer",
   deploy: "deploy",
   ledger: "ledger",
   topology: "topology",

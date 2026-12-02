@@ -22,15 +22,15 @@ On the **Agents** screen:
 From a terminal:
 
 ```bash
-npx sandtable agents --root my-net
+sandtable agents --root my-net
 ```
 
 ```bash
-npx sandtable agents add cursor --access operate --root my-net
+sandtable agents add cursor --access operate --root my-net
 ```
 
 ```bash
-npx sandtable agents revoke cursor --root my-net
+sandtable agents revoke cursor --root my-net
 ```
 
 To change an agent's access, revoke it and add it again.

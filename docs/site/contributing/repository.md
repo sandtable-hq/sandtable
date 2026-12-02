@@ -79,7 +79,7 @@ writes the package into `release/package` and packs it into `release/sandtable-<
 
   ```sh
   cd "$(mktemp -d)" && npm init -y && npm install /path/to/release/sandtable-0.0.0.tgz
-  npx sandtable help
+  sandtable help
   ```
 
 Publishing is the maintainer's: `npm publish release/sandtable-<version>.tgz`. The package's name is kept in one place, `PACKAGE_NAME` in `tools/package/src/manifest.ts`. See `tools/package/README.md`.

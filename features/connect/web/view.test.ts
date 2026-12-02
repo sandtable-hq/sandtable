@@ -106,7 +106,7 @@ test("curl calls only paths the code already calls, with the minted token or the
     ].join("\n"),
   );
   const unminted = curlSnippet({ unit: bankA, audience: env.audience, user: "a|b", token: null });
-  assert.match(unminted, /^TOKEN=\$\(npx sandtable token 'a\|b' --on bank-a\)$/m, "a user id is quoted for the shell");
+  assert.match(unminted, /^TOKEN=\$\(sandtable token 'a\|b' --on bank-a\)$/m, "a user id is quoted for the shell");
   assert.match(unminted, /\/v2\/users\/a%7Cb\/rights -H/, "and encoded in the path");
   assert.equal(curlSnippet({ unit: sv, audience: env.audience, user: "x", token: null }), "# global publishes no JSON Ledger API.");
   // What the snippet runs is what a shell reads: the token line sets exactly the token.
@@ -131,7 +131,7 @@ test("gRPC settings: host, port, audience, and how tokens are signed", () => {
   assert.match(settings, /^Port {6}20101$/m);
   assert.match(settings, /^Audience {2}https:\/\/canton\.network\.global$/m);
   assert.match(settings, /^Signed {4}HS256 with upstream's public secret "unsafe"$/m);
-  assert.match(settings, /^Token {5}mint one above, or: npx sandtable token alice-app --on bank-a$/m);
+  assert.match(settings, /^Token {5}mint one above, or: sandtable token alice-app --on bank-a$/m);
   assert.match(grpcSnippet({ unit: bankA, audience: "a", user: "alice-app", token: "eyJ.t" }), /^Token {5}eyJ\.t$/m);
   assert.equal(snippet("grpc", { unit: sv, audience: "a", user: "x", token: null }), "global publishes no gRPC Ledger API.");
   assert.equal(snippet("curl", { unit: bankA, audience: "a", user: "x", token: null }), curlSnippet({ unit: bankA, audience: "a", user: "x", token: null }));

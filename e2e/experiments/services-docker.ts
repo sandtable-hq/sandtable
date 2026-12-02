@@ -254,13 +254,18 @@ export interface StackFacts {
   composeEnv: string | null;
 }
 
-// The stack manifest from stacks/<id>.json and upstream's compose.env from the daemon's cache
-// (.sandtable/cache/upstream/<stack>/localnet/compose.env, verified by the daemon when it started).
-export async function readStack(root: string, stackId: string): Promise<StackFacts> {
+// The stack manifest from stacks/<id>.json and upstream's compose.env from a daemon's cache
+// (<project>/.sandtable/cache/upstream/<stack>/localnet/compose.env, verified by the daemon when it
+// started). A daemon keeps its cache in its project's folder, the spec's folder, so the network's own
+// folder comes first: in the first live run only the repository's root was tried, which has none.
+export async function readStack(root: string, stackId: string, projectDirs: readonly string[] = []): Promise<StackFacts> {
   const manifest = StackManifestSchema.parse(JSON.parse(await readFile(join(root, "stacks", `${stackId}.json`), "utf8")));
-  const path = join(stackCacheDir(manifest, join(root, ".sandtable", "cache", "upstream")), "localnet", "compose.env");
-  const composeEnv = await readFile(path, "utf8").catch(() => null);
-  return { manifest, composeEnv };
+  for (const dir of [...projectDirs, root]) {
+    const path = join(stackCacheDir(manifest, join(dir, ".sandtable", "cache", "upstream")), "localnet", "compose.env");
+    const composeEnv = await readFile(path, "utf8").catch(() => null);
+    if (composeEnv !== null) return { manifest, composeEnv };
+  }
+  return { manifest, composeEnv: null };
 }
 
 // The default a Compose env file gives a variable written NAME=${NAME:-default}, or NAME=value.

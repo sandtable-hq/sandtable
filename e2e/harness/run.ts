@@ -98,7 +98,9 @@ export async function runSuite(files: readonly string[], options: { timeoutMs?: 
 export async function collectRun(files: readonly string[], options: { timeoutMs?: number; onTest?: (outcome: TestOutcome) => void } = {}): Promise<SuiteRun> {
   const tests: TestOutcome[] = [];
   let counts: SuiteCounts | null = null;
-  const stream = run({ files: [...files], concurrency: 1, ...(options.timeoutMs !== undefined ? { timeout: options.timeoutMs } : {}) });
+  // forceExit: a file whose tests and hooks have all finished exits even when a handle it opened is
+  // still open, instead of holding the suite until its timeout.
+  const stream = run({ files: [...files], concurrency: 1, forceExit: true, ...(options.timeoutMs !== undefined ? { timeout: options.timeoutMs } : {}) });
   const base = (file: string | undefined): string => (file ? (file.split("/").pop() ?? file) : "");
   for await (const event of stream) {
     if (event.type === "test:pass" || event.type === "test:fail") {

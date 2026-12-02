@@ -22,7 +22,7 @@ Sandtable shows what the example brings, asks you to approve it, brings up an SV
 | `daml/src/Hello.daml` | The model: `Token` and `TransferOffer` |
 | `daml/test/` | Daml Script tests of the workflow and of what each party may not do |
 | `daml/sandtable-hello-0.1.0.dar` | The built model, which the seed uploads |
-| `ui/` | The app: `index.html`, `app.js`, `style.css`, and `sandtable.js`, the client module, copied unchanged from the template |
+| `ui/` | The app: `index.html`, `app.js`, `style.css`, and `sandtable.js`, the client module, copied unchanged from the template. The optional Wallet card is `wallet-panel.js`, with `wallet.js`, the template's wallet client: it issues a token through Sandtable's CIP-103 wallet, as a dApp would |
 | `GUIDE.md` | The walkthrough |
 
 ## The model
@@ -60,4 +60,4 @@ Then update the sha256 above: `shasum -a 256 daml/sandtable-hello-0.1.0.dar`. A 
 
 ## Checks
 
-The Sandtable repository's tests (`examples/test/`) check, without Docker, that the spec is valid, that the files it names exist, that the app's users are seeded on its validators, that `ui/sandtable.js` is the template's, and that the sha256 above is the DAR's.
+The Sandtable repository's tests (`examples/test/`) check, without Docker, that the spec is valid, that the files it names exist, that the app's users are seeded on its validators, that `ui/sandtable.js` and `ui/wallet.js` are the template's, and that the sha256 above is the DAR's.

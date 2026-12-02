@@ -374,6 +374,8 @@ export interface OpenIo extends LocalIo {
   // How long to wait for a daemon to answer. Default 2 minutes: the first start fetches the stack's
   // upstream files.
   daemonStartMs?: number;
+  // What to say when the web UI the daemon serves is older than its sources, or null. Absent: nothing.
+  webBuildWarning?: () => Promise<string | null>;
 }
 
 export interface OpenFlags {
@@ -466,6 +468,8 @@ export async function runOpen(io: OpenIo, given: string | undefined, flags: Open
       throw error;
     }
     // Printed at once, so the person can watch the network come up in Sandtable while this runs.
+    const stale = await io.webBuildWarning?.().catch(() => null);
+    if (stale) io.err(stale);
     io.out(`Sandtable is at ${sessionUrlOf(client.info)}`);
     io.out("Open it to watch the network come up. The example's apps are served once it is up.");
     const review = await call<ReviewView>(client, "GET", APPS_PATHS.review);

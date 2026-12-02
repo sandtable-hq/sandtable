@@ -76,6 +76,14 @@ before(async () => {
   await symlink(join(dir, "secret.txt"), join(dir, "ui", "link.txt"));
 
   upstream = createServer((request, response) => {
+    // Like the JSON Ledger API past its body size limit: it answers at once and resets the
+    // connection while the body is still being sent.
+    if (request.url === "/v2/too-large") {
+      response.writeHead(413, { "Content-Type": "text/plain" });
+      response.end("EntityStreamSizeException: incoming entity size exceeded size limit");
+      response.on("finish", () => request.socket.destroy());
+      return;
+    }
     let body = "";
     request.on("data", (chunk: Buffer) => (body += chunk.toString()));
     request.on("end", () => {
@@ -442,4 +450,35 @@ test("the call log records WebSockets at their handshake, and refusals before ap
       [false, "/v2/state/ledger-end", 403, "forbidden"],
     ],
   );
+});
+
+test("a body the node refuses for its size is answered 413, not as an unreachable node", async () => {
+  state.approved = true;
+  const size = 16 * 1024 * 1024;
+  // The page keeps sending after the answer, so its own socket may report the closed connection:
+  // that is the page's, and expected.
+  const answer = await new Promise<Answer>((resolve) => {
+    const req = httpRequest(
+      {
+        hostname: "127.0.0.1",
+        port,
+        path: "/sandtable/ledger/bank-a/alice-app/v2/too-large",
+        method: "POST",
+        headers: { Host: `127.0.0.1:${port}`, "Content-Length": String(size) },
+      },
+      (res) => {
+        let body = "";
+        res.on("data", (chunk: Buffer) => (body += chunk.toString()));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body }));
+      },
+    );
+    req.on("socket", (socket) => socket.on("error", () => undefined));
+    req.on("error", (error) => resolve({ status: -1, headers: {}, body: String(error) }));
+    req.end(Buffer.alloc(size, 120));
+  });
+  assert.equal(answer.status, 413, answer.body);
+  // Whichever came first, the node's answer or the reset: either the node's own text, or the
+  // gateway's reason.
+  assert.match(answer.body, /EntityStreamSizeException|closed the connection before it read the whole request body/);
+  assert.doesNotMatch(answer.body, /node-unreachable/);
 });

@@ -1022,6 +1022,20 @@ sandtable topology admin refresh
 
 Takes no arguments. Calls `POST /api/topology/admin/refresh`.
 
+## Wallet commands
+
+From the wallet feature, in `features/wallet/shared`. Each prints the daemon's answer as JSON.
+
+### `sandtable wallet`
+
+Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it listens, the accounts (each seed user with a primary party), the dApps connected to it, the requests that wait for your approval on the Wallet screen, and the last transactions with their update ids or errors.
+
+```sh
+sandtable wallet
+```
+
+Takes no arguments. Calls `GET /api/wallet`.
+
 ## What `sandtable help` prints
 
 ```text
@@ -1113,6 +1127,9 @@ Commands from the topology feature
   topology members [synchronizer]                                List each synchronizer's sequencers, mediators, and participants from the Admin API, with the nodes that list each one. A node that could not be read is listed as unknown, never as missing.
   topology transactions [store] [mapping] [unit] [text] [limit]  List topology transactions per store, newest first, from the Admin API of the SV and every validator, with the nodes that hold each one.
   topology admin refresh                                         Read members and topology transactions from every node's Admin API again, instead of from the cache of the last few seconds.
+
+Commands from the wallet feature
+  wallet  Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it listens, the accounts (each seed user with a primary party), the dApps connected to it, the requests that wait for your approval on the Wallet screen, and the last transactions with their update ids or errors
 
 Flags
   --root <dir>             the project directory with sandtable.json (default: the current directory)

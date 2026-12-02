@@ -72,7 +72,7 @@ A spec revision is a hash of the spec's content. The daemon records the revision
 A hand edit does nothing by itself, so saving a half-finished file or pulling a branch starts nothing. When you are ready:
 
 ```sh
-npx sandtable plan --root my-net
+sandtable plan --root my-net
 ```
 
 The daemon reads the file, makes a plan, and starts the safe steps. The rest wait for your approval. In the UI, the Network screen notices when the spec is ahead of the network and offers the same.

@@ -2,7 +2,7 @@
 
 An example is a repository that someone opens with Sandtable to get a network, your Daml model on it, your UI connected to it, and a guide through what happens. You write it in your own repository, and nobody edits Sandtable to run it.
 
-Start from the template: `npx sandtable new my-example` copies it into a new folder and names the network after it. It is also `examples/template/` in the Sandtable repository. Look at the hello example for a finished one: `npx sandtable open hello` opens a copy of it, and the repository has it in `examples/hello/`.
+Start from the template: `sandtable new my-example` copies it into a new folder and names the network after it. It is also `examples/template/` in the Sandtable repository. Look at the hello example for a finished one: `sandtable open hello` opens a copy of it, and the repository has it in `examples/hello/`.
 
 ## What an example holds
 
@@ -12,6 +12,7 @@ Start from the template: `npx sandtable new my-example` copies it into a new fol
 | `daml/` | Your Daml package, `daml.yaml` and its sources, and the DAR built from them, committed |
 | `ui/` | Your app as static files: `index.html` and whatever it loads |
 | `ui/sandtable.js` | The client module that connects the app to the ledger. Copied from the template, unchanged |
+| `ui/wallet.js` | Optional. A client for Sandtable's [wallet](wallet.md), for a UI that acts through a CIP-103 wallet as a dApp does. Copied from the template, unchanged, when you use it |
 | `GUIDE.md` | The walkthrough |
 | `README.md` | What the example shows, and the DAR's checksum |
 

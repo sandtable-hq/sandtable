@@ -108,7 +108,7 @@ const live: {
 
 before(async () => {
   net = await openA0Network(EXPERIMENT);
-  const stack = await readStack(net.suite.ctx.root, net.suite.ctx.stack);
+  const stack = await readStack(net.suite.ctx.root, net.suite.ctx.stack, [net.exampleDir]);
   image = pqsImage(stack.manifest.canton, process.env[PQS_ENV.image]);
 });
 
@@ -225,10 +225,14 @@ async function ingest(): Promise<QuestionResult> {
     local = await imageInfo(image);
   }
   evidence.imageMB = local.sizeMB;
-  const stack = await readStack(net.suite.ctx.root, net.suite.ctx.stack);
+  const stack = await readStack(net.suite.ctx.root, net.suite.ctx.stack, [net.exampleDir]);
   const postgres = stack.composeEnv === null ? null : stackPostgresImage(stack.composeEnv);
-  if (postgres === null || !(await imageInfo(postgres)).local) {
-    live.detail = `the stack's Postgres image ${postgres ?? "(no cached compose.env)"} is not local`;
+  if (postgres === null) {
+    live.detail = "upstream's compose.env, which names the stack's Postgres image, is in neither qual-a0's folder nor the repository's cache";
+    return { resolved: false, answer: `Not run: ${live.detail}.`, evidence };
+  }
+  if (!(await imageInfo(postgres)).local) {
+    live.detail = `the stack's Postgres image ${postgres} is not local`;
     return { resolved: false, answer: `Not run: ${live.detail}.`, evidence };
   }
   evidence.postgresImage = postgres;

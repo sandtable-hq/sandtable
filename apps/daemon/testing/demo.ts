@@ -93,7 +93,7 @@ const lines = [
         `    then open ${devOrigin}/#token=${encodeURIComponent(demo.token)}`,
       ]),
   "",
-  `  CLI:     npx sandtable status --root ${demo.dir}`,
+  `  CLI:     sandtable status --root ${demo.dir}`,
   "",
   "  Ctrl-C stops the demo and removes its temporary folder.",
   "",

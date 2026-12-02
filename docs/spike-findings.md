@@ -4,7 +4,7 @@ Sandtable was called Canton Workbench when these experiments ran. The names the 
 
 Results of the experiments in the Milestones section of [PLAN.md](../PLAN.md). Scripts are in [e2e/spike](../e2e/spike). Raw results of each run are written to `.workbench/spike/results/`, which is not committed.
 
-Last updated 2026-12-01.
+Last updated 2026-12-02.
 
 ## Status
 
@@ -24,12 +24,12 @@ Last updated 2026-12-01.
 | E12 | Every validator generated | Passed. See F14 |
 | E13 | Park, bring back, take offline | Parking passed. See F16. Taking offline is built over the Admin API, with its scenario in `e2e/network/offline.qual.ts`; not run yet |
 | E14 | Postgres connections (added after E13) | Passed. See F18 |
-| E15 | The JSON Ledger API behind the app gateway (phase A0) | Written, not run. `npm run a0`. What the sources say is below |
-| E16 | Containers reaching loopback ports through `host.docker.internal` (phase A0) | Written, not run |
-| E17 | Wallets and Canton Coin per validator (phase A0) | Written, not run. What the sources say is below |
-| E18 | PQS on a shared-layout participant (phase A0) | Written, not run. What the sources say is below |
-| E19 | What CN Quickstart's licensing app needs (phase A0) | Written, not run. What the sources say is below |
-| E20 | Command completions, and with which rights (phase A0) | Written, not run. What the sources say is below |
+| E15 | The JSON Ledger API behind the app gateway (phase A0) | Passed: all 14 questions answered. See F21 |
+| E16 | Containers reaching loopback ports through `host.docker.internal` (phase A0) | Passed on Docker Desktop. See F22 |
+| E17 | Wallets and Canton Coin per validator (phase A0) | Passed. See F23 |
+| E18 | PQS on a shared-layout participant (phase A0) | Partly: image, configuration, and auth settled; ingest and license not run, from a bug since fixed. See F24 |
+| E19 | What CN Quickstart's licensing app needs (phase A0) | Passed. See F25 |
+| E20 | Command completions, and with which rights (phase A0) | Passed. See F26 |
 
 ## Findings so far
 
@@ -444,38 +444,70 @@ Still to do for E3: a deliberate Docker restart with a network whose intent is s
 
 Also learned: the reference machine cannot run ten agents and a ten-validator network at once. Agents' work alone (TypeScript, tests, Vite) used enough memory to take the Docker VM down. Keep parallel agent work and live networks apart.
 
-## Phase A0: what the sources say before the live run
+## Phase A0, first live run
 
-Read from the pinned sources while the experiments were written, not yet seen on a live network. Each experiment in `e2e/experiments` records what the run shows as findings, and `npm run a0` gathers them into its report. Sources are named in each file's header.
+Run with `npm run a0 -- --only e15,e16,e17,e18,e19,e20,a0-stop` on 2026-12-01, 22:15 to 22:57 UTC, on the reference machine: Docker Desktop 4.86.0, engine 29.7.2, 7.7 GiB and 10 CPUs for Docker, Node 22.18.0, Compose 5.3.1, stack splice-0.10.3. Every experiment ran on `qual-a0`, a copy of the hello example (an SV, bank-a, bank-b), which used about 0.44 GB of disk. The report and every finding, with its evidence, are in the run's folder, `.sandtable/a0/20261201-221517/`, which is not committed.
 
-**E15, the JSON Ledger API behind a proxy.** From Canton's source at the stack's tag (`community/ledger/ledger-json-api`) and the AsyncAPI reference:
+Two things went wrong in the run itself, and both are fixed:
 
-- WebSocket channels: `/v2/updates`, `/v2/state/active-contracts`, `/v2/commands/command-completions`, and the deprecated `/v2/commands/completions`.
-- WebSocket auth: the token is the first `jwt.token.` subprotocol, and an `Authorization` header wins when both are sent. The node always answers with the subprotocol `daml.ws.auth`, so a page that connects directly must offer it. The gateway sends both and removes that answer.
-- Errors on a stream come as a JSON message, not as a close frame.
-- List endpoints answer 413 past 200 elements by default, and take `?limit`.
-- The request timeout is 20 s, and request bodies are capped at 10 MiB.
+- E15 answered all 14 questions, then its test process did not exit: a page WebSocket whose handshake failed stays connected until `close()` is called, and E15 closed only the ones that had opened. The step waited for its 39-minute timeout. The runner and the qualification harness now run test files with `forceExit`, and E15 closes every socket.
+- E18 and E17 looked for upstream's `compose.env` in the repository's `.sandtable/cache`, but a daemon keeps its cache in its project's folder. E18 could not name the stack's Postgres image, so it never ran PQS. They now look in the network's own folder first.
 
-**E17, wallets.** The shared layout runs one wallet UI, the SV's, behind nginx for the host `wallet.localhost`. Every generated validator serves the wallet API under `/api/validator` with Sandtable's tokens. Its one wallet user is the unit id.
+How long each took, from the step logs: `qual-a0` came up from nothing in about 4 minutes, inside E15's first test. Then E15 took 4.2 minutes, nearly all of it the waits of its idle and closing checks (148 s and 90 s); E16 8 s; E17 15 s; E18 19 s without running PQS; E19 10 s; E20 41 s; and stopping `qual-a0` 17 s. The runbook had estimated 49 minutes for these steps, 3 to 40 times each one's real time; its estimates now follow these times, which brings them to about 21 minutes. A step that runs past its limit now says how many of its tests had finished: E15's said only that it took longer than 39 minutes, though all 14 had passed.
 
-- Onboarding another user is `POST /api/validator/v0/admin/users` in `validator-internal.yaml`, with the operator's admin token.
-- Tap, balance, and accepting an offer are in `wallet-internal.yaml`. Internal APIs may change without notice, so product code reaches them only through adapters marked unstable.
-- The wallet UI image derives the validator's URL from the page's own origin plus `/api/validator`, so one wallet UI per validator needs that path routed on its own origin.
+### F21. E15: the app gateway carries the JSON Ledger API, streams included
 
-**E18, PQS.** PQS images follow Canton releases: `europe-docker.pkg.dev/da-images/public/docker/participant-query-store:<Canton version>`, about 305 MB compressed. Anyone can read the manifest, so it pulls without credentials.
+- **HTTP:** 11 reads gave the same status, content type, and body through the gateway as directly. A submission through the gateway committed as the user the path names, and the call log recorded it with its update id. 302 active contracts came back whole through the paged endpoint: 377 KiB, 89 ms through the gateway, 172 ms directly.
+- **The list endpoint** `POST /v2/state/active-contracts` answers 413 `JSON_API_MAXIMUM_LIST_ELEMENTS_NUMBER_REACHED` past 200 elements, directly and through the gateway alike. A UI reads large sets with the paged endpoint or the WebSocket, as `sandtable.js` does.
+- **WebSockets:** the updates, completions (both endpoints), and active-contracts streams open through the gateway and deliver what happens after they opened, 1.3 to 1.4 s after the submission, as directly. The active-contracts stream closes with code 1000 after the snapshot. A page that offers no subprotocol, or `daml.ws.auth`, opens through the gateway. Directly, a page that offers only `jwt.token.<token>` fails the handshake: it must offer `daml.ws.auth`.
+- **Idle:** a WebSocket that has sent nothing is closed by the node after 61 s, without a close frame, directly and through the gateway. A stream that has asked for something stays open: offset checkpoints keep it alive (24 in 150 s).
+- **Closing:** a close the client starts gets no close frame back within 10 s, directly or through the gateway. That is the node's behavior, not the gateway's.
+- **Errors:** refusals reach the page unchanged (403 `NA`, 400, 404). A stream's errors come as a JSON message on the open socket, then a close with 1000. Two error bodies differed by one byte between the two runs of the same request; they carry per-request values, and nothing points at the gateway.
+- **Headers:** none changed apart from what the gateway drops by design (`Set-Cookie`, hop-by-hop headers). `Request-Timeout` and `traceparent` reach the node. The node does not compress its answers.
+- **Size:** a body over the node's 10 MiB limit gets 413 directly, and got 502 `node-unreachable` through the gateway, because the node resets the connection while the body is still being sent. The gateway now answers 413 with what happened.
 
-- It authenticates with OAuth client credentials or a static token (`--pipeline-oauth-accesstoken`). CN Quickstart runs it with a static HS256 token in shared-secret mode, as a user with ReadAs on the provider party.
-- Postgres credentials are mandatory since 3.6.1.
-- No page found states its license terms or asks for a key.
+So PLAN.md's "the proxy must carry every call a UI makes, streams included" holds.
 
-**E19, CN Quickstart's licensing app**, read at commit `2cf01ce` of its default branch:
+### F22. E16: containers reach the host's loopback ports on Docker Desktop
 
-- It pins its own Splice and SDK versions, older than the stack's.
-- Its DAR depends only on the four `splice-api-token-*-v1` 1.0.0 packages, which the stack's Splice ships.
-- Its backend needs gRPC to the provider's Ledger API, the token registry at Scan, and PQS's Postgres. It needs no validator API.
-- Of 35 needs: 16 are provided, 13 are provided differently, and 6 are missing. The missing ones are its backend and one-time setup steps, PQS, its own Postgres, and a wallet UI per validator. They are phase A5's scope.
+- `host.docker.internal` resolves from the default bridge and from the network's own Docker network, without `--add-host` (to 192.168.65.254), and with `--add-host host.docker.internal:host-gateway` (to an IPv6 address).
+- A port Docker publishes on 127.0.0.1, bank-a's JSON Ledger API, answers 200 at `http://host.docker.internal:<port>` from every container.
+- Sandtable's own servers on 127.0.0.1, the daemon and the app gateway, are reached, but refuse `Host: host.docker.internal:<port>` with 403, by design against DNS rebinding. With `Host: 127.0.0.1:<port>` the gateway answers 200 and the daemon 401.
 
-**E20, completions.** `GetCompletions` takes no user id, and leaving out the parties is allowed only for a user who can read as any party. The deprecated `CompletionStream` uses the token's user when no user id is given. Upstream LocalNet's configuration (`localnet/conf/canton/app.conf`) deduplicates commands for 30 s and prunes nothing. `packages/canton-client` has no gRPC Ledger API client, so E20 reads completions over the JSON API only.
+So A5's services reach the validators' APIs through `host.docker.internal` with the published ports, and need neither the daemon nor the gateway. Their Compose files should still set `extra_hosts: host.docker.internal:host-gateway`, which also works here, for engines that do not define the name. Docker Engine on Linux is not checked.
+
+### F23. E17: wallets and Canton Coin
+
+- Every generated validator serves the wallet API under `/api/validator/v0/wallet` on its validator-api endpoint, with one wallet user named after the unit, for its operator party. Sandtable's tokens are accepted.
+- The shared layout runs one wallet UI, the SV's, behind nginx for `Host: wallet.localhost`. No generated validator has one.
+- A seeded user (alice-app, bob-app) is not a wallet user. Onboarding it is `POST /api/validator/v0/admin/users {name, party_id}`, an internal API, with ledger-api-user's token (its own gets 403). It keeps the seeded party and rights, and adds one right to ledger-api-user.
+- A tap of 1000 as alice-app answered 200 in 0.6 s, and alice's balance went from 0 to 200000. A transfer offer of 10 from alice to bob, across the two validators, completed after bob accepted it. A token-standard transfer of 5 completed too.
+- The SV's wallet UI serves bank-a through a loopback proxy that sends `/api/validator` to bank-a's validator API: the page loads and alice's status comes back. Its `config.js` is already right for shared-secret mode.
+
+So A5 can give seeded users wallets and Canton Coin through an adapter marked unstable, and a wallet UI per validator needs no new container, only such a route.
+
+### F24. E18: PQS, partly
+
+- **Image:** `europe-docker.pkg.dev/da-images/public/docker/participant-query-store:3.7.4`, published per Canton release; each PQS minor supports its own Canton minor and the one before. Its manifest is readable with no credentials, so anyone can pull it: 304 MB compressed for arm64, 309 MB for amd64.
+- **Configuration:** HOCON, command line, `-D` properties, or `PQS_` variables. The participant's gRPC Ledger API, its own Postgres (credentials mandatory since 3.6.1), filters by party and template, and where to start.
+- **Auth:** `--source-ledger-auth OAuth`, with client credentials or a static token (`--pipeline-oauth-accesstoken`). CN Quickstart gives it a static HS256 token for a read-only user.
+- **Not settled:** whether it ingests from a shared-layout participant (not run, from the bug above), and its license. No page read states PQS's license terms, and no setting takes a key. Ask Digital Asset before Sandtable pulls PQS for people by default.
+
+### F25. E19: what CN Quickstart's licensing app needs
+
+Read from cn-quickstart at commit `2cf01ce`. Of 35 needs, 16 are provided, 13 are provided differently, and 6 are missing.
+
+- **Provided, checked live:** the gRPC Ledger API (answers with a token, refuses without one), the JSON API, each validator's scan proxy (`dso-party-id` as the validator's wallet user), and Scan's token registry (`/registry/metadata/v1/info`). Sandtable's tokens have the same shape as Quickstart's: HS256, claims `aud` and `sub`, the same audience. The four `splice-api-token-*-v1` packages its DAR depends on are vetted on both validators. Its app-install request commits as it sends it, with `applicationId` and `domainId: ""` as well as with the current field names.
+- **Missing, for A5:** its backend and one-time registration steps (an example's own Compose services), PQS, a Postgres of its own, and a wallet UI for the user's validator (F23).
+
+### F26. E20: command completions
+
+- **Who sees them:** `GetCompletions` for a party shows its completions to every user who can act or read as that party, and to the participant admin and Sandtable's reader. A user with no right to the party gets 403 `NA`. Asking for every party is refused unless the user can read as any party. The deprecated `CompletionStream` shows a user only the commands it submitted itself.
+- **Rejections:** a submission the node refuses at once (a missing contract, a failing Daml assertion) gets an error answer and leaves no completion. One rejected after it was accepted, such as one of two concurrent offers of one Token, gets a completion with the gRPC status (ABORTED, 10) and the node's message (`LOCAL_VERDICT_LOCKED_CONTRACTS`), an offset, and no update id.
+- **Offsets:** a completion's offset is its transaction's offset. `beginExclusive` is exclusive. A list ends once nothing arrives for its idle time (`stream_idle_timeout_ms`, about 0.6 s by default). Asking past the ledger end answers 400 `OFFSET_AFTER_LEDGER_END`.
+- **Retention:** nothing is pruned, so every completion stays readable. A command id is deduplicated only for its deduplication period.
+
+So the call log can learn a late rejection's reason only from completions, read as JSON. No gRPC Ledger API client is needed.
 
 ## First guesses that the experiments will replace
 

@@ -51,6 +51,14 @@ export const ROUTE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "Takes a folder, a git URL, or a spec URL, as `sandtable open` does: clones it with your git or downloads it into your Sandtable home, downloads and checks the files its spec names by URL, adds it to the recent list, and answers its review and the command that opens it. Starts nothing. For your session only",
   "POST /api/apps/approve":
     "Approves the example as the review showed it. The body is `{ fingerprint }`, the review's fingerprint; if the example changed since, the answer is `stale-revision` and nothing is approved. Records it in `.sandtable/<network>/trust.json`, after which the app gateways serve. For your session only: an agent never approves an example",
+  "POST /api/wallet/requests/:id/approve":
+    "Approves a request that waits on the Wallet screen. For a dApp that asks to connect, the body may be `{ primary }`, the party id of the account it acts and reads as by default; it defaults to the first account. For a transaction the body is `{}`, and approving submits it to the account's validator; a committed transaction cannot be undone. For your session only: an agent never approves",
+  "POST /api/wallet/requests/:id/reject":
+    "Rejects a request that waits on the Wallet screen. A rejected transaction never runs, and its dApp hears `txChanged` failed with code 4001. For your session only",
+  "POST /api/wallet/dapps/:id/settings":
+    "Changes a connected dApp's settings. The body is `{ primary?, autoApprove? }`: `primary` is the party id of its new primary account, which the dApp hears as `accountsChanged`; `autoApprove: true` runs the transactions of its origin without asking, until Sandtable stops or it is turned off. For your session only",
+  "POST /api/wallet/dapps/:id/disconnect":
+    "Ends a dApp's connection to the wallet. Its event stream hears `statusChanged` not connected and closes, and its transactions that still wait end with code 4900. For your session only",
 };
 
 // Keyed by topic.
@@ -76,6 +84,8 @@ export const TOPIC_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "The guide, the same as `GET /api/apps/guide`, each time it changes: the file changes, a step starts, or a validator receives updates after a step's mark",
   "apps/calls":
     "One ledger call an app made through its gateway, as `GET /api/apps/calls` lists it, as soon as its answer ends: user, validator, method, path, status, duration, a submission's commands, its update id, or the error",
+  "wallet/status":
+    "The wallet, the same as `GET /api/wallet`, each time it changes: its endpoint starts or fails, a request arrives or is decided, a dApp connects or disconnects, a transaction runs, or the accounts change. Never a token",
 };
 
 // Keyed by error code (API_ERROR_CODES in the model).

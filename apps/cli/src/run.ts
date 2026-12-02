@@ -60,6 +60,8 @@ export interface CliIo {
   runDaemon?: (args: string[]) => Promise<number>;
   // How long `open` waits for the daemon it started to answer.
   daemonStartMs?: number;
+  // open: what to say when the web UI the daemon serves is older than its sources, or null.
+  webBuildWarning?: () => Promise<string | null>;
   // The Sandtable home (packages/home sandtableHome), where `open` fetches examples to and keeps the
   // recent list. Absent: `open` takes folders only, and records nothing.
   home?: string;

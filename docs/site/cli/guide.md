@@ -3,10 +3,10 @@
 `sandtable` is a thin client of the daemon. It finds the daemon for your project, calls its HTTP API, and prints the answer. It never changes a network by itself, so everything it does, the UI can do too, and the other way round.
 
 ```sh
-npx sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
+sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 ```
 
-`npx sandtable` runs the published package without installing it, or the one installed in your project with `npm install sandtable`. From a checkout of the repository, it runs `apps/cli/src/main.ts`. Both behave the same; see [Install](../start/install.md). `npx sandtable help` lists every command. The [command reference](reference.md) has each one with its arguments.
+`sandtable` runs the published package without installing it, or the one installed in your project with `npm install sandtable`. From a checkout of the repository, it runs `apps/cli/src/main.ts`. Both behave the same; see [Install](../start/install.md). `sandtable help` lists every command. The [command reference](reference.md) has each one with its arguments.
 
 Four commands need no daemon to call first. They take a folder or URL as their argument, not `--root`:
 
@@ -20,8 +20,8 @@ Four commands need no daemon to call first. They take a folder or URL as their a
 Sandtable carries two examples, in the package and in the repository's `examples/` folder. Neither is changed when you use it: each is copied first.
 
 ```sh
-npx sandtable open hello        # the hello example: two validators, a Daml model, an app, and a guide
-npx sandtable new my-example    # an example of your own, from the template
+sandtable open hello        # the hello example: two validators, a Daml model, an app, and a guide
+sandtable new my-example    # an example of your own, from the template
 ```
 
 `open hello` copies the hello example into your Sandtable home, `~/Sandtable/examples/hello` (or `SANDTABLE_HOME`), says so before it copies, and opens the copy as it opens any folder: it shows what the example brings, asks before approving it, and brings the network up. The next `open hello` uses your copy as it is, changes included. To start again from the one that ships with Sandtable, copy it elsewhere with `--into <folder>`. A folder named `hello` in the directory you run it in is what you mean instead, and is opened where it is.
@@ -29,8 +29,8 @@ npx sandtable new my-example    # an example of your own, from the template
 `new <folder>` copies the template into a folder that does not exist yet, or an empty one: a spec with an SV, two validators, two parties and their users, a Daml model and its built DAR, a static UI with the client module, and a guide. The network is named after the folder when the folder's name is a network name (1 to 16 lowercase letters, digits, or hyphens, starting with a letter); otherwise it keeps the template's name, `my-example`, and says so. Then:
 
 ```sh
-npx sandtable check my-example  # checks it, without starting anything
-npx sandtable open my-example   # shows what it brings, asks, and brings the network up
+sandtable check my-example  # checks it, without starting anything
+sandtable open my-example   # shows what it brings, asks, and brings the network up
 ```
 
 The folder's `README.md` says how to make it yours: the model, the UI, the guide, and publishing it. See [Write an example](../apps/write.md).
@@ -64,8 +64,8 @@ The core's commands come with the CLI and print for people. Each feature adds it
 A command's arguments can be given in order, or by name as `--<name> <value>`:
 
 ```sh
-npx sandtable deploy dar ./app.dar bank-a,bank-b
-npx sandtable deploy dar ./app.dar --on bank-a,bank-b
+sandtable deploy dar ./app.dar bank-a,bank-b
+sandtable deploy dar ./app.dar --on bank-a,bank-b
 ```
 
 Each argument is read by its kind, which the command reference lists:
@@ -81,7 +81,7 @@ Each argument is read by its kind, which the command reference lists:
 An argument without a kind is read as JSON when it parses as JSON, and as text otherwise. Quote JSON for your shell:
 
 ```sh
-npx sandtable submit create --on bank-a --actAs alice --templateId '#app:Main:Iou' --arguments '{"owner": "alice::1220…"}'
+sandtable submit create --on bank-a --actAs alice --templateId '#app:Main:Iou' --arguments '{"owner": "alice::1220…"}'
 ```
 
 ## Plans from the command line
@@ -111,11 +111,11 @@ Long steps have deadlines, from one to fifteen minutes, after which they fail an
 `env` prints what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token. `token` prints a token for one ledger user.
 
 ```sh
-npx sandtable env --root my-net                                       # the connection contract, as JSON
-npx sandtable env --format dotenv --out .env --root my-net            # SANDTABLE_* variables, in a file readable by you only
-eval "$(npx sandtable env --format shell --root my-net)"              # the same, as export lines
-npx sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
-TOKEN=$(npx sandtable token alice-app --on bank-a --root my-net)
+sandtable env --root my-net                                       # the connection contract, as JSON
+sandtable env --format dotenv --out .env --root my-net            # SANDTABLE_* variables, in a file readable by you only
+eval "$(sandtable env --format shell --root my-net)"              # the same, as export lines
+sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
+TOKEN=$(sandtable token alice-app --on bank-a --root my-net)
 ```
 
 A template is any file with placeholders such as `{{ units.bank-a.endpoints.json-api }}` or `{{ token bank-a alice-app }}`. [Connect your app](../apps/connect.md) lists them, with the variable names and how tokens work.
@@ -143,7 +143,7 @@ A template is any file with placeholders such as `{{ units.bank-a.endpoints.json
 Exit code 3 lets a script tell "waiting for a person" from "failed":
 
 ```sh
-npx sandtable up --root my-net --yes
+sandtable up --root my-net --yes
 if [ $? -eq 3 ]; then echo "a step that deletes data waits to be approved by name"; fi
 ```
 

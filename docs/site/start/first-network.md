@@ -11,7 +11,7 @@ mkdir -p my-net
 cp presets/minimal.json my-net/sandtable.json
 ```
 
-The commands on this page run from a checkout of the repository. With Sandtable installed in a project (see [Install](install.md#in-a-project)), the preset is `node_modules/sandtable/presets/minimal.json` and the daemon starts with `npx sandtable daemon --root my-net`.
+The commands on this page run from a checkout of the repository, with the `sandtable` command set up as [Install](install.md#the-sandtable-command) shows. From the installed npm package, the preset is in the package's `presets/` folder.
 
 It names the network `minimal`, an SV called `global`, and one validator, `validator-1`. In your own application's repository, put `sandtable.json` next to your code and commit it. [The spec](../concepts/spec.md) explains every part.
 
@@ -20,7 +20,7 @@ It names the network `minimal`, an SV called `global`, and one validator, `valid
 The daemon owns the network. Start it for your project and leave it running:
 
 ```sh
-npx sandtable daemon --root my-net
+sandtable daemon --root my-net
 ```
 
 That is the same as `node apps/daemon/src/main.ts --root my-net` from a checkout. It prints the address of the web UI, with a token:
@@ -39,7 +39,7 @@ The daemon also writes its port and token to `my-net/.sandtable/minimal/daemon.j
 In another terminal:
 
 ```sh
-npx sandtable up --root my-net
+sandtable up --root my-net
 ```
 
 `up` makes a plan that creates and starts every unit, prints it with what each step interrupts or loses, and asks before it approves anything:
@@ -59,7 +59,7 @@ The first start takes a while:
 ## 4. Look at it
 
 ```sh
-npx sandtable status --root my-net
+sandtable status --root my-net
 ```
 
 ```text
@@ -78,7 +78,7 @@ Or open the address the daemon printed. The [Network screen](../ui/network.md) s
 ## 5. Connect your application
 
 ```sh
-npx sandtable env --root my-net
+sandtable env --root my-net
 ```
 
 `env` prints, as JSON, every unit's endpoints, the party ids your aliases resolved to, the users the spec seeds, and an admin token for each participant. Party ids differ on every network, so read them from here rather than writing them into your application. Every endpoint listens on 127.0.0.1.
@@ -86,9 +86,9 @@ npx sandtable env --root my-net
 The same values come as a `.env` file, or filled into a config file of your own, and a token for any ledger user is one command away:
 
 ```sh
-npx sandtable env --format dotenv --out .env --root my-net
-npx sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
-npx sandtable token ledger-api-user --on validator-1 --root my-net
+sandtable env --format dotenv --out .env --root my-net
+sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
+sandtable token ledger-api-user --on validator-1 --root my-net
 ```
 
 The **Connect** screen shows them per validator, with snippets. [Connect your app](../apps/connect.md) walks through it, for a backend and for a browser UI.
@@ -98,21 +98,21 @@ The **Connect** screen shows them per validator, with snippets. [Connect your ap
 Add a validator, from the Network screen's **Add validators**, or from the command line:
 
 ```sh
-npx sandtable add bank-a --root my-net
+sandtable add bank-a --root my-net
 ```
 
 `add` writes the change into `sandtable.json` and makes a plan. Adding a validator restarts the shared processes, which interrupts every node for a minute or two, so the plan waits for your approval. `add` prints the plan as JSON. Approve it by its `id`:
 
 ```sh
-npx sandtable approve <plan> --root my-net --wait
+sandtable approve <plan> --root my-net --wait
 ```
 
-`approve` prints what the steps interrupt before it approves them. You can also edit `sandtable.json` by hand and run `npx sandtable plan --root my-net`: a hand edit does nothing until you ask for a plan.
+`approve` prints what the steps interrupt before it approves them. You can also edit `sandtable.json` by hand and run `sandtable plan --root my-net`: a hand edit does nothing until you ask for a plan.
 
 ## 7. Stop it
 
 ```sh
-npx sandtable down --root my-net
+sandtable down --root my-net
 ```
 
 `down` stops every node and keeps its data. `up` starts them again with the same identities.

@@ -52,7 +52,10 @@ export async function runStep(files: readonly string[], write: (line: string) =>
     }
   };
   const base = (file: string | undefined): string => (file ? (file.split("/").pop() ?? file) : "");
-  for await (const event of run({ files: [...files], concurrency: 1 })) {
+  // forceExit: a test file whose tests and hooks have all finished exits even when something it
+  // opened is still open, such as a WebSocket that never completed its handshake. Without it the
+  // step waits for its timeout, though every answer is in (E15's first live run did).
+  for await (const event of run({ files: [...files], concurrency: 1, forceExit: true })) {
     const data = event.data as EventData;
     if (event.type === "test:pass" || event.type === "test:fail") {
       if (data.nesting !== 0) continue;
