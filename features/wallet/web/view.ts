@@ -2,6 +2,9 @@
 
 import type { AccountRef, CommandSummary, ConnectedDapp, PendingRequest, TransactionState, WalletAccount, WalletEndpoint } from "../shared/types.ts";
 
+// The app filter's view of the accounts and transactions lives in shared/, where the server uses it too.
+export { accountsByApp, appOfAccount, transactionsOfApps } from "../shared/apps.ts";
+
 export type Tone = "ok" | "busy" | "warn" | "danger" | "neutral" | "attention" | "unknown";
 
 // The snippet that adds Sandtable's wallet to a dApp built on the dApp SDK, as docs.canton.network's

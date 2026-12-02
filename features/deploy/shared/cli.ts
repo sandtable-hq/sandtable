@@ -4,7 +4,7 @@
 // made absolute against the directory the CLI runs in. The request schemas accept the same values
 // from other clients as strings too (requests.ts).
 
-import type { CliCommand } from "@sandtable/model";
+import type { CliArgument, CliCommand } from "@sandtable/model";
 import { deployRoutes } from "./routes.ts";
 
 const on = { name: "on", description: "The validator", required: true, in: "body", kind: "string" } as const;
@@ -24,6 +24,11 @@ const commandId = {
 } as const;
 const actAs = { name: "actAs", description: "Aliases or party ids, comma-separated", required: true, in: "body", kind: "list" } as const;
 const readAs = { name: "readAs", description: "Aliases or party ids, comma-separated", required: false, in: "body", kind: "list" } as const;
+
+// The app filter (PLAN.md v6, phase A8): an app id, or several separated by commas.
+function appArgument(what: string): CliArgument {
+  return { name: "app", description: `${what}. Several apps separated by commas`, required: false, in: "query", kind: "string" };
+}
 
 export const cliCommands: CliCommand[] = [
   {
@@ -53,7 +58,7 @@ export const cliCommands: CliCommand[] = [
     name: "deploy dars",
     summary: "List the DARs Sandtable knows, whether each is in the spec, and which validators have it",
     route: deployRoutes.dars,
-    arguments: [],
+    arguments: [appArgument("Only this app's validators, and the DARs its spec declares or they hold")],
   },
   {
     name: "deploy packages",
@@ -81,7 +86,7 @@ export const cliCommands: CliCommand[] = [
     name: "party list",
     summary: "List the local parties of every validator, and whether each is in the spec",
     route: deployRoutes.parties,
-    arguments: [],
+    arguments: [appArgument("Only this app's validators and their parties")],
   },
   {
     name: "user add",
@@ -99,7 +104,7 @@ export const cliCommands: CliCommand[] = [
     name: "user list",
     summary: "List the users of every validator with their rights, and whether each is in the spec",
     route: deployRoutes.users,
-    arguments: [],
+    arguments: [appArgument("Only this app's validators and their users")],
   },
   {
     name: "submit create",

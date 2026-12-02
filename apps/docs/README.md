@@ -1,6 +1,6 @@
 # @sandtable/docs
 
-The user documentation site. It renders the Markdown pages in `docs/site` with a small Vite and React app, and generates the reference pages there from the code. Pages are parsed by `@sandtable/markdown` (`packages/markdown`), which the guide panel shares, and drawn by the UI kit's `Markdown` component, so HTML in a page is never interpreted.
+The user documentation site. It renders the Markdown pages in `docs/site` with a small Vite and React app, and generates the reference pages there from the code. Pages are parsed by `@sandtable/markdown` (`packages/markdown`) and drawn by the UI kit's `Markdown` component, so HTML in a page is never interpreted.
 
 ```sh
 npm run docs                     # the dev server at http://127.0.0.1:5180, from the repository's root

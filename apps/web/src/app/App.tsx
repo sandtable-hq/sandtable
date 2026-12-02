@@ -36,7 +36,7 @@ export function App({ services, modules, mock }: AppProps) {
   return (
     <RouterProvider router={services.router}>
       <ToastProvider>
-        <Shell services={services} ctx={ctx} modules={modules} theme={theme} onThemeChange={setTheme} mock={mock}>
+        <Shell services={services} modules={modules} theme={theme} onThemeChange={setTheme} mock={mock}>
           <ModuleOutlet services={services} ctx={ctx} modules={modules} />
         </Shell>
       </ToastProvider>

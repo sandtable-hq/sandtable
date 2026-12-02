@@ -4,7 +4,7 @@ The web UI is a page the daemon serves, on the same address as its API. It talks
 
 ## Open it
 
-When the daemon starts, it prints an address with a session token:
+`sandtable start` prints an address with a session token as soon as the daemon it starts answers, and so does `sandtable daemon` when you run the daemon by itself:
 
 ```text
 http://127.0.0.1:52011/#token=Xr7…
@@ -20,11 +20,19 @@ The daemon serves the UI from `apps/web/dist`. If you have not built it, it serv
 
 ## Around the screens
 
-- **The sidebar** lists the screens: Network, Connect, Apps, Wallet, Deploy, Ledger, Topology, Permissions, and Agents. Below 900 pixels wide it folds into a top bar with a menu.
-- **Guide**, under the screens when the example has a guide, opens it in a panel beside every screen: beside the screen from 1200 pixels wide, over it below, and from the book icon in the top bar on a phone. It stays open while you move between screens and when you reload the tab. See [Follow a guide](../apps/guide.md).
+- **The sidebar** lists the screens: Network, Connect, Wallet, Deploy, Ledger, Topology, Permissions, and Agents. Below 900 pixels wide it folds into a top bar with a menu.
 - **At its foot**: the network's name and layout, whether live updates arrive (**Live**, **Connecting**, **Reconnecting**, **Offline**, or **Token rejected**), memory against what Docker has, and the theme: the system's choice, light, or dark.
 - **Live updates.** The page keeps one event stream open to the daemon. A change made anywhere, in another tab or from the CLI, shows up without a reload. After the stream reconnects, the page reads the network and the plans again, in case it missed something.
 - **Unknown is never empty.** When a read fails, a screen keeps the last data it had, says from when, and says what failed. It never shows an empty network or a zero it could not read.
+
+## Filtering by app
+
+When the network is composed of [apps](../concepts/spec.md#a-network-composed-of-apps), the sidebar lists them under **Apps**. Choose one to show only what belongs to it on every screen, and choose more to add them. Choose a chosen app again to take it away.
+
+- The filter is in the address, as `?app=registry`, or `?app=registry&app=dex` for two. A link you share or open in a new tab keeps it, and so does moving between screens.
+- While it is on, a bar over every screen names the apps it keeps. **Show everything** turns it off. An address that names an app the network does not have says so, and offers to remove it from the filter.
+- What belongs to an app: the validators that run it, the parties its app spec declares, the parties hosted on its validators (such as those its backend allocates as it runs), the users its app spec declares or that are on its validators, and the DARs its app spec declares. A transaction belongs to each app whose validators saw it or whose parties are in it, so one between two apps shows under both.
+- Every screen applies it: [Network](network.md#the-app-filter), [Connect](../apps/connect.md#the-connect-screen), [Wallet](../apps/wallet.md#accounts-by-app), [Deploy](deploy.md#the-app-filter), [Ledger](ledger.md#live), whose live view also marks the updates between apps, [Topology](topology.md#the-app-filter), and [Permissions](permissions.md#the-app-filter). Each page says what it keeps.
 
 ## With the dev server
 
@@ -43,7 +51,6 @@ Without `SANDTABLE_DAEMON_URL`, the dev server runs the UI on an in-page mock of
 
 - [Network](network.md): the network, its units, plans, logs, endpoints, and tokens.
 - [Connect](../apps/connect.md#the-connect-screen): what your application needs to reach each validator: endpoints, party ids, users, a token for a user, snippets, and the network's `.env` and `env.json`.
-- [Apps](../apps/open.md#the-apps-screen): the example's apps with their addresses and status, the ledger calls each made, and the review of what the example brings, with the button that approves it.
 - [Wallet](../apps/wallet.md): Sandtable's CIP-103 wallet for the dApps you test: its endpoint and a snippet for the dApp SDK, the connections and transactions that wait for your approval, the connected dApps, recent transactions, and the accounts.
 - [Topology](topology.md): party hosting, package vetting, synchronizer members, topology transactions.
 - [Deploy](deploy.md): DARs, parties, users, and command submission.

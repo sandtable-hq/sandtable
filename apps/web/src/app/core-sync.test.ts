@@ -44,7 +44,7 @@ test("env events land in the cache, checked with the model's schema", () => {
   const env = { version: 1, network: "demo", audience: "a", units: [] };
   dispatch({ event: "env", data: JSON.stringify(env), lastEventId: "1" });
   dispatch({ event: "env", data: JSON.stringify({ network: "demo", audience: "a", units: [] }), lastEventId: "2" });
-  assert.deepEqual(cache.get(CORE_QUERY_KEYS.env).data, env);
+  assert.deepEqual(cache.get(CORE_QUERY_KEYS.env).data, { ...env, apps: [] }, "an env from before apps reads as one of no app");
   assert.deepEqual(bad, ["env"], "an env without a version is refused");
   assert.equal(parseEnv(null), null);
   stop();

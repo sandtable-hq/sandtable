@@ -20,10 +20,11 @@ async function call<Response>(
   def: RouteDef<unknown, unknown, Response>,
   params: Record<string, string>,
   body?: unknown,
+  query: Record<string, string> = {},
 ): Promise<Response> {
   const route = find(module, def);
   const parsed = route.body ? route.body.parse(body) : undefined;
-  return (await route.handle({ params, body: parsed, query: {}, signal: new AbortController().signal }, ctx)) as Response;
+  return (await route.handle({ params, body: parsed, query, signal: new AbortController().signal }, ctx)) as Response;
 }
 
 async function rejects(promise: Promise<unknown>, code: string, pattern?: RegExp): Promise<RouteError> {
@@ -381,6 +382,7 @@ test("parties: the node's list, with aliases from the environment, local parties
       { id: "bank-a", kind: "validator", endpoints: [], parties: { alice: ALICE }, users: [], adminToken: "t" },
       { id: "bank-b", kind: "validator", endpoints: [], parties: { bob: BOB }, users: [], adminToken: "t" },
     ],
+    apps: [],
   };
   const parties = await call<{ id: string; unit: string | null; alias: string | null; local: boolean; inSpec: boolean }[]>(module, ctx, ledgerRoutes.parties, {
     unit: "bank-a",
@@ -415,7 +417,7 @@ test("bodies: absent means no filters, numbers may be text, and unknown fields a
 test("parties are listed as the participant admin user: the reader user may not list parties", async () => {
   const { module, ctx, a } = network();
   a.knownParties = [{ party: ALICE, local: true }];
-  ctx.envValue = { version: 1, network: "demo", audience: "aud", units: [] };
+  ctx.envValue = { version: 1, network: "demo", audience: "aud", units: [], apps: [] };
   ctx.nodes.actors.length = 0;
   await call(module, ctx, ledgerRoutes.parties, { unit: "bank-a" });
   assert.deepEqual(
@@ -436,6 +438,7 @@ function withAliases(ctx: FakeContext): void {
       { id: "bank-a", kind: "validator", endpoints: [], parties: { alice: ALICE }, users: [], adminToken: "t" },
       { id: "bank-b", kind: "validator", endpoints: [], parties: { bob: BOB }, users: [], adminToken: "t" },
     ],
+    apps: [],
   };
 }
 
@@ -602,6 +605,33 @@ test("live: the newest updates across units, filtered, with the filter resolved 
   const none = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { template: "Main:Other" });
   assert.deepEqual(none.headers, []);
   await rejects(call(module, ctx, ledgerRoutes.live, {}, { unit: "nobody" }), "not-found");
+});
+
+test("live and collectors take app: an app's updates, held by its validators or witnessed by its parties, and each update's apps", async () => {
+  const { module, ctx } = network();
+  withAliases(ctx);
+  // A lending app on bank-b, whose party is bob.
+  ctx.snapshot = {
+    ...ctx.snapshot,
+    apps: [{ id: "lender", title: "Lender", source: { kind: "path", path: "l.json" }, validators: ["bank-b"], parties: ["bob"], users: [], dars: [] }],
+  };
+  ctx.envValue = { ...ctx.envValue, apps: [{ id: "lender", title: "Lender", validators: ["bank-b"], parties: { bob: BOB }, users: [] }] };
+  await collect(module, ctx, "bank-a");
+  await collect(module, ctx, "bank-b");
+  const all = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, {});
+  const lender = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { app: "lender" });
+  assert.ok(lender.headers.length > 0);
+  assert.ok(lender.headers.every((h) => lender.apps[h.updateId]?.includes("lender")));
+  assert.ok(
+    all.headers.filter((h) => all.apps[h.updateId] === undefined).every((h) => h.unit === "bank-a" && !h.witnesses.includes(BOB)),
+    "an update of no app is held by bank-a alone, and bob is not in it",
+  );
+  await rejects(call(module, ctx, ledgerRoutes.live, {}, { app: "nope" }), "invalid-request", /no app nope: its apps are lender/);
+  const collectors = await call<{ unit: string }[]>(module, ctx, ledgerRoutes.collectors, {}, undefined, { app: "lender" });
+  assert.deepEqual(
+    collectors.map((s) => s.unit),
+    ["bank-b"],
+  );
 });
 
 test("template types: from the spec's DARs, unknown when the spec cannot be read", async () => {

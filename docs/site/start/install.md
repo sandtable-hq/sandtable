@@ -7,10 +7,9 @@ Run Sandtable from a checkout of its repository, with the `sandtable` command se
 | What | Version | Why |
 | --- | --- | --- |
 | Node | 22.18 or newer | Runs the CLI, the daemon, and the MCP server |
-| Docker with Compose | Compose 2.26 or newer | Runs the network. Not needed for the demo, `check`, or `new` |
+| Docker with Compose | Compose 2.26 or newer | Runs the network. Not needed for the demo or `check` |
 | Memory for Docker | About 5 GB for an SV and one validator, plus about 0.3 GB per further validator | Docker Desktop's VM must have it. See [Memory](#memory) |
 | Disk | Several gigabytes | For the Splice and Canton images |
-| git | Any recent version | Only to open an example from a git URL: Sandtable clones it with your git |
 
 The reference machine is an Apple M1 Pro with 16 GB of memory, with 7.65 GiB given to Docker. macOS is the platform Sandtable is built on; the daemon and the web UI should run on Linux too.
 
@@ -32,7 +31,7 @@ The daemon serves the web UI from `apps/web/dist` when it exists. Build it once,
 npm run build -w apps/web
 ```
 
-Without it, the daemon serves only its API, and you can run the UI's dev server instead. See [Opening the UI](../ui/opening.md). When the build is older than the UI's sources, the daemon and `sandtable open` say so when they start.
+Without it, the daemon serves only its API, and you can run the UI's dev server instead. See [Opening the UI](../ui/opening.md). When the build is older than the UI's sources, the daemon and `sandtable start` say so when they start.
 
 ## The sandtable command
 
@@ -42,20 +41,19 @@ Every page of these docs runs the CLI as `sandtable`. Make that command run your
 echo "alias sandtable=\"node --disable-warning=ExperimentalWarning $PWD/apps/cli/src/main.ts\""
 ```
 
-Then, from any folder:
+Then:
 
 ```sh
 sandtable help
-sandtable open hello                               # the hello example that ships with Sandtable
-sandtable open https://github.com/<org>/<example>  # an example from its repository
-sandtable new my-example                           # an example of your own, from the template
+sandtable check samples/hello   # checks the hello sample's spec and DAR, without starting anything
+sandtable start samples/hello   # starts it: run from the repository's root
 ```
 
-`open hello` copies the hello example into your Sandtable home, `~/Sandtable` (or `SANDTABLE_HOME`), and `new` copies the template into the folder you name, both from the repository's `examples/`. See [Using the CLI](../cli/guide.md#start-with-the-examples-that-ship-with-sandtable). `sandtable open` starts Sandtable's daemon for the example itself and stops it when you press Ctrl-C.
+`sandtable start <folder>` takes a project folder with a `sandtable.json`, or the spec file itself. It checks the spec, starts Sandtable's daemon for the folder and stays in the foreground, prints the address of the web UI, and brings the network up once you approve the plan. Ctrl-C stops Sandtable; the network's containers keep running. [Your first network](first-network.md) walks through it. The hello sample is described in `samples/hello/README.md`.
 
 > **Warning** Do not run `npx sandtable` outside the repository. Inside it, `npx` finds the checkout's CLI. Anywhere else it downloads the npm package named `sandtable`, which is an unrelated project.
 
-To run the daemon on its own for a project, as [Your first network](first-network.md) does:
+To run the daemon by itself for a project, without bringing the network up:
 
 ```sh
 sandtable daemon --root my-net
@@ -63,9 +61,13 @@ sandtable daemon --root my-net
 
 It runs in the foreground, prints the address of the UI, and stops on Ctrl-C. Every flag goes to the daemon. When no daemon runs, `sandtable status` and the other commands print this command, and the daemon's full path for starting it with Node directly. The daemon is also `node apps/daemon/src/main.ts`, and the MCP server that coding agents start is `node apps/mcp/src/main.ts` (see [Connect an agent](../agents/mcp.md)).
 
+## Sandtable's home
+
+When a spec names a DAR by URL, `sandtable start` and `sandtable check` download it once and keep it, by its sha256, in `~/Sandtable/cache/sha256`. Set `SANDTABLE_HOME` to keep it elsewhere. Nothing else is written there. See [Seed](../concepts/seed.md#dars).
+
 ## The npm package
 
-`npm run package` builds the package into `release/sandtable-<version>.tgz`: the CLI, the daemon, and the MCP server compiled to JavaScript, the web UI, the stack manifests, the presets, the example template, and the hello example. Installed, it gives two commands, `sandtable` and `sandtable-mcp`, and behaves as a checkout does. It is not published yet: until it is, install the tarball itself, such as `npm install -g ./release/sandtable-<version>.tgz`.
+`npm run package` builds the package into `release/sandtable-<version>.tgz`: the CLI, the daemon, and the MCP server compiled to JavaScript, the web UI, the stack manifests, the presets, and the hello sample in `samples/hello`. Installed, it gives two commands, `sandtable` and `sandtable-mcp`, and behaves as a checkout does. It is not published yet: until it is, install the tarball itself, such as `npm install -g ./release/sandtable-<version>.tgz`. Copy a sample out of the package into a folder of your own before you start it.
 
 To build the package yourself, see [Build the package](../contributing/repository.md#build-the-package).
 
@@ -85,6 +87,6 @@ Before it starts anything, the daemon checks that Docker answers, that Compose i
 
 ## Next
 
-- [Open an example](../apps/open.md), such as `sandtable open hello`.
+- [Run your first network](first-network.md) with `sandtable start`.
 - [Try the demo](demo.md), which needs no Docker. It runs from a checkout.
-- [Run your first network](first-network.md).
+- [Connect your app](../apps/connect.md) to the network.

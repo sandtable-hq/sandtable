@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COLLECTOR_STATES, type ActiveContract, type LedgerEvent } from "@sandtable/model";
+import { COLLECTOR_STATES, appFilterOf, type ActiveContract, type LedgerEvent } from "@sandtable/model";
 import { cliCommands } from "./cli.ts";
 import { ledgerRoutes, type LedgerCollectorStatus } from "./routes.ts";
 import {
+  appsOfUpdate,
+  describeApps,
+  partiesOfUpdate,
   beforeSearch,
   buildEventTree,
   collectorFor,
@@ -353,8 +356,12 @@ test("CLI commands name the feature's routes and declare every path parameter", 
     const declared = command.arguments.filter((a) => a.in === "path").map((a) => a.name);
     assert.deepEqual(declared, pathParams, command.name);
     for (const argument of command.arguments) if (argument.in === "path") assert.ok(argument.required);
-    // Routes without a body take no body arguments.
-    if (command.route.method === "GET") assert.ok(command.arguments.every((a) => a.in === "path"));
+    // Routes without a body take no body arguments: path ones, and the app filter in the query.
+    if (command.route.method === "GET")
+      assert.ok(
+        command.arguments.every((a) => a.in === "path" || (a.in === "query" && a.name === "app")),
+        command.name,
+      );
   }
   for (const wanted of ["updates", "tx", "acs", "contract", "workflow", "ledger types", "ledger recent"]) assert.ok(names.has(wanted), wanted);
   // Every route has a command, so the CLI and the MCP server reach it.
@@ -363,4 +370,54 @@ test("CLI commands name the feature's routes and declare every path parameter", 
       cliCommands.some((c) => c.route.path === route.path && c.route.method === route.method),
       route.path,
     );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Apps (PLAN.md v6, phase A8)
+
+test("a settlement on the DEX's validator that moves the registry's holdings is between the two apps", () => {
+  const apps = [
+    { id: "registry", title: "Token registry", source: { kind: "path" as const, path: "r.json" }, validators: ["issuer"], parties: [], users: [], dars: [] },
+    { id: "dex", title: "DEX", source: { kind: "path" as const, path: "d.json" }, validators: ["market"], parties: [], users: [], dars: [] },
+  ];
+  const env = { apps: [{ id: "registry", title: "Token registry", validators: ["issuer"], parties: { "registry-admin": "admin::1" }, users: [] }] };
+  const filter = appFilterOf(apps, env, []);
+  const header = {
+    unit: "market",
+    offset: 7,
+    updateId: "u1",
+    kind: "transaction" as const,
+    synchronizerId: "s",
+    recordTime: "2026-12-02T10:00:00Z",
+    commandId: null,
+    workflowId: null,
+    templates: [],
+    witnesses: ["dex-operator::2"],
+    paidTrafficCost: null,
+  };
+  const events: LedgerEvent[] = [
+    {
+      kind: "exercised",
+      eventId: "u1:0",
+      contractId: "c0",
+      templateId: "t",
+      choice: "Settle",
+      consuming: true,
+      actingParties: ["dex-operator::2"],
+      witnesses: ["dex-operator::2"],
+      argument: null,
+      result: null,
+      children: ["u1:1"],
+    },
+    { kind: "created", eventId: "u1:1", contractId: "c1", templateId: "t", witnesses: [], signatories: ["admin::1"], observers: ["alice::3"], payload: null },
+  ];
+  assert.deepEqual(partiesOfUpdate({ header, events }).sort(), ["admin::1", "alice::3", "dex-operator::2"]);
+  const apps1 = appsOfUpdate(filter, { units: ["market"], updates: [{ header, events }] });
+  assert.deepEqual(apps1, ["registry", "dex"]);
+  assert.equal(describeApps(apps1, filter.titleOf), "between Token registry and DEX");
+  assert.equal(describeApps(["dex"], filter.titleOf), "DEX");
+  assert.equal(describeApps([], filter.titleOf), null);
+  assert.deepEqual(appsOfUpdate(filter, { units: ["bank-a"], parties: ["alice::3"] }), [], "a transfer between traders is in no app");
+  // The live view knows the units an update was seen on: both apps' validators, so between them.
+  assert.deepEqual(appsOfUpdate(filter, { units: ["bank-a", "issuer", "market"], parties: [] }), ["registry", "dex"]);
 });

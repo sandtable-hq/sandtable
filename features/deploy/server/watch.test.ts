@@ -9,7 +9,7 @@ import { DeployError } from "./errors.ts";
 import { harness, memoryDeps, specOf, temporaryDir, type Harness } from "./testing.ts";
 import { WatchService } from "./watch.ts";
 import { DPM_MISSING, findDpm } from "./watch-runner.ts";
-import { copyExampleDaml, fails, fakeDpm, fakeFolders, held, makeDar, manualTimers, PACKAGE_A, PACKAGE_B, writesDar, type FakeDpm } from "./watch-testing.ts";
+import { copySampleDaml, fails, fakeDpm, fakeFolders, held, makeDar, manualTimers, PACKAGE_A, PACKAGE_B, writesDar, type FakeDpm } from "./watch-testing.ts";
 
 const DAR = "./daml/sandtable-hello-0.1.0.dar";
 const BUILT = makeDar("sandtable-hello", "0.1.0", PACKAGE_A);
@@ -36,7 +36,7 @@ interface Setup {
 async function setup(t: { after(fn: () => Promise<void>): void }, options: { dpm?: FakeDpm; dpmFound?: boolean; spec?: NetworkSpec } = {}): Promise<Setup> {
   const { dir, remove } = await temporaryDir();
   t.after(remove);
-  const project = await copyExampleDaml("hello", dir);
+  const project = await copySampleDaml("hello", dir);
   const h = harness({ spec: options.spec ?? helloSpec() });
   const folders = fakeFolders();
   const timers = manualTimers();
@@ -393,7 +393,7 @@ test("the daemon's stop ends watch mode and waits for a running build", async (t
   assert.equal((await s.status()).builds[0]?.outcome, "cancelled");
 });
 
-test("with the real dpm: a change to a copy of examples/hello builds it and uploads it", { timeout: 300_000 }, async (t) => {
+test("with the real dpm: a change to a copy of samples/hello builds it and uploads it", { timeout: 300_000 }, async (t) => {
   const dpm = await findDpm();
   if (dpm === null) {
     t.skip("dpm is not installed");
@@ -401,7 +401,7 @@ test("with the real dpm: a change to a copy of examples/hello builds it and uplo
   }
   const { dir, remove } = await temporaryDir();
   t.after(remove);
-  const project = await copyExampleDaml("hello", dir);
+  const project = await copySampleDaml("hello", dir);
   const h = harness({ spec: helloSpec() });
   const folders = fakeFolders();
   const timers = manualTimers();

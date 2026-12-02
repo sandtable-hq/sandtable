@@ -18,18 +18,12 @@ import {
   StackManifestSchema,
   TOPOLOGY_MAPPING_KINDS,
   UNIT_STATUSES,
-  appBlockCount,
-  appsOf,
   canonicalJson,
   darFieldOf,
   darFileOf,
   darKeyOf,
   downloadsOf,
-  guideFileOf,
-  guideNameOf,
   isDownloadUrl,
-  isRelativeInside,
-  uiDirOf,
   coreRoutes,
   handler,
   linksOf,
@@ -37,7 +31,7 @@ import {
   partyHint,
   pathOf,
   revisionOf,
-  specJsonSchema,
+  JSON_SCHEMAS,
   topologyStoreKey,
   type NetworkSpec,
   type NetworkSpecInput,
@@ -194,64 +188,7 @@ test("ports must stay below the ephemeral range", () => {
   assert.ok(problems({ ...minimal, seed: {}, units, runtime: { portBase: 48000 } }).some((line) => line.includes("ephemeral")));
 });
 
-test("apps and a guide are optional, and a spec without them hashes as before", async () => {
-  const spec = valid(minimal);
-  assert.equal(spec.apps, undefined);
-  assert.equal(spec.guide, undefined);
-  assert.deepEqual(appsOf(spec), []);
-  assert.equal(appBlockCount(spec), 0);
-  assert.ok(!("apps" in JSON.parse(canonicalJson(spec))));
-  const withApps = valid({
-    ...minimal,
-    apps: [{ id: "hello", title: "Hello, Canton", ui: { dir: "ui" }, on: ["bank-a"], users: ["alice-app"] }],
-    guide: "GUIDE.md",
-  });
-  assert.deepEqual(withApps.apps?.[0]?.ui, { dir: "ui" });
-  assert.equal(withApps.guide, "GUIDE.md");
-  assert.equal(appBlockCount(withApps), 1);
-  assert.notEqual(await revisionOf(spec), await revisionOf(withApps));
-});
-
-test("an app's ids, units, users, and paths follow the spec's rules", () => {
-  const seed = {
-    ...minimal.seed,
-    users: [
-      { id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] },
-      { id: "bob-app", on: "bank-b", rights: [{ actAs: "bob" }] },
-    ],
-  };
-  const app = { id: "hello", ui: { dir: "ui" }, on: ["bank-a", "bank-b"], users: ["alice-app", "bob-app"] };
-  assert.deepEqual(problems({ ...minimal, seed, apps: [app] }), []);
-  const found = problems({
-    ...minimal,
-    seed,
-    apps: [app, { ...app, on: ["bank-a", "global", "ghost", "bank-a"], users: ["bob-app", "carol-app", "carol-app"] }, { ...app, id: "other", on: [] }],
-  });
-  for (const expected of [
-    'apps.1.id: app id "hello" is also used by apps.0',
-    'apps.1.on.1: "global" is not a validator in this spec',
-    'apps.1.on.2: "ghost" is not a validator in this spec',
-    'apps.1.on.3: "bank-a" is named twice',
-    'apps.1.users.0: "bob-app" is not seeded (seed.users) on any of the app\'s units: bank-a, global, ghost, bank-a',
-    'apps.1.users.2: user "carol-app" is named twice',
-  ])
-    assert.ok(
-      found.some((line) => line === expected),
-      `expected "${expected}" in:\n${found.join("\n")}`,
-    );
-  // Field rules come first: an app with no units is reported, and the rules that span fields wait.
-  assert.ok(problems({ ...minimal, apps: [{ ...app, on: [] }] }).some((line) => line.startsWith("apps.0.on:")));
-  for (const dir of ["/abs/ui", "../ui", "ui/../../x", "ui\\dist", ""])
-    assert.ok(
-      problems({ ...minimal, seed, apps: [{ ...app, ui: { dir } }] }).some((line) => line.startsWith("apps.0.ui.dir:")),
-      dir,
-    );
-  assert.ok(problems({ ...minimal, guide: "../GUIDE.md" }).some((line) => line.startsWith("guide:")));
-  assert.ok(problems({ ...minimal, seed, apps: [{ ...app, id: "Hello" }] }).some((line) => line.startsWith("apps.0.id: an app id is")));
-  assert.ok(isRelativeInside("ui/dist") && isRelativeInside("./ui") && !isRelativeInside("C:/ui"));
-});
-
-test("a DAR, an app's UI, and the guide may be named by URL with their sha256, and stay valid by path", async () => {
+test("a DAR may be named by URL with its sha256, and stays valid by path", async () => {
   const sha = (char: string): string => char.repeat(64);
   const seed = {
     ...minimal.seed,
@@ -262,31 +199,15 @@ test("a DAR, an app's UI, and the guide may be named by URL with their sha256, a
       { url: "https://example.com/c.dar", sha256: sha("c"), on: ["bank-b"] },
     ],
   };
-  const spec = valid({
-    ...minimal,
-    seed,
-    apps: [
-      { id: "hello", ui: { dir: "ui" }, on: ["bank-a"], users: ["alice-app"] },
-      { id: "packed", ui: { archive: { url: "http://127.0.0.1:8080/ui.zip", sha256: sha("d") } }, on: ["bank-a"], users: ["alice-app"] },
-    ],
-    guide: { url: "https://example.com/GUIDE.md", sha256: sha("e") },
-  });
+  const spec = valid({ ...minimal, seed });
   const [byPath, checked, byUrl] = spec.seed.dars;
   assert.ok(byPath !== undefined && checked !== undefined && byUrl !== undefined);
   assert.deepEqual([darKeyOf(byPath), darKeyOf(checked), darKeyOf(byUrl)], ["./dars/a.dar", "./dars/b.dar", "https://example.com/c.dar"]);
   assert.deepEqual([darFileOf(byPath), darFileOf(byUrl)], ["./dars/a.dar", `.sandtable/_downloads/${sha("c")}.dar`]);
   assert.deepEqual([darFieldOf(byPath), darFieldOf(byUrl)], ["path", "url"]);
-  assert.deepEqual(appsOf(spec).map(uiDirOf), ["ui", `.sandtable/_downloads/${sha("d")}`]);
-  assert.equal(guideFileOf(spec), `.sandtable/_downloads/${sha("e")}.md`);
-  assert.equal(guideNameOf(spec), "https://example.com/GUIDE.md");
-  assert.equal(guideFileOf({ guide: "GUIDE.md" }), "GUIDE.md");
   assert.deepEqual(
     downloadsOf(spec).map((item) => `${item.kind} ${item.at} ${item.local}`),
-    [
-      `dar seed.dars.2 .sandtable/_downloads/${sha("c")}.dar`,
-      `ui-archive apps.1.ui.archive .sandtable/_downloads/${sha("d")}`,
-      `guide guide .sandtable/_downloads/${sha("e")}.md`,
-    ],
+    [`dar seed.dars.2 .sandtable/_downloads/${sha("c")}.dar`],
   );
   assert.deepEqual(downloadsOf(valid(minimal)), []);
   // A parsed spec parses again to itself: plans keep their spec and read it back after a restart.
@@ -314,25 +235,8 @@ test("URLs are https, or http on this machine, and each one comes with a sha256"
     dar({ path: "a.dar", url: "https://example.com/a.dar", sha256: sha }).join("\n"),
   );
   assert.ok(dar({}).some((line) => line.startsWith("seed.dars.0.path:")));
-  assert.ok(problems({ ...minimal, guide: { url: "https://example.com/GUIDE.md" } }).some((line) => line.startsWith("guide.sha256:")));
-  assert.ok(problems({ ...minimal, guide: { path: "GUIDE.md" } }).length > 0);
-  const seed = { ...minimal.seed, users: [{ id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] }] };
-  const app = (ui: unknown): string[] => problems({ ...minimal, seed, apps: [{ id: "hello", ui, on: ["bank-a"], users: ["alice-app"] }] });
-  assert.ok(app({ archive: { url: "https://example.com/ui.zip" } }).some((line) => line.startsWith("apps.0.ui.archive.sha256:")));
-  assert.ok(app({ dir: "ui", archive: { url: "https://example.com/ui.zip", sha256: sha } }).length > 0);
-  assert.ok(app({ dir: "../ui" }).some((line) => line.startsWith("apps.0.ui.dir:")));
-});
-
-test("apps take a port block of their own below the ephemeral range", () => {
-  const units = [
-    { id: "global", kind: "sv" as const },
-    { id: "bank-a", kind: "validator" as const },
-  ];
-  const seed = { parties: [{ alias: "alice", on: "bank-a" }], users: [{ id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] }] };
-  const apps = [{ id: "hello", ui: { dir: "ui" }, on: ["bank-a"], users: ["alice-app"] }];
-  // Two unit blocks fit below 49152 from 48900; with the apps' block, they do not.
-  assert.deepEqual(problems({ ...minimal, units, seed, runtime: { portBase: 48900 } }), []);
-  assert.ok(problems({ ...minimal, units, seed, apps, runtime: { portBase: 48900 } }).some((line) => line.includes("ephemeral")));
+  // v5's apps and guide are gone: a spec that still has them is refused.
+  assert.ok(problems({ ...minimal, guide: "GUIDE.md" } as never).length > 0);
 });
 
 test("party hints have the form upstream requires", () => {
@@ -402,7 +306,7 @@ test("state, lock, and journal entries parse", () => {
     portBlocks: { global: 0, "bank-a": 1 },
     dars: {},
   });
-  // Apps' gateway ports, in a lock written after apps existed.
+  // v5's app gateway ports, in a lock written before PLAN.md v6: still read.
   const withApps = LockSchema.parse({
     lockVersion: 1,
     sandtable: "0.1.0",
@@ -412,7 +316,7 @@ test("state, lock, and journal entries parse", () => {
     dars: {},
     apps: { hello: { port: 20200 } },
   });
-  assert.equal(withApps.apps?.["hello"]?.port, 20200);
+  assert.deepEqual(withApps.apps, { hello: { port: 20200 } });
   assert.equal(JournalEntrySchema.parse({ at, operationId: "op-1", event: "step-failed", stepId: "s1", error: "timeout" }).event, "step-failed");
   assert.throws(() => JournalEntrySchema.parse({ at, operationId: "op-1", event: "something-else" }));
 });
@@ -502,9 +406,11 @@ test("a handler keeps its route and validator", async () => {
   assert.deepEqual(result, { id: "p1" });
 });
 
-test("the committed JSON Schema is up to date", async () => {
-  const committed = JSON.parse(await readFile(new URL("../schema/sandtable-spec-v1.json", import.meta.url), "utf8")) as unknown;
-  assert.deepEqual(committed, specJsonSchema(), "run: npm run schema -w @sandtable/model");
+test("the committed JSON Schemas are up to date", async () => {
+  for (const { file, schema } of JSON_SCHEMAS) {
+    const committed = JSON.parse(await readFile(new URL(`../schema/${file}`, import.meta.url), "utf8")) as unknown;
+    assert.deepEqual(committed, schema(), `${file} is out of date. Run: npm run schema -w @sandtable/model`);
+  }
 });
 
 test("topology store keys tell stores apart", () => {
@@ -549,6 +455,7 @@ test("network snapshots and plans have run-time schemas that match their interfa
     links: [{ from: "bank-a", to: "global", state: "unknown" }],
     departed: [],
     memory: null,
+    apps: [],
   };
   assert.deepEqual(NetworkSnapshotSchema.parse(snapshot), snapshot);
   assert.deepEqual(NetworkSnapshotSchema.parse({ ...snapshot, addedLater: 1 }), snapshot, "a field the model does not name is dropped");

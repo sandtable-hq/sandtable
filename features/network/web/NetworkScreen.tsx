@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import {
   CORE_QUERY_KEYS,
+  searchWithApps,
   type HostSnapshot,
   type MemoryUse,
   type NetworkSnapshot,
@@ -42,6 +43,7 @@ import { clockTime, dateTime, errorMessage, useNetworkCalls } from "./common.tsx
 import { LogPanel } from "./LogPanel.tsx";
 import { PlanPanel, RecentPlans } from "./PlanPanel.tsx";
 import { activePlan, planInView, planTransitions, recentPlans } from "./plans.ts";
+import { AppPanel } from "./AppPanel.tsx";
 import { DepartedPanel, UnitPanel } from "./UnitPanel.tsx";
 import {
   buildGraph,
@@ -59,6 +61,7 @@ import {
   restartingUnits,
   specAhead,
   statusCounts,
+  graphUnderFilter,
   unitDetail,
   type ScreenLocation,
   type UnitActionName,
@@ -71,6 +74,7 @@ export function NetworkScreen({ ctx, route }: ScreenProps) {
   const network = ctx.useQuery(CORE_QUERY_KEYS.network, (signal) => loadNetwork(ctx.api, signal));
   const plans = ctx.useQuery(CORE_QUERY_KEYS.plans, (signal) => loadPlans(ctx.api, signal));
   const location = parseLocation(route.rest, route.search);
+  const filter = ctx.useAppFilter();
   const [unitAction, setUnitAction] = useState<UnitActionName | null>(null);
 
   const go = useCallback(
@@ -85,7 +89,10 @@ export function NetworkScreen({ ctx, route }: ScreenProps) {
   const selectedRef = useRef<HTMLDivElement>(null);
   const { selection: asked } = location;
   useReveal(planRef, location.planId);
-  useReveal(selectedRef, asked.kind === "unit" ? `unit/${asked.id}` : asked.kind === "departed" ? `departed/${asked.instanceId}` : null);
+  useReveal(
+    selectedRef,
+    asked.kind === "unit" ? `unit/${asked.id}` : asked.kind === "departed" ? `departed/${asked.instanceId}` : asked.kind === "app" ? `app/${asked.id}` : null,
+  );
 
   if (!network.data) {
     if (network.status === "error") {
@@ -114,7 +121,9 @@ export function NetworkScreen({ ctx, route }: ScreenProps) {
 
   const snapshot = network.data;
   const allPlans = plans.data ?? [];
-  const graph = buildGraph(snapshot, allPlans);
+  const graph = graphUnderFilter(buildGraph(snapshot, allPlans), filter);
+  const shownUnits = snapshot.units.filter((unit) => filter.showsUnit(unit.id));
+  const filteredTo = filter.selected.length === 0 ? null : filter.selected.map(filter.titleOf).join(" and ");
   const running = activePlan(allPlans);
   const shownPlan = planInView(allPlans, location.planId);
   const restartHosts = restartingHosts(running);
@@ -129,7 +138,9 @@ export function NetworkScreen({ ctx, route }: ScreenProps) {
         ? latestDeparted(snapshot, selection.id)
         : null;
   const selectedNode = selectedUnit ? selectedUnit.id : selectedDeparted ? departedNodeId(selectedDeparted) : null;
+  const selectedApp = selection.kind === "app" ? (snapshot.apps.find((app) => app.id === selection.id) ?? null) : null;
   const overview = () => go({ selection: { kind: "overview" } });
+  const selectApp = (id: string) => go({ selection: selectedApp?.id === id ? { kind: "overview" } : { kind: "app", id } });
   const selectNode = (id: string) => {
     if (id === selectedNode) return overview();
     const departed = snapshot.departed.find((d) => departedNodeId(d) === id);
@@ -183,11 +194,14 @@ export function NetworkScreen({ ctx, route }: ScreenProps) {
           <Card title="Topology" flush actions={<HostList hosts={snapshot.hosts} />} footer={<Legend />}>
             <div className={styles.canvas}>
               <NetworkView
-                label={`Network ${snapshot.name}: the SV, its validators, and departed validators`}
+                label={`Network ${snapshot.name}: the SV, its validators, the apps they run, and departed validators`}
                 nodes={graph.nodes}
                 edges={graph.edges}
                 selectedId={selectedNode}
                 onSelect={selectNode}
+                groups={graph.groups}
+                selectedGroupId={selectedApp?.id ?? null}
+                onSelectGroup={selectApp}
               />
             </div>
           </Card>
@@ -220,7 +234,22 @@ export function NetworkScreen({ ctx, route }: ScreenProps) {
             <div ref={selectedRef} className={styles.reveal}>
               <DepartedPanel departed={selectedDeparted} network={snapshot} onClose={overview} />
             </div>
-          ) : selection.kind === "unit" || selection.kind === "departed" ? (
+          ) : selectedApp ? (
+            <div ref={selectedRef} className={styles.reveal}>
+              <AppPanel
+                app={selectedApp}
+                network={snapshot}
+                onSelectUnit={(id) => go({ selection: { kind: "unit", id } })}
+                onClose={overview}
+                onShowOnly={
+                  filter.selected.length === 1 && filter.selected[0] === selectedApp.id
+                    ? undefined
+                    : () => ctx.navigate(`${route.base}/apps/${encodeURIComponent(selectedApp.id)}${searchWithApps("", [selectedApp.id])}`)
+                }
+                onConnect={() => ctx.navigate(`/connect${searchWithApps("", [selectedApp.id])}`)}
+              />
+            </div>
+          ) : selection.kind === "unit" || selection.kind === "departed" || selection.kind === "app" ? (
             // A failed read is shown above; this is a daemon that answered without the unit.
             <Callout
               tone="neutral"
@@ -232,7 +261,15 @@ export function NetworkScreen({ ctx, route }: ScreenProps) {
                 </Button>
               }
             >
-              <p>The daemon does not list {selection.kind === "unit" ? `a unit named ${selection.id}` : `the departed instance ${selection.instanceId}`}.</p>
+              <p>
+                The daemon does not list{" "}
+                {selection.kind === "unit"
+                  ? `a unit named ${selection.id}`
+                  : selection.kind === "app"
+                    ? `an app named ${selection.id}`
+                    : `the departed instance ${selection.instanceId}`}
+                .
+              </p>
             </Callout>
           ) : selection.kind === "overview" && !shownPlan ? (
             <NothingSelected />
@@ -255,11 +292,14 @@ export function NetworkScreen({ ctx, route }: ScreenProps) {
           {selectedUnit ? <LogPanel key={selectedUnit.id} ctx={ctx} unit={selectedUnit} /> : null}
           <UnitsTable
             network={snapshot}
+            units={shownUnits}
+            filteredTo={filteredTo}
             selectedId={selection.kind === "unit" ? selection.id : null}
             onSelect={(u) => go({ selection: { kind: "unit", id: u.id } })}
           />
           <DepartedTable
             network={snapshot}
+            shows={filter.showsUnit}
             selectedId={selection.kind === "departed" ? selection.instanceId : null}
             onSelect={(d) => go({ selection: { kind: "departed", instanceId: d.instanceId } })}
           />
@@ -415,8 +455,22 @@ const UNIT_COLUMNS_LOADING: Column<UnitSnapshot>[] = [
   { id: "ports", header: "Ports", cell: () => null, numeric: true },
 ];
 
-function UnitsTable({ network, selectedId, onSelect }: { network: NetworkSnapshot; selectedId: string | null; onSelect: (unit: UnitSnapshot) => void }) {
-  const open = openEndpoints(network.units);
+function UnitsTable({
+  network,
+  units,
+  filteredTo,
+  selectedId,
+  onSelect,
+}: {
+  network: NetworkSnapshot;
+  // The units the app filter keeps: every unit without one.
+  units: readonly UnitSnapshot[];
+  // The selected apps' titles, or null with no filter.
+  filteredTo: string | null;
+  selectedId: string | null;
+  onSelect: (unit: UnitSnapshot) => void;
+}) {
+  const open = openEndpoints(units);
   const columns: Column<UnitSnapshot>[] = [
     {
       id: "unit",
@@ -452,15 +506,17 @@ function UnitsTable({ network, selectedId, onSelect }: { network: NetworkSnapsho
   ];
   return (
     <Card
-      title={<CountTitle title="Units" count={network.units.length} />}
+      title={<CountTitle title="Units" count={units.length} />}
       description={
-        network.layout === "shared"
-          ? "Every Canton node runs in one shared process and every Splice app in another, so adding, parking, or removing a validator restarts both."
-          : `${network.units.length} units in the ${network.layout} layout.`
+        filteredTo !== null
+          ? `The validators that run ${filteredTo}: ${units.length} of the network's ${network.units.length} units.`
+          : network.layout === "shared"
+            ? "Every Canton node runs in one shared process and every Splice app in another, so adding, parking, or removing a validator restarts both."
+            : `${network.units.length} units in the ${network.layout} layout.`
       }
       actions={
         <ul className={styles.badgeRow} aria-label="Units by status">
-          {statusCounts(network.units).map(({ status, count }) => (
+          {statusCounts(units).map(({ status, count }) => (
             <li key={status}>
               <StatusBadge status={status} detail={String(count)} size="sm" />
             </li>
@@ -474,7 +530,7 @@ function UnitsTable({ network, selectedId, onSelect }: { network: NetworkSnapsho
             <Badge tone="warn" size="sm" glyph="triangle">
               no auth
             </Badge>
-            <p>{describeOpenEndpoints(network.units)}</p>
+            <p>{describeOpenEndpoints(units)}</p>
           </div>
         ) : null
       }
@@ -483,11 +539,11 @@ function UnitsTable({ network, selectedId, onSelect }: { network: NetworkSnapsho
         caption="Units of the network"
         hideCaption
         columns={columns}
-        rows={network.units}
+        rows={units}
         rowKey={(u) => u.id}
         selectedKey={selectedId}
         onRowSelect={onSelect}
-        empty="The network has no units yet."
+        empty={filteredTo !== null ? `None of the validators that run ${filteredTo} has been created yet.` : "The network has no units yet."}
       />
     </Card>
   );
@@ -503,14 +559,17 @@ function CountTitle({ title, count }: { title: string; count: number }) {
 
 function DepartedTable({
   network,
+  shows,
   selectedId,
   onSelect,
 }: {
   network: NetworkSnapshot;
+  // Whether the app filter keeps a unit id.
+  shows: (unitId: string) => boolean;
   selectedId: string | null;
   onSelect: (departed: DepartedSnapshot) => void;
 }) {
-  const rows = departedOnly(network);
+  const rows = departedOnly(network).filter((departed) => shows(departed.id));
   if (rows.length === 0) return null;
   const columns: Column<DepartedSnapshot>[] = [
     {

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { Env, EnvUnit } from "@sandtable/model";
 import {
   OTHER_USER,
+  appPartyRows,
   chosenUser,
   curlSnippet,
   defaultChoice,
@@ -19,6 +20,7 @@ import {
   snippet,
   tokenChoices,
   typescriptSnippet,
+  unitGroups,
   userProblem,
 } from "./view.ts";
 
@@ -42,7 +44,7 @@ const sv: EnvUnit = {
   users: [],
   adminToken: "eyJ.admin",
 };
-const env: Env = { version: 1, network: "demo", audience: "https://canton.network.global", units: [sv, bankA] };
+const env: Env = { version: 1, network: "demo", audience: "https://canton.network.global", units: [sv, bankA], apps: [] };
 
 test("the env is checked against the contract the screen was written for", () => {
   assert.deepEqual(parseEnv(env), env);
@@ -146,4 +148,56 @@ test("downloads are the dotenv file and the contract the CLI writes, or why the 
   assert.deepEqual(JSON.parse(files.json.text), env);
   const clash = downloads({ ...env, units: [{ ...bankA, parties: { "a-b": "x::1", a_b: "y::2" } }] });
   assert.ok("problem" in clash.dotenv && /SANDTABLE_BANK_A_PARTY_A_B/.test(clash.dotenv.problem));
+});
+
+// A registry on issuer, a DEX on market, and bank-a for traders, in no app (PLAN.md v6, phase A8).
+const issuer: EnvUnit = { ...bankA, id: "issuer", parties: { "registry-admin": "registry-admin::1220cc" }, users: ["registry-app"] };
+const market: EnvUnit = { ...bankA, id: "market", parties: {}, users: [] };
+const withApps: Env = {
+  ...env,
+  units: [sv, bankA, issuer, market],
+  apps: [
+    { id: "registry", title: "Token registry", validators: ["issuer"], parties: { "registry-admin": "registry-admin::1220cc" }, users: ["registry-app"] },
+    { id: "dex", title: "DEX", validators: ["market", "market-2"], parties: {}, users: [] },
+  ],
+};
+
+test("cards are grouped by app, then the validators of no app, then the super validator; a network of no app is not grouped", () => {
+  const groups = unitGroups(withApps, []);
+  assert.deepEqual(
+    groups.map((group) => [group.kind === "app" ? group.app.id : group.kind, group.units.map((unit) => unit.id)]),
+    [
+      ["registry", ["issuer"]],
+      ["dex", ["market"]],
+      ["no-app", ["bank-a"]],
+      ["other", ["global"]],
+    ],
+  );
+  assert.deepEqual(
+    unitGroups(env, []).map((group) => [group.kind, group.units.map((unit) => unit.id)]),
+    [["no-app", ["bank-a", "global"]]],
+  );
+});
+
+test("with apps selected, only their groups are shown, and the downloads are their part of the contract", () => {
+  assert.deepEqual(
+    unitGroups(withApps, ["dex"]).map((group) => (group.kind === "app" ? group.app.id : group.kind)),
+    ["dex"],
+  );
+  const files = downloads(withApps, ["registry"]);
+  assert.ok("text" in files.dotenv);
+  assert.equal(files.dotenv.name, "demo-registry.env");
+  assert.match(files.dotenv.text, /^SANDTABLE_APP_REGISTRY_PARTY_REGISTRY_ADMIN=registry-admin::1220cc$/m);
+  assert.ok(!files.dotenv.text.includes("BANK_A"), "nothing of the other units");
+  assert.equal(files.json.name, "env-registry.json");
+  assert.deepEqual(
+    (JSON.parse(files.json.text) as Env).units.map((unit) => unit.id),
+    ["issuer"],
+  );
+});
+
+test("an app's parties are listed by alias with the variable each is under", () => {
+  assert.deepEqual(appPartyRows(withApps.apps[0] ?? assert.fail()), [
+    { alias: "registry-admin", id: "registry-admin::1220cc", variable: "SANDTABLE_APP_REGISTRY_PARTY_REGISTRY_ADMIN" },
+  ]);
 });

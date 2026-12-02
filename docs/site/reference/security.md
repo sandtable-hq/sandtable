@@ -16,10 +16,7 @@ Sandtable is a local development tool. It runs networks with upstream's public d
 ## The nodes
 
 - **Every endpoint is published on 127.0.0.1**, never on all interfaces.
-- **An example is code.** Before anything an example brings is served, Sandtable shows what it brings and you approve it, from the Apps screen or with `sandtable open`; only your session may approve. The approval covers a fingerprint of the spec, every DAR, every UI file, and the guide, kept in `.sandtable/<network>/trust.json`, readable by you only. A change to any of them needs approval again. See [Open an example](../apps/open.md).
-- **An app's page never holds a ledger token.** Each app is served on its own loopback port, a separate origin from Sandtable's page and its session token. Its ledger calls go through the app gateway, which adds a token only for a user the app declares, and refuses calls from other web pages, other apps' pages included. The gateway's call log keeps, in memory only, what each call was and how it ended; it never records a token or a command's arguments.
 - **The wallet asks you first.** Sandtable's [wallet](../apps/wallet.md) listens on its own loopback port and lets in pages from loopback origins only, after checking the Host header. Connecting a dApp, and each transaction it sends, waits for your approval on the Wallet screen, through routes for your session only; a switch per dApp runs its transactions without asking, until Sandtable stops. A dApp gets a session token of the wallet's own, never a ledger token, bound to the origin that connected and kept only in memory, as a hash. The dApp SDK sends that session token in the event stream's query string, because a browser's EventSource cannot set headers; Sandtable never logs a URL. Its reads through `ledgerApi` are reads only.
-- **A guide is text.** Sandtable reads an example's guide only from a regular file inside the example's folder, never through a symbolic link, and shows it from its parsed Markdown: HTML in it is never interpreted. Its links open Sandtable's own screens, the example's apps, or web pages in a new tab, and nothing else.
 - **The Ledger API needs a token for a user**, signed with upstream LocalNet's settings. The signing secret is upstream's public one, so tokens separate users from each other; they do not keep anyone out. The tokens `sandtable env` and `sandtable token` print, and the Network and Connect screens show, are signed this way. Minting a token for a user (`POST /api/tokens`) needs your session or an agent with operate access.
 - **The Admin API of every node has no auth**, as upstream ships it. Anyone on this machine can call it. The UI marks every such endpoint.
 - **Sandtable's own calls** each carry a token for an explicit user: `ledger-api-user` for admin calls, `st-reader` for reading every party's updates.
@@ -40,6 +37,10 @@ Sandtable is a local development tool. It runs networks with upstream's public d
 ## A spec is code
 
 A spec names DARs to upload to your nodes. Treat a spec from someone else as you would their code: read it before you plan it. A plan lists every step before anything that interrupts or deletes runs.
+
+A DAR the spec names by URL carries its sha256. `sandtable start` and `sandtable check` fetch it over https, or over http from this machine only, and refuse it when its sha256 differs, before anything uses it. See [Seed](../concepts/seed.md#dars).
+
+Sandtable serves no app's UI and runs no app's backend. Your app's UI and backend run as your own programs, with the tokens you give them: see [Connect your app](../apps/connect.md).
 
 ## Data you can lose
 

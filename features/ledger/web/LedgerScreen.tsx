@@ -58,7 +58,15 @@ import styles from "./LedgerScreen.module.css";
 const DESCRIPTION = "Updates and contracts per participant, and who sees each transaction.";
 
 export function LedgerScreen({ ctx, route }: ScreenProps) {
-  const collectors = useCollectors(ctx);
+  const appFilter = ctx.useAppFilter();
+  const read = useCollectors(ctx);
+  // The app filter keeps its apps' validators in the overview, the unit bar, and the live view's
+  // choice of units.
+  const collectors = useMemo<QueryResult<LedgerCollectorStatus[]>>(
+    () =>
+      read.data === undefined || appFilter.selected.length === 0 ? read : { ...read, data: read.data.filter((status) => appFilter.showsUnit(status.unit)) },
+    [read, appFilter],
+  );
   const aliases = useAliases(ctx);
   const stream = ctx.useStreamState();
   const special = isPrivacyPath(route.rest) ? "privacy" : isLivePath(route.rest) ? "live" : null;

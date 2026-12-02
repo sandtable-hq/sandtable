@@ -1,0 +1,51 @@
+{
+  "apiVersion": "sandtable-app/v1",
+  "app": "hello",
+  "title": "Hello, Canton",
+  "synchronizer": "global",
+  "validators": [
+    {
+      "id": "bank-a"
+    }
+  ],
+  "seed": {
+    "parties": [
+      {
+        "alias": "issuer",
+        "on": "bank-a"
+      },
+      {
+        "alias": "alice",
+        "on": "bank-a"
+      }
+    ],
+    "users": [
+      {
+        "id": "issuer-app",
+        "on": "bank-a",
+        "rights": [
+          {
+            "actAs": "issuer"
+          }
+        ],
+        "primaryParty": "issuer"
+      },
+      {
+        "id": "alice-app",
+        "on": "bank-a",
+        "rights": [
+          {
+            "actAs": "alice"
+          }
+        ],
+        "primaryParty": "alice"
+      }
+    ],
+    "dars": [
+      {
+        "path": "./daml/sandtable-hello-0.1.0.dar",
+        "on": ["bank-a"]
+      }
+    ]
+  }
+}

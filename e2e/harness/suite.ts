@@ -4,7 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { EventLog, buildSpecInput, validSpec, type SpecOptions } from "@sandtable/testkit";
+import { EventLog, buildNetworkFile, buildSpecInput, validSpec, type SpecOptions } from "@sandtable/testkit";
 import { qualificationContext, type QualificationContext } from "./context.ts";
 import { stopAll } from "./control.ts";
 import { DaemonProcess } from "./daemon.ts";
@@ -30,10 +30,9 @@ export interface Suite {
 export async function openSuite(name: string, spec: SpecOptions): Promise<Suite> {
   const ctx = qualificationContext(name);
   await mkdir(ctx.workdir, { recursive: true });
-  const input = buildSpecInput({ ...spec, stack: ctx.stack });
-  validSpec(input);
+  validSpec(buildSpecInput({ ...spec, stack: ctx.stack }));
   const specPath = join(ctx.workdir, "sandtable.json");
-  await writeFile(specPath, `${JSON.stringify(input, null, 2)}\n`);
+  await writeFile(specPath, `${JSON.stringify(buildNetworkFile({ ...spec, stack: ctx.stack }), null, 2)}\n`);
   return openSuiteAt(name, specPath);
 }
 

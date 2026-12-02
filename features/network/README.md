@@ -12,12 +12,13 @@ The network feature (milestones M1 and M3, PLAN.md sections 6.5 to 6.8 and 7.2 t
 
 ## The screen
 
-`/network` shows the SV, the validators, and their links in one picture, with observed status, activity (such as `restarting`), and which shared process each unit runs in. Below it: the selected unit's logs, a table of units with how many have each status and which endpoints answer without a token, one of departed instances, and memory. On the right: the selected unit, the plan in view, and recent plans. A plan or unit opened from further down the page is scrolled into view. Below 1100px wide the right side comes right after the picture.
+`/network` shows the SV, the validators, and their links in one picture, with observed status, activity (such as `restarting`), and which shared process each unit runs in. Each app in the snapshot's `apps` (PLAN.md v6, phase A7) is drawn as a named outline around its validators, which the view places next to each other; `AppPanel.tsx` is its panel. Below it: the selected unit's logs, a table of units with how many have each status and which endpoints answer without a token, one of departed instances, and memory. On the right: the selected unit, the plan in view, and recent plans. A plan or unit opened from further down the page is scrolled into view. Below 1100px wide the right side comes right after the picture.
 
 | Path | Shows |
 | --- | --- |
 | `/network` | The overview |
 | `/network/units/<id>` | A unit: its panel on the right, its logs under the picture. A unit removed while selected shows as the departed instance it became |
+| `/network/apps/<id>` | An app: where its spec is, its validators with their status, and the parties, users, and DARs it declares |
 | `/network/departed/<instance id>` | A departed instance |
 | `/network/add` | The form that adds validators |
 | `?plan=<id>` on any of these | Keeps that plan in view until it is closed. Without it, the running plan is shown, else the one that waits |

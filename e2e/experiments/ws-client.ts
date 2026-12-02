@@ -1,7 +1,7 @@
 // A minimal WebSocket client (RFC 6455) over node:http, for the phase A0 experiments that look at what
-// a page's WebSocket goes through: E15 (the JSON Ledger API's streams through the app gateway) and E20
-// (completions). A browser's WebSocket hides the handshake answer, ping frames, and which side began
-// closing; this client keeps all three, so a finding can say what the node and the gateway did.
+// a WebSocket of the JSON Ledger API does: E20 (completions). A browser's WebSocket hides the
+// handshake answer, ping frames, and which side began closing; this client keeps all three, so a
+// finding can say what the node did.
 //
 // It speaks the base protocol only: no extensions are offered, text and binary messages are read,
 // fragmented messages are joined, pings are answered, and every client frame is masked. The

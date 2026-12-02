@@ -64,6 +64,10 @@ Acting is checked only when a command is submitted, which is not harmless, so a 
 
 > **Note** A node may keep a user's old rights for a short time after a change. A proof right after a grant or revoke can show the old outcome.
 
+## The app filter
+
+With the [app filter](opening.md#filtering-by-app) on, **Users and rights** and **Try as user** show the selected apps' validators and their users, and **Parties** the parties the apps' specs declare or their validators host.
+
 ## From the command line
 
 ```sh

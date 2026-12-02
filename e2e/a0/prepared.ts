@@ -1,9 +1,10 @@
 // What the prepare step leaves for the later steps, in <run folder>/prepare/prepare.json, and the
 // inputs it builds from: the privacy suite's daml.yaml (its header in e2e/privacy/privacy.qual.ts says
-// what it holds) and the hello example's DAR, which the permissions and deploy steps submit with.
+// what it holds) and the hello sample's DAR, which the permissions and deploy steps submit with.
 
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { readSpec } from "@sandtable/store";
 import { writeAtomically } from "../harness/record.ts";
 import { A0_TEMPLATES } from "../experiments/network.ts";
 
@@ -52,24 +53,22 @@ export function privacyDamlYaml(sdk: string): string {
   ].join("\n");
 }
 
-// The hello example's seed DAR, as an absolute path: committed, so no build is needed.
-export async function helloDar(root: string): Promise<string> {
-  const dir = join(root, "examples", "hello");
-  const spec = JSON.parse(await readFile(join(dir, "sandtable.json"), "utf8")) as { seed?: { dars?: { path?: string }[] } };
-  const path = spec.seed?.dars?.[0]?.path;
-  if (typeof path !== "string") throw new Error("examples/hello/sandtable.json seeds no DAR");
-  return resolve(dir, path);
-}
-
-// The hello example's seed DAR as its spec names it, relative to the example: what watch mode lists.
+// The hello sample's seed DAR as the merged network names it, relative to the sample: what watch
+// mode lists. Its network spec and app spec name the same file, which the network seeds once.
 export async function helloDarEntry(root: string): Promise<string> {
-  const spec = JSON.parse(await readFile(join(root, "examples", "hello", "sandtable.json"), "utf8")) as { seed?: { dars?: { path?: string }[] } };
-  const path = spec.seed?.dars?.[0]?.path;
-  if (typeof path !== "string") throw new Error("examples/hello/sandtable.json seeds no DAR");
-  return path;
+  const read = await readSpec(join(root, "samples", "hello", "sandtable.json"));
+  if (!read.ok) throw new Error(`samples/hello cannot be read: ${read.problems.map((problem) => problem.message).join("; ")}`);
+  const dar = read.spec.seed.dars[0];
+  if (dar === undefined || !("path" in dar)) throw new Error("samples/hello seeds no DAR by path");
+  return dar.path;
 }
 
-// Templates of the hello model (examples/hello/daml/src/Hello.daml). Token's only signatory is its
+// The hello sample's seed DAR, as an absolute path: committed, so no build is needed.
+export async function helloDar(root: string): Promise<string> {
+  return resolve(join(root, "samples", "hello"), await helloDarEntry(root));
+}
+
+// Templates of the hello model (samples/hello/daml/src/Hello.daml). Token's only signatory is its
 // issuer and its owner is an observer, so a create as one party works for the permissions suite
 // (issuer and owner both that party), and one with the owner on the other validator is a two-party
 // transaction that both validators see, which the ledger suite needs.

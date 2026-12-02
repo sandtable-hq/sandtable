@@ -10,7 +10,7 @@ export const PACKAGE_BINS: Readonly<Record<string, string>> = {
 };
 
 // The top-level folders the package holds, besides package.json and README.md.
-export const PACKAGE_FOLDERS = ["apps", "examples", "features", "layouts", "packages", "presets", "stacks", "units"] as const;
+export const PACKAGE_FOLDERS = ["apps", "features", "layouts", "packages", "presets", "samples", "stacks", "units"] as const;
 
 export interface PackageManifestInput {
   name: string;
@@ -26,7 +26,7 @@ export function packageManifest(input: PackageManifestInput): Record<string, unk
     name: input.name,
     version: input.version,
     description:
-      "A local development environment for Canton Network applications: describe a network in one file, run it on real Splice and Canton images, open examples, and inspect it from a UI, a CLI, or a coding agent.",
+      "A local development environment for Canton Network applications: describe a network in one file, run it on real Splice and Canton images, connect your apps to it, and inspect it from a UI, a CLI, or a coding agent.",
     keywords: ["canton", "splice", "daml", "local-development"],
     type: "module",
     engines: { ...input.engines },
@@ -40,7 +40,7 @@ export function packageManifest(input: PackageManifestInput): Record<string, unk
 export function packageReadme(name: string): string {
   return `# Sandtable
 
-A local development environment for Canton Network applications. Describe a network in one file, run it on real Splice and Canton images in Docker, open examples that others wrote, and inspect topology, ledgers, and permissions from a web UI, the command line, or a coding agent over MCP.
+A local development environment for Canton Network applications. Describe a network in one file, run it on real Splice and Canton images in Docker, connect your own apps to it, and inspect topology, ledgers, and permissions from a web UI, the command line, or a coding agent over MCP.
 
 ## Requirements
 
@@ -62,6 +62,6 @@ Installed in a project with \`npm install ${name}\`, the commands are \`sandtabl
 
 ## What is in the package
 
-The CLI, the daemon, and the MCP server compiled to JavaScript, every feature's server code, the built web UI, the stack manifests (\`stacks/\`), ready-made specs (\`presets/\`), the example template (\`examples/template\`), and the hello example (\`examples/hello\`). Nothing in the package is written to: \`open hello\` copies the example into your Sandtable home, \`~/Sandtable\` or \`SANDTABLE_HOME\`, and \`new\` into the folder you name.
+The CLI, the daemon, and the MCP server compiled to JavaScript, every feature's server code, the built web UI, the stack manifests (\`stacks/\`), ready-made specs (\`presets/\`), and the hello sample (\`samples/hello\`). Nothing in the package is written to: copy a sample into a folder of your own before you start it.
 `;
 }

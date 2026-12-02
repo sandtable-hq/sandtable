@@ -14,7 +14,7 @@ Sandtable includes a small wallet for the dApps you test on your local network. 
 | **Who acts** | A transaction runs as the account's user on its validator, with a Ledger API token Sandtable keeps to itself. The dApp never holds a ledger token |
 | **Network id** | `canton:sandtable-<network>`, the CAIP-2 id `getActiveNetwork` answers |
 
-For example, the hello example's seed gives `issuer-app` and `alice-app` primary parties on bank-a, and `bob-app` one on bank-b, so the wallet has three accounts: issuer, alice, and bob.
+For example, the seed of the hello sample, `samples/hello`, gives `issuer-app` and `alice-app` primary parties on bank-a, and `bob-app` one on bank-b, so the wallet has three accounts: issuer, alice, and bob.
 
 ```json
 "users": [
@@ -42,42 +42,16 @@ const account = await sdk.getPrimaryAccount();
 
 From then on your dApp calls the SDK as it would with any wallet: `sdk.listAccounts()`, `sdk.prepareExecute({ commands })`, `sdk.ledgerApi({ requestMethod: "get", resource: "/v2/state/ledger-end" })`, and the `onTxChanged` and `onAccountsChanged` events.
 
-### Without the SDK: wallet.js
-
-An example's UI can use the wallet with no dependency and no build step. The template has `ui/wallet.js`, one ES module that speaks the same dApp API the way the SDK's remote adapter does. Call `connectWallet` from a click handler, because it opens the wallet's window first:
-
-```js
-import { connectWallet } from "./wallet.js";
-
-connect.onclick = async () => {
-  const wallet = await connectWallet("http://127.0.0.1:52011/api/v0/dapp"); // the Wallet screen's URL
-  const account = await wallet.primaryAccount();
-  const tx = await wallet.submit({ commands: [{ CreateCommand: { templateId, createArguments } }] });
-  const { updateId } = await tx.outcome; // once you approve it on the Wallet screen
-};
-```
-
-`wallet.ledger("GET", "/v2/state/ledger-end")` reads the ledger as the account, and `onTransaction` and `onAccountsChanged` follow the wallet's events. Errors are `WalletError`s with the dApp API's code, such as 4001 when you reject a request.
-
-### Try it with the hello example
-
-The hello example's page has a **Wallet** card, below the parties:
-
-1. Open the hello example (`sandtable open hello`), and open its app's address.
-2. Copy the URL from Sandtable's Wallet screen into the card, and click **Connect**. A small window opens; allow pop-ups for the page if the browser blocks it.
-3. On the Wallet screen, pick the party the page acts as, such as alice on bank-a, and approve.
-4. Click **Issue a token to alice through the wallet**, and approve the transaction on the Wallet screen. The card shows its update id, and the contracts on the page show the new token after the refresh it does.
-
 ### Where a dApp may connect from
 
-The wallet lets in pages served from your machine's loopback addresses only: an app Sandtable serves through its [app gateway](open.md#the-app-gateway), and your own dev server on `localhost` or `127.0.0.1`. A page from anywhere else is refused. A client that is not a browser, such as a script, sends no origin and is let in; it still needs your approval to connect.
+The wallet lets in pages served from your machine's loopback addresses only: your own dev server, or any other server of yours, at `localhost`, `127.0.0.1`, `[::1]`, or a name under `.localhost`, over http or https, on any port. A page from anywhere else is refused. A client that is not a browser, such as a script, sends no origin and is let in; it still needs your approval to connect.
 
 ## What you approve, and where
 
 Every decision is yours, on the **Wallet** screen, in the tab where Sandtable is open. The routes that approve are for your own session only, so a coding agent can never approve a connection or a transaction, and the CLI has no command for it.
 
 1. **Connecting.** When your dApp connects, the SDK opens a small window of the wallet's that says the connection waits for you. The **Wallet** screen shows it under **Waiting for you**, with the page's origin. Pick the **primary account**, the party the dApp acts and reads as by default, and choose **Approve** or **Reject**. Once you approve, the small window hands the connection to your dApp and closes itself.
-2. **Each transaction.** `prepareExecute` waits under **Waiting for you** with what it would do: the account it runs as (its user and validator), the parties it acts as, and each command, such as `Create #hello:Hello:Token` or `Exercise Offer on #hello:Hello:Token`. Approving submits it to that validator; a committed transaction cannot be undone. Rejecting runs nothing. The dApp hears the outcome either way.
+2. **Each transaction.** `prepareExecute` waits under **Waiting for you** with what it would do: the account it runs as (its user and validator), the parties it acts as, and each command, such as `Create #sandtable-hello:Hello:Token` or `Exercise Offer on #sandtable-hello:Hello:Token`. Approving submits it to that validator; a committed transaction cannot be undone. Rejecting runs nothing. The dApp hears the outcome either way.
 3. **Nothing decided in 5 minutes expires**, and does not run. The dApp SDK stops waiting after 5 minutes too.
 
 What the dApp hears about a transaction, as `txChanged`:
@@ -100,6 +74,10 @@ Each connected dApp has a switch, **Approve its transactions without asking unti
 ### Connected dApps
 
 **Connected dApps** lists each connection with its origin and its primary account, which you can change there: the dApp hears `accountsChanged` with the new primary. **Disconnect** ends a connection; its waiting transactions end with `4900`. Connections live in memory only, so they all end when Sandtable stops, and your dApp connects again, with your approval, after a restart.
+
+## Accounts by app
+
+When the network is composed of apps, **Accounts** has an **App** column and lists each app's accounts together, in the order the network spec lists the apps, then the accounts of no app. An account belongs to the app whose spec declares its user, or whose validator its user is on. With the [app filter](../ui/opening.md#filtering-by-app) on, **Accounts** and **Recent transactions** keep the selected apps' accounts, and the transactions that act as one of their parties. What waits for your approval, and the connected dApps, are always shown, so a filter never hides a request.
 
 ## What it cannot do
 

@@ -210,7 +210,7 @@ const REACH_COLUMNS: Column<Endpoint>[] = [
   },
 ];
 
-// Text an example's author writes: the guide panel renders the same subset.
+// Text someone else writes, such as a README: the docs site renders the same subset.
 const MARKDOWN_SAMPLE = parseMarkdown(`### What to look at
 
 In the app, pick **alice** and choose *Offer to bob*. Then open [her latest transaction](https://docs.canton.network) and the \`TransferOffer\` it created.
@@ -864,7 +864,7 @@ export function KitScreen(_props: ScreenProps) {
         </div>
       </Section>
 
-      <Section id="text" title="Text" lead="Markdown someone else wrote, such as an example's guide, as a tree: HTML in it is never interpreted.">
+      <Section id="text" title="Text" lead="Markdown someone else wrote, such as a README, as a tree: HTML in it is never interpreted.">
         <div className={styles.two}>
           <Card title="Markdown" description="Headings, emphasis, links, lists, tables, code with a copy button, and callouts, at the app's body size.">
             <Markdown blocks={MARKDOWN_SAMPLE} idPrefix="kit-" />
@@ -948,7 +948,11 @@ export function KitScreen(_props: ScreenProps) {
         </div>
       </Section>
 
-      <Section id="network" title="Network view" lead="Hubs in the middle, validators around them. Light nodes with a status ring, a shape, and a word.">
+      <Section
+        id="network"
+        title="Network view"
+        lead="Hubs in the middle, validators around them. Light nodes with a status ring, a shape, and a word. Scroll or pinch to zoom, drag to pan."
+      >
         <Card title="Every status" flush>
           <div className={styles.canvas}>
             <NetworkView label="Every status on one network" nodes={NODES} edges={EDGES} selectedId="v-running" onSelect={() => {}} />

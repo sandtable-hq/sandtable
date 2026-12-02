@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { route, type CliCommand, type HttpMethod, type Plan } from "@sandtable/model";
+import { route, type CliCommand, type Env, type HttpMethod, type NetworkSnapshot, type Plan } from "@sandtable/model";
 import {
   ArgumentError,
   CORE_TOOLS,
@@ -207,6 +207,66 @@ test("network_env answers the contract as JSON, or as the dotenv file and shell 
       fakeClient(() => ({ network: "demo", units: [] })),
     ),
     /not version 1/,
+  );
+});
+
+test("network_status and network_env take app: that app's validators and its part of the contract", async () => {
+  const withApps = {
+    ...env,
+    units: [...env.units, { ...env.units[0], id: "issuer", parties: { admin: "admin::1220cc" }, users: [] }],
+    apps: [{ id: "registry", title: "Token registry", validators: ["issuer"], parties: { admin: "admin::1220cc" }, users: [] }],
+  };
+  const narrowed = await tool("network_env").run(
+    { app: "registry" },
+    fakeClient(() => withApps),
+  );
+  assert.ok("json" in narrowed);
+  assert.deepEqual(
+    (narrowed.json as Env).units.map((unit) => unit.id),
+    ["issuer"],
+  );
+  const dotenv = await tool("network_env").run(
+    { app: "registry", format: "dotenv" },
+    fakeClient(() => withApps),
+  );
+  assert.ok("text" in dotenv && /^SANDTABLE_APP_REGISTRY_PARTY_ADMIN=admin::1220cc$/m.test(dotenv.text) && !dotenv.text.includes("BANK_A"));
+  await assert.rejects(
+    tool("network_env").run(
+      { app: "dex" },
+      fakeClient(() => withApps),
+    ),
+    /no app dex: its apps are registry/,
+  );
+
+  const snapshot = {
+    name: "demo",
+    instanceId: "nw-1",
+    layout: "shared",
+    specRevision: "r",
+    appliedSpecRevision: "r",
+    observedAt: "2026-12-02T00:00:00Z",
+    hosts: [],
+    units: [{ id: "global" }, { id: "bank-a" }],
+    links: [],
+    departed: [],
+    memory: null,
+    apps: [{ id: "registry", title: "Token registry", source: { kind: "path", path: "r.json" }, validators: ["bank-a"], parties: [], users: [], dars: [] }],
+  };
+  const status = await tool("network_status").run(
+    { app: "registry" },
+    fakeClient(() => snapshot),
+  );
+  assert.ok("json" in status);
+  assert.deepEqual(
+    (status.json as NetworkSnapshot).units.map((unit) => unit.id),
+    ["bank-a"],
+  );
+  await assert.rejects(
+    tool("network_status").run(
+      { app: "dex" },
+      fakeClient(() => snapshot),
+    ),
+    ArgumentError,
   );
 });
 

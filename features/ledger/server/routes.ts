@@ -5,6 +5,8 @@
 
 import {
   ADMIN_USER,
+  appFilterFor,
+  appFilterOf,
   handler,
   NodeError,
   type ActiveContract,
@@ -17,6 +19,8 @@ import {
 } from "@sandtable/model";
 import {
   ActiveContractsRequestSchema,
+  appsOfUpdate,
+  MAX_LIVE,
   ContractRequestSchema,
   DEFAULT_CONTRACT_PAGE,
   DEFAULT_LIVE,
@@ -59,9 +63,12 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
   const types = deps.types ?? createTemplateTypes();
   const tracer = deps.tracer ?? new ContractTracer(index);
 
-  const collectors = handler(ledgerRoutes.collectors, undefined, async (_request, ctx) => {
+  const collectors = handler(ledgerRoutes.collectors, undefined, async ({ query }, ctx) => {
+    // `app` (PLAN.md v6, phase A8): the collectors of those apps' validators.
+    const filter = await appFilterFor(ctx.network, query["app"]);
     const snapshot = await ctx.network.snapshot().catch(() => deps.lastSnapshot());
-    return listStatuses(index, snapshot);
+    const statuses = listStatuses(index, snapshot);
+    return filter === null ? statuses : statuses.filter((status) => filter.showsUnit(status.unit));
   });
 
   const updates = handler(ledgerRoutes.updates, UpdatePageRequestSchema, async ({ params, body }, ctx): Promise<UpdatePage> => {
@@ -251,19 +258,39 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
     let template: ResolvedTemplateRef | null = null;
     if (ref !== null) template = resolveTemplateRef(ref, needsPackageNames(ref) ? await packageNames(ctx, snapshot, unit) : null);
     const limit = body.limit ?? DEFAULT_LIVE;
-    const headers = index
+    // The apps each update belongs to (model apps.ts). With `app`, the newest updates of those apps:
+    // more are read from each unit, since an update's apps are known only across the units that hold it.
+    const asked = await appFilterFor(ctx.network, body.app);
+    const apps = asked ?? (snapshot !== null && snapshot.apps.length > 0 ? appFilterOf(snapshot.apps, await ctx.network.env().catch(() => null), []) : null);
+    const candidates = index
       .currentUnits()
       .filter((ix) => unit === null || ix.unit === unit)
       .flatMap((ix) =>
         ix.newest(
           (header) =>
             (party === null || header.witnesses.includes(party)) && (template === null || header.templates.some((id) => templateMatches(template, id))),
-          limit,
+          asked === null ? limit : MAX_LIVE,
         ),
       )
-      .sort((a, b) => b.recordTime.localeCompare(a.recordTime) || a.unit.localeCompare(b.unit))
-      .slice(0, limit);
-    return { headers, filter: { unit, party, template }, collectors: statuses };
+      .sort((a, b) => b.recordTime.localeCompare(a.recordTime) || a.unit.localeCompare(b.unit));
+    const appsOf: Record<string, string[]> = {};
+    if (apps !== null) {
+      const seen = new Map<string, { units: string[]; parties: string[] }>();
+      for (const header of candidates) {
+        const entry = seen.get(header.updateId) ?? { units: [], parties: [] };
+        entry.units.push(header.unit);
+        entry.parties.push(...header.witnesses);
+        seen.set(header.updateId, entry);
+      }
+      for (const [updateId, entry] of seen) {
+        const ids = appsOfUpdate(apps, entry);
+        if (ids.length > 0) appsOf[updateId] = ids;
+      }
+    }
+    const headers = (asked === null ? candidates : candidates.filter((header) => asked.showsApps(appsOf[header.updateId] ?? []))).slice(0, limit);
+    const listed = new Set(headers.map((header) => header.updateId));
+    const shownApps = Object.fromEntries(Object.entries(appsOf).filter(([updateId]) => listed.has(updateId)));
+    return { headers, filter: { unit, party, template }, collectors: statuses, apps: shownApps };
   });
 
   return [collectors, updates, lookup, activeContracts, parties, templateTypes, contract, workflow, live];

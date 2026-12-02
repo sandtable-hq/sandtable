@@ -5,13 +5,13 @@
 //   a checkout    the repository, where Node runs the TypeScript sources
 //   the package   the npm package tools/package builds, which holds the same runtime modules at the
 //                 same paths, compiled to JavaScript, next to the built web app, stacks/, presets/,
-//                 and the bundled examples. Node strips types only outside node_modules, so an
+//                 and samples/. Node strips types only outside node_modules, so an
 //                 installed package must hold JavaScript
 //
 // Which one runs is told by this module's own file: index.ts in a checkout, index.js in the package.
 // Everything that finds a file of Sandtable's own, rather than of a project, asks here: the features
-// to discover, the daemon `open` starts, the MCP server the Agents screen hands out, the web app the
-// daemon serves, the stack manifests, the presets, the bundled examples, and the version.
+// to discover, the daemon `start` starts, the MCP server the Agents screen hands out, the web app the
+// daemon serves, the stack manifests, the presets, the samples, and the version.
 
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
@@ -33,19 +33,16 @@ export interface Install {
   stacks: string;
   // Ready-made specs.
   presets: string;
-  // The bundled examples and the template.
-  examples: string;
+  // The samples, ready-made projects such as hello.
+  samples: string;
   // The entry modules of the CLI, the daemon, and the MCP server.
   cliMain: string;
   daemonMain: string;
   mcpMain: string;
 }
 
-// The examples that ship with Sandtable, by the name `sandtable open <name>` takes.
-export const BUNDLED_EXAMPLES: readonly string[] = ["hello"];
-
-// The example `sandtable new` copies.
-export const TEMPLATE_EXAMPLE = "template";
+// The samples that ship with Sandtable, by their folder in samples/.
+export const SAMPLES: readonly string[] = ["hello"];
 
 // The install a module at `file` belongs to: `file` is this module's own path in that tree,
 // packages/install/src/index.<ts|js>.
@@ -62,7 +59,7 @@ export function installAt(file: string): Install {
     webDist: join(root, "apps", "web", "dist"),
     stacks: join(root, "stacks"),
     presets: join(root, "presets"),
-    examples: join(root, "examples"),
+    samples: join(root, "samples"),
     cliMain: entry("cli"),
     daemonMain: entry("daemon"),
     mcpMain: entry("mcp"),

@@ -178,8 +178,8 @@ test("a removal interrupted after its unit was condemned is carried to completio
   // Even after a hand edit that puts the unit back, the condemned instance is not revived.
   const read = await readSpec(h.ctx.project.spec);
   assert.ok(read.ok);
-  const raw = read.raw as { units: unknown[] };
-  await h.writeSpec({ ...raw, units: [...raw.units, { id: "bank-b", kind: "validator" }] });
+  const raw = read.raw as { validators: unknown[] };
+  await h.writeSpec({ ...raw, validators: [...raw.validators, { id: "bank-b" }] });
 
   const resumed = await openNetwork(h);
   await resumed.engine.idle();

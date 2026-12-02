@@ -27,7 +27,7 @@ Press Ctrl-C to stop the demo. It removes its temporary folder.
 
 ## What is in it
 
-- An SV named `global`, and three validators: `bank-a`, `bank-b`, and `issuer`.
+- An SV named `global`, and three validators: `bank-a`, `bank-b`, and `issuer`. `issuer` runs an [app](../concepts/spec.md#a-network-composed-of-apps), the **Share registry**, declared with its party `carol` and its users in an app spec of its own, `registry.app.json`. `bank-a` and `bank-b` are the traders' banks and belong to no app, so the [app filter](../ui/opening.md#filtering-by-app) has something to keep and something to leave out.
 - Three parties, `alice`, `bob`, and `carol`, one on each validator, and a fourth, `dave`, added after the start the way you would add one from the Deploy screen.
 - Seed users with rights, the validators' wallet users, and an `ops-dashboard` user. One right the spec declares is revoked, so the Permissions screen has a difference to show.
 - A DAR with templates on every validator, so the Submit tab can build forms from its types.
@@ -43,7 +43,7 @@ Every 20 seconds a little more trading happens, so the screens move.
 | `--port <n>` | The daemon's port. 4600 by default; `0` picks any free port |
 | `--still` | No new activity after the start |
 | `--dev-origin <origin>` | The web dev server's origin the daemon accepts. `http://127.0.0.1:5173` by default; `none` for none |
-| `--daml <dir>` | Also a Daml project, such as `examples/hello/daml`: the folder is copied into the demo's project folder as `daml/`, and its DAR is seeded on `bank-a` and `bank-b`, so the Deploy screen's **Watch** tab has a project to rebuild with your `dpm`. Edit the copy, under the project folder the demo prints. Like a participant, the demo's fake nodes refuse a changed package whose version did not change |
+| `--daml <dir>` | Also a Daml project, such as `samples/hello/daml`: the folder is copied into the demo's project folder as `daml/`, and its DAR is seeded on `bank-a` and `bank-b`, so the Deploy screen's **Watch** tab has a project to rebuild with your `dpm`. Edit the copy, under the project folder the demo prints. Like a participant, the demo's fake nodes refuse a changed package whose version did not change |
 
 Pass options after `--`:
 
@@ -74,3 +74,7 @@ Then open `http://127.0.0.1:5173/#token=<token>`, with the token the demo printe
 ## What it does not show
 
 Nothing in the demo is a real node. It says nothing about real images, Compose, or timings. It also does not show traffic, a "not linked then" cell in the privacy view (every validator joins before the first transaction), or more than one synchronizer.
+
+## Next
+
+For a real network, write or copy a `sandtable.json` and run `sandtable start <folder>`: see [Your first network](first-network.md). Then [connect your app](../apps/connect.md) from the Connect screen.

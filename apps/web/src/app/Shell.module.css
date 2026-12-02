@@ -1,14 +1,7 @@
 .shell {
-  --panel-width: clamp(360px, 30vw, 440px);
-
   display: grid;
   grid-template-columns: var(--st-sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
-}
-
-/* A side panel beside the main area. Below 1200px it lies over it instead (PANEL_BESIDE_MIN_WIDTH). */
-.shell[data-panel] {
-  grid-template-columns: var(--st-sidebar-width) minmax(0, 1fr) var(--panel-width);
 }
 
 .skip {
@@ -67,8 +60,7 @@
 }
 
 .compactStatus,
-.menuButton,
-.compactToggle {
+.menuButton {
   display: none !important;
 }
 
@@ -149,25 +141,18 @@
   outline-offset: -2px;
 }
 
-/* ---- Panel toggles, under the navigation ---- */
+/* ---- Apps: toggles of the app filter ---- */
 
-.panelToggles {
-  display: grid;
-  flex: none;
-  gap: 2px;
-  padding: 0 var(--st-space-3) var(--st-space-3);
-}
-
-.panelToggle {
+.appToggle {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   height: 34px;
   padding: 0 10px;
-  border: 1px solid var(--st-color-border);
+  border: 0;
   border-radius: var(--st-radius-md);
-  background: var(--st-color-surface);
+  background: transparent;
   color: var(--st-color-text-muted);
   font: inherit;
   font-weight: var(--st-weight-medium);
@@ -175,34 +160,43 @@
   cursor: pointer;
   transition:
     background-color var(--st-duration-fast) var(--st-ease),
-    border-color var(--st-duration-fast) var(--st-ease),
     color var(--st-duration-fast) var(--st-ease);
 }
 
-.panelToggle:hover {
+.appToggle:hover {
   background: var(--st-color-surface-hover);
   color: var(--st-color-text);
 }
 
-.panelToggle[aria-expanded="true"] {
-  border-color: transparent;
-  background: var(--st-color-accent-soft);
+.appToggle[aria-pressed="true"] {
   color: var(--st-color-accent-text);
 }
 
-.panelToggle[aria-expanded="true"] .navIcon {
-  color: var(--st-color-accent-text);
+.appToggle:focus-visible {
+  outline-offset: -2px;
 }
 
-.panelToggleState {
-  margin-left: auto;
-  font-size: var(--st-text-xs);
-  font-weight: var(--st-weight-regular);
+.appCheck {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--st-color-border-control);
+  border-radius: var(--st-radius-sm);
+  color: var(--st-color-accent-contrast);
 }
 
-.compactToggle[data-open] {
-  background: var(--st-color-accent-soft);
-  color: var(--st-color-accent-text);
+.appToggle[aria-pressed="true"] .appCheck {
+  border-color: var(--st-color-accent);
+  background: var(--st-color-accent);
+}
+
+.appTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---- Sidebar foot: the network and the theme ---- */
@@ -323,6 +317,35 @@
   color: var(--st-tone-danger-fg);
 }
 
+.filterBar {
+  flex-wrap: wrap;
+  background: var(--st-color-accent-soft);
+  color: var(--st-color-text);
+}
+
+.filterIcon {
+  flex: none;
+  color: var(--st-color-accent-text);
+}
+
+.filterUnknown code {
+  font-family: var(--st-font-mono);
+}
+
+.inlineButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--st-color-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.filterClear {
+  margin-left: auto;
+}
+
 .main {
   flex: 1;
   min-width: 0;
@@ -339,97 +362,12 @@
   padding: var(--st-page-padding) var(--st-page-padding) var(--st-space-8);
 }
 
-/* ---- Side panel ---- */
-
-.sidePanel {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  height: 100vh;
-  border-left: 1px solid var(--st-color-border);
-  background: var(--st-color-surface);
-}
-
-.sidePanelHead {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--st-space-2);
-  height: 64px;
-  padding: 0 var(--st-space-3) 0 20px;
-  border-bottom: 1px solid var(--st-color-border);
-}
-
-.sidePanelTitle {
-  margin: 0;
-  color: var(--st-color-text);
-  font-size: var(--st-text-md);
-  font-weight: var(--st-weight-semibold);
-  letter-spacing: var(--st-tracking-tight);
-}
-
-.sidePanelTitle:focus {
-  outline: none;
-}
-
-.sidePanelBody {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.sidePanelLoading {
-  display: grid;
-  gap: 10px;
-  padding: var(--st-space-4) 20px;
-}
-
-@media (max-width: 1199px) {
-  .shell[data-panel] {
-    grid-template-columns: var(--st-sidebar-width) minmax(0, 1fr);
-  }
-
-  /* Over the main area, from the right, below the menu's scrim. */
-  .sidePanel {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: calc(var(--st-z-nav) - 2);
-    width: min(var(--panel-width), calc(100vw - 48px));
-    height: auto;
-    box-shadow: var(--st-shadow-lg);
-  }
-}
-
 /* ---- Narrow: the sidebar folds into a top bar with a menu ---- */
 
 @media (max-width: 900px) {
-  .shell,
-  .shell[data-panel] {
+  .shell {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
-  }
-
-  .compactToggle {
-    display: inline-flex !important;
-  }
-
-  .panelToggles {
-    display: none;
-  }
-
-  /* The whole width under the top bar. */
-  .sidePanel {
-    top: 56px;
-    width: 100%;
-    border-top: 1px solid var(--st-color-border);
-    border-left: 0;
-    box-shadow: none;
   }
 
   .sidebar {

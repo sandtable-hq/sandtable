@@ -1,21 +1,19 @@
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { NetworkSnapshot, QueryResult, StreamState, WebContext } from "@sandtable/model";
-import { Badge, formatMiB, Icon, IconButton, Meter, SegmentedControl, Skeleton, type GlyphShape, type Tone } from "@sandtable/ui";
+import type { AppFilter, NetworkSnapshot, QueryResult, StreamState } from "@sandtable/model";
+import { Badge, Button, formatMiB, Icon, IconButton, Meter, SegmentedControl, Skeleton, type GlyphShape, type Tone } from "@sandtable/ui";
+import { setApps, toggledApps, useShellAppFilter } from "./app-filter.ts";
 import { useQuery } from "../data/useQuery.ts";
 import { Link, useLocation } from "../router/Router.tsx";
 import { CORE_QUERY_KEYS, loadNetwork } from "./core-sync.ts";
 import { Mark } from "./Mark.tsx";
 import { navIcon } from "./nav-icons.ts";
-import { panelIcon } from "./panels.ts";
 import type { ShellModule } from "./screen.ts";
-import { SidePanel, useOverlay, usePanels, type PanelState } from "./SidePanel.tsx";
 import type { Services } from "./services.ts";
 import type { ThemePreference } from "./theme.ts";
 import styles from "./Shell.module.css";
 
 interface ShellProps {
   services: Services;
-  ctx: WebContext;
   modules: readonly ShellModule[];
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
@@ -32,20 +30,17 @@ const STREAM_BADGE: Record<StreamState, { tone: Tone; glyph: GlyphShape; label: 
 };
 
 /**
- * Sidebar, banners, the main area a screen renders into, and a module's side panel. Under 900 pixels
- * the sidebar folds into a top bar with a menu. The side panel lies beside the main area from 1200
- * pixels, and over it below.
+ * Sidebar, banners, and the main area a screen renders into. Under 900 pixels the sidebar folds into
+ * a top bar with a menu.
  */
-export function Shell({ services, ctx, modules, theme, onThemeChange, mock, children }: ShellProps) {
+export function Shell({ services, modules, theme, onThemeChange, mock, children }: ShellProps) {
   const hub = services.events.hub;
   const stream = useSyncExternalStore(hub.subscribeState, hub.getState);
   const network = useQuery(services.cache, CORE_QUERY_KEYS.network, (signal) => loadNetwork(services.api, signal));
+  const filter = useShellAppFilter(services);
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const panelId = useId();
-  const sidePanelId = useId();
-  const panels = usePanels(services, modules);
-  const overlay = useOverlay();
   const main = modules.filter((m) => m.nav.section === "main");
   const development = modules.filter((m) => m.nav.section === "development");
   const badge = STREAM_BADGE[stream];
@@ -62,7 +57,7 @@ export function Shell({ services, ctx, modules, theme, onThemeChange, mock, chil
   }, [menuOpen]);
 
   return (
-    <div className={styles.shell} data-panel={panels.visible === null ? undefined : true}>
+    <div className={styles.shell}>
       <a className={styles.skip} href="#main">
         Skip to content
       </a>
@@ -72,7 +67,6 @@ export function Shell({ services, ctx, modules, theme, onThemeChange, mock, chil
             <Mark size={24} />
             <span>Sandtable</span>
           </Link>
-          {panels.shown.length > 0 ? <PanelToggles panels={panels} controls={sidePanelId} compact /> : null}
           {menuOpen ? null : (
             <span className={styles.compactStatus}>
               <Badge tone={badge.tone} glyph={badge.glyph} size="sm" title={badge.title}>
@@ -93,12 +87,8 @@ export function Shell({ services, ctx, modules, theme, onThemeChange, mock, chil
           <nav className={styles.nav} aria-label="Main">
             <NavSection heading="Workspace" modules={main} />
             {development.length > 0 ? <NavSection heading="Development" modules={development} /> : null}
+            <AppsSection filter={filter} onToggle={(id) => setApps(services, toggledApps(filter, id))} />
           </nav>
-          {panels.shown.length > 0 ? (
-            <div className={styles.panelToggles}>
-              <PanelToggles panels={panels} controls={sidePanelId} compact={false} />
-            </div>
-          ) : null}
           <div className={styles.foot}>
             <NetworkSummary network={network} stream={stream} />
             <div className={styles.themeRow}>
@@ -140,57 +130,12 @@ export function Shell({ services, ctx, modules, theme, onThemeChange, mock, chil
             <p>No daemon is connected. The network shown is made up, and reloading the page starts it over.</p>
           </div>
         ) : null}
+        <FilterBar filter={filter} onClear={() => setApps(services, [])} onDrop={(id) => setApps(services, toggledApps(filter, id))} />
         <main id="main" className={styles.main} tabIndex={-1}>
           <div className={styles.page}>{children}</div>
         </main>
       </div>
-      {panels.visible !== null ? (
-        <SidePanel key={panels.visible.name} services={services} ctx={ctx} module={panels.visible} id={sidePanelId} overlay={overlay} onClose={panels.close} />
-      ) : null}
     </div>
-  );
-}
-
-/**
- * A toggle for each panel: in the sidebar on wide screens, and as an icon in the top bar on narrow
- * ones, where the sidebar is a menu.
- */
-function PanelToggles({ panels, controls, compact }: { panels: PanelState; controls: string; compact: boolean }) {
-  return (
-    <>
-      {panels.shown.map((m) => {
-        const open = panels.open === m.name;
-        const label = `${open ? "Close" : "Open"} the ${m.panel.label.toLowerCase()}`;
-        return compact ? (
-          <IconButton
-            key={m.name}
-            className={styles.compactToggle}
-            icon={panelIcon(m.panel)}
-            label={label}
-            aria-expanded={open}
-            aria-controls={open ? controls : undefined}
-            data-open={open || undefined}
-            data-panel-toggle={m.name}
-            onClick={() => panels.toggle(m.name)}
-          />
-        ) : (
-          <button
-            key={m.name}
-            type="button"
-            className={styles.panelToggle}
-            aria-expanded={open}
-            aria-controls={open ? controls : undefined}
-            title={label}
-            data-panel-toggle={m.name}
-            onClick={() => panels.toggle(m.name)}
-          >
-            <Icon name={panelIcon(m.panel)} className={styles.navIcon} />
-            <span>{m.panel.label}</span>
-            <span className={styles.panelToggleState}>{open ? "Open" : null}</span>
-          </button>
-        );
-      })}
-    </>
   );
 }
 
@@ -211,6 +156,79 @@ function NavSection({ heading, modules }: { heading: string; modules: readonly S
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * The apps the network is composed of, each a toggle of the app filter (PLAN.md v6, phase A8). The
+ * filter is in the address, `?app=`, so every screen applies it and a link keeps it.
+ */
+function AppsSection({ filter, onToggle }: { filter: AppFilter; onToggle: (id: string) => void }) {
+  const headingId = useId();
+  if (filter.apps.length === 0) return null;
+  return (
+    <div className={styles.navSection}>
+      <h2 id={headingId} className={styles.navHeading}>
+        Apps
+      </h2>
+      <ul className={styles.navList} aria-labelledby={headingId}>
+        {filter.apps.map((app) => {
+          const on = filter.selected.includes(app.id);
+          return (
+            <li key={app.id}>
+              <button
+                type="button"
+                className={styles.appToggle}
+                aria-pressed={on}
+                title={on ? `Stop showing only ${app.title}` : `Show only ${app.title}${filter.selected.length > 0 ? ", with the apps already chosen" : ""}`}
+                onClick={() => onToggle(app.id)}
+              >
+                <span className={styles.appCheck} aria-hidden="true">
+                  {on ? <Icon name="check" size={12} /> : null}
+                </span>
+                <span className={styles.appTitle}>{app.title}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function listedTitles(titles: readonly string[]): ReactNode {
+  return titles.map((title, index) => (
+    <span key={title}>
+      {index === 0 ? "" : index === titles.length - 1 ? " and " : ", "}
+      <strong>{title}</strong>
+    </span>
+  ));
+}
+
+/** Says, over every screen, that the filter is on and what it keeps, with a way to show everything again. */
+function FilterBar({ filter, onClear, onDrop }: { filter: AppFilter; onClear: () => void; onDrop: (id: string) => void }) {
+  if (filter.selected.length === 0 && filter.unknown.length === 0) return null;
+  return (
+    <div className={`${styles.banner} ${styles.filterBar}`} role="status" aria-label="App filter">
+      <Icon name="filter" className={styles.filterIcon} />
+      {filter.selected.length > 0 ? (
+        <p>
+          Showing only {listedTitles(filter.selected.map(filter.titleOf))}: {filter.selected.length === 1 ? "its" : "their"} validators, parties, users, and
+          DARs, and the transactions they are in.
+        </p>
+      ) : null}
+      {filter.unknown.map((id) => (
+        <p key={id} className={styles.filterUnknown}>
+          This network has no app <code>{id}</code>.{" "}
+          <button type="button" className={styles.inlineButton} onClick={() => onDrop(id)}>
+            Remove it from the filter
+          </button>
+        </p>
+      ))}
+      <Button className={styles.filterClear} variant="ghost" size="sm" icon="x" onClick={onClear}>
+        Show everything
+      </Button>
     </div>
   );
 }

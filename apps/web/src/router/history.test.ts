@@ -108,3 +108,17 @@ test("only plain same-origin clicks are handled by the router", () => {
   assert.equal(shouldHandleClick(plain, anchor(`${origin}/logs.txt`, "", true), origin), false);
   assert.equal(shouldHandleClick(plain, anchor("https://docs.canton.network/"), origin), false);
 });
+
+test("the app filter comes along to every screen, until it is changed on purpose", () => {
+  const fake = fakeBrowser("/network");
+  const router = createHistoryRouter(fake.browser);
+  router.navigate("/network?app=dex", { keepApps: false });
+  router.navigate("/ledger/updates?unit=market");
+  assert.equal(`${router.getSnapshot().pathname}${router.getSnapshot().search}`, "/ledger/updates?unit=market&app=dex");
+  router.navigate("?unit=bank-a");
+  assert.equal(router.getSnapshot().search, "?unit=bank-a&app=dex", "a screen that writes its own search keeps it");
+  router.navigate("/topology?app=registry");
+  assert.equal(router.getSnapshot().search, "?app=registry", "a target that names apps is taken as it is");
+  router.navigate("/topology", { keepApps: false });
+  assert.equal(router.getSnapshot().search, "", "the filter is cleared");
+});

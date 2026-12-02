@@ -9,16 +9,18 @@ import {
   EnvSchema,
   STEP_DECISIONS,
   TemplateError,
+  appsInValues,
   coreRoutes,
+  envOfApps,
   formatEnv,
   pathOf,
   renderTemplate,
+  snapshotOfApps,
   templateTokens,
   tokenKey,
   type ChangeRequest,
   type CliArgument,
   type CliCommand,
-  type ExampleCheck,
   type Env,
   type EnvFormat,
   type LedgerToken,
@@ -30,9 +32,7 @@ import {
 import { PRIVATE_FILE_MODE, writeFileAtomic } from "@sandtable/store";
 import { ApiFailure, CliError, connect, type DaemonClient, type FetchLike } from "./client.ts";
 import { LOCAL_COMMANDS, buildTable, findCommand, type CommandTable, type LocalCommand } from "./commands.ts";
-import { runNew } from "./new.ts";
-import { runCheck, runExamples, runOpen, type DaemonProcess, type StartDaemonOptions } from "./open.ts";
-import type { GitRunner } from "@sandtable/home";
+import { runCheck, runStart, type DaemonProcess, type StartDaemonOptions } from "./start.ts";
 import { formatLogs, formatPlan, formatProgress, formatRisks, formatStatus, waitingSteps } from "./format.ts";
 
 export interface CliIo {
@@ -40,8 +40,8 @@ export interface CliIo {
   out(text: string): void;
   err(text: string): void;
   fetch: FetchLike;
-  // Each feature's commands, and the checks `check` runs on an example (commands.ts, FeatureCli).
-  features: { feature: string; commands: CliCommand[]; exampleChecks?: ExampleCheck[] }[];
+  // Each feature's commands (commands.ts, FeatureCli).
+  features: { feature: string; commands: CliCommand[] }[];
   sleep(ms: number): Promise<void>;
   // How often a followed plan is read, and for how long at most.
   pollMs?: number;
@@ -51,31 +51,26 @@ export interface CliIo {
   // Asks the person at the terminal, and returns the answer. Absent when nobody can be asked: then
   // a command that would ask needs --yes instead.
   ask?: (question: string) => Promise<string>;
-  // `open`: starts the daemon for a project as a child process, and resolves when the person asks to
+  // `start`: starts the daemon for a project as a child process, and resolves when the person asks to
   // stop with Ctrl-C. Absent where nothing can be started or waited for.
   startDaemon?: (options: StartDaemonOptions) => Promise<DaemonProcess>;
   untilInterrupted?: () => Promise<void>;
   // Runs the daemon in the foreground with these arguments, and resolves with its exit code. Absent
   // where no process can be started, such as in tests that do not need one.
   runDaemon?: (args: string[]) => Promise<number>;
-  // How long `open` waits for the daemon it started to answer.
+  // How long `start` waits for the daemon it started to answer.
   daemonStartMs?: number;
-  // open: what to say when the web UI the daemon serves is older than its sources, or null.
+  // start: what to say when the web UI the daemon serves is older than its sources, or null.
   webBuildWarning?: () => Promise<string | null>;
-  // The Sandtable home (packages/home sandtableHome), where `open` fetches examples to and keeps the
-  // recent list. Absent: `open` takes folders only, and records nothing.
+  // The Sandtable home (packages/home sandtableHome), where DARs named by URL are cached. Absent: a
+  // spec that names one cannot be checked or started.
   home?: string;
-  // The person's git, for `open <git URL>`. Default: the git on the PATH.
-  git?: GitRunner;
-  // The examples that ship with Sandtable (packages/install): `open hello` copies one into the home,
-  // and `new` copies the template. Absent: neither works.
-  bundled?: { dir: string; names: readonly string[]; template: string };
 }
 
 // Exit codes: 0 done, 1 failed, 2 usage, 3 waiting for an approval this command did not give.
 export const EXIT = { ok: 0, failed: 1, usage: 2, waiting: 3 } as const;
 
-const BOOLEAN_FLAGS = new Set(["json", "wait", "no-wait", "approve-destructive", "yes", "help", "update"]);
+const BOOLEAN_FLAGS = new Set(["json", "wait", "no-wait", "approve-destructive", "yes", "help"]);
 
 export interface ParsedArgs {
   words: string[];
@@ -144,7 +139,7 @@ export function helpText(table: CommandTable): string {
     const width = Math.max(...usages.map((usage) => usage.length));
     return items.map((item, index) => `  ${(usages[index] ?? "").padEnd(width)}  ${item.command.summary}`);
   };
-  const lines = ["Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]", "", "Examples and the daemon, with no daemon to call first"];
+  const lines = ["Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]", "", "Starting Sandtable, with no daemon to call first"];
   lines.push(...rows(LOCAL_COMMANDS.map((command) => ({ command }))));
   lines.push("", "Commands");
   lines.push(...rows(table.commands.filter((item) => item.feature === null)));
@@ -161,10 +156,8 @@ export function helpText(table: CommandTable): string {
     "  --json                   print what the daemon answered",
     "  --<argument> <value>     give an argument by name",
     "  --wait, --no-wait        follow a plan until it finishes (approve: off by default; up and down: on)",
-    "  --approve-destructive    approve, up, and open: also approve steps that delete data, and uncertain steps",
-    "  --yes                    up, down, and open: approve without asking. Needed when nobody can be asked",
-    "  --into <folder>          open: clone or download a git URL or spec URL into this folder instead of the home",
-    "  --update                 open: pull a clone already there, fast-forward only, or download the spec again",
+    "  --approve-destructive    approve, up, and start: also approve steps that delete data, and uncertain steps",
+    "  --yes                    up, down, and start: approve without asking. Needed when nobody can be asked",
     "",
     "Exit codes: 0 done, 1 failed, 2 usage, 3 a plan waits for an approval this command did not give.",
   );
@@ -275,8 +268,21 @@ export const callRoute: Runner = async (ctx, command, rest) => {
   return EXIT.ok;
 };
 
-const status: Runner = async (ctx) => {
-  const snapshot = await ctx.client.call<NetworkSnapshot>("GET", coreRoutes.network.path);
+// The apps `--app` names, refused when the network has no app by one of those ids.
+function appsAsked(values: Record<string, string[] | undefined>, known: readonly { id: string }[]): string[] {
+  const ids = appsInValues(values["app"] ?? []);
+  const unknown = ids.filter((id) => !known.some((app) => app.id === id));
+  if (unknown.length > 0) {
+    const listed = known.length === 0 ? "it is composed of no app" : `its apps are ${known.map((app) => app.id).join(", ")}`;
+    throw new CliError(`the network has no app ${unknown.join(", ")}: ${listed}`, EXIT.usage);
+  }
+  return ids;
+}
+
+const status: Runner = async (ctx, command, rest) => {
+  const values = argumentsOf(command, rest, ctx.flags);
+  const whole = await ctx.client.call<NetworkSnapshot>("GET", coreRoutes.network.path);
+  const snapshot = snapshotOfApps(whole, appsAsked(values, whole.apps));
   ctx.io.out(ctx.json ? JSON.stringify(snapshot, null, 2) : formatStatus(snapshot));
   return EXIT.ok;
 };
@@ -516,7 +522,9 @@ const env: Runner = async (ctx, command, rest) => {
   if (!(ENV_FORMATS as readonly string[]).includes(format)) throw new CliError(`--format is one of ${ENV_FORMATS.join(", ")}, not "${format}"`, EXIT.usage);
   if (template !== undefined && values["format"] !== undefined)
     throw new CliError("give --format or --template, not both: a template is its own format", EXIT.usage);
-  const contract = await readEnv(ctx);
+  const whole = await readEnv(ctx);
+  // With --app, the apps' part only: their validators and their entries in apps.
+  const contract = envOfApps(whole, appsAsked(values, whole.apps));
   let text: string;
   if (template !== undefined) text = await fillTemplate(ctx, resolve(ctx.io.cwd, template), contract);
   else {
@@ -677,8 +685,7 @@ function reported(io: CliIo, error: unknown): number {
   throw error;
 }
 
-// `open`, `check`, `examples`, and `new`: they find their project from the folder or URL they are
-// given, not from --root.
+// `start` and `check`: they find their project from the folder they are given, not from --root.
 async function runLocal(command: LocalCommand, argv: string[], io: CliIo): Promise<number> {
   // The daemon reads its own flags: they pass through untouched.
   if (command.name === "daemon") {
@@ -691,22 +698,11 @@ async function runLocal(command: LocalCommand, argv: string[], io: CliIo): Promi
     const given = words.slice(1);
     if (given.length > command.arguments.length)
       throw new CliError(`too many arguments for "${command.name}": ${given.slice(command.arguments.length).join(" ")}`, EXIT.usage);
-    if (command.name === "check")
-      return await runCheck(
-        io,
-        given[0],
-        io.features.flatMap((feature) => feature.exampleChecks ?? []),
-      );
-    if (command.name === "examples") return await runExamples(io, flags["json"] === true);
-    if (command.name === "new") return await runNew(io, given[0]);
-    const into = flags["into"];
-    if (into === true) throw new CliError("--into needs a folder", EXIT.usage);
+    if (command.name === "check") return await runCheck(io, given[0]);
     const up = CORE_RUNNERS["up"];
     const upCommand = buildTable([]).commands.find((item) => item.command.name === "up")?.command;
     if (up === undefined || upCommand === undefined) throw new CliError("this CLI has no up command");
-    return await runOpen(io, given[0], { yes: flags["yes"] === true, into, update: flags["update"] === true }, (client) =>
-      up({ client, io, flags, json: false }, upCommand, []),
-    );
+    return await runStart(io, given[0], (client) => up({ client, io, flags, json: false }, upCommand, []));
   } catch (error) {
     return reported(io, error);
   }

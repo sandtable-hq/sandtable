@@ -36,8 +36,8 @@
 // compose.yaml in the pinned files (the canton service runs `bash /app/health-check.sh`, and every
 // port is published on ${HOST_BIND_IP:-127.0.0.1}); the canton image's labels (Digital Asset's base
 // image, variant "full") and github.com/canton-network/canton-base-images VARIANTS_QUICKREF.md (full:
-// glibc, busybox with every applet, bash, JDK); apps/daemon/src/security.ts and
-// features/apps/server/gateway.ts (the Host headers each accepts).
+// glibc, busybox with every applet, bash, JDK); apps/daemon/src/security.ts (the Host headers the
+// daemon accepts). The first run also probed v5's app gateway, which PLAN.md v6 removed.
 //
 // Assumes, where nothing has checked it yet:
 //   - the canton image runs bash as its entrypoint for a user it allows (it runs as "nonroot"); if
@@ -105,7 +105,7 @@ interface Probes {
   image: string;
   network: string;
   networks: string[];
-  ports: { jsonApi: number; daemon: number; gateway: number };
+  ports: { jsonApi: number; daemon: number };
   variants: Variant[];
 }
 
@@ -122,11 +122,10 @@ function probes(): Promise<Probes> {
     // The image is local: --pull never would fail otherwise, and nothing is downloaded either way.
     await docker(["image", "inspect", "--format", "{{.Id}}", image]);
 
-    const ports = { jsonApi: portOf(net.endpoint(A0_UNITS.a, "json-api").address), daemon: portOf(net.suite.daemon.url), gateway: portOf(net.gateway) };
+    const ports = { jsonApi: portOf(net.endpoint(A0_UNITS.a, "json-api").address), daemon: portOf(net.suite.daemon.url) };
     const targets: ProbeTarget[] = [
       { label: "json-api", port: ports.jsonApi, path: "/v2/version", hosts: [`host.docker.internal:${ports.jsonApi}`] },
       { label: "daemon", port: ports.daemon, path: "/api/network", hosts: [`host.docker.internal:${ports.daemon}`, `127.0.0.1:${ports.daemon}`] },
-      { label: "gateway", port: ports.gateway, path: "/sandtable/app.json", hosts: [`host.docker.internal:${ports.gateway}`, `127.0.0.1:${ports.gateway}`] },
     ];
     const script = probeScript(targets);
     const plans: { id: string; where: string; network: string | null; addHost: boolean }[] = [
@@ -217,15 +216,5 @@ test("daemon-port: the daemon's port, a Node server on 127.0.0.1", async () => {
     "daemon",
     "The daemon, a Node server on 127.0.0.1",
     (found) => `127.0.0.1:${found.ports.daemon}`,
-  );
-});
-
-test("gateway-port: the hello app's gateway port, a Node server on 127.0.0.1", async () => {
-  await portQuestion(
-    "gateway-port",
-    "Can a container reach the hello app's gateway, a Node server listening on 127.0.0.1, at host.docker.internal:<port>?",
-    "gateway",
-    "The hello app's gateway, a Node server on 127.0.0.1",
-    (found) => `127.0.0.1:${found.ports.gateway}`,
   );
 });

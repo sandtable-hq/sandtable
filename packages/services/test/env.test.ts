@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { readFile, rm, stat } from "node:fs/promises";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import { CORE_TOPICS, EnvSchema, type Env, type NetworkSpecInput, type Plan, type UnitKind } from "@sandtable/model";
 import { readSpec } from "@sandtable/store";
@@ -82,6 +84,42 @@ test("env is the versioned contract: each unit's kind, endpoints, parties, seede
   assert.ok(env.units.every((unit) => unit.adminToken === "token-for-ledger-api-user"));
 });
 
+test("env lists each app with its created validators, allocated parties by alias, and users", async () => {
+  const network2 = {
+    apiVersion: "sandtable/v2",
+    name: "demo",
+    stack: "splice-0.10.3",
+    synchronizer: { id: "global" },
+    apps: [{ path: "registry.app.json" }],
+    validators: [{ id: "bank-a" }],
+    seed: { parties: [{ alias: "alice", on: "bank-a" }] },
+  };
+  const registry = {
+    apiVersion: "sandtable-app/v1",
+    app: "registry",
+    title: "Token registry",
+    synchronizer: "global",
+    validators: [{ id: "issuer" }],
+    seed: { parties: [{ alias: "registry-admin", on: "issuer" }], users: [{ id: "registry-app", on: "issuer", rights: [] }] },
+  };
+  const { network } = await setup(network2, (h) => {
+    writeFileSync(join(h.dir, "registry.app.json"), `${JSON.stringify(registry, null, 2)}\n`);
+  });
+  assert.deepEqual(
+    (await network.env()).apps,
+    [{ id: "registry", title: "Token registry", validators: [], parties: {}, users: ["registry-app"] }],
+    "nothing created yet",
+  );
+  assert.equal((await approveAll(network, await network.planFromSpec())).state, "done");
+  const env = await network.env();
+  assert.deepEqual(EnvSchema.parse(env), env);
+  assert.equal(env.apps.length, 1);
+  const app = env.apps[0] ?? assert.fail();
+  // The fake nodes allocate no party, so the app's parties come from the units' (model envAppsOf).
+  assert.deepEqual([app.id, app.validators, app.users], ["registry", ["issuer"], ["registry-app"]]);
+  assert.deepEqual(app.parties, env.units.find((unit) => unit.id === "issuer")?.parties);
+});
+
 test("a token is minted for any user on a unit that has a Ledger API, and refused for a unit that has none or does not exist", async () => {
   const { network } = await setup(SEEDED, (h) => {
     // The sv unit without a Ledger API, as a synchronizer unit will be.
@@ -153,7 +191,7 @@ test("a daemon that starts on an existing network writes env.json at once, and a
 
   // A spec that no longer parses: env cannot be known, so the file is left as it was.
   const before = await readFile(first.h.ctx.network.env, "utf8");
-  await first.h.writeSpec({ apiVersion: "sandtable/v1" });
+  await first.h.writeSpec({ apiVersion: "sandtable/v2" });
   await again.syncEnv();
   await again.syncEnv();
   assert.equal(await readFile(first.h.ctx.network.env, "utf8"), before);

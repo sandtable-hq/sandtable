@@ -6,34 +6,25 @@
 sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 ```
 
-`sandtable` runs the published package without installing it, or the one installed in your project with `npm install sandtable`. From a checkout of the repository, it runs `apps/cli/src/main.ts`. Both behave the same; see [Install](../start/install.md). `sandtable help` lists every command. The [command reference](reference.md) has each one with its arguments.
+From a checkout of the repository, `sandtable` is the alias for `apps/cli/src/main.ts` that [Install](../start/install.md#the-sandtable-command) sets up. The npm package, once installed, gives the same command and behaves the same. `sandtable help` lists every command. The [command reference](reference.md) has each one with its arguments.
 
-Four commands need no daemon to call first. They take a folder or URL as their argument, not `--root`:
+## Start Sandtable for a project
 
-- `sandtable open <folder | git URL | spec URL | hello>` gets an example's folder, clones or downloads it into your Sandtable home when it is a URL, starts Sandtable for it, and stays in the foreground. `--into <folder>` clones or downloads elsewhere, and `--update` fetches what is new. See [Open an example](../apps/open.md).
-- `sandtable check [folder]` checks an example without starting anything.
-- `sandtable examples` lists the examples you opened.
-- `sandtable new <folder>` starts an example of your own from the template.
-
-## Start with the examples that ship with Sandtable
-
-Sandtable carries two examples, in the package and in the repository's `examples/` folder. Neither is changed when you use it: each is copied first.
+Three commands need no daemon to call first. `start` and `check` take a project's folder, or its spec file, as their argument, not `--root`:
 
 ```sh
-sandtable open hello        # the hello example: two validators, a Daml model, an app, and a guide
-sandtable new my-example    # an example of your own, from the template
+sandtable check my-net    # checks the spec and the DARs it names, without starting anything
+sandtable start my-net    # starts Sandtable for the folder and brings the network up
+sandtable daemon --root my-net   # runs the daemon by itself, with the daemon's own flags
 ```
 
-`open hello` copies the hello example into your Sandtable home, `~/Sandtable/examples/hello` (or `SANDTABLE_HOME`), says so before it copies, and opens the copy as it opens any folder: it shows what the example brings, asks before approving it, and brings the network up. The next `open hello` uses your copy as it is, changes included. To start again from the one that ships with Sandtable, copy it elsewhere with `--into <folder>`. A folder named `hello` in the directory you run it in is what you mean instead, and is opened where it is.
+- **`check [folder]`** checks that the spec is valid, that every DAR it names exists, and that each DAR has the sha256 its entry gives. A DAR named by URL is downloaded and checked first. It prints every problem with its path, and exits 1 when there is one.
+- **`start [folder]`** runs the same checks, then starts the daemon for the folder as a child process and stays in the foreground. It prints Sandtable's address, with its token, as soon as the daemon answers, then brings the network up as `up` does: it prints the plan with what it interrupts or loses, asks `Approve and run these steps? [y/N]`, and follows the plan. `--yes` approves without asking, and `--approve-destructive` also approves steps that delete data, and uncertain steps. When the plan is done, or you decline it, Sandtable keeps running until you press Ctrl-C. Ctrl-C stops Sandtable, not the network: `start` then says which units keep running. To stop them too, run `sandtable down --root <folder>` in another terminal first.
+- **`daemon`** runs the daemon by itself, in the foreground, for `up` and the other commands to call.
 
-`new <folder>` copies the template into a folder that does not exist yet, or an empty one: a spec with an SV, two validators, two parties and their users, a Daml model and its built DAR, a static UI with the client module, and a guide. The network is named after the folder when the folder's name is a network name (1 to 16 lowercase letters, digits, or hyphens, starting with a letter); otherwise it keeps the template's name, `my-example`, and says so. Then:
+If a daemon already runs for the network, `start` uses it as it is, and leaves it running when it ends. Without a folder, `start` and `check` use the current directory. See [Your first network](../start/first-network.md) for a walk through `start`.
 
-```sh
-sandtable check my-example  # checks it, without starting anything
-sandtable open my-example   # shows what it brings, asks, and brings the network up
-```
-
-The folder's `README.md` says how to make it yours: the model, the UI, the guide, and publishing it. See [Write an example](../apps/write.md).
+The repository's `samples/hello` is a project to try it on: `sandtable start samples/hello` from the repository's root.
 
 ## Finding the daemon
 
@@ -49,14 +40,14 @@ The core's commands come with the CLI and print for people. Each feature adds it
 | Group | Commands |
 | --- | --- |
 | The network and its plans | `status`, `plan`, `plans`, `approve`, `decide`, `cancel`, `up`, `down`, `logs` |
-| Examples and the daemon | `open`, `check`, `examples`, `new`: see [Open an example](../apps/open.md) and [above](#start-with-the-examples-that-ship-with-sandtable). `daemon` runs the daemon for a project in the foreground, with the daemon's own flags |
+| Starting Sandtable | `start`, `check`, `daemon`: see [above](#start-sandtable-for-a-project) |
 | Your application | `env`, `token`: see [Connect your app](../apps/connect.md) |
 | Network changes | `add`, `park`, `resume`, `offline`, `online`, `remove`, `estimate` |
 | Deploy | `deploy dar`, `deploy dars`, `deploy packages`, `party add`, `party list`, `user add`, `user list`, `submit create`, `submit exercise`, `spec add`, `deploy watch`, `deploy watch start`, `deploy watch stop`, `deploy watch build`, `deploy watch bump`: see [Watch](../ui/deploy.md#watch) |
 | Ledger | `updates`, `tx`, `acs`, `contract`, `workflow`, `privacy`, `ledger collectors`, `ledger parties`, `ledger types`, `ledger recent` |
 | Permissions | `users`, `user create`, `grant`, `revoke`, `user delete`, `can`, `party access`, `user adopt` |
 | Topology | `parties`, `vetting`, `topology members`, `topology transactions`, `topology admin refresh` |
-| Apps | `apps`, `apps review`: see [Open an example](../apps/open.md) |
+| Wallet | `wallet`: see [Test with a wallet](../apps/wallet.md) |
 | Agents | `agents`, `agents add`, `agents revoke`: see [Agent access and tokens](../agents/access.md) |
 
 ## Arguments
@@ -108,17 +99,20 @@ Long steps have deadlines, from one to fifteen minutes, after which they fail an
 
 ## Values for your application
 
-`env` prints what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token. `token` prints a token for one ledger user.
+`env` prints what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token, and each app's validators, parties, and users. `--app` keeps one app's part, or several apps' separated by commas. `token` prints a token for one ledger user.
 
 ```sh
 sandtable env --root my-net                                       # the connection contract, as JSON
 sandtable env --format dotenv --out .env --root my-net            # SANDTABLE_* variables, in a file readable by you only
 eval "$(sandtable env --format shell --root my-net)"              # the same, as export lines
 sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
+sandtable env --app registry --format dotenv --out registry/.env  # one app's validators and parties, for that app's backend
 TOKEN=$(sandtable token alice-app --on bank-a --root my-net)
 ```
 
 A template is any file with placeholders such as `{{ units.bank-a.endpoints.json-api }}` or `{{ token bank-a alice-app }}`. [Connect your app](../apps/connect.md) lists them, with the variable names and how tokens work.
+
+`status --app registry` shows the hosts and only that app's validators. The commands that list things take `--app` too, and keep what the [app filter](../ui/opening.md#filtering-by-app) keeps on their screen: `ledger recent` and `ledger collectors`, `users` and `party access`, `parties` and `vetting`, `deploy dars`, `party list`, and `user list`, and `wallet`. An app the network does not have is an error that lists its apps.
 
 ## Flags
 
@@ -128,8 +122,8 @@ A template is any file with placeholders such as `{{ units.bank-a.endpoints.json
 | `--spec <file>` | The spec file, when it is not `sandtable.json` |
 | `--json` | Prints what the daemon answered, for scripts |
 | `--wait`, `--no-wait` | Follow a plan until it finishes. Off by default for `approve`, on for `up` and `down` |
-| `--approve-destructive` | For `approve` and `up`: also approve steps that delete data, and uncertain steps |
-| `--yes` | For `up` and `down`: approve without asking. Needed when there is no terminal to ask at |
+| `--approve-destructive` | For `approve`, `up`, and `start`: also approve steps that delete data, and uncertain steps |
+| `--yes` | For `up`, `down`, and `start`: approve without asking. Needed when there is no terminal to ask at |
 
 ## Exit codes
 

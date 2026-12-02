@@ -1,7 +1,7 @@
 // In a checkout the web UI is built by hand into apps/web/dist (`npm run build -w apps/web`), and
 // nothing rebuilds it. A build older than the sources it comes from shows the screens as they were
 // when it was built, such as without a screen a later change added. This compares the two, so the
-// daemon and `sandtable open` can say so when they start. The package always holds a matching
+// daemon and `sandtable start` can say so when they start. The package always holds a matching
 // build, so there is nothing to say there.
 
 import { readdir, stat } from "node:fs/promises";

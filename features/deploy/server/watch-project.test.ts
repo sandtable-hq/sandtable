@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parseSpec } from "@sandtable/model";
+import { parseNetworkFile, parseSpec, resolveNetwork } from "@sandtable/model";
 import { temporaryDir } from "./testing.ts";
 import {
   bumpVersion,
@@ -18,10 +18,21 @@ import {
 } from "./watch-project.ts";
 import { makeDar, PACKAGE_A, REPO } from "./watch-testing.ts";
 
-async function specOfExample(example: string) {
-  const parsed = parseSpec(JSON.parse(await readFile(join(REPO, "examples", example, "sandtable.json"), "utf8")));
-  assert.ok(parsed.ok);
-  return parsed.value;
+// A sample's network, resolved as Sandtable reads it: its sandtable.json and the app specs it lists
+// by path.
+async function specOfSample(sample: string) {
+  const dir = join(REPO, "samples", sample);
+  const head = parseNetworkFile(JSON.parse(await readFile(join(dir, "sandtable.json"), "utf8")));
+  assert.ok(head.ok, JSON.stringify(head));
+  const apps = await Promise.all(
+    head.value.apps.map(async (ref) => {
+      assert.ok("path" in ref, "a sample names its app specs by path");
+      return { input: JSON.parse(await readFile(join(dir, ref.path), "utf8")) as unknown };
+    }),
+  );
+  const resolved = resolveNetwork(head.value, apps);
+  assert.ok(resolved.ok, JSON.stringify(resolved));
+  return resolved.value.spec;
 }
 
 test("daml.yaml's top-level fields, with comments, quotes, and lists around them", () => {
@@ -43,11 +54,9 @@ test("daml.yaml's top-level fields, with comments, quotes, and lists around them
   assert.deepEqual(parseDamlYaml(""), { name: null, version: null, sdkVersion: null, source: null });
 });
 
-test("the examples' daml.yaml files read as dpm reads them", async () => {
-  const hello = parseDamlYaml(await readFile(join(REPO, "examples/hello/daml/daml.yaml"), "utf8"));
+test("the hello sample's daml.yaml reads as dpm reads it", async () => {
+  const hello = parseDamlYaml(await readFile(join(REPO, "samples/hello/daml/daml.yaml"), "utf8"));
   assert.deepEqual(hello, { name: "sandtable-hello", version: "0.1.0", sdkVersion: "3.4.11", source: "src" });
-  const template = parseDamlYaml(await readFile(join(REPO, "examples/template/daml/daml.yaml"), "utf8"));
-  assert.equal(template.name, "my-example");
 });
 
 test("a source folder is normalized, and a source file stands for its folder", () => {
@@ -83,24 +92,17 @@ test("a version bump writes daml.yaml, unless it no longer says what the person 
   assert.deepEqual(await bumpVersion(file), { from: "0.1.1", to: "0.1.2" });
 });
 
-test("a DAR's main package comes from its manifest: the examples' DARs as dpm built them", async () => {
-  const hello = readDarPackage(new Uint8Array(await readFile(join(REPO, "examples/hello/daml/sandtable-hello-0.1.0.dar"))));
+test("a DAR's main package comes from its manifest: the hello sample's DAR as dpm built it", async () => {
+  const hello = readDarPackage(new Uint8Array(await readFile(join(REPO, "samples/hello/daml/sandtable-hello-0.1.0.dar"))));
   assert.deepEqual(hello, { name: "sandtable-hello", version: "0.1.0", packageId: "07279af7560762b2492f00b12595decf093b00df9975da134d51a316047647d5" });
-  const template = readDarPackage(new Uint8Array(await readFile(join(REPO, "examples/template/daml/my-example-0.1.0.dar"))));
-  assert.equal(template.name, "my-example");
-  assert.equal(template.version, "0.1.0");
-  assert.match(template.packageId ?? "", /^[0-9a-f]{64}$/);
   assert.deepEqual(readDarPackage(makeDar("app-v2", "3", PACKAGE_A)), { name: "app-v2", version: "3", packageId: PACKAGE_A });
   assert.throws(() => readDarPackage(new TextEncoder().encode("not a zip")), /not a DAR/);
 });
 
-test("the Daml project of the hello and template examples' seed DARs is their daml/ folder", async () => {
-  for (const [example, name] of [
-    ["hello", "sandtable-hello"],
-    ["template", "my-example"],
-  ] as const) {
-    const specDir = join(REPO, "examples", example);
-    const [seed] = seedDarsOf(await specOfExample(example), specDir);
+test("the Daml project of the hello sample's seed DAR is its daml/ folder", async () => {
+  for (const [sample, name] of [["hello", "sandtable-hello"]] as const) {
+    const specDir = join(REPO, "samples", sample);
+    const [seed] = seedDarsOf(await specOfSample(sample), specDir);
     assert.ok(seed);
     assert.deepEqual(seed.on, ["bank-a", "bank-b"]);
     const found = await findProject(seed, specDir);
@@ -111,8 +113,7 @@ test("the Daml project of the hello and template examples' seed DARs is their da
     assert.equal(found.current?.name, name);
   }
   // hello's test package is a project of its own inside it.
-  assert.deepEqual(await nestedProjects(join(REPO, "examples/hello/daml")), ["test"]);
-  assert.deepEqual(await nestedProjects(join(REPO, "examples/template/daml")), []);
+  assert.deepEqual(await nestedProjects(join(REPO, "samples/hello/daml")), ["test"]);
 });
 
 async function layout(t: { after(fn: () => Promise<void>): void }, files: Record<string, string | Uint8Array>): Promise<string> {

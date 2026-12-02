@@ -5,6 +5,7 @@
 //   {{ audience }}                         the audience every Ledger API token carries
 //   {{ units.<unit>.endpoints.<name> }}    an endpoint's address, such as units.bank-a.endpoints.json-api
 //   {{ units.<unit>.parties.<alias> }}     a party's id, by the alias the spec gives it
+//   {{ apps.<app>.parties.<alias> }}       a party's id, by the app whose spec declares it
 //   {{ token <unit> <user> }}              a Ledger API token for a user on a unit
 //
 // There is no logic and no loop: a placeholder is replaced by one value, as it is, unquoted. Spaces
@@ -20,6 +21,7 @@ export type TemplateRef =
   | { kind: "audience" }
   | { kind: "endpoint"; unit: string; name: string }
   | { kind: "party"; unit: string; alias: string }
+  | { kind: "app-party"; app: string; alias: string }
   | { kind: "token"; unit: string; user: string };
 
 export type TemplatePart = { kind: "text"; text: string } | { kind: "placeholder"; ref: TemplateRef; line: number; source: string };
@@ -44,6 +46,7 @@ export const TEMPLATE_PLACEHOLDERS = [
   "{{ audience }}",
   "{{ units.<unit>.endpoints.<name> }}",
   "{{ units.<unit>.parties.<alias> }}",
+  "{{ apps.<app>.parties.<alias> }}",
   "{{ token <unit> <user> }}",
 ] as const;
 
@@ -57,6 +60,8 @@ function refOf(words: readonly string[]): TemplateRef | null {
   if (second !== undefined) return null;
   if (first === "network") return { kind: "network" };
   if (first === "audience") return { kind: "audience" };
+  const appParty = /^apps\.([^.]+)\.parties\.([^.]+)$/.exec(first);
+  if (appParty !== null) return { kind: "app-party", app: appParty[1] ?? "", alias: appParty[2] ?? "" };
   const path = /^units\.([^.]+)\.(endpoints|parties)\.([^.]+)$/.exec(first);
   if (path === null) return null;
   const [, unit = "", what, name = ""] = path;
@@ -139,6 +144,13 @@ function listed(items: readonly string[]): string {
 function resolve(ref: TemplateRef, env: PublicEnv | Env): { value: string } | { problem: string } | { token: TokenRequest } {
   if (ref.kind === "network") return { value: env.network };
   if (ref.kind === "audience") return { value: env.audience };
+  if (ref.kind === "app-party") {
+    const app = env.apps.find((candidate) => candidate.id === ref.app);
+    if (app === undefined) return { problem: `network ${env.network} has no app ${ref.app}. Its apps: ${listed(env.apps.map((candidate) => candidate.id))}` };
+    const id = app.parties[ref.alias];
+    if (id === undefined) return { problem: `app ${app.id} has no party with the alias ${ref.alias}. Its parties: ${listed(Object.keys(app.parties).sort())}` };
+    return { value: id };
+  }
   const unit = env.units.find((candidate) => candidate.id === ref.unit);
   if (unit === undefined)
     return { problem: `network ${env.network} has no unit ${ref.unit}. Its units: ${listed(env.units.map((candidate) => candidate.id))}` };

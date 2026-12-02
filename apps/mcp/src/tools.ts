@@ -12,10 +12,13 @@ import {
   NetworkChangeSchema,
   STEP_DECISIONS,
   TokenRequestSchema,
+  appsInValues,
   coreRoutes,
+  envOfApps,
   formatEnv,
   pathOf,
   routeAccess,
+  snapshotOfApps,
   type CliArgument,
   type CliCommand,
   type HttpMethod,
@@ -121,38 +124,61 @@ export function statementOf(plan: Plan, steps: readonly PlanStep[]): string {
   return lines.join("\n");
 }
 
+// The app filter (PLAN.md v6, phase A8): an app id, or several separated by commas.
+const APP_INPUT = z
+  .string()
+  .optional()
+  .describe("Only what belongs to this app, by the id its app spec gives it. Several separated by commas. network_status lists the apps");
+
+// The apps `app` names, refused when the network has no app by one of those ids.
+function appsAsked(app: string | undefined, known: readonly { id: string }[]): string[] {
+  const ids = appsInValues(app === undefined ? [] : [app]);
+  const unknown = ids.filter((id) => !known.some((item) => item.id === id));
+  if (unknown.length > 0)
+    throw new ArgumentError(
+      `The network has no app ${unknown.join(", ")}: ${known.length === 0 ? "it is composed of no app" : `its apps are ${known.map((item) => item.id).join(", ")}`}.`,
+    );
+  return ids;
+}
+
 export const CORE_TOOLS: readonly Tool[] = [
   coreTool(
     {
       name: "network_status",
       title: "Network status",
       description:
-        "The network as observed now: its hosts and units (the SV and the validators), each unit's status and run intent, endpoints, memory, and the spec revision changes are made against.",
+        "The network as observed now: its hosts and units (the SV and the validators), each unit's status and run intent, endpoints, memory, the apps it is composed of, and the spec revision changes are made against. With app, only those apps' validators.",
       access: "read",
       annotations: READ,
-      input: NONE,
+      input: z.strictObject({ app: APP_INPUT }),
     },
-    async (_args, client) => ({ json: await client.call("GET", coreRoutes.network.path) }),
+    async ({ app }, client) => {
+      const snapshot = await client.call<NetworkSnapshot>("GET", coreRoutes.network.path);
+      return { json: snapshotOfApps(snapshot, appsAsked(app, snapshot.apps)) };
+    },
   ),
   coreTool(
     {
       name: "network_env",
       title: "Endpoints and parties",
       description:
-        "What an application needs to reach the network, the connection contract without its secrets: each unit's kind, endpoints, its parties' ids by alias, and the ledger users the spec seeds on it. As JSON, or as the dotenv file or shell export lines `sandtable env --format` writes, with SANDTABLE_<UNIT>_<ENDPOINT> and SANDTABLE_<UNIT>_PARTY_<ALIAS> variables. For a token, use mint_token, which needs operate access.",
+        "What an application needs to reach the network, the connection contract without its secrets: each unit's kind, endpoints, its parties' ids by alias, and the ledger users the spec seeds on it, and each app's validators, parties by alias, and users. As JSON, or as the dotenv file or shell export lines `sandtable env --format` writes, with SANDTABLE_<UNIT>_<ENDPOINT>, SANDTABLE_<UNIT>_PARTY_<ALIAS>, and SANDTABLE_APP_<APP>_PARTY_<ALIAS> variables. With app, that app's part only. For a token, use mint_token, which needs operate access.",
       access: routeAccess(coreRoutes.publicEnv),
       annotations: READ,
-      input: z.strictObject({ format: z.enum(ENV_FORMATS).optional().describe("json (the default), dotenv, or shell") }),
+      input: z.strictObject({ format: z.enum(ENV_FORMATS).optional().describe("json (the default), dotenv, or shell"), app: APP_INPUT }),
     },
-    async ({ format }, client) => {
+    async ({ format, app }, client) => {
       const env = await client.call<unknown>("GET", coreRoutes.publicEnv.path);
-      if (format === undefined || format === "json") return { json: env };
+      if ((format === undefined || format === "json") && app === undefined) return { json: env };
       const parsed = PublicEnvSchema.safeParse(env);
-      if (!parsed.success)
+      if (!parsed.success) {
         throw new ArgumentError(
-          "The daemon's env is not version 1 of the connection contract, so it cannot be written as a dotenv file or shell lines. Ask for json.",
+          "The daemon's env is not version 1 of the connection contract, so it cannot be narrowed to an app or written as a dotenv file or shell lines. Ask for json, with no app.",
         );
-      return { text: formatEnv(parsed.data, format) };
+      }
+      const narrowed = envOfApps(parsed.data, appsAsked(app, parsed.data.apps));
+      if (format === undefined || format === "json") return { json: narrowed };
+      return { text: formatEnv(narrowed, format) };
     },
   ),
   coreTool(

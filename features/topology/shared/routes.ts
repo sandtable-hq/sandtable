@@ -24,8 +24,8 @@ export const topologyRoutes = {
 } as const;
 
 // The query parameters the GET routes read. `refresh` is "true" to read from the nodes now.
-export const PARTIES_QUERY = { unit: "unit", party: "party", refresh: "refresh" } as const;
-export const VETTING_QUERY = { package: "package", refresh: "refresh" } as const;
+export const PARTIES_QUERY = { unit: "unit", party: "party", app: "app", refresh: "refresh" } as const;
+export const VETTING_QUERY = { package: "package", app: "app", refresh: "refresh" } as const;
 export const MEMBERS_QUERY = { synchronizer: "synchronizer" } as const;
 export const TRANSACTIONS_QUERY = { store: "store", mapping: "mapping", unit: "unit", text: "text", limit: "limit" } as const;
 
@@ -50,6 +50,13 @@ export const cliCommands: CliCommand[] = [
     arguments: [
       { name: PARTIES_QUERY.unit, description: "Only parties hosted on this unit", required: false, in: "query", kind: "string" },
       { name: PARTIES_QUERY.party, description: "Only parties whose alias or id contains this text", required: false, in: "query", kind: "string" },
+      {
+        name: PARTIES_QUERY.app,
+        description: "Only the parties this app's spec declares or its validators host. Several apps separated by commas",
+        required: false,
+        in: "query",
+        kind: "string",
+      },
       refresh,
     ],
   },
@@ -59,6 +66,13 @@ export const cliCommands: CliCommand[] = [
     route: topologyRoutes.vetting,
     arguments: [
       { name: VETTING_QUERY.package, description: "Only packages whose name or id contains this text", required: false, in: "query", kind: "string" },
+      {
+        name: VETTING_QUERY.app,
+        description: "Only this app's validators, and the packages uploaded to them. Several apps separated by commas",
+        required: false,
+        in: "query",
+        kind: "string",
+      },
       refresh,
     ],
   },

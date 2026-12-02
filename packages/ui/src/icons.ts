@@ -61,6 +61,9 @@ const ICONS = {
   "chevron-left": [{ d: "M10 4l-4 4l4 4" }],
   external: [{ d: "M9.25 2.25h4.5v4.5M13.75 2.25l-6.5 6.5M12.25 9.5v3a1.25 1.25 0 0 1-1.25 1.25H3.5a1.25 1.25 0 0 1-1.25-1.25V5A1.25 1.25 0 0 1 3.5 3.75h3" }],
   plus: [{ d: "M8 3v10M3 8h10" }],
+  minus: [{ d: "M3 8h10" }],
+  // Four corners around the middle: fit the picture in view.
+  fit: [{ d: "M2.75 6V2.75H6M10 2.75h3.25V6M13.25 10v3.25H10M6 13.25H2.75V10" }],
   x: [{ d: "M4 4l8 8M12 4l-8 8" }],
   refresh: [{ d: "M13.25 8a5.25 5.25 0 1 1-1.54-3.71M13.25 2v3.25H10" }],
   search: [{ d: "M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9zM10.25 10.25L13.75 13.75" }],

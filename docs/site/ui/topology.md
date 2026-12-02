@@ -42,6 +42,10 @@ A synchronizer's store is one store however many nodes hold it. For each row the
 
 > **Note** The Admin API has no auth in any layout, and is reached on this machine only. The view says so in its header.
 
+## The app filter
+
+With the [app filter](opening.md#filtering-by-app) on, **Party hosting** lists the parties the selected apps' specs declare and those hosted on their validators, and the reads of their validators only. **Package vetting** shows their validators' participants as columns, and the packages uploaded to them. **Members** and **Transactions** are the synchronizer's, and are not filtered.
+
 ## Unknown is not missing
 
 Every view follows the same rule: a read that fails is unknown, with its reason, never "not hosted", "not vetted", or "missing". A node that was not read is listed apart, and "on all" is said only when every node that holds a store holds the row.

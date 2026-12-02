@@ -6,16 +6,12 @@ import { gzipSync } from "node:zlib";
 import { freePort } from "../harness/faults.ts";
 import {
   acsPageRequest,
-  answerDifferences,
   classifyItem,
-  comparableBody,
   completionStreamRequest,
   completionsIn,
   completionsRequest,
   countKinds,
   directTarget,
-  gatewayTarget,
-  headerDifferences,
   httpCall,
   jsCommands,
   ledgerCall,
@@ -23,7 +19,6 @@ import {
   submitForTransaction,
   updatesRequest,
   wsUrl,
-  type HttpAnswer,
 } from "./ledger-wire.ts";
 
 let server: Server;
@@ -68,28 +63,12 @@ after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-const answer = (fields: Partial<HttpAnswer>): HttpAnswer => ({
-  status: 200,
-  headers: { "content-type": "application/json" },
-  wireBytes: 0,
-  bytes: 0,
-  text: "",
-  ms: 0,
-  error: null,
-  sendError: null,
-  ...fields,
-});
-
-test("targets: a direct call carries the token, a gateway call carries none and names the unit and user", () => {
+test("targets: a direct call carries the token in its header and its WebSocket subprotocols", () => {
   const direct = directTarget("http://127.0.0.1:36975/", "tok");
   assert.equal(direct.base, "http://127.0.0.1:36975");
   assert.deepEqual(direct.headers, { authorization: "Bearer tok" });
   assert.deepEqual(direct.wsProtocols, ["daml.ws.auth", "jwt.token.tok"]);
-  const gateway = gatewayTarget("http://127.0.0.1:36100/", "bank-a", "alice-app");
-  assert.equal(gateway.base, "http://127.0.0.1:36100/sandtable/ledger/bank-a/alice-app");
-  assert.deepEqual(gateway.headers, {});
-  assert.deepEqual(gateway.wsProtocols, ["daml.ws.auth"]);
-  assert.equal(wsUrl(gateway, "/v2/updates"), "ws://127.0.0.1:36100/sandtable/ledger/bank-a/alice-app/v2/updates");
+  assert.equal(wsUrl(direct, "/v2/updates"), "ws://127.0.0.1:36975/v2/updates");
 });
 
 test("httpCall sends JSON with a length, or chunked, and merges a target's headers", async () => {
@@ -129,41 +108,6 @@ test("httpCall keeps an answer that arrives before the body is sent", async () =
   assert.equal(early.status, 413);
   assert.equal(early.text, "too large");
   assert.equal(early.error, null);
-});
-
-test("comparableBody drops an error's trace ids and sorts keys, so two refusals compare equal", () => {
-  const one = JSON.stringify({ code: "X", cause: "c", context: { tid: "1", participant: "p" }, traceId: "1", correlationId: "a", errorCategory: 8 });
-  const two = JSON.stringify({ errorCategory: 8, traceId: "2", cause: "c", code: "X", correlationId: "b", context: { participant: "p", tid: "2" } });
-  assert.equal(comparableBody(one), comparableBody(two));
-  assert.notEqual(comparableBody(one), comparableBody(two.replace('"c"', '"d"')));
-  assert.equal(comparableBody(" plain text \n"), "plain text");
-  // Outside an error, ids are kept: two answers naming other ids differ.
-  assert.notEqual(comparableBody('{"traceId":"1"}'), comparableBody('{"traceId":"2"}'));
-});
-
-test("answerDifferences names the status, the content type, the body, and a failed connection", () => {
-  assert.deepEqual(answerDifferences(answer({ text: "{}" }), answer({ text: "{}" })), []);
-  const differences = answerDifferences(
-    answer({ status: 403, text: "{}" }),
-    answer({ status: 502, headers: { "content-type": "text/plain" }, text: "x", error: "ECONNRESET" }),
-  );
-  assert.equal(differences.length, 4);
-  assert.match(differences[0] ?? "", /status 403 directly, 502 through the gateway/);
-  assert.equal(
-    answerDifferences(
-      answer({ headers: { "content-type": "application/json; charset=UTF-8" } }),
-      answer({ headers: { "content-type": "application/json;charset=utf-8" } }),
-    ).length,
-    0,
-  );
-});
-
-test("headerDifferences ignores per-connection headers and names what one side lacks", () => {
-  const diff = headerDifferences(
-    { date: "a", "content-type": "application/json", "set-cookie": ["x=1"], "content-length": "5", server: "pekko" },
-    { date: "b", "content-type": "text/plain", "transfer-encoding": "chunked", "x-extra": "1", server: "pekko" },
-  );
-  assert.deepEqual(diff, { onlyDirect: ["set-cookie"], onlyGateway: ["x-extra"], changed: ["content-type"] });
 });
 
 test("requests have the shapes the OpenAPI document gives", () => {

@@ -19,13 +19,21 @@ import { permissionsRoutes } from "./routes.ts";
 
 const user = { name: "user", description: "The user id", required: true, in: "body" } as const;
 const on = { name: "on", description: "The validator", required: true, in: "body" } as const;
+// The app filter (PLAN.md v6, phase A8).
+const app = {
+  name: "app",
+  description: "Only what belongs to this app, by the id its app spec gives it. Several separated by commas",
+  required: false,
+  in: "query",
+  kind: "string",
+} as const;
 
 export const cliCommands: CliCommand[] = [
   {
     name: "users",
     summary: "List the users of every validator with their rights, and whether the spec has them",
     route: permissionsRoutes.users,
-    arguments: [{ name: "unit", description: "Only this validator", required: false, in: "query" }],
+    arguments: [{ name: "unit", description: "Only this validator", required: false, in: "query" }, app],
   },
   {
     name: "user create",
@@ -85,6 +93,7 @@ export const cliCommands: CliCommand[] = [
     arguments: [
       { name: "party", description: "One party, by alias or id", required: false, in: "query" },
       { name: "unit", description: "Only parties hosted on this validator", required: false, in: "query" },
+      app,
     ],
   },
   {

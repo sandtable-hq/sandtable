@@ -40,7 +40,7 @@ export interface EnvContext {
   tenValidators: boolean;
   // The Docker restart command, when the maintainer said yes to it.
   dockerRestart: string | null;
-  // The SDK the hello example names, and whether dpm has it.
+  // The SDK the hello sample names, and whether dpm has it.
   helloSdk: { version: string | null; installed: boolean };
   helloDar: string;
   helloDarEntry: string;
@@ -137,14 +137,14 @@ export async function stepEnv(ctx: EnvContext, step: Step, host: HostHandle | nu
       env["SANDTABLE_QUAL_OFFLINE"] = A0_UNITS.b;
       return done();
     case "watch":
-      if (ctx.helloSdk.version === null) return done("the hello example's daml.yaml names no SDK");
+      if (ctx.helloSdk.version === null) return done("the hello sample's daml.yaml names no SDK");
       if (!ctx.helloSdk.installed)
         return done(
-          `dpm has no Daml SDK ${ctx.helloSdk.version}, which the hello example names, and building with it would download it: dpm install ${ctx.helloSdk.version}`,
+          `dpm has no Daml SDK ${ctx.helloSdk.version}, which the hello sample names, and building with it would download it: dpm install ${ctx.helloSdk.version}`,
         );
-      if (host?.exampleDir == null) return done("the held network did not say where its example is");
+      if (host?.projectDir == null) return done("the held network did not say where its project is");
       env["SANDTABLE_QUAL_WATCH_DAR"] = ctx.helloDarEntry;
-      env["SANDTABLE_QUAL_WATCH_SPEC_DIR"] = host.exampleDir;
+      env["SANDTABLE_QUAL_WATCH_SPEC_DIR"] = host.projectDir;
       return done();
     case "offline":
       env["SANDTABLE_QUALIFY"] = "network";
@@ -160,7 +160,7 @@ export async function stepEnv(ctx: EnvContext, step: Step, host: HostHandle | nu
       env["SANDTABLE_QUAL_TEMPLATE"] = HELLO_TOKEN;
       env["SANDTABLE_QUAL_CREATE"] = PERMISSIONS_CREATE;
       return done();
-    case "examples":
+    case "samples":
       if (!ctx.parent["SANDTABLE_QUAL_CLI"] && !quoted(ctx.node)) env["SANDTABLE_QUAL_CLI"] = `${ctx.node} apps/cli/src/main.ts`;
       return done();
     case "privacy": {

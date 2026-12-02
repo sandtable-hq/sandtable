@@ -3,7 +3,7 @@
 // Docker cannot: which error a participant answers a changed package with an unchanged name and
 // version with, and that the next patch version is then taken.
 //
-// Run it on an example opened with Sandtable, such as a copy of examples/hello, whose seed DAR's
+// Run it on a project started with Sandtable, such as a copy of samples/hello, whose seed DAR's
 // project you name. It turns watch mode on, adds a template to one of the project's .daml files,
 // expects every validator to refuse the build as a known version, bumps daml.yaml's version, and
 // expects the build of the new version to be taken. Then it turns watch mode off and puts the .daml

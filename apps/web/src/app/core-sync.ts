@@ -60,6 +60,14 @@ export async function loadNetwork(api: ApiClient, signal: AbortSignal): Promise<
   return parsed.data;
 }
 
+/** Loads `/api/env`, the connection contract, and refuses an answer that does not match its schema. */
+export async function loadEnv(api: ApiClient, signal: AbortSignal): Promise<Env> {
+  const data: unknown = await api.call(coreRoutes.env, { signal });
+  const parsed = EnvSchema.safeParse(data);
+  if (!parsed.success) throw new ApiError(200, "bad-response", `The daemon's connection contract does not have the expected shape.${problemOf(parsed.error)}`);
+  return parsed.data;
+}
+
 /** Loads `/api/plans` and refuses an answer that is not a list of plans. */
 export async function loadPlans(api: ApiClient, signal: AbortSignal): Promise<Plan[]> {
   const data: unknown = await api.call(coreRoutes.plans, { signal });

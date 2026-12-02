@@ -18,7 +18,7 @@ export const PERMISSIONS_FEATURE = "permissions";
 
 export const permissionsRoutes = {
   // Users of every validator with their rights, read as Sandtable's admin user. Query `unit`
-  // keeps one validator.
+  // keeps one validator, `app` the validators of those apps (model apps.ts).
   users: route<NoParams, undefined, UsersResponse>("GET", "/api/permissions/users"),
   // Creates a user with rights, or grants the rights it lacks to one that exists. Safe: adds access,
   // interrupts nothing, and writes nothing into the spec.
@@ -34,7 +34,7 @@ export const permissionsRoutes = {
   // rights, and with `prove` from a harmless read as the user. Changes nothing.
   check: route<NoParams, CheckRequest, CheckResponse>("POST", "/api/permissions/check", "read"),
   // Which users can act, read, or execute as each party, on each validator. Query `party` (alias or
-  // id) keeps one party, `unit` the parties hosted on one validator.
+  // id) keeps one party, `unit` the parties hosted on one validator, `app` the parties of those apps.
   parties: route<NoParams, undefined, PartiesResponse>("GET", "/api/permissions/parties"),
   // Adds a user made through Sandtable to the spec's seed, with the parties its rights name.
   adoptUser: route<NoParams, AdoptUserRequest, AdoptUserResponse>("POST", "/api/permissions/adopt"),

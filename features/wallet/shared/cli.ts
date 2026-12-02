@@ -10,6 +10,15 @@ export const cliCommands: CliCommand[] = [
     summary:
       "Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it listens, the accounts (each seed user with a primary party), the dApps connected to it, the requests that wait for your approval on the Wallet screen, and the last transactions with their update ids or errors",
     route: walletRoutes.status,
-    arguments: [],
+    arguments: [
+      {
+        name: "app",
+        description:
+          "Only this app's accounts and their transactions. Requests that wait for approval and connected dApps are always listed. Several apps separated by commas",
+        required: false,
+        in: "query",
+        kind: "string",
+      },
+    ],
   },
 ];

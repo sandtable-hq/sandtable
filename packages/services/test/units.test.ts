@@ -6,9 +6,7 @@ import {
   EventBus,
   ServiceError,
   applyChanges,
-  appPorts,
   assignBlocks,
-  withAppPorts,
   ownershipProblems,
   restoreRemoved,
   boundDriver,
@@ -130,36 +128,6 @@ test("port blocks: 0 for the sv unit, the lock's block when free, otherwise the 
   assert.deepEqual(assignBlocks(network, { global: { ...unit(0), kind: "sv" } }, lock, ["bank-a", "bank-b"]), { "bank-a": 2, "bank-b": 1 });
   // A lock block that a unit in state already uses is not reused, and block 1 stays kept for bank-b.
   assert.deepEqual(assignBlocks(network, { "bank-a": unit(7) }, lock, ["issuer"]), { issuer: 2 });
-});
-
-test("app ports: one block of their own after the units', kept from the lock, and never given to a unit", () => {
-  const seed = {
-    parties: [{ alias: "alice", on: "bank-a" }],
-    users: [{ id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] }],
-  };
-  const app = (id: string) => ({ id, ui: { dir: "ui" }, on: ["bank-a"], users: ["alice-app"] });
-  const network = spec({ ...SPEC, seed, apps: [app("hello"), app("vaults")] });
-  // Three units: blocks 0 to 2. The apps take block 3.
-  assert.deepEqual(appPorts(network, {}, null), { ports: { hello: 20300, vaults: 20301 }, problems: [] });
-  const lock = {
-    lockVersion: 1 as const,
-    sandtable: "0",
-    stack: { id: "s", manifest: "a".repeat(64) },
-    images: {},
-    dars: {},
-    portBlocks: { global: 0, "bank-a": 1, "bank-b": 2 },
-    apps: { vaults: { port: 20300 } },
-  };
-  // vaults keeps its port, and hello takes the next one.
-  assert.deepEqual(appPorts(network, {}, lock).ports, { hello: 20301, vaults: 20300 });
-  // A new unit skips the apps' block.
-  const more = spec({ ...SPEC, seed, units: [...SPEC.units, { id: "issuer", kind: "validator" }], apps: [app("hello")] });
-  assert.deepEqual(assignBlocks(more, { global: { ...unit(0), kind: "sv" }, "bank-a": unit(1), "bank-b": unit(2) }, lock, ["issuer"]), { issuer: 4 });
-  // A unit already in the lock's apps block moves the apps to a free block.
-  assert.deepEqual(appPorts(network, { "bank-a": unit(3) }, lock).ports, { hello: 20400, vaults: 20401 });
-  // Without apps, the lock loses its apps field.
-  assert.equal("apps" in withAppPorts(lock, {}), false);
-  assert.deepEqual(withAppPorts(lock, { hello: 20300 }).apps, { hello: { port: 20300 } });
 });
 
 test("planning refuses changes the network cannot take, with every problem", async () => {

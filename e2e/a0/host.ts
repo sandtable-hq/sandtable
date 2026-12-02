@@ -13,11 +13,11 @@
 // never rewritten, so the validators that suite leaves stay in it. Its bring-up refuses a plan that
 // would remove anything, since that deletes data.
 
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { coreRoutes } from "@sandtable/model";
-import { buildSpecInput, validSpec } from "@sandtable/testkit";
+import { SPEC_API_VERSION, apiVersionOf, coreRoutes, networkFileOf, type NetworkSpecInput } from "@sandtable/model";
+import { buildNetworkFile, buildSpecInput, validSpec } from "@sandtable/testkit";
 import { qualificationContext } from "../harness/context.ts";
 import { approveWaiting, waitForNetwork, waitForPlan } from "../harness/control.ts";
 import { MINUTE, PLAN_TIMEOUT, openSuiteAt, type Suite } from "../harness/suite.ts";
@@ -30,10 +30,10 @@ export interface HostReady {
   url: string;
   token: string;
   // The copy of the example the network runs from, for qual-a0.
-  exampleDir: string | null;
+  projectDir: string | null;
 }
 
-async function openSpecHost(id: HostId): Promise<{ suite: Suite; exampleDir: null }> {
+async function openSpecHost(id: HostId): Promise<{ suite: Suite; projectDir: null }> {
   const host = HOSTS[id];
   const ctx = qualificationContext(host.network.suite);
   const specPath = join(ctx.root, host.network.spec);
@@ -43,9 +43,14 @@ async function openSpecHost(id: HostId): Promise<{ suite: Suite; exampleDir: nul
     () => false,
   );
   if (!exists) {
-    const input = buildSpecInput({ name: host.network.name, portBase: host.network.portBase, validators: [], stack: ctx.stack });
-    validSpec(input);
-    await writeFile(specPath, `${JSON.stringify(input, null, 2)}\n`);
+    const options = { name: host.network.name, portBase: host.network.portBase, validators: [], stack: ctx.stack };
+    validSpec(buildSpecInput(options));
+    await writeFile(specPath, `${JSON.stringify(buildNetworkFile(options), null, 2)}\n`);
+  } else {
+    // One an earlier run wrote at sandtable/v1, which Sandtable no longer reads: the same network as
+    // v2, keeping the validators the network suite added to it.
+    const written = JSON.parse(await readFile(specPath, "utf8")) as unknown;
+    if (apiVersionOf(written) === SPEC_API_VERSION) await writeFile(specPath, `${JSON.stringify(networkFileOf(written as NetworkSpecInput), null, 2)}\n`);
   }
   const suite = await openSuiteAt(host.network.suite, specPath);
   try {
@@ -62,7 +67,7 @@ async function openSpecHost(id: HostId): Promise<{ suite: Suite; exampleDir: nul
         snapshot.units.filter((unit) => unit.inSpec && unit.intent === "running").every((unit) => unit.status === "running" && unit.activity === null),
       10 * MINUTE,
     );
-    return { suite, exampleDir: null };
+    return { suite, projectDir: null };
   } catch (error) {
     await suite.close();
     throw error;
@@ -77,11 +82,11 @@ async function main(id: string): Promise<void> {
   if (host.opener === "a0") {
     const net = await openA0Network();
     close = () => net.close();
-    ready = { ready: true, network: host.network.name, url: net.suite.daemon.url, token: net.suite.daemon.token, exampleDir: net.exampleDir };
+    ready = { ready: true, network: host.network.name, url: net.suite.daemon.url, token: net.suite.daemon.token, projectDir: net.projectDir };
   } else {
     const { suite } = await openSpecHost(host.id);
     close = () => suite.close();
-    ready = { ready: true, network: host.network.name, url: suite.daemon.url, token: suite.daemon.token, exampleDir: null };
+    ready = { ready: true, network: host.network.name, url: suite.daemon.url, token: suite.daemon.token, projectDir: null };
   }
   process.stdout.write(`${JSON.stringify(ready)}\n`);
   console.error(`${host.network.name} is up; waiting for close`);

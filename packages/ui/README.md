@@ -41,7 +41,7 @@ The vocabularies are the model's: `OBSERVED_STATUSES`, `UNIT_STATUSES`, `HOST_ST
 | `FieldRow`, `FileDrop` | Fields side by side with buttons level with their controls; a native file input stretched over a drop target |
 | `Statement` | What an action does, said before it runs, in a quiet well |
 | `PlanView` | A plan's steps on a rail, with their class (safe, disruptive, destructive), what each interrupts or loses, its state while running, why a step failed or is uncertain, the restart of the shared processes, and the memory estimate. `foldDone` folds runs of done steps into one line that opens in place |
-| `NetworkView` | SVG picture of the network on a dot grid: hubs in the middle, validators on rings, a line per link, and light nodes with a status ring, shape, and words. A departed node is drawn faded. A node's `label` may differ from its `id`, so a departed instance and the unit that replaced it can share a name. Nodes are buttons when `onSelect` is set |
+| `NetworkView` | SVG picture of the network on a dot grid: hubs in the middle, validators on rings, a line per link, and light nodes with a status ring, shape, and words. A departed node is drawn faded. A node's `label` may differ from its `id`, so a departed instance and the unit that replaced it can share a name. Nodes are buttons when `onSelect` is set. Pans and zooms with a pinch (or the wheel with Control), a drag, the keyboard, and its zoom buttons, and fits the network until someone moves the view. A plain wheel scrolls the page |
 
 The kit has no data fetching and knows nothing about the control API. Screens pass it plain props.
 
@@ -63,7 +63,7 @@ The pure modules have `node:test` tests that run without a browser:
 npm test -w packages/ui
 ```
 
-`status.ts` covers the presentation of every status and activity in the model, `plan.ts` the plan sentences (restart, consequences, memory, durations) and the folding of done steps, `memory.ts` the memory figures, `network-layout.ts` the node positions, `format.ts` the middle truncation of ids, and the icon set its own shape. `theme.test.ts` reads `theme.css`: the two dark blocks must be equal, every light color needs a dark value, and text, tones, buttons, focus, and control outlines must meet WCAG AA contrast in both themes. `npx tsc -p packages/ui` type-checks the components on their own. The root `npm run typecheck` checks the pure modules and tests.
+`status.ts` covers the presentation of every status and activity in the model, `plan.ts` the plan sentences (restart, consequences, memory, durations) and the folding of done steps, `memory.ts` the memory figures, `network-layout.ts` the node positions, `view-box.ts` the network view's pan and zoom (zoom at a point, pan, limits, fit, wheel deltas, keys), `format.ts` the middle truncation of ids, and the icon set its own shape. `theme.test.ts` reads `theme.css`: the two dark blocks must be equal, every light color needs a dark value, and text, tones, buttons, focus, and control outlines must meet WCAG AA contrast in both themes. `npx tsc -p packages/ui` type-checks the components on their own. The root `npm run typecheck` checks the pure modules and tests.
 
 ## Not done yet
 

@@ -17,6 +17,7 @@ import {
   SPEC_API_VERSION,
   StackManifestSchema,
   linksOf,
+  networkFileOf,
   parseSpec,
   partyHint,
   type Capability,
@@ -52,6 +53,8 @@ import {
   type UnitState,
   type UpdateHeader,
   type ValidatorUnitSpec,
+  type NetworkFileInput,
+  type AppDef,
 } from "@sandtable/model";
 import { FIXTURE_TIME, fakeFingerprint, fakeHex, type Clock } from "./clock.ts";
 import { parseQualificationFile, type QualificationFile } from "./qualification.ts";
@@ -118,6 +121,11 @@ export function buildSpecInput(options: SpecOptions = {}): NetworkSpecInput {
     units: [{ id: options.sv ?? TEST_SV, kind: "sv" }, ...validators],
     seed: { parties: options.parties ?? [], users: options.users ?? [], dars: options.dars ?? [] },
   };
+}
+
+// The same network as a sandtable.json at sandtable/v2, as a suite writes it to disk.
+export function buildNetworkFile(options: SpecOptions = {}): NetworkFileInput {
+  return networkFileOf(buildSpecInput(options));
 }
 
 // A parsed, valid spec. Throws with every problem when the options make an invalid one.
@@ -300,6 +308,8 @@ export interface SnapshotOptions {
   appliedSpecRevision?: string | null;
   observedAt?: string;
   dockerMiB?: number;
+  // The apps the network is composed of. None by default.
+  apps?: AppDef[];
 }
 
 // A network snapshot consistent with a spec and a state: what the daemon would report for them when
@@ -383,6 +393,7 @@ export function buildNetworkSnapshot(options: SnapshotOptions = {}): NetworkSnap
     links,
     departed,
     memory: { usedMiB: memoryEstimateMiB(runningValidators), dockerMiB: options.dockerMiB ?? REFERENCE_DOCKER_MIB },
+    apps: options.apps ?? [],
   });
 }
 

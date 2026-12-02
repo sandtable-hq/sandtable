@@ -252,3 +252,47 @@
   font-size: var(--st-text-xs);
   color: var(--st-color-text);
 }
+
+/* ---- Groups by app (phase A8) ------------------------------------------------------------- */
+
+.group {
+  display: grid;
+  gap: var(--st-space-3);
+  min-width: 0;
+}
+
+.group + .group {
+  margin-top: var(--st-space-4);
+}
+
+.groupHead {
+  display: grid;
+  gap: var(--st-space-1);
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: var(--st-text-lg);
+  font-weight: var(--st-weight-semibold);
+}
+
+.appParty {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 2px var(--st-space-3);
+  padding: var(--st-space-2) 0;
+  border-top: 1px solid var(--st-color-border);
+  font-size: var(--st-text-sm);
+}
+
+.appParty:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.appParty .small {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+  font-family: var(--st-font-mono);
+}

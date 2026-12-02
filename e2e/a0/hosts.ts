@@ -19,7 +19,7 @@ export interface HostHandle {
   network: string;
   url: string;
   token: string;
-  exampleDir: string | null;
+  projectDir: string | null;
 }
 
 export interface HostOpenOptions {
@@ -95,7 +95,7 @@ export function processHosts(root: string): HostManager {
           network: String(answer["network"] ?? id),
           url: answer["url"],
           token: answer["token"],
-          exampleDir: typeof answer["exampleDir"] === "string" ? answer["exampleDir"] : null,
+          projectDir: typeof answer["projectDir"] === "string" ? answer["projectDir"] : null,
         };
       }
       if (child.pid !== undefined) await stopGroup(child.pid, 30_000);

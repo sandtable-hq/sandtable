@@ -1,12 +1,12 @@
 // Checks a built package before it is packed: it holds JavaScript only, no test code, and every import
 // of its Node modules resolves inside it, to a Node built-in, or to one of its dependencies. The
-// browser files it holds, the built web app and the examples' UIs, are not Node modules and are not
+// browser files it holds, the built web app, are not Node modules and are not
 // followed.
 
 import { readdir, readFile } from "node:fs/promises";
 import { isBuiltin } from "node:module";
 import { join, posix } from "node:path";
-import { BUNDLED_EXAMPLES, TEMPLATE_EXAMPLE } from "@sandtable/install";
+import { SAMPLES } from "@sandtable/install";
 import { PACKAGE_BINS, PACKAGE_FOLDERS } from "./manifest.ts";
 import { isTestCode, scanImports, splitSpecifier } from "./modules.ts";
 
@@ -24,9 +24,9 @@ export async function listPackageFiles(dir: string): Promise<string[]> {
   return files.sort();
 }
 
-// Browser files: the built web app and the examples.
+// Browser files: the built web app. Samples hold specs and DARs, no module.
 function isBrowserFile(path: string): boolean {
-  return path.startsWith("apps/web/dist/") || path.startsWith("examples/");
+  return path.startsWith("apps/web/dist/") || path.startsWith("samples/");
 }
 
 export async function verifyPackage(dir: string, dependencies: ReadonlySet<string>): Promise<{ files: string[]; problems: string[] }> {
@@ -61,8 +61,7 @@ export async function verifyPackage(dir: string, dependencies: ReadonlySet<strin
     "apps/daemon/src/main.js",
     "packages/install/src/index.js",
     "apps/web/dist/index.html",
-    `examples/${TEMPLATE_EXAMPLE}/sandtable.json`,
-    ...BUNDLED_EXAMPLES.map((name) => `examples/${name}/sandtable.json`),
+    ...SAMPLES.map((name) => `samples/${name}/sandtable.json`),
   ];
   for (const path of needed) if (!present.has(path)) problems.push(`${path} is missing`);
   if (!files.some((path) => /^stacks\/[^/]+\.json$/.test(path))) problems.push("stacks/ holds no stack manifest");

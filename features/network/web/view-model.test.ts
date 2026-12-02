@@ -3,10 +3,11 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { NetworkSnapshot, Plan } from "@sandtable/model";
+import { appFilterOf, type NetworkSnapshot, type Plan } from "@sandtable/model";
 import { sampleAddPlan, sampleNetwork, sampleRemovePlan, sampleUnit } from "../shared/fixtures.ts";
 import {
   buildGraph,
+  graphUnderFilter,
   departedNodeId,
   departedOnly,
   describeOpenEndpoints,
@@ -49,6 +50,25 @@ test("the location is read from the path below /network and the plan kept in vie
     const [rest, search = ""] = path.split("?");
     assert.equal(locationPath(parseLocation(rest ?? "", search === "" ? "" : `?${search}`)), path);
   }
+});
+
+test("an app is selected at /network/apps/<id>, and the address is written back", () => {
+  assert.deepEqual(parseLocation("/apps/registry", ""), { selection: { kind: "app", id: "registry" }, planId: null });
+  assert.deepEqual(parseLocation("/apps/my%20app", "?plan=plan-0002"), { selection: { kind: "app", id: "my app" }, planId: "plan-0002" });
+  assert.deepEqual(parseLocation("/apps", ""), { selection: { kind: "overview" }, planId: null });
+  assert.deepEqual(parseLocation("/apps/registry/extra", ""), { selection: { kind: "overview" }, planId: null });
+  for (const path of ["/apps/registry", "/apps/my%20app?plan=plan-0002"]) {
+    const [rest, search = ""] = path.split("?");
+    assert.equal(locationPath(parseLocation(rest ?? "", search === "" ? "" : `?${search}`)), path);
+  }
+});
+
+test("each app the network is composed of is a group of its validators, named by its title", () => {
+  assert.deepEqual(buildGraph(network, [plan]).groups, [
+    { id: "registry", label: "Token registry", members: ["issuer"] },
+    { id: "dex", label: "DEX", members: ["market"] },
+  ]);
+  assert.deepEqual(buildGraph({ ...network, apps: [] }, []).groups, [], "a network with no app has no group");
 });
 
 test("the graph draws the SV first, validators after, the added validator as pending, and departed instances last", () => {
@@ -257,4 +277,23 @@ test("the spec is ahead of the network when no plan waits or runs for its revisi
   assert.equal(specAhead(network, [plan]), false, "the waiting plan is for the current revision");
   assert.equal(specAhead(network, [{ ...plan, state: "cancelled" }]), true);
   assert.equal(specAhead({ ...network, appliedSpecRevision: network.specRevision }, []), false);
+});
+
+test("under the app filter the whole network is drawn, with other apps' validators and outlines faded, and never the SV", () => {
+  const graph = buildGraph(network, []);
+  const filter = appFilterOf(network.apps, null, ["dex"]);
+  const filtered = graphUnderFilter(graph, filter);
+  assert.equal(filtered.nodes.length, graph.nodes.length);
+  assert.deepEqual(
+    filtered.nodes.filter((node) => node.muted !== true).map((node) => node.id),
+    ["global", "market"],
+  );
+  assert.deepEqual(
+    filtered.groups.map((group) => [group.id, group.muted === true]),
+    [
+      ["registry", true],
+      ["dex", false],
+    ],
+  );
+  assert.equal(graphUnderFilter(graph, appFilterOf(network.apps, null, [])), graph, "no filter, the graph as it is");
 });

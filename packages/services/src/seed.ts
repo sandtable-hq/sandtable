@@ -36,7 +36,7 @@ export async function seedInputs(spec: NetworkSpec, specDir: string): Promise<Se
     } catch (error) {
       const message =
         "url" in dar && (error as NodeJS.ErrnoException).code === "ENOENT"
-          ? `${key} has not been downloaded into the example's folder yet: open the example with sandtable open, which downloads it and checks its sha256`
+          ? `${key} has not been downloaded into the project's folder yet: sandtable start and sandtable check download it and check its sha256`
           : `${key} cannot be read: ${messageOf(error)}`;
       inputs.problems.push({ path: at, message });
       continue;

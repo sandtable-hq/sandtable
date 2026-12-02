@@ -85,7 +85,7 @@ test("seed inputs: a DAR named by URL is read from its checked copy and keyed by
 
   const notYet = await seedInputs(byUrl, dir);
   assert.equal(notYet.problems[0]?.path, "seed.dars.0.url");
-  assert.match(notYet.problems[0]?.message ?? "", /has not been downloaded into the example's folder yet: open the example with sandtable open/);
+  assert.match(notYet.problems[0]?.message ?? "", /has not been downloaded into the project's folder yet: sandtable start and sandtable check download it/);
 
   await mkdir(join(dir, ".sandtable", "_downloads"), { recursive: true });
   await writeFile(join(dir, ".sandtable", "_downloads", `${sha256}.dar`), dar);
@@ -222,7 +222,7 @@ test("the lock follows the seed's DARs, and --frozen refuses a DAR that differs 
   const unchanged = JSON.parse(await readFile(h.ctx.project.lock, "utf8")) as Lock;
   assert.deepEqual(unchanged.dars, lock.dars, "a frozen daemon never rewrites the lock");
 
-  await writeFile(join(h.dir, "sandtable.json"), JSON.stringify({ ...specOf({}), seed: { dars: [{ path: "./other.dar", on: ["bank-a"] }] } }));
+  await h.writeSpec({ ...specOf({}), seed: { dars: [{ path: "./other.dar", on: ["bank-a"] }] } });
   await writeFile(join(h.dir, "other.dar"), fakeDar({ name: "other", version: "1.0.0", packageId: "d".repeat(64) }));
   const frozenAgain = await NetworkController.open(h.ctx, new EventBus(), { frozen: true, engine: { probeTimeoutMs: 1000 } });
   await assert.rejects(

@@ -1,8 +1,9 @@
 // The permissions screen under /permissions: users and rights per validator, who can act or read as
 // each party, and a panel that asks the node what a user is allowed and refused.
 
-import { useState } from "react";
-import type { ScreenProps } from "@sandtable/model";
+import { useMemo, useState } from "react";
+import type { AppFilter, QueryResult, ScreenProps } from "@sandtable/model";
+import { partiesOfApps, usersOfApps } from "../shared/apps.ts";
 import { Button, PageHeader, Tabs } from "@sandtable/ui";
 import { permissionsRoutes } from "../shared/routes.ts";
 import { QUERY_KEYS, usePermissionsEvents } from "./common.tsx";
@@ -26,10 +27,19 @@ function tabOf(rest: string): TabPath {
 export function PermissionsScreen({ ctx, route }: ScreenProps) {
   usePermissionsEvents(ctx);
   // Every tab reads the users, so the list is loaded once here and shared through the cache.
-  const users = ctx.useQuery(QUERY_KEYS.users, (signal) => ctx.api.call(permissionsRoutes.users, { signal }));
-  const parties = ctx.useQuery(QUERY_KEYS.parties, (signal) => ctx.api.call(permissionsRoutes.parties, { signal }), {
-    enabled: tabOf(route.rest) === "/parties",
-  });
+  const filter = ctx.useAppFilter();
+  const users = useFiltered(
+    ctx.useQuery(QUERY_KEYS.users, (signal) => ctx.api.call(permissionsRoutes.users, { signal })),
+    filter,
+    usersOfApps,
+  );
+  const parties = useFiltered(
+    ctx.useQuery(QUERY_KEYS.parties, (signal) => ctx.api.call(permissionsRoutes.parties, { signal }), {
+      enabled: tabOf(route.rest) === "/parties",
+    }),
+    filter,
+    partiesOfApps,
+  );
   const tab = tabOf(route.rest);
   const [creating, setCreating] = useState(false);
   const list = tab === "/users" ? users : tab === "/parties" ? parties : null;
@@ -70,5 +80,15 @@ export function PermissionsScreen({ ctx, route }: ScreenProps) {
       {tab === "/parties" ? <PartiesTab ctx={ctx} route={route} query={parties} /> : null}
       {tab === "/try" ? <TryTab ctx={ctx} route={route} users={users} /> : null}
     </div>
+  );
+}
+
+// Under the app filter (PLAN.md v6, phase A8), each tab sees what the selected apps keep: the users
+// of their validators and the users their specs declare, and the parties their specs declare or their
+// validators host. The cache keeps the whole answer.
+function useFiltered<T>(query: QueryResult<T>, filter: AppFilter, keep: (data: T, filter: AppFilter) => T): QueryResult<T> {
+  return useMemo(
+    () => (query.data === undefined || filter.selected.length === 0 ? query : { ...query, data: keep(query.data, filter) }),
+    [query, filter, keep],
   );
 }

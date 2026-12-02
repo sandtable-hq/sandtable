@@ -11,6 +11,7 @@
 // come from the same list.
 
 import {
+  type AppDef,
   HOST_STATUSES,
   UNIT_STATUSES,
   linksOf,
@@ -35,6 +36,8 @@ import { contributionOf, endpointOf, portBaseOf, refOf, render, renderReady, typ
 
 export interface SnapshotInput {
   spec: NetworkSpec;
+  // The apps the spec on disk resolves to. None when the caller has no spec files to hand.
+  apps?: readonly AppDef[];
   specRevision: string;
   state: NetworkState | null;
   activity: Activity;
@@ -170,6 +173,7 @@ export async function deriveSnapshot(ctx: NetworkContext, input: SnapshotInput):
       participantId: unit.participantId ?? null,
       removedAt: unit.removedAt,
     })),
+    apps: [...(input.apps ?? [])],
     memory: usedMiB !== null && input.dockerMiB !== null ? { usedMiB, dockerMiB: input.dockerMiB } : null,
   };
 }

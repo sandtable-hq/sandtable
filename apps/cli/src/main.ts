@@ -4,7 +4,7 @@
 //   node apps/cli/src/main.ts <command> [arguments] [--root <dir>] [--json]
 //
 // The command table is the core's commands plus every features/<name>/shared/index.ts that exports
-// `cliCommands`. `sandtable help` lists them. `open` starts the daemon itself, as a child process
+// `cliCommands`. `sandtable help` lists them. `start` starts the daemon itself, as a child process
 // running the daemon's entry with this same Node: apps/daemon/src/main.ts in a checkout, its
 // compiled .js in the installed package (packages/install).
 
@@ -14,19 +14,19 @@ import { createInterface } from "node:readline";
 import { createInterface as createPromptInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { sandtableHome } from "@sandtable/home";
-import { BUNDLED_EXAMPLES, TEMPLATE_EXAMPLE, install, staleWebBuild, staleWebBuildMessage } from "@sandtable/install";
+import { install, staleWebBuild, staleWebBuildMessage } from "@sandtable/install";
 import { discoverCliCommands } from "./commands.ts";
 import { interruptWaiter } from "./interrupt.ts";
-import type { DaemonProcess, StartDaemonOptions } from "./open.ts";
+import type { DaemonProcess, StartDaemonOptions } from "./start.ts";
 import { runCli } from "./run.ts";
 
 // Everything the command uses is declared above the await below: a `let` or `const` declared after
 // it is not initialized while the command runs (main.test.ts checks this).
-// Ctrl-C reaches the daemon too, which stops itself; open waits for it.
+// Ctrl-C reaches the daemon too, which stops itself; start waits for it.
 const untilInterrupted = interruptWaiter();
 const features = await discoverCliCommands(install.features, install.moduleExtension);
 const argv = process.argv.slice(2);
-const opening = argv[0] === "open";
+const starting = argv[0] === "start";
 process.exitCode = await runCli(argv, {
   cwd: process.cwd(),
   out: (text) => process.stdout.write(`${text}\n`),
@@ -34,13 +34,11 @@ process.exitCode = await runCli(argv, {
   fetch: (url, init) => fetch(url, init),
   features,
   sleep: (ms) => sleep(ms),
-  // ~/Sandtable, or SANDTABLE_HOME: where open fetches examples to, and the recent list.
+  // ~/Sandtable, or SANDTABLE_HOME: where DARs named by URL are cached.
   home: sandtableHome(process.env),
-  // The examples that ship with Sandtable: `open hello` copies one into the home, `new` the template.
-  bundled: { dir: install.examples, names: BUNDLED_EXAMPLES, template: TEMPLATE_EXAMPLE },
   // A person can be asked only at a terminal.
   ...(process.stdin.isTTY === true ? { ask: (question: string) => askAtTerminal(question) } : {}),
-  ...(opening
+  ...(starting
     ? {
         startDaemon,
         untilInterrupted,
@@ -52,8 +50,8 @@ process.exitCode = await runCli(argv, {
     : {}),
   runDaemon,
 });
-// `open` may leave a follow loop waiting on a daemon it stopped: it is done.
-if (opening) process.exit();
+// `start` may leave a follow loop waiting on a daemon it stopped: it is done.
+if (starting) process.exit();
 
 // `sandtable daemon`: the daemon's entry with this same Node, its output on this terminal, and
 // Ctrl-C passed on to it, which stops itself.

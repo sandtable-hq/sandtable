@@ -1,29 +1,29 @@
 # Sandtable
 
-A local development environment for Canton Network applications. Like the sand table planners lay out to play a scenario through before the real thing, it lets you describe a network in one file, run it on real Splice and Canton images, add and remove nodes while it runs, and inspect topology, ledger projections, permissions, and traffic from a UI.
+A local development environment for Canton Network applications. Like the sand table planners lay out to play a scenario through before the real thing, it gives you a local network to connect your own apps to: you describe the network in one file, start it with one command on real Splice and Canton images, connect your app's UI, backend, and scripts to it, add and remove nodes while it runs, and inspect topology, ledger projections, and permissions from a UI.
 
-Status: M1 and M2 are built and M3 mostly, on fakes and recorded output: the daemon, the CLI, the web UI, the shared layout, seed, deploy with forms from DAR types, the ledger and privacy views, topology from the Ledger and Admin APIs, permissions, and taking a validator offline, and agent access through MCP. Qualification against a live network is next. `npm run demo` shows every screen without Docker.
+Status: M1 and M2 are built, and M3 but for seed scripts, on fakes and recorded output: the daemon, the CLI, the web UI, the shared layout, seed, deploy with forms from DAR types, the ledger and privacy views, topology from the Ledger and Admin APIs, permissions, taking a validator offline, the Connect screen and `sandtable env`, a CIP-103 wallet for the dApps you test, `sandtable start`, and agent access through MCP. App specs, apps on the network view, and filtering every screen by app are planned. Qualification against a live network is next. `npm run demo` shows every screen without Docker. See [What is built](docs/site/start/status.md).
 
 ## Start here
 
 - [PLAN.md](PLAN.md): what we are building, the architecture, milestones, and the workstreams.
 - [AGENTS.md](AGENTS.md): rules every contributor and coding agent follows.
 - [dependency-allowlist.json](dependency-allowlist.json): the complete set of packages this project may depend on.
-- [docs/site](docs/site/start/overview.md): the user documentation, including how to [connect your app](docs/site/apps/connect.md), how to [open an example](docs/site/apps/open.md), and how to [connect a coding agent over MCP](docs/site/agents/mcp.md). `npm run docs` serves it at http://127.0.0.1:5180, and `npm run build -w apps/docs` builds it into `apps/docs/dist`.
+- [docs/site](docs/site/start/overview.md): the user documentation, including how to [run your first network](docs/site/start/first-network.md), how to [connect your app](docs/site/apps/connect.md), and how to [connect a coding agent over MCP](docs/site/agents/mcp.md). `npm run docs` serves it at http://127.0.0.1:5180, and `npm run build -w apps/docs` builds it into `apps/docs/dist`.
 
 ## Try it
 
-With Docker running and Node 22.18 or newer, and the `sandtable` command set up from a checkout as [Install](docs/site/start/install.md) shows:
+With Docker running and Node 22.18 or newer, and the `sandtable` command set up from a checkout as [Install](docs/site/start/install.md) shows, from the repository's root:
 
 ```
-sandtable open hello                               # the hello example: two validators, a Daml model, an app, and a guide
-sandtable open https://github.com/<org>/<example>  # an example from its repository
-sandtable new my-example                           # an example of your own, from the template
+sandtable start samples/hello                     # the hello sample: an SV, two validators, parties, users, and a DAR
 ```
 
-`open` shows what the example brings, asks before anything runs, brings the network up, and prints the address of Sandtable's UI and of each app. The npm package is built from this repository with `npm run package`, which writes `release/sandtable-<version>.tgz`. It is not published yet, and its npm name is not chosen. `sandtable` on npm is an unrelated package, so do not run `npx sandtable` outside a checkout of this repository.
+`start` checks the folder's `sandtable.json` and the DARs it names, starts Sandtable for the folder in the foreground, prints the address of Sandtable's UI, and brings the network up once you approve the plan (`--yes` approves without asking). Connect your app from the UI's Connect screen, or with `sandtable env`. Ctrl-C stops Sandtable; the network's containers keep running until you run `sandtable down` while Sandtable runs. For a network of your own, write or copy a `sandtable.json` into a folder and run `sandtable start <folder>`.
 
-## Run it
+The npm package is built from this repository with `npm run package`, which writes `release/sandtable-<version>.tgz`. It is not published yet, and its npm name is not chosen. `sandtable` on npm is an unrelated package, so do not run `npx sandtable` outside a checkout of this repository.
+
+## Run it step by step
 
 With Docker running and Node 22.18 or newer, from the repository:
 
@@ -34,7 +34,7 @@ mkdir -p my-net && cp presets/minimal.json my-net/sandtable.json
 node apps/daemon/src/main.ts --spec my-net/sandtable.json
 ```
 
-The daemon listens on 127.0.0.1 and prints a URL such as `http://127.0.0.1:52011/#token=...`. Open it in a browser: the token in the fragment is this session's key, so keep it to yourself. On its first start the daemon fetches the upstream files the stack pins into `my-net/.sandtable/cache/upstream/` and checks each against the manifest. Nothing starts until you ask.
+This runs the daemon by itself, which `sandtable start` does for you. The daemon listens on 127.0.0.1 and prints a URL such as `http://127.0.0.1:52011/#token=...`. Open it in a browser: the token in the fragment is this session's key, so keep it to yourself. On its first start the daemon fetches the upstream files the stack pins into `my-net/.sandtable/cache/upstream/` and checks each against the manifest. Nothing starts until you ask.
 
 In another terminal, the CLI finds the daemon through `my-net/.sandtable/<network>/daemon.json`:
 
@@ -71,14 +71,14 @@ and open `http://127.0.0.1:5173/#token=<token>`. The CLI works too, with the `--
 
 | Directory | Purpose |
 | --- | --- |
-| `apps/` | Runnable programs: daemon, web UI, desktop shell, CLI, documentation site |
+| `apps/` | Runnable programs: daemon, web UI, CLI, MCP server for agents, documentation site |
 | `packages/` | Shared libraries: model, runtime driver, Canton adapters, services, store, UI kit, testkit |
 | `units/` | One folder per node kind (sv, validator, synchronizer): what a node needs |
 | `layouts/` | How nodes map to processes. The default shares processes |
 | `features/` | One folder per feature, with separate shared, server, and web entry points |
 | `stacks/` | One manifest and one qualification record per supported Splice/Canton/SDK version |
 | `presets/` | Ready-made network specs |
-| `examples/` | The template for an example repository, with the client module its UI uses, and the hello example |
+| `samples/` | Ready-made projects to try Sandtable with: `samples/hello`, a network spec with a Daml model and its DAR |
 | `fixtures/` | Recorded API responses per stack, used by tests |
 | `e2e/` | Qualification suites that run against a real network, and the M0 experiment scripts |
 | `tools/` | Maintenance scripts: upgrade automation, repository checks, and the npm package's build |

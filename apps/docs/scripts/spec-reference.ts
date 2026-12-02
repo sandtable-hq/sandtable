@@ -1,7 +1,9 @@
-// Sandtable.json reference: every field of the spec, from the JSON Schema the model emits from
-// its zod schema (specJsonSchema in packages/model), with the words in SPEC_FIELD_DESCRIPTIONS. A
-// field without a description, or a description of a field that no longer exists, stops the
-// generator.
+// The spec references: every field of sandtable.json, the network spec at sandtable/v2, and of an app
+// spec, sandtable.app.json, each from the JSON Schema the model emits from its zod schema
+// (packages/model schema.ts), with the words in NETWORK_FIELD_DESCRIPTIONS and
+// APP_FIELD_DESCRIPTIONS, and for the fields both have, such as a seed party's, in
+// SHARED_FIELD_DESCRIPTIONS. A field without a description, or a description no field takes, stops
+// the generator.
 
 import {
   NETWORK_NAME,
@@ -14,14 +16,16 @@ import {
   UNIT_ID_RULE,
   USER_ID,
   USER_ID_RULE,
-  specJsonSchema,
+  appFileJsonSchema,
+  networkFileJsonSchema,
 } from "@sandtable/model";
 import { slugify } from "@sandtable/markdown";
-import { SPEC_FIELD_DESCRIPTIONS } from "./descriptions.ts";
+import { APP_FIELD_DESCRIPTIONS, NETWORK_FIELD_DESCRIPTIONS, SHARED_FIELD_DESCRIPTIONS } from "./descriptions.ts";
 import type { Generator } from "./generators.ts";
 import { code, page, sentence, table, text } from "./write.ts";
 
 export const SPEC_REFERENCE_PATH = "docs/site/reference/spec-fields.md";
+export const APP_REFERENCE_PATH = "docs/site/reference/app-spec-fields.md";
 
 interface Schema {
   type?: string;
@@ -61,15 +65,30 @@ class Walker {
   readonly sections: Section[] = [];
   readonly visited = new Set<string>();
   readonly problems: string[] = [];
+  readonly #own: Readonly<Record<string, string>>;
+  readonly #ownName: string;
+  readonly #shared: Readonly<Record<string, string>>;
+
+  // `own` describes this document's fields; `shared`, those the network spec and app specs share.
+  constructor(own: Readonly<Record<string, string>>, ownName: string, shared: Readonly<Record<string, string>> = {}) {
+    this.#own = own;
+    this.#ownName = ownName;
+    this.#shared = shared;
+  }
 
   describe(path: string): string {
     this.visited.add(path);
-    const description = SPEC_FIELD_DESCRIPTIONS[path];
+    const description = this.#own[path] ?? this.#shared[path];
     if (description === undefined) {
-      this.problems.push(`the spec field ${path} has no description: add one to SPEC_FIELD_DESCRIPTIONS in apps/docs/scripts/descriptions.ts`);
+      this.problems.push(`the field ${path} has no description: add one to ${this.#ownName} in apps/docs/scripts/descriptions.ts`);
       return "";
     }
     return sentence(description);
+  }
+
+  // The descriptions in its own map that no field took.
+  stale(): string[] {
+    return Object.keys(this.#own).filter((path) => !this.visited.has(path));
   }
 
   // Where a field's own section is, as a link, or null when it has none.
@@ -212,30 +231,58 @@ function formName(variant: Schema, variants: readonly Schema[]): string {
   return own;
 }
 
-export function specReferencePage(): string {
-  const schema = specJsonSchema() as Schema;
-  const walker = new Walker();
+function walk(schema: Schema, own: Readonly<Record<string, string>>, ownName: string): Walker {
+  const walker = new Walker(own, ownName, SHARED_FIELD_DESCRIPTIONS);
   walker.object("", schema, "Top level", 2, null);
-  const stale = Object.keys(SPEC_FIELD_DESCRIPTIONS).filter((path) => !walker.visited.has(path));
-  for (const path of stale)
-    walker.problems.push(`SPEC_FIELD_DESCRIPTIONS describes ${path}, which is not a field of the spec: remove it from apps/docs/scripts/descriptions.ts`);
-  if (walker.problems.length > 0) throw new Error(walker.problems.join("\n"));
+  for (const path of walker.stale())
+    walker.problems.push(`${ownName} describes ${path}, which is not a field of the file: remove it from apps/docs/scripts/descriptions.ts`);
+  return walker;
+}
 
+function sectionsOf(walker: Walker): (string | null)[] {
+  return walker.sections.flatMap((section) => [
+    `${"#".repeat(section.level)} ${section.title}`,
+    section.intro,
+    section.rows.length === 0 ? null : table(section.head, section.rows),
+  ]);
+}
+
+// Both files, walked once: a shared description no field of either takes is stale too.
+function walked(): { network: Walker; app: Walker } {
+  const network = walk(networkFileJsonSchema() as Schema, NETWORK_FIELD_DESCRIPTIONS, "NETWORK_FIELD_DESCRIPTIONS");
+  const app = walk(appFileJsonSchema() as Schema, APP_FIELD_DESCRIPTIONS, "APP_FIELD_DESCRIPTIONS");
+  const problems = [...network.problems, ...app.problems];
+  for (const path of Object.keys(SHARED_FIELD_DESCRIPTIONS))
+    if (!network.visited.has(path) && !app.visited.has(path))
+      problems.push(`SHARED_FIELD_DESCRIPTIONS describes ${path}, which no file has: remove it from apps/docs/scripts/descriptions.ts`);
+  if (problems.length > 0) throw new Error([...new Set(problems)].join("\n"));
+  return { network, app };
+}
+
+export function specReferencePage(): string {
   return page([
     "# sandtable.json fields",
-    `Every field of the spec, the file that describes a network. This page is generated from the spec's schema in ${code("packages/model/src/spec.ts")}. [The spec](../concepts/spec.md) explains how Sandtable uses the file, and the rules that span several fields, such as "exactly one sv unit", which the schema alone does not express.`,
-    `The spec is strict: a field that is not listed here is an error. Editors can check the file against ${code("packages/model/schema/sandtable-spec-v1.json")}, the same schema as JSON Schema. Point your editor at it by file name rather than adding a ${code("$schema")} field to the spec.`,
-    ...walker.sections.flatMap((section) => [
-      `${"#".repeat(section.level)} ${section.title}`,
-      section.intro,
-      section.rows.length === 0 ? null : table(section.head, section.rows),
-    ]),
+    `Every field of ${code("sandtable.json")} at ${code("sandtable/v2")}, the network spec: the one synchronizer, the [app specs](app-spec-fields.md) the network is composed of, and the validators that belong to no app, with what they seed. This page is generated from the schema in ${code("packages/model/src/spec-v2.ts")}. [The spec](../concepts/spec.md) explains how Sandtable uses the files, and the rules that span them, such as "names are unique", which the schema alone does not express.`,
+    `The file is strict: a field that is not listed here is an error. Editors can check it against ${code("packages/model/schema/sandtable-network-v2.json")}. Point your editor at it by file name rather than adding a ${code("$schema")} field to the file.`,
+    ...sectionsOf(walked().network),
+  ]);
+}
+
+export function appReferencePage(): string {
+  return page([
+    "# App spec fields",
+    `Every field of an app spec, ${code("sandtable.app.json")} at ${code("sandtable-app/v1")}: an app's validators, and the parties, users, and DARs it declares on them. [${code("sandtable.json")}](spec-fields.md) lists it by path or by URL. This page is generated from the schema in ${code("packages/model/src/spec-v2.ts")}. [The spec](../concepts/spec.md#a-network-composed-of-apps) explains the rules across the files.`,
+    `The file is strict: a field that is not listed here is an error. Editors can check it against ${code("packages/model/schema/sandtable-app-v1.json")}.`,
+    ...sectionsOf(walked().app),
   ]);
 }
 
 export const specReference: Generator = {
   name: "spec-reference",
   async generate() {
-    return [{ path: SPEC_REFERENCE_PATH, content: specReferencePage() }];
+    return [
+      { path: SPEC_REFERENCE_PATH, content: specReferencePage() },
+      { path: APP_REFERENCE_PATH, content: appReferencePage() },
+    ];
   },
 };

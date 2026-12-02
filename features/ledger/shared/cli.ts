@@ -14,7 +14,7 @@ export const cliCommands: CliCommand[] = [
     arguments: [
       { name: "unit", description: "The unit, such as bank-a", required: true, in: "path" },
       { name: "party", description: `Only updates this party witnessed. ${PARTY}`, required: false, in: "body" },
-      { name: "after", description: "Only updates with an offset above this one, such as where a guide step started", required: false, in: "body" },
+      { name: "after", description: "Only updates with an offset above this one, such as the ledger end before you acted", required: false, in: "body" },
       { name: "before", description: "Only updates with an offset below this one, to page back", required: false, in: "body" },
       { name: "limit", description: `How many, at most ${MAX_UPDATE_PAGE}. Default ${DEFAULT_UPDATE_PAGE}`, required: false, in: "body" },
     ],
@@ -46,7 +46,15 @@ export const cliCommands: CliCommand[] = [
     name: "ledger collectors",
     summary: "Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer",
     route: ledgerRoutes.collectors,
-    arguments: [],
+    arguments: [
+      {
+        name: "app",
+        description: "Only the collectors of this app's validators. Several apps separated by commas",
+        required: false,
+        in: "query",
+        kind: "string",
+      },
+    ],
   },
   {
     name: "privacy",
@@ -87,13 +95,21 @@ export const cliCommands: CliCommand[] = [
   },
   {
     name: "ledger recent",
-    summary: "List the newest updates across units, one entry per unit that holds each, filtered by unit, party, or template",
+    summary:
+      "List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to",
     route: ledgerRoutes.live,
     arguments: [
       { name: "unit", description: "Only this unit's updates", required: false, in: "body" },
       { name: "party", description: `Only updates this party witnessed. ${PARTY}`, required: false, in: "body" },
       { name: "template", description: `Only updates that touch this template: ${TEMPLATE}`, required: false, in: "body" },
       { name: "limit", description: `How many, at most ${MAX_LIVE}. Default ${DEFAULT_LIVE}`, required: false, in: "body" },
+      {
+        name: "app",
+        description: "Only updates of this app: held by its validators or witnessed by its parties. Several apps separated by commas",
+        required: false,
+        in: "body",
+        kind: "string",
+      },
     ],
   },
   {

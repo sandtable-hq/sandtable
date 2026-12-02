@@ -41,7 +41,7 @@ const qual = (suite: string, ...rest: string[]): string => [".sandtable", "quali
 
 export const NETWORKS = {
   a0: { name: A0_NETWORK, portBase: A0_PORT_BASE, validators: 2, blocks: 4, suite: A0_SUITE, spec: qual(A0_SUITE, "hello", "sandtable.json") },
-  hello: { name: "qual-hello", portBase: 35000, validators: 2, blocks: 4, suite: "examples", spec: qual("examples", "hello", "sandtable.json") },
+  hello: { name: "qual-hello", portBase: 35000, validators: 2, blocks: 4, suite: "samples", spec: qual("samples", "hello", "sandtable.json") },
   perm: { name: "qual-perm", portBase: 33000, validators: 1, blocks: 2, suite: "permissions", spec: qual("permissions", "sandtable.json") },
   privacy: { name: "qual-privacy", portBase: 32000, validators: 4, blocks: 5, suite: "privacy", spec: qual("privacy", "sandtable.json") },
   // The network suite's own network, held open by the runner: it adds validators it leaves behind,
@@ -270,7 +270,7 @@ export function buildSteps(input: CatalogInput): Step[] {
       host: "qual-a0",
       downloads: [],
       env: [...HOST_ENV, "SANDTABLE_QUAL_DAR", "SANDTABLE_QUAL_TEMPLATE", "SANDTABLE_QUAL_CREATE"],
-      needs: [`${a0.name} up`, "the hello example's DAR, committed in examples/hello/daml"],
+      needs: [`${a0.name} up`, "the hello sample's DAR, committed in samples/hello/daml"],
       disruptive: null,
     }),
     suiteStep({
@@ -297,7 +297,7 @@ export function buildSteps(input: CatalogInput): Step[] {
       host: "qual-a0",
       downloads: [],
       env: HOST_ENV,
-      needs: [`${a0.name} up, with the hello example's seed users and DAR`],
+      needs: [`${a0.name} up, with the hello sample's seed users and DAR`],
       disruptive: null,
     }),
     suiteStep({
@@ -323,7 +323,7 @@ export function buildSteps(input: CatalogInput): Step[] {
       host: "qual-a0",
       downloads: [],
       env: [...HOST_ENV, "SANDTABLE_QUAL_WATCH_DAR", "SANDTABLE_QUAL_WATCH_SPEC_DIR"],
-      needs: [`${a0.name} up`, "dpm with the Daml SDK the hello example's daml.yaml names"],
+      needs: [`${a0.name} up`, "dpm with the Daml SDK the hello sample's daml.yaml names"],
       disruptive: null,
       rerun: `Each run uploads two more versions of the hello package to ${a0.name}'s validators, which keep them`,
     }),
@@ -350,15 +350,16 @@ export function buildSteps(input: CatalogInput): Step[] {
       host: null,
       downloads: [],
       env: ["SANDTABLE_QUAL_DAR", "SANDTABLE_QUAL_TEMPLATE", "SANDTABLE_QUAL_CREATE"],
-      needs: ["the hello example's DAR, for a template with one signatory"],
+      needs: ["the hello sample's DAR, for a template with one signatory"],
       disruptive: null,
     }),
     suiteStep({
-      id: "examples",
-      title: "The hello example, opened with one command",
-      proves: "sandtable open --yes opens examples/hello with its app served, and its three steps are checked on the ledger and in the privacy view",
-      files: ["e2e/examples/hello.qual.ts"],
-      minutes: 15,
+      id: "samples",
+      title: "The hello sample, started with one command",
+      proves:
+        "sandtable start --yes prints Sandtable's address, brings samples/hello up and seeds it, gives a token the node accepts, and on Ctrl-C says what keeps running",
+      files: ["e2e/samples/hello.qual.ts"],
+      minutes: 10,
       network: NETWORKS.hello,
       host: null,
       downloads: [],

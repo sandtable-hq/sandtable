@@ -4,4 +4,4 @@ export * from "./client.ts";
 export * from "./commands.ts";
 export * from "./format.ts";
 export * from "./run.ts";
-export * from "./open.ts";
+export * from "./start.ts";

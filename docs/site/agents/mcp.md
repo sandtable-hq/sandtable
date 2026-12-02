@@ -90,7 +90,7 @@ Most MCP clients also ask you before an agent runs a tool that changes things.
 
 ## What the agent can use
 
-- **Core tools**: `network_status`, `network_env`, `mint_token`, `list_plans`, `get_plan`, `unit_logs`, `change_network`, `plan_from_spec`, `approve_plan`, `decide_step`, and `cancel_plan`. `network_env` gives the [connection contract](../apps/connect.md) as JSON, a dotenv file, or shell lines. `mint_token` gives a Ledger API token for a user on a unit, so it is offered only to agents with operate access: a token carries that user's rights.
+- **Core tools**: `network_status`, `network_env`, `mint_token`, `list_plans`, `get_plan`, `unit_logs`, `change_network`, `plan_from_spec`, `approve_plan`, `decide_step`, and `cancel_plan`. `network_env` gives the [connection contract](../apps/connect.md) as JSON, a dotenv file, or shell lines. `network_status` and `network_env` take `app`, for one app's validators and its part of the contract, and so does every tool that lists things, as the CLI's `--app` does. `mint_token` gives a Ledger API token for a user on a unit, so it is offered only to agents with operate access: a token carries that user's rights.
 - **One tool per CLI command** of each feature, such as `deploy_dar` for `sandtable deploy dar`, `ledger_updates` for `sandtable updates`, and `network_add` for `sandtable add`.
 
 An agent with read access is offered only the tools that read. The [MCP tools reference](tools.md) lists every tool and its arguments.

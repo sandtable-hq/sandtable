@@ -261,11 +261,11 @@ question("parties-users", "Does the onboarding path the licensing app uses work 
     steps[suffix] = { create: brief(created, 120), grant: brief(granted, 120), ledgerEnd: grpc.grpcStatus ?? grpc.error };
     allOk &&= created.status === 200 && granted.status === 200 && grpc.grpcStatus === GRPC_STATUS.ok;
   }
-  // The DAR the hello example seeds, by the path its spec gives.
-  const spec = JSON.parse(await readFile(join(net.exampleDir, "sandtable.json"), "utf8")) as { seed?: { dars?: { path: string }[] } };
+  // The DAR the hello sample seeds, by the path its spec gives.
+  const spec = JSON.parse(await readFile(join(net.projectDir, "sandtable.json"), "utf8")) as { seed?: { dars?: { path: string }[] } };
   const darPath = spec.seed?.dars?.[0]?.path;
-  if (darPath === undefined) throw new Error("the hello example's spec names no DAR");
-  const dar = await readFile(resolve(net.exampleDir, darPath));
+  if (darPath === undefined) throw new Error("the hello sample's spec names no DAR");
+  const dar = await readFile(resolve(net.projectDir, darPath));
   const upload = await fetch(`${jsonApi(PROVIDER)}/v2/packages`, {
     method: "POST",
     headers: { authorization: `Bearer ${admin(PROVIDER)}`, "content-type": "application/octet-stream" },

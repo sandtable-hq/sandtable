@@ -87,7 +87,7 @@ export interface PreflightInput {
   restartDocker: boolean;
   tenValidators: boolean;
   keep: boolean;
-  // The SDK the hello example's daml.yaml names, which the watch step builds with.
+  // The SDK the hello sample's daml.yaml names, which the watch step builds with.
   helloSdk: string | null;
 }
 
@@ -407,12 +407,12 @@ export function evaluate(facts: Facts, input: PreflightInput): Check[] {
       }
       if (needsWatch && input.helloSdk !== null) {
         if (facts.dpm.installed.includes(input.helloSdk))
-          add("dpm-watch", "ok", `dpm has SDK ${input.helloSdk}, which the hello example's daml.yaml names, for the watch step.`);
+          add("dpm-watch", "ok", `dpm has SDK ${input.helloSdk}, which the hello sample's daml.yaml names, for the watch step.`);
         else
           add(
             "dpm-watch",
             "warn",
-            `dpm has no SDK ${input.helloSdk}, which the hello example names, so the watch step does not run (dpm would download it): dpm install ${input.helloSdk}.`,
+            `dpm has no SDK ${input.helloSdk}, which the hello sample names, so the watch step does not run (dpm would download it): dpm install ${input.helloSdk}.`,
           );
       }
     }
@@ -438,10 +438,10 @@ export function preflightLines(checks: readonly Check[]): string[] {
   return columns(checks.map((check) => [check.level, check.message]));
 }
 
-// The SDK the hello example's daml.yaml names, or null.
+// The SDK the hello sample's daml.yaml names, or null.
 export async function helloSdkOf(root: string, read: (path: string) => Promise<string> = (path) => readFile(path, "utf8")): Promise<string | null> {
   try {
-    const text = await read(join(root, "examples", "hello", "daml", "daml.yaml"));
+    const text = await read(join(root, "samples", "hello", "daml", "daml.yaml"));
     return /^sdk-version:\s*(\S+)/m.exec(text)?.[1] ?? null;
   } catch {
     return null;

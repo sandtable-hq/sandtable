@@ -1,17 +1,51 @@
 .figure {
+  position: relative;
   margin: 0;
   border-radius: var(--st-radius-md);
   background: radial-gradient(circle, var(--st-color-grid-dot) 1px, transparent 1.5px) 0 0 / 16px 16px;
 }
 
+/* The picture pans and zooms inside its frame: what leaves the frame is cut, and a touch drags it instead of scrolling the page. */
 .svg {
   display: block;
   width: 100%;
   height: auto;
   max-height: 520px;
-  overflow: visible;
+  overflow: hidden;
+  border-radius: var(--st-radius-md);
   font-family: var(--st-font-sans);
   user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.svg:focus {
+  outline: none;
+}
+
+.svg:focus-visible {
+  outline: 2px solid var(--st-color-focus);
+  outline-offset: 2px;
+}
+
+.svg.dragging,
+.svg.dragging .node[role="button"] {
+  cursor: grabbing;
+}
+
+/* Zoom in, zoom out, and fit, at the bottom right of the picture. */
+.controls {
+  position: absolute;
+  right: var(--st-space-2);
+  bottom: var(--st-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface);
+  box-shadow: var(--st-shadow-sm);
 }
 
 .shadow {
@@ -209,4 +243,63 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+/* ---- Groups, such as an app and its validators ---- */
+
+.group {
+  cursor: default;
+  outline: none;
+}
+
+.group[role="button"] {
+  cursor: pointer;
+}
+
+.groupOutline {
+  fill: var(--st-color-accent-soft);
+  fill-opacity: 0.45;
+  stroke: var(--st-color-accent);
+  stroke-opacity: 0.55;
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+  stroke-linejoin: round;
+  transition:
+    fill-opacity var(--st-duration-fast) var(--st-ease),
+    stroke-opacity var(--st-duration-fast) var(--st-ease);
+}
+
+.group[role="button"]:hover .groupOutline {
+  fill-opacity: 0.7;
+  stroke-opacity: 0.8;
+}
+
+.groupSelected .groupOutline {
+  fill-opacity: 0.8;
+  stroke-opacity: 1;
+  stroke-width: 2px;
+  stroke-dasharray: none;
+}
+
+.group:focus-visible .groupOutline {
+  stroke: var(--st-color-focus);
+  stroke-opacity: 1;
+  stroke-width: 2.5px;
+  stroke-dasharray: none;
+}
+
+.groupLabel {
+  fill: var(--st-color-accent);
+  font-size: 13px;
+  font-weight: var(--st-weight-semibold);
+  paint-order: stroke;
+  stroke: var(--st-color-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+/* Outside what a filter keeps, such as the app filter: there, but out of the way. */
+.muted {
+  opacity: 0.32;
+  transition: opacity var(--st-duration-fast) var(--st-ease);
 }

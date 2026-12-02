@@ -11,7 +11,6 @@ test("every feature module gets its own icon", () => {
   }
   assert.equal(navIcon({ name: "ui-kit", nav: { path: "/kit" } }), "kit");
   assert.equal(navIcon({ name: "connect", nav: { path: "/connect" } }), "plug");
-  assert.equal(navIcon({ name: "apps", nav: { path: "/apps" } }), "apps");
   assert.equal(navIcon({ name: "agents", nav: { path: "/agents" } }), "key");
 });
 

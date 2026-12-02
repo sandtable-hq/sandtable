@@ -12,7 +12,7 @@ import { decodeArguments, decodeChoiceValue, type TemplateTypesResponse } from "
 import { createTemplateTypes } from "./dar-types.ts";
 
 const REPO = join(import.meta.dirname, "..", "..", "..");
-const HELLO_DAR = join(REPO, "examples", "hello", "daml", "sandtable-hello-0.1.0.dar");
+const HELLO_DAR = join(REPO, "samples", "hello", "daml", "sandtable-hello-0.1.0.dar");
 const HELLO = "07279af7560762b2492f00b12595decf093b00df9975da134d51a316047647d5";
 
 function contextFor(specDir: string, dars: string[], specError: Error | null = null): ServerContext {

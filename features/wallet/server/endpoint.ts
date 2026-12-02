@@ -15,8 +15,8 @@
 //
 // Who may call it:
 // - The Host header must name this listener, which blocks DNS rebinding.
-// - A browser's request must come from a loopback origin: an app gateway's, or a dev server's on
-//   this machine. Those get CORS headers for their origin; any other origin is refused, and gets none.
+// - A browser's request must come from a loopback origin, such as a dev server's on this
+//   machine. Those get CORS headers for their origin; any other origin is refused, and gets none.
 //   A client that is not a browser sends no Origin and is let through: it still needs the person's
 //   approval to connect, and its session is bound to having no origin.
 // - The approval page's call is for the wallet's own origin only.
@@ -207,7 +207,7 @@ export function createEndpoint(port: number, wallet: WalletService, log: (messag
           response,
           403,
           RPC_CODES.unauthorized,
-          `${origin} may not use Sandtable's wallet: only pages served from this machine's loopback addresses may, such as an app gateway's or a dev server's`,
+          `${origin} may not use Sandtable's wallet: only pages served from this machine's loopback addresses may, such as your dev server's`,
           null,
         );
       if (method === "OPTIONS") {

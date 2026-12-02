@@ -8,7 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FakeAdmin } from "@sandtable/testkit";
 import {
+  SPEC_API_VERSION,
+  apiVersionOf,
   canonicalJson,
+  networkFileOf,
   type ChangeCost,
   type ComposeProject,
   type ConnectivityDirection,
@@ -475,6 +478,13 @@ export const SPEC: NetworkSpecInput = {
   ],
 };
 
+// A spec as the harness writes it: a v1 one with its units as sandtable/v2, anything else as it is,
+// so a test can still write a broken file.
+export function onDisk(value: unknown): unknown {
+  const units = (value as { units?: unknown } | null)?.units;
+  return apiVersionOf(value) === SPEC_API_VERSION && Array.isArray(units) ? networkFileOf(value as NetworkSpecInput) : value;
+}
+
 export interface Harness {
   dir: string;
   world: World;
@@ -486,7 +496,9 @@ export interface Harness {
 
 export async function harness(spec: unknown = SPEC, world = new World()): Promise<Harness> {
   const dir = await mkdtemp(join(tmpdir(), "st-services-"));
-  const writeSpecFile = async (value: unknown): Promise<void> => writeFile(join(dir, "sandtable.json"), `${JSON.stringify(value, null, 2)}\n`);
+  // Tests write their specs in the model's v1 shape; on disk they are sandtable/v2, which is what
+  // Sandtable reads (model networkFileOf).
+  const writeSpecFile = async (value: unknown): Promise<void> => writeFile(join(dir, "sandtable.json"), `${JSON.stringify(onDisk(value), null, 2)}\n`);
   await writeSpecFile(spec);
   const name = (spec as { name?: string }).name ?? "demo";
   let ids = 0;

@@ -72,6 +72,7 @@ function network(overrides: Partial<Record<string, Partial<UnitSnapshot>>> = {})
     links: [],
     departed: [{ id: "c1", instanceId: "c1-1", participantId: PID.c1, removedAt: "2026-11-29T12:00:00.000Z" }],
     memory: null,
+    apps: [],
   };
 }
 
@@ -636,6 +637,26 @@ function call(routes: readonly RegisteredRoute[], path: string, method: string, 
   assert.ok(found, `${method} ${path} is registered`);
   return found.handle({ params: {}, body: undefined, query, signal: new AbortController().signal }, ctx);
 }
+
+test("parties and vetting take app: the parties hosted on its validators and their columns, and an app the network lacks is refused", async () => {
+  const net = {
+    ...network(),
+    apps: [{ id: "bank", title: "Bank", source: { kind: "path" as const, path: "b.json" }, validators: ["bank-a"], parties: [], users: [], dars: [] }],
+  };
+  const h = harness({ net });
+  const module = createTopologyModule({ ttlMs: 60_000, now: () => Date.parse("2026-11-30T12:00:00.000Z") });
+  const parties = (await call(module.routes, "/api/topology/parties", "GET", h.ctx, { app: "bank" })) as PartyHosting;
+  assert.ok(parties.parties.length > 0);
+  assert.ok(parties.parties.every((row) => row.hostedOn.includes("bank-a")));
+  assert.deepEqual(
+    parties.units.map((read) => read.unit),
+    ["bank-a"],
+  );
+  const vetting = (await call(module.routes, "/api/topology/vetting", "GET", h.ctx, { app: "bank" })) as VettingMatrix;
+  assert.ok(vetting.columns.every((column) => column.unit === "bank-a"));
+  assert.ok(vetting.rows.every((row) => row.uploadedTo.includes("bank-a")));
+  await assert.rejects(call(module.routes, "/api/topology/parties", "GET", h.ctx, { app: "dex" }), /no app dex: its apps are bank/);
+});
 
 test("the module is named topology and serves its routes under /api/topology", () => {
   assert.equal(topologyModule.name, "topology");

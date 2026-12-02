@@ -4,6 +4,7 @@
 // apps/web (answers the UI's question 3).
 
 import type { NoParams, RouteDef } from "./api.ts";
+import type { AppFilter } from "./apps.ts";
 
 // Cache keys of the core resources. The shell writes every `network`, `plan`, and `env` event into
 // these entries, so a feature screen that reads the network, the plans, or the env with these keys
@@ -19,40 +20,12 @@ export interface NavItem {
   section: "main" | "development";
 }
 
-// What `features/<name>/web` exports. The shell supplies Screen and Panel, React component types.
-export interface WebModule<Screen, Panel = never> {
+// What `features/<name>/web` exports. The shell supplies Screen, a React component type.
+export interface WebModule<Screen> {
   name: string;
   nav: NavItem;
   // Loaded the first time the module's path is opened.
   screen: () => Promise<Screen>;
-  // A panel the module offers beside every screen, such as the apps feature's guide.
-  panel?: PanelDef<Panel>;
-}
-
-// A side panel. The shell draws a toggle for it, and the panel beside the main area on wide screens
-// and over it on narrow ones. It stays open while the person moves between screens, and the shell
-// remembers for the tab whether it is open.
-export interface PanelDef<Panel> {
-  // The toggle's label and the panel's name, such as "Guide".
-  label: string;
-  // The name of one of the UI kit's icons, such as "book". The shell draws a neutral one for a name
-  // it does not know.
-  icon: string;
-  // Whether the panel has anything to show now, such as whether the spec names a guide. The shell asks
-  // when it starts and again after every event on a topic of `refreshOn`. Absent: always. A check that
-  // fails counts as available, so the panel itself says what it cannot read.
-  available?: (api: ApiClient, signal: AbortSignal) => Promise<boolean>;
-  refreshOn?: readonly string[];
-  // Loaded the first time the panel opens.
-  load: () => Promise<Panel>;
-}
-
-export interface PanelProps {
-  ctx: WebContext;
-  // True while the panel lies over the main area, on a narrow screen. A panel that navigates the main
-  // area then closes itself, so the person sees where it went.
-  overlay: boolean;
-  close(): void;
 }
 
 export interface ScreenProps {
@@ -76,6 +49,11 @@ export interface WebContext {
   useQuery<T>(key: string, load: (signal: AbortSignal) => Promise<T>, options?: QueryOptions): QueryResult<T>;
   // The state of the event stream. A hook.
   useStreamState(): StreamState;
+  // The app filter the address holds, `?app=` (apps.ts), with the network's apps and the party ids
+  // its env resolved. The shell keeps it current. A hook.
+  useAppFilter(): AppFilter;
+  // Goes to `to`, a path or a search. The app filter is kept: a `to` that names no `app` gets the
+  // current ones, so a screen that writes its own search never has to carry them.
   navigate(to: string, options?: { replace?: boolean }): void;
 }
 

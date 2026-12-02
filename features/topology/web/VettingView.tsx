@@ -3,7 +3,7 @@
 // does not list the package.
 
 import { Badge, Callout, Card, EmptyState, Id, SelectField, Table, TextField, type Column } from "@sandtable/ui";
-import type { ScreenProps } from "@sandtable/model";
+import type { AppFilter, ScreenProps } from "@sandtable/model";
 import {
   columnTitle,
   presentCell,
@@ -21,18 +21,21 @@ import styles from "./Topology.module.css";
 export function VettingView({ ctx, route }: ScreenProps) {
   const query = useViewQuery(ctx, "vetting");
   const search = useSearch(ctx, route);
+  const filter = ctx.useAppFilter();
   return (
     <div className={styles.view}>
       <QueryState query={query} what="Vetting" side={false}>
-        {(matrix) => <Matrix matrix={matrix} search={search} />}
+        {(matrix) => <Matrix matrix={matrix} search={search} filter={filter} />}
       </QueryState>
     </div>
   );
 }
 
-function Matrix({ matrix, search }: { matrix: VettingMatrix; search: Search }) {
+function Matrix({ matrix, search, filter }: { matrix: VettingMatrix; search: Search; filter: AppFilter }) {
   const text = search.get("package");
-  const view = vettingView(matrix, { text, synchronizer: search.get("synchronizer") || null });
+  // Under the app filter: the selected apps' participants, and the packages uploaded to them.
+  const shows = filter.selected.length === 0 ? undefined : filter.showsUnit;
+  const view = vettingView(matrix, { text, synchronizer: search.get("synchronizer") || null, shows });
   const stores = readProblems(matrix.units, "packages");
   const disagreeing = view.synchronizer === null ? [] : matrix.disagreements.filter((d) => d.synchronizerId === view.synchronizer);
 

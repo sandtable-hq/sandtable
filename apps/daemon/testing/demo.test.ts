@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { NetworkSnapshot, Plan } from "@sandtable/model";
+import type { Env, NetworkSnapshot, Plan } from "@sandtable/model";
 import { PARKED, startDemo, WAITING, type DemoHandle } from "./demo-daemon.ts";
 import { REPO_ROOT } from "./project.ts";
 
@@ -45,11 +45,16 @@ test("the default demo: a running network, a ledger every validator sees part of
     assert.deepEqual(
       network.units.map((unit) => [unit.id, unit.status]),
       [
+        // An app's validators come before the network spec's own (model resolveNetwork).
         ["global", "running"],
+        ["issuer", "running"],
         ["bank-a", "running"],
         ["bank-b", "running"],
-        ["issuer", "running"],
       ],
+    );
+    assert.deepEqual(
+      network.apps.map((app) => [app.id, app.title, app.validators, app.parties, app.users]),
+      [["registry", "Share registry", ["issuer"], ["carol"], ["carol-app", "auditor"]]],
     );
     assert.ok(network.hosts.every((host) => host.status === "running" && (host.memoryMiB ?? 0) > 0));
     assert.ok(network.links.every((link) => link.state === "connected"));
@@ -62,16 +67,20 @@ test("the default demo: a running network, a ledger every validator sees part of
     assert.ok(logs.some((line) => line.unit === "bank-a" && line.text.includes("transaction")));
 
     // Connect: the contract has every unit's parties and seeded users, and a token for any user.
-    const env = await call<{ version: number; units: { id: string; parties: Record<string, string>; users: string[] }[] }>("/api/env");
+    const env = await call<Env>("/api/env");
     assert.equal(env.version, 1);
     assert.deepEqual(
       env.units.map((unit) => [unit.id, Object.keys(unit.parties), unit.users]),
       [
         ["global", [], []],
+        ["issuer", ["carol"], ["carol-app", "auditor"]],
         ["bank-a", ["alice"], ["alice-app"]],
         ["bank-b", ["bob"], ["bob-app"]],
-        ["issuer", ["carol"], ["carol-app", "auditor"]],
       ],
+    );
+    assert.deepEqual(
+      env.apps.map((app) => [app.id, app.validators, Object.keys(app.parties), app.users]),
+      [["registry", ["issuer"], ["carol"], ["carol-app", "auditor"]]],
     );
     const minted = await call<{ token: string }>("/api/tokens", { unit: "bank-a", user: "alice-app" });
     assert.match(minted.token, /^eyJ/);
@@ -168,7 +177,7 @@ test("the busy demo: a parked validator keeps its history, and a plan waits for 
 });
 
 test("the demo with a Daml project: its DAR is seeded with its real packages, and watch mode finds the project", async () => {
-  const daml = join(REPO_ROOT, "examples", "hello", "daml");
+  const daml = join(REPO_ROOT, "samples", "hello", "daml");
   const demo = await startDemo({ port: 0, trickleMs: null, webDist: null, daml, log: () => undefined });
   try {
     const { call } = client(demo);

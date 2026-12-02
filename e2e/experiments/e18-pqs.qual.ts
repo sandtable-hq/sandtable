@@ -48,7 +48,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { connect } from "../../examples/template/ui/sandtable.js";
+import { createCommand, directTarget, jsonOf, ledgerCall, submitForTransaction } from "./ledger-wire.ts";
 import { openA0Network, A0_NETWORK, A0_TEMPLATES, A0_UNITS, A0_USERS, type A0Network } from "./network.ts";
 import {
   anonymousManifest,
@@ -108,7 +108,7 @@ const live: {
 
 before(async () => {
   net = await openA0Network(EXPERIMENT);
-  const stack = await readStack(net.suite.ctx.root, net.suite.ctx.stack, [net.exampleDir]);
+  const stack = await readStack(net.suite.ctx.root, net.suite.ctx.stack, [net.projectDir]);
   image = pqsImage(stack.manifest.canton, process.env[PQS_ENV.image]);
 });
 
@@ -225,7 +225,7 @@ async function ingest(): Promise<QuestionResult> {
     local = await imageInfo(image);
   }
   evidence.imageMB = local.sizeMB;
-  const stack = await readStack(net.suite.ctx.root, net.suite.ctx.stack, [net.exampleDir]);
+  const stack = await readStack(net.suite.ctx.root, net.suite.ctx.stack, [net.projectDir]);
   const postgres = stack.composeEnv === null ? null : stackPostgresImage(stack.composeEnv);
   if (postgres === null) {
     live.detail = "upstream's compose.env, which names the stack's Postgres image, is in neither qual-a0's folder nor the repository's cache";
@@ -239,11 +239,28 @@ async function ingest(): Promise<QuestionResult> {
 
   const where = await placement();
   evidence.via = where.via;
-  const sandtable = await connect({ base: net.gateway });
-  const issuer = sandtable.party("issuer", A0_UNITS.a);
-  const alice = sandtable.party("alice", A0_UNITS.a);
-  const mint = async (n: number): Promise<string> =>
-    (await sandtable.as(A0_USERS.issuer).create(A0_TEMPLATES.token, { issuer, owner: alice, description: `E18 ${run} ${n}` })).contractId;
+  // The issuer creates Tokens for alice straight through bank-a's JSON Ledger API, with its token.
+  const parties = net.unit(A0_UNITS.a).parties;
+  const issuer = parties["issuer"];
+  const alice = parties["alice"];
+  if (issuer === undefined || alice === undefined) throw new Error(`bank-a hosts no issuer or alice: ${Object.keys(parties).join(", ")}`);
+  const asIssuer = directTarget(net.endpoint(A0_UNITS.a, "json-api").address, await net.token(A0_USERS.issuer, A0_UNITS.a));
+  const mint = async (n: number): Promise<string> => {
+    const answer = await ledgerCall(asIssuer, "/v2/commands/submit-and-wait-for-transaction", {
+      body: submitForTransaction({
+        commands: [createCommand(A0_TEMPLATES.token, { issuer, owner: alice, description: `E18 ${run} ${n}` })],
+        commandId: `e18-${run}-${n}`,
+        actAs: [issuer],
+        userId: A0_USERS.issuer,
+      }),
+    });
+    const events = ((jsonOf(answer.text) as { transaction?: { events?: unknown[] } } | undefined)?.transaction?.events ?? []) as {
+      CreatedEvent?: { contractId?: string };
+    }[];
+    const created = events.find((event) => event.CreatedEvent?.contractId !== undefined)?.CreatedEvent?.contractId;
+    if (created === undefined) throw new Error(`the issuer's Token was not created: ${answer.status} ${answer.text.slice(0, 300)}`);
+    return created;
+  };
 
   // One contract before PQS starts, read only if it starts from the oldest offset.
   const expected = [await mint(1)];

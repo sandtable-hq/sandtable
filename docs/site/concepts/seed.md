@@ -38,6 +38,16 @@ A user names its validator and a list of rights. Party rights name aliases hoste
 
 A DAR entry names a file, relative to `sandtable.json`, and the validators to upload it to. Its packages are vetted on upload. The lock records the file's checksum and its main package. With the daemon's `--frozen` flag, a plan refuses a DAR whose bytes differ from the lock instead of updating the lock.
 
+An entry may also give the file's `sha256`. Then `sandtable check`, `sandtable start`, and the seed refuse a file with any other.
+
+A DAR you do not keep in your project can be named by `url` instead of `path`, with its `sha256`, which is then required:
+
+```json
+{ "url": "https://example.com/dars/app-1.0.0.dar", "sha256": "<64 hexadecimal digits>", "on": ["bank-a"] }
+```
+
+`sandtable start` and `sandtable check` download it over https, or over http from this machine, and check it against its sha256 before anything uses it. A download with any other sha256 stops them and names both. They keep the checked file in Sandtable's home, `~/Sandtable/cache/sha256` (or the folder `SANDTABLE_HOME` names), so it is downloaded once, and put a copy in your project's `.sandtable/_downloads/`, where the seed reads it. Only these two commands download: if you start the daemon yourself, run `sandtable check` first.
+
 ## Seed only adds
 
 - **Each entry is applied once per unit.** Sandtable records each entry it applied, with a fingerprint of it. Running the seed again skips what is done. An edited entry is applied again.

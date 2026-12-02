@@ -10,10 +10,10 @@ Shared libraries. Each is an npm workspace that exports its TypeScript sources.
 | `services/` | The operation engine, and the application services that features share: network, identity, ledger, packages, collectors. Features receive them through a context | D for the core. Each feature vertical owns its own additions |
 | `store/` | The state file, the append-only journal, and the in-memory indexes | D |
 | `dar/` | Reads a DAR: its manifest, and the templates, choices, interfaces, and data types of each Daml-LF package, as the model's `DarContents`. Its own protobuf decoder and zip reader | M3 forms |
-| `markdown/` | The Markdown parser the docs site and the guide panel share: text to a tree, never HTML. Pure, no Node or browser imports | Shared by the docs site and the apps feature |
+| `markdown/` | The Markdown parser of the docs site, which the UI kit's `Markdown` component renders: text to a tree, never HTML. Pure, no Node or browser imports | The docs site |
 | `ui/` | In-house UI components, network canvas, and charts on native elements and SVG. Its `Markdown` component renders the parser's tree | F |
-| `home/` | The Sandtable home: examples cloned, downloaded, or copied from the ones that ship with Sandtable, files named by URL checked against their sha256, and the recent list | A4, A5 |
-| `install/` | Where Sandtable's own files are, in a checkout or in the npm package: the features, the entries of the daemon and MCP server, the web UI, stacks, presets, the bundled examples, and the version | A5 |
+| `home/` | The Sandtable home, `~/Sandtable` or `SANDTABLE_HOME`: the DARs a spec names by URL, downloaded for `sandtable start` and `sandtable check`, checked against their sha256, and cached by checksum | A4, A6 |
+| `install/` | Where Sandtable's own files are, in a checkout or in the npm package: the features, the entries of the daemon and MCP server, the web UI, stacks, presets, the samples, and the version | A5 |
 | `testkit/` | Fixture daemon, fake Compose driver, fake adapters, fixture recorder | H |
 
 Import direction: `model` is imported by all. `markdown` and `install` import nothing. `runtime`, `canton-client`, `store`, `dar`, and `ui` do not import each other; `ui` imports `markdown`. `services` may import `canton-client`, `store`, and `runtime`. `testkit` may import anything and is imported only by tests.

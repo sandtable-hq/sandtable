@@ -124,24 +124,16 @@ test("a first start runs in two rounds: the SV, then the validators with their s
   assert.equal(started, finished);
 });
 
-test("a plan gives each app a gateway port in the lock, in a block no unit takes", async () => {
-  const withApps = {
-    ...SPEC,
-    seed: { parties: [{ alias: "alice", on: "bank-a" }], users: [{ id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] }] },
-    apps: [{ id: "hello", ui: { dir: "ui" }, on: ["bank-a"], users: ["alice-app"] }],
-  };
-  const { h, network } = await setup(withApps);
-  const plan = await network.planFromSpec();
-  await approveAll(network, plan);
-  const lock = await network.lock();
-  assert.deepEqual(lock?.apps, { hello: { port: 20300 } });
-  assert.deepEqual(lock?.portBlocks, { global: 0, "bank-a": 1, "bank-b": 2 });
-  assert.ok(h.logs.some((line) => line === "the lock now gives app hello port 20300"));
-  // A validator added later skips the apps' block.
-  const added = await network.change({ baseRevision: await revision(h), changes: [{ op: "add-validator", id: "issuer" }] });
-  await approveAll(network, added);
-  assert.equal(state(network).units["issuer"]?.block, 4);
-  assert.deepEqual((await network.lock())?.apps, { hello: { port: 20300 } });
+test("a lock written by v5 with app gateway ports is still read, and loses them when it is written next", async () => {
+  const { h, network } = await setup(SPEC);
+  await approveAll(network, await network.planFromSpec());
+  const written = JSON.parse(await readFile(h.ctx.project.lock, "utf8")) as Record<string, unknown>;
+  await writeFile(h.ctx.project.lock, JSON.stringify({ ...written, apps: { hello: { port: 20300 } } }));
+  assert.deepEqual((await network.lock())?.apps, { hello: { port: 20300 } }, "an older lock is read as it is");
+  await network.planFromSpec();
+  const after = JSON.parse(await readFile(h.ctx.project.lock, "utf8")) as Record<string, unknown>;
+  assert.equal("apps" in after, false);
+  assert.deepEqual(after["portBlocks"], { global: 0, "bank-a": 1, "bank-b": 2 });
 });
 
 test("the same spec again changes nothing", async () => {
@@ -602,8 +594,8 @@ test("a hand-edited spec does nothing until a plan is asked for", async () => {
   const { h, network } = await startedNetwork();
   const read = await readSpec(h.ctx.project.spec);
   assert.ok(read.ok);
-  const raw = read.raw as { units: unknown[] };
-  await h.writeSpec({ ...raw, units: [...raw.units, { id: "issuer", kind: "validator" }] });
+  const raw = read.raw as { validators: unknown[] };
+  await h.writeSpec({ ...raw, validators: [...raw.validators, { id: "issuer" }] });
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(h.world.secretsIssued, 2);
   const snapshot = await network.snapshot();
@@ -615,8 +607,8 @@ test("an orphan keeps running until its removal is approved", async () => {
   const { h, network } = await startedNetwork();
   const read = await readSpec(h.ctx.project.spec);
   assert.ok(read.ok);
-  const raw = read.raw as { units: { id: string }[] };
-  await h.writeSpec({ ...raw, units: raw.units.filter((unit) => unit.id !== "bank-b") });
+  const raw = read.raw as { validators: { id: string }[] };
+  await h.writeSpec({ ...raw, validators: raw.validators.filter((unit) => unit.id !== "bank-b") });
   const snapshot = await network.snapshot();
   const orphan = snapshot.units.find((unit) => unit.id === "bank-b");
   assert.equal(orphan?.status, "orphaned");

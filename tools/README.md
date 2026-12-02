@@ -6,7 +6,7 @@ Maintenance scripts. Each is an npm workspace.
 | --- | --- | --- |
 | `stack-bump/` | Creates a stack manifest for a new Splice release and a review report next to it (`stacks/<id>.bump.md`): every upstream file unchanged, changed (with a diff), added, removed, or moved, with the files Sandtable depends on most flagged. Lists the qualification suites to run; it does not run them, and it does not compare OpenAPI entries yet because manifests do not pin the OpenAPI bundle | J |
 | `checks/` | Fails if any `package.json` lists a package missing from `dependency-allowlist.json`, or if an import crosses a module boundary the plan forbids. Also holds the processor that lets ESLint read TypeScript | H |
-| `package/` | Builds Sandtable's npm package with `npm run package`: the runtime modules compiled to JavaScript at their own paths, the built web app, stacks, presets, the template, and the hello example, packed with `npm pack` into `release/`. See `package/README.md` | A5 |
+| `package/` | Builds Sandtable's npm package with `npm run package`: the runtime modules compiled to JavaScript at their own paths, the built web app, stacks, presets, and the hello sample, packed with `npm pack` into `release/`. See `package/README.md` | A5 |
 
 Tools use Node built-ins only, apart from `package/`, which uses TypeScript's parser to find import specifiers and the web app's Vite to build it.
 

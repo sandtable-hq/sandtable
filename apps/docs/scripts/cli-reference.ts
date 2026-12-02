@@ -113,8 +113,8 @@ export async function cliReferencePage(ctx: GeneratorContext): Promise<string> {
   return page([
     "# Command reference",
     `Every command of ${code("sandtable")}, with its arguments. This page is generated from the command table the CLI builds: the core's commands in ${code("apps/cli/src/commands.ts")} and the ${code("cliCommands")} that each feature declares in ${code("features/<name>/shared")}. [Using the CLI](guide.md) explains how to give arguments, the flags every command takes, and the exit codes.`,
-    "## Examples",
-    `These commands run without a daemon to call first. ${code("open")} starts one for the example's folder and stays in the foreground; ${code("check")} and ${code("examples")} need none. They read the folder or URL they are given, not ${code("--root")}. See [Open an example](../apps/open.md).`,
+    "## Starting Sandtable",
+    `These commands run without a daemon to call first. ${code("start")} starts one for the project's folder and stays in the foreground; ${code("check")} needs none. They read the folder they are given, not ${code("--root")}. See [Start a network](../start/first-network.md).`,
     ...LOCAL_COMMANDS.map(localSection),
     "## Core commands",
     `These commands come with the CLI. ${code("up")}, ${code("down")}, ${code("approve")}, and ${code("plan")} print what a plan interrupts or loses before anything is approved.`,

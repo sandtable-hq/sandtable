@@ -119,6 +119,7 @@ async function hello(): Promise<World> {
       { id: "bank-b", kind: "validator", endpoints: [], parties: { bob }, users: [], adminToken: "t" },
       { id: "bank-c", kind: "validator", endpoints: [], parties: { carol }, users: [], adminToken: "t" },
     ],
+    apps: [],
   };
   const ctx = contextOf(nodes, units, env);
   const module = createLedgerModule();

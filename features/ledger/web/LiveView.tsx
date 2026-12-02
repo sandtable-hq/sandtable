@@ -6,8 +6,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge, Button, Callout, Card, EmptyState, FieldRow, SelectField, Table, TextField, type Column } from "@sandtable/ui";
-import type { UpdateHeader, WebContext } from "@sandtable/model";
+import type { AppFilter, UpdateHeader, WebContext } from "@sandtable/model";
 import {
+  appsOfUpdate,
   collectorFor,
   LEDGER_TOPICS,
   ledgerKeys,
@@ -22,7 +23,7 @@ import {
   type LiveRow,
   type LiveSnapshot,
 } from "../shared/index.ts";
-import { CollectorBadge, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, UpdateLink } from "./parts.tsx";
+import { AppTags, CollectorBadge, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, UpdateLink } from "./parts.tsx";
 import styles from "./LedgerScreen.module.css";
 
 const LIMIT = 100;
@@ -76,7 +77,11 @@ export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
     [ctx, key],
   );
 
-  const rows = query.data ? mergeLive(mergeLive([], query.data.headers, LIMIT), current.headers, LIMIT) : [];
+  const appFilter = ctx.useAppFilter();
+  const merged = query.data ? mergeLive(mergeLive([], query.data.headers, LIMIT), current.headers, LIMIT) : [];
+  // Each row with the apps it belongs to; under the app filter, only the rows of a selected app.
+  const appsOfRow = (row: LiveRow): string[] => appsOfUpdate(appFilter, { units: row.seenOn.map((seen) => seen.unit), parties: row.witnesses });
+  const rows = merged.filter((row) => appFilter.showsApps(appsOfRow(row)));
   const dropped = Object.entries(current.dropped);
   const reload = () => {
     setArrived({ key, headers: [], fresh: new Set(), dropped: {} });
@@ -117,10 +122,16 @@ export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
           description={describe(query.data.filter, filter)}
           flush
           actions={<FollowBadge collectors={query.data.collectors} unit={filter.unit} />}
-          footer={<p className={styles.footerText}>Newest first by record time, at most {LIMIT}. One row per update id; offsets are per unit.</p>}
+          footer={
+            <p className={styles.footerText}>
+              Newest first by record time, at most {LIMIT}
+              {appFilter.selected.length > 0 ? `, of which those of ${appFilter.selected.map(appFilter.titleOf).join(" and ")}` : ""}. One row per update id;
+              offsets are per unit.
+            </p>
+          }
         >
           <Table
-            columns={columns(current.fresh)}
+            columns={columns(current.fresh, appFilter.apps.length === 0 ? null : { appsOfRow, filter: appFilter })}
             rows={rows}
             rowKey={(row) => row.updateId}
             caption="Updates as they happen, across units"
@@ -150,7 +161,8 @@ function describe(resolved: LiveSnapshot["filter"], asked: LiveFilter): string {
   return `Updates ${parts.length === 0 ? "on every unit" : parts.join(", ")}, as Sandtable's collectors read them.`;
 }
 
-function columns(fresh: ReadonlySet<string>): Column<LiveRow>[] {
+// The Apps column is there when the network has apps.
+function columns(fresh: ReadonlySet<string>, apps: { appsOfRow: (row: LiveRow) => string[]; filter: AppFilter } | null): Column<LiveRow>[] {
   return [
     {
       id: "time",
@@ -176,6 +188,7 @@ function columns(fresh: ReadonlySet<string>): Column<LiveRow>[] {
       cell: (row) => (row.seenOn[0] ? <UpdateLink unit={row.seenOn[0].unit} updateId={row.updateId} /> : null),
     },
     { id: "templates", header: "Templates", cell: (row) => <span title={row.templates.join("\n")}>{templateList(row.templates)}</span> },
+    ...(apps === null ? [] : [{ id: "apps", header: "Apps", cell: (row: LiveRow) => <AppTags apps={apps.appsOfRow(row)} filter={apps.filter} /> }]),
     { id: "witnesses", header: "Witnesses", cell: (row) => <Parties ids={row.witnesses.slice(0, 4)} />, dropWhenNarrow: true },
     {
       id: "units",

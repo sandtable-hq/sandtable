@@ -5,7 +5,7 @@
 // The package is the repository's runtime tree compiled in place: every runtime module at its own
 // path, as .js (modules.ts), so the daemon, the CLI, and the MCP server still discover features by
 // folder, and packages/install finds everything else by the same relative paths. Next to them: the
-// web app built by Vite, the stack manifests, the presets, the template, and the bundled examples.
+// web app built by Vite, the stack manifests, the presets, and the samples.
 // `npm pack` turns the folder into the tarball.
 
 import { execFile } from "node:child_process";
@@ -14,7 +14,7 @@ import { chmod, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile 
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
-import { BUNDLED_EXAMPLES, TEMPLATE_EXAMPLE } from "@sandtable/install";
+import { SAMPLES } from "@sandtable/install";
 import { PACKAGE_BINS, PACKAGE_NAME, packageManifest, packageReadme } from "./manifest.ts";
 import { PackageError, compileGraph, type ModuleGraph, type Workspace } from "./modules.ts";
 import { listPackageFiles, verifyPackage } from "./verify.ts";
@@ -320,7 +320,7 @@ async function writePackage(dir: string, input: WriteInput): Promise<string[]> {
 
   await copyJson(join(root, "stacks"), join(dir, "stacks"));
   await copyJson(join(root, "presets"), join(dir, "presets"));
-  for (const example of [TEMPLATE_EXAMPLE, ...BUNDLED_EXAMPLES]) await copyTree(join(root, "examples", example), join(dir, "examples", example));
+  for (const sample of SAMPLES) await copyTree(join(root, "samples", sample), join(dir, "samples", sample));
 
   const manifest = packageManifest({ name: input.name, version: input.version, dependencies: input.dependencies, engines: input.engines });
   await writeFile(join(dir, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);

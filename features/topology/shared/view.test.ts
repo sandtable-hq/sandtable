@@ -18,6 +18,8 @@ import {
   shortId,
   sourceSentence,
   topologyRoutes,
+  partyHostingOfApps,
+  vettingOfApps,
   vettingView,
   type PartyRow,
   type UnitRead,
@@ -80,8 +82,8 @@ test("every route lives under /api/topology and every CLI command calls one of t
   assert.deepEqual(
     cliCommands.map((c) => [c.name, c.route.method, c.route.path, c.arguments.map((a) => `${a.in}:${a.name}`)]),
     [
-      ["parties", "GET", "/api/topology/parties", ["query:unit", "query:party", "query:refresh"]],
-      ["vetting", "GET", "/api/topology/vetting", ["query:package", "query:refresh"]],
+      ["parties", "GET", "/api/topology/parties", ["query:unit", "query:party", "query:app", "query:refresh"]],
+      ["vetting", "GET", "/api/topology/vetting", ["query:package", "query:app", "query:refresh"]],
       ["topology members", "GET", "/api/topology/members", ["query:synchronizer"]],
       ["topology transactions", "GET", "/api/topology/transactions", ["query:store", "query:mapping", "query:unit", "query:text", "query:limit"]],
       ["topology admin refresh", "POST", "/api/topology/admin/refresh", []],
@@ -252,4 +254,52 @@ test("only a message shaped like a snapshot is taken from the event topic", () =
   assert.ok(!isTopologySnapshot(null));
   assert.ok(!isTopologySnapshot({ parties }));
   assert.ok(!isTopologySnapshot({ parties: { readAt: "t" }, vetting: matrix() }));
+});
+
+test("under the app filter, the vetting view keeps its validators' columns and the packages uploaded to them", () => {
+  const view = vettingView(matrix(), { shows: (unit) => unit === "bank-a" });
+  assert.deepEqual(
+    view.columns.map((c) => c.label),
+    ["bank-a"],
+  );
+  assert.deepEqual(
+    view.rows.map((r) => [r.row.packageId, r.cells.map((c) => c.kind)]),
+    [["pkg-app", ["vetted"]]],
+  );
+  assert.equal(view.total, 1, "out of the packages the filter keeps");
+});
+
+test("the vetting matrix and party hosting narrowed to an app, as the CLI's --app asks", () => {
+  const shows = {
+    showsUnit: (unit: string) => unit === "bank-a",
+    showsParty: (_party: string, hostedOn: readonly string[] = []) => hostedOn.includes("bank-a"),
+  };
+  const narrowed = vettingOfApps(matrix(), shows);
+  assert.deepEqual(
+    narrowed.columns.map((c) => c.key),
+    ["bank-a@global::1", "bank-a@private::2"],
+  );
+  assert.deepEqual(
+    narrowed.rows.map((r) => [r.packageId, r.cells.map((c) => c.kind)]),
+    [["pkg-app", ["vetted", "unknown"]]],
+  );
+  assert.deepEqual(
+    narrowed.units.map((u) => u.unit),
+    ["bank-a"],
+  );
+  const party = (id: string, hostedOn: string[]) => ({
+    party: id,
+    hint: id,
+    alias: null,
+    aliasOn: null,
+    inSpec: null,
+    operatorOf: null,
+    hostedOn,
+    unknownOn: [],
+  });
+  const hosting = partyHostingOfApps(
+    { readAt: "t", units: [unitRead("sv"), unitRead("bank-a")], parties: [party("alice::1", ["bank-a"]), party("sv::2", ["sv"])] },
+    shows,
+  );
+  assert.deepEqual([hosting.parties.map((p) => p.party), hosting.units.map((u) => u.unit)], [["alice::1"], ["bank-a"]]);
 });

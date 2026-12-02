@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { z } from "zod";
-import { handler, route, type CliCommand, type NetworkSnapshot, type NoParams, type ServerModule } from "@sandtable/model";
+import { handler, route, type CliCommand, type Env, type NetworkSnapshot, type NoParams, type ServerModule } from "@sandtable/model";
 import { readSpec } from "@sandtable/store";
 import { EXIT, buildTable, discoverCliCommands, findCommand, parseArgv, runCli, type CliIo } from "../src/index.ts";
 // TODO(testkit): use packages/testkit's fixture daemon once it exists.
@@ -80,9 +80,10 @@ function io(cwd: string, out: string[], err: string[], withNetwork = false): Cli
 }
 
 // With `withNetwork`, the daemon mounts the network feature, and the CLI knows its commands.
-async function session(withDaemon = true, withNetwork = false): Promise<Session> {
+async function session(withDaemon = true, withNetwork = false, prepare: (h: Harness) => Promise<void> = async () => undefined): Promise<Session> {
   const h = await harness();
   cleanups.push(() => h.cleanup());
+  await prepare(h);
   if (withDaemon) {
     const daemon = createDaemon({
       root: h.dir,
@@ -188,8 +189,8 @@ test("up leaves steps that delete data waiting unless told to approve them", asy
   assert.equal((await run("up", "--yes")).code, EXIT.ok);
   const read = await readSpec(h.ctx.project.spec);
   assert.ok(read.ok);
-  const raw = read.raw as { units: { id: string }[] };
-  await h.writeSpec({ ...raw, units: raw.units.filter((unit) => unit.id !== "bank-b") });
+  const raw = read.raw as { validators: { id: string }[] };
+  await h.writeSpec({ ...raw, validators: raw.validators.filter((unit) => unit.id !== "bank-b") });
 
   const held = await run("up", "--yes");
   assert.equal(held.code, EXIT.waiting);
@@ -235,8 +236,8 @@ test("approve without step ids approves only disruptive steps; steps that delete
   assert.equal((await run("up", "--yes")).code, EXIT.ok);
   const read = await readSpec(h.ctx.project.spec);
   assert.ok(read.ok);
-  const raw = read.raw as { units: { id: string }[] };
-  await h.writeSpec({ ...raw, units: raw.units.filter((unit) => unit.id !== "bank-b") });
+  const raw = read.raw as { validators: { id: string }[] };
+  await h.writeSpec({ ...raw, validators: raw.validators.filter((unit) => unit.id !== "bank-b") });
   const planned = await run("plan");
   const id = /Plan (plan-[\w-]+)/.exec(planned.out)?.[1] ?? "";
   assert.match(planned.out, new RegExp(`Approve with: sandtable approve ${id} bank-b:condemn apply/restart bank-b:drop-databases`));
@@ -307,6 +308,49 @@ test("env prints the contract as JSON, a dotenv file, or shell lines, and refuse
   const unknown = await run("env", "--format", "yaml");
   assert.equal(unknown.code, EXIT.usage);
   assert.match(unknown.err, /--format is one of json, dotenv, shell/);
+});
+
+test("status and env take --app: that app's validators and its part of the contract, and an app the network lacks is refused", async () => {
+  const { run } = await session(true, false, async (h) => {
+    await writeFile(
+      join(h.dir, "sandtable.json"),
+      JSON.stringify({
+        apiVersion: "sandtable/v2",
+        name: "demo",
+        stack: "splice-0.10.3",
+        synchronizer: { id: "global" },
+        apps: [{ path: "registry.app.json" }],
+        validators: [{ id: "bank-a" }],
+      }),
+    );
+    await writeFile(
+      join(h.dir, "registry.app.json"),
+      JSON.stringify({ apiVersion: "sandtable-app/v1", app: "registry", synchronizer: "global", validators: [{ id: "issuer" }] }),
+    );
+  });
+  assert.equal((await run("up", "--yes")).code, EXIT.ok);
+  const status = JSON.parse((await run("status", "--app", "registry", "--json")).out) as NetworkSnapshot;
+  assert.deepEqual(
+    status.units.map((unit) => unit.id),
+    ["issuer"],
+  );
+  const env = JSON.parse((await run("env", "--app", "registry")).out) as Env;
+  assert.deepEqual(
+    env.units.map((unit) => unit.id),
+    ["issuer"],
+  );
+  assert.deepEqual(
+    env.apps.map((app) => app.id),
+    ["registry"],
+  );
+  const whole = JSON.parse((await run("env")).out) as Env;
+  assert.deepEqual(
+    whole.units.map((unit) => unit.id),
+    ["global", "issuer", "bank-a"],
+  );
+  const unknown = await run("status", "--app", "dex");
+  assert.equal(unknown.code, EXIT.usage);
+  assert.match(unknown.err, /the network has no app dex: its apps are registry/);
 });
 
 test("env fills a template, minting the tokens it asks for, and writes it owner-only", async () => {
@@ -458,21 +502,6 @@ test("in the installed package, feature commands are discovered from features/<n
     (await discoverCliCommands(features, ".ts")).map((item) => item.feature),
     ["beta"],
   );
-});
-
-test("example checks are discovered next to the commands, and checked for their shape", async () => {
-  const features = await mkdtemp(join(tmpdir(), "st-cli-checks-"));
-  cleanups.push(() => rm(features, { recursive: true, force: true }));
-  await mkdir(join(features, "alpha", "shared"), { recursive: true });
-  await writeFile(join(features, "alpha", "shared", "index.ts"), 'export const exampleChecks = [{ name: "alpha", run: async () => [] }];\n');
-  const found = await discoverCliCommands(features);
-  assert.deepEqual(
-    found.map((item) => [item.feature, item.commands.length, item.exampleChecks?.map((check) => check.name)]),
-    [["alpha", 0, ["alpha"]]],
-  );
-  await mkdir(join(features, "beta", "shared"), { recursive: true });
-  await writeFile(join(features, "beta", "shared", "index.ts"), 'export const exampleChecks = [{ name: "beta" }];\n');
-  await assert.rejects(discoverCliCommands(features), /must be a list of ExampleCheck/);
 });
 
 test("offline says what it interrupts and changes nothing until --confirm; online brings the validator back", async () => {

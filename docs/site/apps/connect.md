@@ -1,12 +1,12 @@
 # Connect your app
 
-Your application reaches a Sandtable network as it would reach any Canton validator: through a validator's JSON or gRPC Ledger API, with a token for a ledger user. Sandtable gives you every value it needs, the addresses, the party ids, the users, and the tokens, as JSON, as environment variables, or filled into a config file of your own. You never copy one by hand, and party ids, which differ on every network, never end up in your code.
+Your application reaches a Sandtable network as it would reach any Canton validator: through a validator's JSON or gRPC Ledger API, with a token for a ledger user. Sandtable gives you every value it needs, the addresses, the party ids, the users, and the tokens, as JSON, as environment variables, or filled into a config file of your own. You never copy one by hand, and party ids, which differ on every network, never end up in your code. You run your app's UI, backend, and scripts your own way: Sandtable serves none of them.
 
-<!-- Everything on this page is built (phase A1). The app gateway that serves an example's UI itself is phase A2: see open.md. -->
+<!-- Built: phase A1, and from phase A8 of PLAN.md v6 the contract's apps section and the screen grouped by app. -->
 
 ## What Sandtable gives you
 
-`sandtable env` prints the **connection contract**: for every unit, its kind, its endpoints, its parties by alias, the ledger users the spec seeds on it, and an admin token.
+`sandtable env` prints the **connection contract**: for every unit, its kind, its endpoints, its parties by alias, the ledger users the spec seeds on it, and an admin token, and for every [app](../concepts/spec.md#a-network-composed-of-apps), the validators that run it, its parties by alias, and its users.
 
 ```sh
 sandtable env --root my-net
@@ -28,6 +28,23 @@ sandtable env --root my-net
       "parties": { "alice": "alice::1220fa1d…" },
       "users": ["alice-app"],
       "adminToken": "eyJhbGciOiJIUzI1NiIs…"
+    },
+    {
+      "id": "issuer",
+      "kind": "validator",
+      "endpoints": [{ "name": "json-api", "address": "http://127.0.0.1:20375", "protocol": "http", "auth": "token" }],
+      "parties": { "registry-admin": "registry-admin::1220c4e2…" },
+      "users": ["registry-app"],
+      "adminToken": "eyJhbGciOiJIUzI1NiIs…"
+    }
+  ],
+  "apps": [
+    {
+      "id": "registry",
+      "title": "Token registry",
+      "validators": ["issuer"],
+      "parties": { "registry-admin": "registry-admin::1220c4e2…" },
+      "users": ["registry-app"]
     }
   ]
 }
@@ -42,6 +59,10 @@ sandtable env --root my-net
 | `units[].parties` | Each party the spec's [seed](../concepts/seed.md) hosts on the unit, by alias, with the id it got on this network |
 | `units[].users` | The ledger users the seed creates on the unit |
 | `units[].adminToken` | A token for `ledger-api-user`, the participant's admin user |
+| `apps[]` | Each app the network spec lists, in its order, by the `app` id and `title` of its app spec. Empty for a network of no app |
+| `apps[].validators` | The validators that run the app. Their endpoints are under `units` |
+| `apps[].parties` | Each party the app spec declares, by alias, with the id it got on this network |
+| `apps[].users` | The ledger users the app spec declares |
 
 The same contract is:
 
@@ -49,11 +70,13 @@ The same contract is:
 - **on the API.** `GET /api/env` answers it, and the event stream sends it on the `env` topic each time it changes. See [Routes and events](../api/routes.md).
 - **on the Connect screen**, described [below](#the-connect-screen).
 
-Units the spec names but that are not created yet are left out. Ports stay with a unit as long as it exists: the lock records its port block.
+Units the spec names but that are not created yet are left out, from `units` and from each app's `validators`, and so are parties not allocated yet. Ports stay with a unit as long as it exists: the lock records its port block.
 
 > **Danger** Tokens are HS256 JWTs signed with upstream's public demo secret, `unsafe`. They tell users apart and keep nobody out. Never point this network at anything of real value, and keep files with tokens out of git.
 
 ## Environment variables
+
+`--app registry` keeps one app's part of the contract: the validators that run it, with their endpoints, parties, users, and tokens, and its entry in `apps`. Several apps are separated by commas. The same goes for every format below and for templates, so a backend's config holds only its own app's values.
 
 `--format dotenv` writes the contract as variables, one per value. `--out` writes them to a file, readable by you only, instead of printing them:
 
@@ -73,6 +96,14 @@ SANDTABLE_BANK_A_LEDGER_API=127.0.0.1:20101
 SANDTABLE_BANK_A_JSON_API=http://127.0.0.1:20175
 SANDTABLE_BANK_A_PARTY_ALICE=alice::1220fa1d…
 SANDTABLE_BANK_A_ADMIN_TOKEN=eyJhbGciOiJIUzI1NiIs…
+
+# issuer (validator, app registry)
+SANDTABLE_ISSUER_JSON_API=http://127.0.0.1:20375
+SANDTABLE_ISSUER_PARTY_REGISTRY_ADMIN=registry-admin::1220c4e2…
+SANDTABLE_ISSUER_ADMIN_TOKEN=eyJhbGciOiJIUzI1NiIs…
+
+# app registry (Token registry)
+SANDTABLE_APP_REGISTRY_PARTY_REGISTRY_ADMIN=registry-admin::1220c4e2…
 ```
 
 | Variable | Holds |
@@ -82,6 +113,7 @@ SANDTABLE_BANK_A_ADMIN_TOKEN=eyJhbGciOiJIUzI1NiIs…
 | `SANDTABLE_<UNIT>_<ENDPOINT>` | An endpoint's address, such as `SANDTABLE_BANK_A_JSON_API` |
 | `SANDTABLE_<UNIT>_PARTY_<ALIAS>` | A party's id, such as `SANDTABLE_BANK_A_PARTY_ALICE` |
 | `SANDTABLE_<UNIT>_ADMIN_TOKEN` | The unit's admin token |
+| `SANDTABLE_APP_<APP>_PARTY_<ALIAS>` | A party's id under the app whose spec declares it, such as `SANDTABLE_APP_REGISTRY_PARTY_REGISTRY_ADMIN`. The same id is also under the unit that hosts it |
 
 Ids are uppercased, and every character that is not a letter or a digit becomes `_`. If two values would get the same name, such as the aliases `alice-1` and `alice_1` on one unit, `env` stops and names both, so one never silently replaces the other. Rename one in `sandtable.json`.
 
@@ -102,6 +134,7 @@ When your application reads its own config file, write that file as a template a
 | `{{ audience }}` | The token audience |
 | `{{ units.<unit>.endpoints.<name> }}` | An endpoint's address, such as `{{ units.bank-a.endpoints.json-api }}` |
 | `{{ units.<unit>.parties.<alias> }}` | A party's id, such as `{{ units.bank-a.parties.alice }}` |
+| `{{ apps.<app>.parties.<alias> }}` | A party's id by the app whose spec declares it, such as `{{ apps.registry.parties.registry-admin }}` |
 | `{{ token <unit> <user> }}` | A token for a ledger user on a unit, such as `{{ token bank-a alice-app }}` |
 
 For example, a `config.yaml.tmpl`:
@@ -120,7 +153,7 @@ sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
 - Each placeholder is replaced by its value as it is, without quotes. Spaces inside the braces are optional.
 - There is no logic and no loop.
 - `\{{` writes a literal `{{`. A placeholder opens and closes on one line.
-- The whole template is checked before anything is minted. A placeholder Sandtable does not know, or one that names a unit, endpoint, or alias the network does not have, is an error that gives its line, and every such problem is listed at once:
+- The whole template is checked before anything is minted. A placeholder Sandtable does not know, or one that names a unit, app, endpoint, or alias the network does not have, is an error that gives its line, and every such problem is listed at once:
 
   ```text
   config.yaml.tmpl cannot be filled in:
@@ -147,7 +180,13 @@ It prints only the token, so a script can take it: `TOKEN=$(sandtable token alic
 
 ## The Connect screen
 
-**Connect**, right after **Network** in the sidebar, shows a card for each validator, and one for the super validator last:
+**Connect**, right after **Network** in the sidebar, shows a card for each validator, and one for the super validator last. When the network is composed of apps, the cards are grouped:
+
+- **Each app**, by its title, in the order the network spec lists them. First a card of what its app spec declares, under the app's id: its validators, its parties with their ids and the variable and placeholder each is under, and its users. Then a card for each of its validators.
+- **Validators of no app**: those the network spec declares itself, such as a wallet validator for the people who use the apps.
+- **Super validator**.
+
+With the [app filter](../ui/opening.md#filtering-by-app) on, only the selected apps are shown. Each validator's card has:
 
 - **Endpoints**, each with a copy button. Those with no auth, such as the Admin API, are marked.
 - **Parties** by alias, with their ids.
@@ -155,7 +194,7 @@ It prints only the token, so a script can take it: `TOKEN=$(sandtable token alic
 - **Token**: pick one of those users, the participant admin, or **Another user…** to type an id, and choose **Mint token**. The token appears with a copy button.
 - **Try it**: snippets for the chosen user, as curl against the JSON Ledger API, TypeScript `fetch`, or the gRPC settings: host, port, audience, and how tokens are signed. After you mint a token, the snippets carry it; before, they show the command that mints one.
 
-**Download .env** and **Download env.json** in the header save the variables and the contract for the whole network, the same as `env --format dotenv` and `env`. Both hold admin tokens. A browser saves the first as `<network>.env`: rename it to `.env`.
+**Download .env** and **Download env.json** in the header save the variables and the contract for the whole network, the same as `env --format dotenv` and `env`. With the app filter on, they save the selected apps' part only: their validators and their entries in `apps`, as `<network>-<app>.env` and `env-<app>.json`. Both hold admin tokens. A browser saves the first as `<network>.env`: rename it to `.env`.
 
 The snippets call two JSON Ledger API paths: `GET /v2/state/ledger-end`, which any user may call, and `GET /v2/users/<user>/rights`, which a user may call for itself.
 
@@ -192,7 +231,13 @@ The same works with `.env` from `--format dotenv`, using the `SANDTABLE_*` names
 
 ## A browser UI through a dev-server proxy
 
-A page in a browser should not hold a ledger token. While you develop a UI, let its dev server add the token as it forwards the UI's ledger calls. The page then calls relative paths, needs no CORS, and never sees a token.
+A page in a browser should not hold a ledger token. It has three ways to reach the ledger without one:
+
+- **Through your backend**, which holds the token, as [above](#a-backend).
+- **Through a wallet.** A dApp built on the dApp SDK, or another CIP-103 client, connects to [Sandtable's wallet](wallet.md), which acts as your seeded parties and runs each transaction only after you approve it.
+- **Through its dev server**, while you develop it, as this section shows.
+
+Let the dev server add the token as it forwards the UI's ledger calls. The page then calls relative paths on its own origin and never sees a token.
 
 With Vite, write the values to `.env.local`, which Vite reads and Vite's own `.gitignore` leaves out. Vite shows a page only the variables that start with `VITE_`, so the token stays in the dev server:
 
@@ -231,7 +276,7 @@ const alice = import.meta.env.VITE_ALICE_PARTY;
 
 To act as a second user, add a second prefix with its own token and strip the prefix with `rewrite`.
 
-> **Note** Whether the JSON Ledger API answers every call a UI makes through such a proxy, streams included, has not been checked on a live network yet: that is experiment E15 of phase A0. If your UI is part of an example, Sandtable can serve it itself, on its own origin, and add tokens only for the users the app declares in the spec, so you do not need this proxy: see [Open an example](open.md).
+> **Note** Sandtable does not check this setup: the proxy is your dev server's, configured by you. The token in `.env.local` carries alice-app's rights, so keep the file out of git.
 
 ## Agents
 

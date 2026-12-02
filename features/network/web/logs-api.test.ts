@@ -56,6 +56,7 @@ test("a unit's token comes from env, and is masked until asked for", () => {
     network: "demo",
     audience: "https://canton.network.global",
     units: [{ id: "bank-a", kind: "validator" as const, endpoints: [], parties: {}, users: [], adminToken: "eyJhbGciOiJIUzI1NiJ9.abc.def123x9Qk" }],
+    apps: [],
   };
   assert.deepEqual(unitToken(env, "bank-a"), { audience: "https://canton.network.global", token: "eyJhbGciOiJIUzI1NiJ9.abc.def123x9Qk" });
   assert.equal(unitToken(env, "bank-b"), null);

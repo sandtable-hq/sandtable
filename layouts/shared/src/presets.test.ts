@@ -1,11 +1,11 @@
-// Every preset in presets/ is a spec the model accepts, names the pinned stack, and renders in the
-// shared layout without problems and within the reference machine's memory.
+// Every preset in presets/ is a network spec at sandtable/v2 the model accepts, names the pinned stack,
+// and renders in the shared layout without problems and within the reference machine's memory.
 
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parseSpec } from "@sandtable/model";
+import { parseNetworkFile, resolveNetwork, type NetworkSpec } from "@sandtable/model";
 import { loadStack, render, repoRoot } from "./fakes.ts";
 import { recordOf } from "./record.ts";
 
@@ -15,15 +15,22 @@ const names = (await readdir(presets)).filter((name) => name.endsWith(".json")).
 // Docker Desktop's memory on the reference machine (PLAN.md section 3).
 const REFERENCE_DOCKER_MIB = 7836;
 
+// A preset's network, resolved as Sandtable reads it. A preset lists no app.
+async function presetSpec(name: string): Promise<NetworkSpec> {
+  const head = parseNetworkFile(JSON.parse(await readFile(join(presets, name), "utf8")));
+  assert.ok(head.ok, head.ok ? "" : JSON.stringify(head.problems));
+  const resolved = resolveNetwork(head.value, []);
+  assert.ok(resolved.ok, resolved.ok ? "" : JSON.stringify(resolved.problems));
+  return resolved.value.spec;
+}
+
 test("the planned presets exist", () => {
   for (const name of ["minimal.json", "ten-validators.json"]) assert.ok(names.includes(name), name);
 });
 
 for (const name of names) {
   test(`preset ${name} parses, names the pinned stack, and renders`, async () => {
-    const parsed = parseSpec(JSON.parse(await readFile(join(presets, name), "utf8")));
-    assert.ok(parsed.ok, parsed.ok ? "" : JSON.stringify(parsed.problems));
-    const spec = parsed.value;
+    const spec = await presetSpec(name);
     assert.equal(spec.stack, stack.id);
     assert.equal(spec.runtime.layout, "shared");
     assert.equal(`${spec.name}.json`, name);
@@ -39,9 +46,7 @@ for (const name of names) {
 
 test("minimal is an SV and one validator, ten-validators an SV and ten", async () => {
   const count = async (name: string): Promise<number> => {
-    const parsed = parseSpec(JSON.parse(await readFile(join(presets, name), "utf8")));
-    assert.ok(parsed.ok);
-    return parsed.value.units.filter((unit) => unit.kind === "validator").length;
+    return (await presetSpec(name)).units.filter((unit) => unit.kind === "validator").length;
   };
   assert.equal(await count("minimal.json"), 1);
   assert.equal(await count("ten-validators.json"), 10);

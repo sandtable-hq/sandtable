@@ -2,22 +2,22 @@
 
 # sandtable.json fields
 
-Every field of the spec, the file that describes a network. This page is generated from the spec's schema in `packages/model/src/spec.ts`. [The spec](../concepts/spec.md) explains how Sandtable uses the file, and the rules that span several fields, such as "exactly one sv unit", which the schema alone does not express.
+Every field of `sandtable.json` at `sandtable/v2`, the network spec: the one synchronizer, the [app specs](app-spec-fields.md) the network is composed of, and the validators that belong to no app, with what they seed. This page is generated from the schema in `packages/model/src/spec-v2.ts`. [The spec](../concepts/spec.md) explains how Sandtable uses the files, and the rules that span them, such as "names are unique", which the schema alone does not express.
 
-The spec is strict: a field that is not listed here is an error. Editors can check the file against `packages/model/schema/sandtable-spec-v1.json`, the same schema as JSON Schema. Point your editor at it by file name rather than adding a `$schema` field to the spec.
+The file is strict: a field that is not listed here is an error. Editors can check it against `packages/model/schema/sandtable-network-v2.json`. Point your editor at it by file name rather than adding a `$schema` field to the file.
 
 ## Top level
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `apiVersion` | `"sandtable/v1"` | yes |  | The spec's format. Always `sandtable/v1`. |
+| `apiVersion` | `"sandtable/v2"` | yes |  | The file's format. Always `sandtable/v2` for a network composed of app specs. |
 | `name` | string | yes |  | The network's name. It becomes part of container and database names, which is why it is short. Format: 1 to 16 lowercase letters, digits, or hyphens, starting with a letter. |
 | `stack` | string | yes |  | The stack the network runs: the name of a manifest in `stacks/`, without `.json`. The presets name the supported one. Not empty. |
 | `runtime` | object, see [`runtime`](#runtime) | no | `{}` | How the network runs. |
-| `units` | list, at least 1, see [`units[]`](#units) | yes |  | The network's nodes: exactly one `sv` unit, and any number of validators. |
-| `seed` | object, see [`seed`](#seed) | no | `{}` | What the network holds once it runs: parties, users, and DARs. Seed only adds: removing an entry deletes nothing on the ledger. |
-| `apps` | list, see [`apps[]`](#apps) | no |  | The example's apps. Sandtable serves each app's UI on its own loopback port, the app gateway, and passes its ledger calls to its validators with a token for the user it acts as, once you approve the example. See [Open an example](../apps/open.md). |
-| `guide` | one of its forms, see [`guide`](#guide) | no |  | The example's walkthrough, in Markdown: a file of the example, or one named by URL. |
+| `synchronizer` | object, see [`synchronizer`](#synchronizer) | yes |  | The super validator, whose synchronizer every validator of the network links to. A network has one until synchronizers arrive in M4. |
+| `apps` | list, see [`apps[]`](#apps) | no | `[]` | The app specs the network is composed of, in the order their validators are added. |
+| `validators` | list, see [`validators[]`](#validators) | no | `[]` | Validators that belong to no app, such as a wallet validator for the people who use the apps. |
+| `seed` | object, see [`seed`](#seed) | no | `{}` | What this file seeds on its own validators: parties, users, and DARs. Seed only adds: removing an entry deletes nothing on the ledger. |
 
 ## `runtime`
 
@@ -26,28 +26,38 @@ The spec is strict: a field that is not listed here is an error. Editors can che
 | `layout` | `"shared"` | no | `"shared"` | Which processes run the units. Only `shared` is built: every Canton node in one process, every Splice app in another, and one Postgres. |
 | `portBase` | integer | no | `20000` | The first host port. Each unit gets a block of 100 ports from here, and the lock records which block each unit has. A multiple of 100, at least 10000, and every block below 49152. Defaults to 20000. |
 
-## `units[]`
-
-Each entry has one of these forms, told apart by its `kind`.
-
-### `sv` unit
-
-The super validator: the synchronizer's sequencer and mediator, its own participant, and the SV app, Scan, and its own validator app.
+## `synchronizer`
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | string | yes |  | The unit's id. Other fields name the unit by it. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
-| `kind` | `"sv"` | yes |  | Always `sv` in this form. |
+| `id` | string | yes |  | The SV unit's id. Every app spec names it in its own `synchronizer`. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
 
-### `validator` unit
+## `apps[]`
 
-A validator: one participant and one Splice validator app, with two databases.
+Each entry has one of these forms.
+
+### By `path`
+
+An app spec on this machine.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `id` | string | yes |  | The unit's id. It names the validator's participant, databases, and party hint, so it cannot be a name upstream uses for its own nodes. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
-| `kind` | `"validator"` | yes |  | Always `validator` in this form. |
-| `connects` | list of strings, at least 1 | no |  | The synchronizers the validator is linked to, by unit id. Defaults to the sv unit, the only synchronizer for now. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
+| `path` | string | yes |  | The app spec's file, relative to `sandtable.json`, with forward slashes. It may leave the folder with `..`, such as `../registry/sandtable.app.json`, but is never absolute. |
+
+### By `url`
+
+An app spec published on its own, fetched by `sandtable start` and `sandtable check`, and checked against its sha256 before it is read.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string | yes |  | Where to fetch the app spec: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]` for a server of your own. No user name or password. |
+| `sha256` | string | yes |  | The sha256 the app spec must have. A download with any other stops `sandtable start` and names both. Format: the file's sha256, as 64 lowercase hexadecimal digits. |
+
+## `validators[]`
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |  | The validator's id, unique across the network spec and every app spec. It names the validator's participant, databases, and party hint, so it cannot be a name upstream uses for its own nodes. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
 
 ## `seed`
 
@@ -94,74 +104,20 @@ Each entry has one of these forms.
 
 ### By `path`
 
-A DAR file of the example.
+A DAR file of the project.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `path` | string | yes |  | The DAR file, relative to `sandtable.json`. The lock records its checksum and main package. Not empty. |
-| `sha256` | string | no |  | The sha256 the file must have. When given, `sandtable check`, `sandtable open`, the review, and the seed refuse a file with any other. Format: the file's sha256, as 64 lowercase hexadecimal digits. |
+| `sha256` | string | no |  | The sha256 the file must have. When given, `sandtable check`, `sandtable start`, and the seed refuse a file with any other. Format: the file's sha256, as 64 lowercase hexadecimal digits. |
 | `on` | list of strings, at least 1 | yes |  | The validators to upload it to. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
 
 ### By `url`
 
-A DAR fetched from a URL, for a spec published on its own. Sandtable downloads it, checks it against its sha256 before it is used, keeps it by checksum, and puts the checked copy in the example's `.sandtable/_downloads/` folder.
+A DAR fetched from a URL, for a spec published on its own. Sandtable downloads it, checks it against its sha256 before it is used, keeps it by checksum, and puts the checked copy in the project's `.sandtable/_downloads/` folder.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `url` | string | yes |  | Where to fetch the DAR: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]` while you write the example. No user name or password. |
-| `sha256` | string | yes |  | The sha256 the DAR must have. A download with any other stops `sandtable open` and names both. Format: the file's sha256, as 64 lowercase hexadecimal digits. |
+| `url` | string | yes |  | Where to fetch the DAR: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]` for a server of your own. No user name or password. |
+| `sha256` | string | yes |  | The sha256 the DAR must have. A download with any other stops `sandtable start` and names both. Format: the file's sha256, as 64 lowercase hexadecimal digits. |
 | `on` | list of strings, at least 1 | yes |  | The validators to upload it to. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
-
-## `apps[]`
-
-| Field | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `id` | string | yes |  | The app's id: lowercase letters, digits, and hyphens, starting with a letter, at most 20. Unique among the apps. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
-| `title` | string | no |  | The app's name in Sandtable. Defaults to the id. Not empty. |
-| `ui` | one of its forms, see [`apps[].ui`](#appsui) | yes |  | The app's UI: a folder of the example, or a zip archive of its files named by URL. |
-| `on` | list of strings, at least 1 | yes |  | The validators whose JSON Ledger API the app reaches, by unit id. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
-| `users` | list of strings | yes |  | The ledger users the app may act as. Each is seeded (`seed.users`) on at least one of the app's validators. The gateway refuses any other user. Format: 1 to 128 lowercase letters, digits, or the characters @^$.!\`-#+'~\_\|:. |
-
-## `apps[].ui`
-
-One of these forms.
-
-### By `dir`
-
-A folder of the example.
-
-| Field | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `dir` | string | yes |  | The folder of static files to serve, relative to `sandtable.json` and inside its folder. It must hold `index.html`. Point it at built files, not at a project with its dependencies. Not empty. |
-
-### By `archive`
-
-A zip archive of the UI's files, fetched from a URL and unpacked into the example's `.sandtable/_downloads/` folder once it matches its sha256. `index.html` is at the archive's root. An archive holds at most 5,000 files and 256 MiB, and no symbolic link or path outside it.
-
-| Field | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `archive` | object, see [`apps[].ui[archive].archive`](#appsuiarchivearchive) | yes |  | The archive. |
-
-## `apps[].ui[archive].archive`
-
-| Field | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `url` | string | yes |  | Where to fetch the zip archive: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]`. No user name or password. |
-| `sha256` | string | yes |  | The sha256 the archive must have. Format: the file's sha256, as 64 lowercase hexadecimal digits. |
-
-## `guide`
-
-One of these forms.
-
-### By `path`
-
-A string. A Markdown file relative to `sandtable.json` and inside its folder. Not empty.
-
-### By `url`
-
-A Markdown file fetched from a URL, checked against its sha256 before it is shown.
-
-| Field | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `url` | string | yes |  | Where to fetch the guide: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]`. No user name or password. |
-| `sha256` | string | yes |  | The sha256 the guide must have. Format: the file's sha256, as 64 lowercase hexadecimal digits. |

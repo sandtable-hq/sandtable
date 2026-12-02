@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { BUNDLED_EXAMPLES, TEMPLATE_EXAMPLE, daemonCommand, featureEntry, install, installAt, versionOf } from "../src/index.ts";
+import { SAMPLES, daemonCommand, featureEntry, install, installAt, versionOf } from "../src/index.ts";
 
 const REPO = resolve(import.meta.dirname, "..", "..", "..");
 
@@ -23,15 +23,15 @@ test("in a checkout, the TypeScript sources: every path is in the repository, an
   assert.equal(install.webDist, join(REPO, "apps", "web", "dist"));
   assert.equal(install.stacks, join(REPO, "stacks"));
   assert.equal(install.presets, join(REPO, "presets"));
-  assert.equal(install.examples, join(REPO, "examples"));
+  assert.equal(install.samples, join(REPO, "samples"));
   for (const entry of [install.cliMain, install.daemonMain, install.mcpMain]) assert.ok(await isFile(entry), entry);
   assert.equal(install.daemonMain, join(REPO, "apps", "daemon", "src", "main.ts"));
   assert.equal(install.mcpMain, join(REPO, "apps", "mcp", "src", "main.ts"));
-  assert.ok(await isFile(featureEntry(install, "apps", "server")));
-  assert.ok(await isFile(featureEntry(install, "apps", "shared")));
+  assert.ok(await isFile(featureEntry(install, "network", "server")));
+  assert.ok(await isFile(featureEntry(install, "network", "shared")));
   assert.ok(await isFile(join(install.stacks, "splice-0.10.3.json")));
   assert.ok(await isFile(join(install.presets, "minimal.json")));
-  for (const name of [TEMPLATE_EXAMPLE, ...BUNDLED_EXAMPLES]) assert.ok(await isFile(join(install.examples, name, "sandtable.json")), name);
+  for (const name of SAMPLES) assert.ok(await isFile(join(install.samples, name, "sandtable.json")), name);
 });
 
 test("in the installed package, the same tree compiled to JavaScript: the module's own .js file says so", () => {
@@ -45,7 +45,7 @@ test("in the installed package, the same tree compiled to JavaScript: the module
   assert.equal(installed.cliMain, join(root, "apps", "cli", "src", "main.js"));
   assert.equal(installed.webDist, join(root, "apps", "web", "dist"));
   assert.equal(installed.stacks, join(root, "stacks"));
-  assert.equal(installed.examples, join(root, "examples"));
+  assert.equal(installed.samples, join(root, "samples"));
   assert.equal(featureEntry(installed, "ledger", "server"), join(root, "features", "ledger", "server", "index.js"));
   assert.equal(featureEntry(installed, "ledger", "shared"), join(root, "features", "ledger", "shared", "index.js"));
 });

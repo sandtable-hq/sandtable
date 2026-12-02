@@ -2,7 +2,7 @@
 // under Node: the web app's TypeScript program has no Node types, so tests cannot sit in web/.
 // Nothing here touches the DOM or React.
 
-import type { ActiveContract, CollectorState, LedgerEvent, UpdateHeader } from "@sandtable/model";
+import type { ActiveContract, AppFilter, CollectorState, LedgerEvent, LedgerUpdate, UpdateHeader } from "@sandtable/model";
 import type { LedgerCollectorStatus, UnitUpdateResult } from "./routes.ts";
 
 // The UI kit's tones and glyph shapes, by name. shared/ cannot import packages/ui.
@@ -495,3 +495,36 @@ export const ledgerKeys = {
   // cell is the node's answer at the time of asking.
   privacy: (updateIds: readonly string[]): string => `ledger/privacy/${updateIds.join(" ")}`,
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// Apps (PLAN.md v6, phase A8)
+
+// Every party an update names: its witnesses and, per event, the signatories, observers, acting
+// parties, and witnesses. A participant's view lists as witnesses only the parties it hosts, so the
+// stakeholders are what show that a settlement on the DEX's validator also involves the registry.
+export function partiesOfUpdate(update: Pick<LedgerUpdate, "header" | "events">): string[] {
+  const parties = new Set(update.header.witnesses);
+  for (const event of update.events) {
+    for (const party of event.witnesses) parties.add(party);
+    if (event.kind === "created") for (const party of [...event.signatories, ...event.observers]) parties.add(party);
+    if (event.kind === "exercised") for (const party of event.actingParties) parties.add(party);
+  }
+  return [...parties];
+}
+
+// The apps an update belongs to (model apps.ts): those whose validators it was seen on, and those
+// whose parties it names. Two or more: it is between them.
+export function appsOfUpdate(
+  filter: Pick<AppFilter, "appsOf">,
+  seen: { units: readonly string[]; parties?: readonly string[]; updates?: readonly Pick<LedgerUpdate, "header" | "events">[] },
+): string[] {
+  return filter.appsOf({ units: seen.units, parties: [...(seen.parties ?? []), ...(seen.updates ?? []).flatMap(partiesOfUpdate)] });
+}
+
+// The words for an update's apps: "DEX", or "between Token registry and DEX". Null for none.
+export function describeApps(apps: readonly string[], titleOf: (id: string) => string): string | null {
+  const titles = apps.map(titleOf);
+  if (titles.length === 0) return null;
+  if (titles.length === 1) return titles[0] ?? null;
+  return `between ${titles.slice(0, -1).join(", ")} and ${titles.at(-1) ?? ""}`;
+}

@@ -290,8 +290,8 @@ const recreations = (w: World, host: string): number => w.driver.effectLog().fil
 
 async function scenario(preset: string, park: string, remove: string): Promise<void> {
   const w = await world(preset);
-  const spec = JSON.parse(await readFile(join(w.dir, "sandtable.json"), "utf8")) as { units: { id: string; kind: string }[] };
-  const validators = spec.units.filter((unit) => unit.kind === "validator").map((unit) => unit.id);
+  const spec = JSON.parse(await readFile(join(w.dir, "sandtable.json"), "utf8")) as { validators: { id: string }[] };
+  const validators = spec.validators.map((unit) => unit.id);
 
   // A first start: the SV joins and settles before any validator prepares, because issuing an
   // onboarding secret needs a running SV. The validators then join with one restart.

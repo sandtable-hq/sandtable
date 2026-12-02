@@ -1,6 +1,6 @@
 # presets
 
-Ready-made specs that users can start from. All use the shared layout and the pinned stack.
+Ready-made network specs, `sandtable.json` at `sandtable/v2`, that users can start from. All use the shared layout and the pinned stack.
 
 | File | Network | Memory at idle |
 | --- | --- | --- |

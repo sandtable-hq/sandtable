@@ -320,6 +320,7 @@ export function networkSnapshot(units: UnitSnapshot[]): NetworkSnapshot {
     links: [],
     departed: [],
     memory: null,
+    apps: [],
   };
 }
 
@@ -332,7 +333,7 @@ export class FakeContext implements ServerContext {
   // How often `network.snapshot()` was read.
   snapshotReads = 0;
   private readonly followers = new Set<(snapshot: NetworkSnapshot) => void>();
-  envValue: Env = { version: 1, network: "demo", audience: "aud", units: [] };
+  envValue: Env = { version: 1, network: "demo", audience: "aud", units: [], apps: [] };
   envError: Error | null = null;
   readonly published: { topic: string; data: unknown }[] = [];
   readonly logs: string[] = [];

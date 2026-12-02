@@ -11,7 +11,7 @@ docs/site/
   concepts/plans.md
   ...
 apps/docs/              the site that renders them: a small Vite and React app
-packages/markdown/      the Markdown parser the site shares with the guide panel
+packages/markdown/      the Markdown parser the site shares with the UI kit
 ```
 
 - **A page's title** is its first `#` heading.
@@ -29,7 +29,7 @@ The built site is plain files, with each page's address in the URL's hash, so it
 
 ## What Markdown the site reads
 
-The site renders its own subset of Markdown, written for these pages, with the parser in `packages/markdown` and the UI kit's `Markdown` component. Examples' guides use the same subset.
+The site renders its own subset of Markdown, written for these pages, with the parser in `packages/markdown` and the UI kit's `Markdown` component.
 
 - Headings from `#` to `####`. Headings from `##` down get an anchor and appear in "On this page".
 - Paragraphs, `**bold**`, `*italic*`, `` `code` ``, and `[links](page.md)`.

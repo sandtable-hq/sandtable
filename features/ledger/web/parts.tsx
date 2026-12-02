@@ -2,8 +2,9 @@
 
 import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
 import { Badge, Button, Callout, cx, Id, KeyValue, Skeleton, VisuallyHidden, type IconName, type KeyValueItem } from "@sandtable/ui";
-import type { QueryResult, UpdateKind } from "@sandtable/model";
+import type { AppFilter, QueryResult, UpdateKind } from "@sandtable/model";
 import {
+  describeApps,
   describeCoverage,
   ledgerHref,
   partyIdHead,
@@ -241,6 +242,25 @@ export function Parties({ ids, onSelect }: { ids: readonly string[]; onSelect?: 
         <PartyName key={id} id={id} onSelect={onSelect} />
       ))}
     </span>
+  );
+}
+
+// The apps an update belongs to (PLAN.md v6, phase A8): one app's title, or a mark that it is between
+// apps, naming them. Nothing for an update of no app.
+export function AppTags({ apps, filter }: { apps: readonly string[]; filter: Pick<AppFilter, "titleOf"> }) {
+  const words = describeApps(apps, filter.titleOf);
+  if (words === null) return <span className={styles.muted}>none</span>;
+  if (apps.length === 1) {
+    return (
+      <Badge tone="neutral" size="sm" title={`It belongs to ${words}: seen on its validators, or naming its parties.`}>
+        {words}
+      </Badge>
+    );
+  }
+  return (
+    <Badge tone="attention" size="sm" glyph="diamond" title={`Seen on the validators of, or naming the parties of, more than one app: ${words}.`}>
+      {words}
+    </Badge>
   );
 }
 

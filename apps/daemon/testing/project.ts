@@ -1,5 +1,7 @@
 // The demo's project folder: a spec with an sv unit and three validators, a seed with a party on each
 // validator, users with rights, and a DAR, next to copies of the DARs the stack's fixtures hold. The
+// issuer, its party carol, and its users are an app, the share registry (PLAN.md v6), in an app spec
+// of their own, registry.app.json; bank-a and bank-b, the traders' banks, belong to no app. The
 // fixtures' Daml-LF protos go into the proto cache, where the deploy feature reads DAR types.
 //
 // The stack is the newest one in stacks/ with DARs and protos under fixtures/<stack>/, so no
@@ -10,7 +12,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDarReader } from "@sandtable/dar";
-import { StackManifestSchema, type DarContents, type PackageRef, type StackManifest } from "@sandtable/model";
+import { StackManifestSchema, networkFileOf, type DarContents, type NetworkSpecInput, type PackageRef, type StackManifest } from "@sandtable/model";
 
 export const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
 
@@ -19,6 +21,8 @@ export const SV = "global";
 export const VALIDATORS = ["bank-a", "bank-b", "issuer"] as const;
 // Party aliases and the validator that hosts each.
 export const PARTIES = { alice: "bank-a", bob: "bank-b", carol: "issuer" } as const;
+// The demo's app: the validator that runs it, and its app spec's file and title.
+export const REGISTRY = { app: "registry", title: "Share registry", validator: "issuer", file: "registry.app.json" } as const;
 
 export interface FixtureDar {
   fileName: string;
@@ -75,12 +79,9 @@ function packagesIn(contents: DarContents): PackageRef[] {
   );
 }
 
-// With `appUi`, the folder is copied into the project as ui/, and the spec declares an app that
-// serves it, acting as alice-app on bank-a and bob-app on bank-b (phase A2). With `guide`, the file
-// is copied in as GUIDE.md and the spec names it as its guide (phase A3). With `daml`, a Daml
-// project's folder, such as examples/hello/daml, is copied in as daml/, and the seed also uploads the
-// DAR in it to bank-a and bank-b, so watch mode has a project to rebuild (phase A4).
-export async function makeProject(options: { appUi?: string | null; guide?: string | null; daml?: string | null } = {}): Promise<DemoProject> {
+// With `daml`, a Daml project's folder, such as samples/hello/daml, is copied in as daml/, and the
+// seed also uploads the DAR in it to bank-a and bank-b, so watch mode has a project to rebuild.
+export async function makeProject(options: { daml?: string | null } = {}): Promise<DemoProject> {
   const stack = await fixtureStack();
   const dir = await mkdtemp(join(tmpdir(), "st-demo-"));
   await mkdir(join(dir, "dars"));
@@ -131,15 +132,35 @@ export async function makeProject(options: { appUi?: string | null; guide?: stri
       ],
       dars: [{ path: seedDar.path, on: [...VALIDATORS] }, ...(damlDar === null ? [] : [{ path: damlDar.path, on: ["bank-a", "bank-b"] }])],
     },
-    ...(options.appUi == null
-      ? {}
-      : { apps: [{ id: "hello", title: "Hello, Canton", ui: { dir: "ui" }, on: ["bank-a", "bank-b"], users: ["alice-app", "bob-app"] }] }),
-    ...(options.guide == null ? {} : { guide: "GUIDE.md" }),
   };
-  if (options.appUi != null) await cp(options.appUi, join(dir, "ui"), { recursive: true });
-  if (options.guide != null) await cp(options.guide, join(dir, "GUIDE.md"));
+  // The registry's part goes to its app spec: its validator, and what the seed declares on it.
+  const network = networkFileOf(spec as NetworkSpecInput) as Record<string, unknown> & { validators: { id: string }[] };
+  const on = (target: string): boolean => target === REGISTRY.validator;
+  const app = {
+    apiVersion: "sandtable-app/v1",
+    app: REGISTRY.app,
+    title: REGISTRY.title,
+    synchronizer: SV,
+    validators: [{ id: REGISTRY.validator }],
+    seed: {
+      parties: spec.seed.parties.filter((party) => on(party.on)),
+      users: spec.seed.users.filter((user) => on(user.on)),
+      dars: spec.seed.dars.filter((dar) => dar.on.some(on)).map((dar) => ({ ...dar, on: dar.on.filter(on) })),
+    },
+  };
+  const own = {
+    ...network,
+    apps: [{ path: REGISTRY.file }],
+    validators: network.validators.filter((validator) => !on(validator.id)),
+    seed: {
+      parties: spec.seed.parties.filter((party) => !on(party.on)),
+      users: spec.seed.users.filter((user) => !on(user.on)),
+      dars: spec.seed.dars.map((dar) => ({ ...dar, on: dar.on.filter((target) => !on(target)) })).filter((dar) => dar.on.length > 0),
+    },
+  };
   const specPath = join(dir, "sandtable.json");
-  await writeFile(specPath, `${JSON.stringify(spec, null, 2)}\n`);
+  await writeFile(join(dir, REGISTRY.file), `${JSON.stringify(app, null, 2)}\n`);
+  await writeFile(specPath, `${JSON.stringify(own, null, 2)}\n`);
   const packagesOf = (bytes: Uint8Array): PackageRef[] => packagesIn(reader.read(bytes));
   return { dir, specPath, stack: { manifest: stack.manifest, sha256: stack.sha256 }, dars, seedDar, extraDar, damlDar, packagesOf };
 }

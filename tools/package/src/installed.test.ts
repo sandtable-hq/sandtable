@@ -1,6 +1,6 @@
 // End to end: the package built and packed from this repository, installed from its tarball into a
 // temporary folder with npm, as someone without a checkout gets it, and run from there: `sandtable
-// help`, `sandtable check` on a copy of the hello example, `sandtable new`, and `sandtable-mcp` through
+// help`, `sandtable check` on a copy of the hello sample it holds, and `sandtable-mcp` through
 // an MCP initialize and tools/list over stdio. Node does not strip types inside node_modules, so a .ts
 // file loaded from the package would fail; type stripping is also turned off for every process, so
 // one loaded from anywhere else would too. No Docker.
@@ -80,29 +80,18 @@ test("npm installs the package with its commands, and only its runtime dependenc
   const help = await command("sandtable", ["help"]);
   assert.equal(help.code, 0, help.err);
   assert.match(help.out, /^Usage: sandtable <command>/);
-  assert.match(help.out, /open \[source\] +Open an example/);
-  assert.match(help.out, /new <folder> +Start an example of your own/);
-  assert.match(help.out, /Commands from the apps feature/);
+  assert.match(help.out, /start \[folder\] +Start Sandtable for a project folder/);
+  assert.match(help.out, /Commands from the wallet feature/);
   // npx finds it the same way.
   const npx = await run(NPM, ["exec", "--no", "--", "sandtable", "help"], { cwd: project, env: environment(), shell: process.platform === "win32" });
-  assert.match(npx.stdout, /new <folder>/);
+  assert.match(npx.stdout, /start \[folder\]/);
 });
 
-test("the installed sandtable checks a copy of the hello example, and starts a new one from the template it holds", { skip }, async () => {
-  await cp(join(REPO, "examples", "hello"), join(temp, "hello"), { recursive: true, filter: (source) => !/[\\/]\.[^\\/]+$/.test(source) });
+test("the installed sandtable checks a copy of the hello sample it holds", { skip }, async () => {
+  await cp(join(project, "node_modules", PACKAGE_NAME, "samples", "hello"), join(temp, "hello"), { recursive: true });
   const checked = await command("sandtable", ["check", join(temp, "hello")]);
   assert.equal(checked.code, 0, checked.err);
-  assert.match(checked.out, /is ready to open: 3 units, 1 DAR, 1 app, guide GUIDE\.md/);
-
-  const made = await command("sandtable", ["new", "my-example"], temp);
-  assert.equal(made.code, 0, made.err);
-  assert.match(made.out, /from the example template that ships with Sandtable/);
-  assert.deepEqual(
-    await readFile(join(temp, "my-example", "ui", "sandtable.js")),
-    await readFile(join(project, "node_modules", PACKAGE_NAME, "examples", "template", "ui", "sandtable.js")),
-  );
-  const again = await command("sandtable", ["check", "my-example"], temp);
-  assert.equal(again.code, 0, again.err);
+  assert.match(checked.out, /is ready to start: 1 app \(hello\), an SV and 2 validators, 3 parties, 3 users, 1 DAR/);
 });
 
 test("the installed sandtable-mcp answers an MCP initialize and tools/list over stdio", { skip }, async () => {

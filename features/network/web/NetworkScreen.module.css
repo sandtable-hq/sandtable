@@ -635,3 +635,41 @@
     scroll-margin-top: calc(56px + var(--st-space-4));
   }
 }
+
+/* An app's validators, each a button that opens its panel, with its status. */
+.appUnits {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.appUnits > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--st-color-accent-text);
+  font: inherit;
+  font-weight: var(--st-weight-medium);
+  text-decoration: underline transparent;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  text-decoration-color: currentColor;
+}
+
+.linkButton:focus-visible {
+  outline: 2px solid var(--st-color-focus);
+  outline-offset: 2px;
+  border-radius: var(--st-radius-sm);
+}

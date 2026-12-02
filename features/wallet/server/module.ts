@@ -1,7 +1,8 @@
 // The wallet feature's ServerModule: its routes, and the service that keeps its endpoint listening and
 // follows the network for the accounts.
 
-import { handler, RouteError, type ServerModule } from "@sandtable/model";
+import { appFilterFor, handler, RouteError, type ServerModule } from "@sandtable/model";
+import { walletOfApps } from "../shared/apps.ts";
 import { walletRoutes, WALLET_FEATURE } from "../shared/routes.ts";
 import { ApproveBodySchema, DappSettingsSchema, type WalletStatus } from "../shared/types.ts";
 import { serveWallet, type ServeOptions } from "./serve.ts";
@@ -35,7 +36,12 @@ export function createWalletModule(options: WalletModuleOptions = {}): ServerMod
       wallet = new WalletService(ctx, options);
     },
     routes: [
-      handler(walletRoutes.status, undefined, () => started().walletStatus()),
+      handler(walletRoutes.status, undefined, async (request, ctx) => {
+        // `app` (PLAN.md v6, phase A8): the apps' accounts and transactions; requests stay whole.
+        const filter = await appFilterFor(ctx.network, request.query.app);
+        const status = await started().walletStatus();
+        return filter === null ? status : walletOfApps(status, filter);
+      }),
       handler(walletRoutes.approve, ApproveBodySchema, ({ params, body }) => decided(() => started().approve(params.id, body))),
       handler(walletRoutes.reject, undefined, ({ params }) => decided(() => started().reject(params.id))),
       handler(walletRoutes.settings, DappSettingsSchema, ({ params, body }) => decided(() => started().settings(params.id, body))),

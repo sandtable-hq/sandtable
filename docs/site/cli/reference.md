@@ -4,31 +4,30 @@
 
 Every command of `sandtable`, with its arguments. This page is generated from the command table the CLI builds: the core's commands in `apps/cli/src/commands.ts` and the `cliCommands` that each feature declares in `features/<name>/shared`. [Using the CLI](guide.md) explains how to give arguments, the flags every command takes, and the exit codes.
 
-## Examples
+## Starting Sandtable
 
-These commands run without a daemon to call first. `open` starts one for the example's folder and stays in the foreground; `check` and `examples` need none. They read the folder or URL they are given, not `--root`. See [Open an example](../apps/open.md).
+These commands run without a daemon to call first. `start` starts one for the project's folder and stays in the foreground; `check` needs none. They read the folder they are given, not `--root`. See [Start a network](../start/first-network.md).
 
-### `sandtable open`
+### `sandtable start`
 
-Open an example: a folder where it is, a git URL cloned with your git into your Sandtable home, a spec URL downloaded into it, or hello, the example that ships with Sandtable, copied into it, with the files it names by URL checked against their sha256. Then start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways. Without an argument, pick one of your recent examples.
+Start Sandtable for a project folder on this machine: check its spec, and with a sandtable/v2 spec every app spec it lists, put the app specs and DARs it names by URL in place, each checked against its sha256, start Sandtable for the folder and stay in the foreground, print its address, and bring the network up as up does, asking before it approves (or take --yes). Ctrl-C stops Sandtable and says what of the network keeps running.
 
 ```sh
-sandtable open [source]
+sandtable start [folder]
 ```
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `source` | no | The example's folder or spec file; a git URL (https, ssh, file, or user@host:path), where #<ref> picks a branch or tag; an https or file URL of its sandtable.json; or hello, when no folder of that name is here. Default: pick from your recent examples. |
+| `folder` | no | The project's folder, or its spec file (default: the current directory). |
 
 | Flag | Description |
 | --- | --- |
-| `--into <folder>` | Clone or download into this folder instead of the home's examples/<name>. |
-| `--update` | Pull a clone already there, fast-forward only, or download the spec again. |
 | `--yes` | Approve without asking. |
+| `--approve-destructive` | Also approve steps that delete data, and uncertain steps. |
 
 ### `sandtable daemon`
 
-Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. open starts one for you; this is for running one by itself.
+Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. start starts one for you; this is for running one by itself.
 
 ```sh
 sandtable daemon
@@ -47,7 +46,7 @@ Takes no arguments.
 
 ### `sandtable check`
 
-Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide; a file named by URL is downloaded and checked against its sha256 first), every DAR has the sha256 its entry gives, and every app's users are seeded on its units. Prints every problem with its path.
+Check a project without a daemon: the spec is valid, and with a sandtable/v2 spec every app spec it lists and the rules across them, every DAR it names exists (an app spec or DAR named by URL is downloaded and checked against its sha256 first), and every DAR has the sha256 its entry gives. Prints every problem with its file and path.
 
 ```sh
 sandtable check [folder]
@@ -55,33 +54,7 @@ sandtable check [folder]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `folder` | no | The example's folder, or its spec file (default: the current directory). |
-
-### `sandtable examples`
-
-List your recent examples, newest first: each one's network, when you opened it, the command that opens it, and where it came from.
-
-```sh
-sandtable examples
-```
-
-Takes no arguments.
-
-| Flag | Description |
-| --- | --- |
-| `--json` | Print the list as JSON. |
-
-### `sandtable new`
-
-Start an example of your own from the template that ships with Sandtable: a spec with an SV, two validators, two parties, and their users, a Daml model and its DAR, a static UI with the client module, and a guide, copied into a new folder. The network is named after the folder when the folder's name is a network name. Check it with check, and open it with open.
-
-```sh
-sandtable new <folder>
-```
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `folder` | yes | The folder to make. It must not exist yet, or be empty. |
+| `folder` | no | The project's folder, or its spec file (default: the current directory). |
 
 ## Core commands
 
@@ -92,10 +65,14 @@ These commands come with the CLI. `up`, `down`, `approve`, and `plan` print what
 Show hosts and units, with their observed status.
 
 ```sh
-sandtable status
+sandtable status [app]
 ```
 
-Takes no arguments. Calls `GET /api/network`.
+Calls `GET /api/network`.
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `app` | no | Only what belongs to this app, by the id its app spec gives it. Several separated by commas. |
 
 ### `sandtable plan`
 
@@ -182,7 +159,7 @@ Calls `GET /api/units/:id/logs`.
 Print what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token. As JSON (the connection contract), a dotenv file, or shell export lines, or filled into a template of your own.
 
 ```sh
-sandtable env [format] [template] [out]
+sandtable env [format] [template] [out] [app]
 ```
 
 Calls `GET /api/env`.
@@ -192,6 +169,7 @@ Calls `GET /api/env`.
 | `format` | no | json (the default), dotenv, or shell. |
 | `template` | no | A file to fill in instead, with placeholders such as {{ units.bank-a.endpoints.json-api }}, {{ units.bank-a.parties.alice }}, or {{ token bank-a alice-app }}, which mints a token. |
 | `out` | no | Write to this file, readable by you only, instead of printing. |
+| `app` | no | Only what belongs to this app, by the id its app spec gives it. Several separated by commas. |
 
 ### `sandtable token`
 
@@ -271,68 +249,6 @@ Calls `DELETE /api/agents/:name`.
 | --- | --- | --- | --- | --- |
 | `name` | yes | text | path | The agent. |
 
-## Apps commands
-
-From the apps feature, in `features/apps/shared`. Each prints the daemon's answer as JSON.
-
-### `sandtable apps`
-
-List the example's apps, each with its address, its gateway's status, and whether the example is approved.
-
-```sh
-sandtable apps
-```
-
-Takes no arguments. Calls `GET /api/apps`.
-
-### `sandtable apps review`
-
-Show what the example brings before anything of it is served: units, DARs with their checksums and main packages, apps with their UI files, parties, users, the guide, and the fingerprint to approve.
-
-```sh
-sandtable apps review
-```
-
-Takes no arguments. Calls `GET /api/apps/review`.
-
-### `sandtable apps guide`
-
-Show the example's guide: its text, its steps, the step started last, each started step's mark (the offset each validator had reached), and how many updates each validator has received since.
-
-```sh
-sandtable apps guide
-```
-
-Takes no arguments. Calls `GET /api/apps/guide`.
-
-### `sandtable apps guide start`
-
-Start a step of the guide: record the offset each validator's collector has reached as the step's mark, and make it the current step. Starting it again moves the mark. Links in the step with since=step then show what happened after it.
-
-```sh
-sandtable apps guide start <step>
-```
-
-Calls `POST /api/apps/guide/steps/:step/start`.
-
-| Argument | Required | Read as | Sent in | Description |
-| --- | --- | --- | --- | --- |
-| `step` | yes | text | path | The step's id, the anchor of its heading, such as 2-the-issuer-gives-alice-a-token. |
-
-### `sandtable apps calls`
-
-Show the ledger calls the apps made through their gateways, newest first, the last 500 per app: user, validator, method, path, status, duration, the template and choice of a submission, its update id, and the node's error for a failure.
-
-```sh
-sandtable apps calls [app]
-```
-
-Calls `GET /api/apps/calls`.
-
-| Argument | Required | Read as | Sent in | Description |
-| --- | --- | --- | --- | --- |
-| `app` | no | text | query string | Only this app's calls. |
-
 ## Deploy commands
 
 From the deploy feature, in `features/deploy/shared`. Each prints the daemon's answer as JSON.
@@ -359,10 +275,14 @@ Calls `POST /api/deploy/dars`.
 List the DARs Sandtable knows, whether each is in the spec, and which validators have it.
 
 ```sh
-sandtable deploy dars
+sandtable deploy dars [app]
 ```
 
-Takes no arguments. Calls `GET /api/deploy/dars`.
+Calls `GET /api/deploy/dars`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `app` | no | text | query string | Only this app's validators, and the DARs its spec declares or they hold. Several apps separated by commas. |
 
 ### `sandtable deploy packages`
 
@@ -399,10 +319,14 @@ Calls `POST /api/deploy/parties`.
 List the local parties of every validator, and whether each is in the spec.
 
 ```sh
-sandtable party list
+sandtable party list [app]
 ```
 
-Takes no arguments. Calls `GET /api/deploy/parties`.
+Calls `GET /api/deploy/parties`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `app` | no | text | query string | Only this app's validators and their parties. Several apps separated by commas. |
 
 ### `sandtable user add`
 
@@ -427,10 +351,14 @@ Calls `POST /api/deploy/users`.
 List the users of every validator with their rights, and whether each is in the spec.
 
 ```sh
-sandtable user list
+sandtable user list [app]
 ```
 
-Takes no arguments. Calls `GET /api/deploy/users`.
+Calls `GET /api/deploy/users`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `app` | no | text | query string | Only this app's validators and their users. Several apps separated by commas. |
 
 ### `sandtable submit create`
 
@@ -568,7 +496,7 @@ Calls `POST /api/ledger/units/:unit/updates/page`.
 | --- | --- | --- | --- | --- |
 | `unit` | yes | text | path | The unit, such as bank-a. |
 | `party` | no | JSON when it parses as JSON, otherwise text | body | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. |
-| `after` | no | JSON when it parses as JSON, otherwise text | body | Only updates with an offset above this one, such as where a guide step started. |
+| `after` | no | JSON when it parses as JSON, otherwise text | body | Only updates with an offset above this one, such as the ledger end before you acted. |
 | `before` | no | JSON when it parses as JSON, otherwise text | body | Only updates with an offset below this one, to page back. |
 | `limit` | no | JSON when it parses as JSON, otherwise text | body | How many, at most 500. Default 50. |
 
@@ -612,10 +540,14 @@ Calls `POST /api/ledger/units/:unit/active-contracts/page`.
 Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer.
 
 ```sh
-sandtable ledger collectors
+sandtable ledger collectors [app]
 ```
 
-Takes no arguments. Calls `GET /api/ledger/collectors`.
+Calls `GET /api/ledger/collectors`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `app` | no | text | query string | Only the collectors of this app's validators. Several apps separated by commas. |
 
 ### `sandtable privacy`
 
@@ -680,10 +612,10 @@ Calls `GET /api/ledger/templates/:templateId/types`.
 
 ### `sandtable ledger recent`
 
-List the newest updates across units, one entry per unit that holds each, filtered by unit, party, or template.
+List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to.
 
 ```sh
-sandtable ledger recent [unit] [party] [template] [limit]
+sandtable ledger recent [unit] [party] [template] [limit] [app]
 ```
 
 Calls `POST /api/ledger/live`.
@@ -694,6 +626,7 @@ Calls `POST /api/ledger/live`.
 | `party` | no | JSON when it parses as JSON, otherwise text | body | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. |
 | `template` | no | JSON when it parses as JSON, otherwise text | body | Only updates that touch this template: Module:Template, #package-name:Module:Template, or a full template id. |
 | `limit` | no | JSON when it parses as JSON, otherwise text | body | How many, at most 200. Default 50. |
+| `app` | no | text | body | Only updates of this app: held by its validators or witnessed by its parties. Several apps separated by commas. |
 
 ### `sandtable ledger parties`
 
@@ -821,7 +754,7 @@ From the permissions feature, in `features/permissions/shared`. Each prints the 
 List the users of every validator with their rights, and whether the spec has them.
 
 ```sh
-sandtable users [unit]
+sandtable users [unit] [app]
 ```
 
 Calls `GET /api/permissions/users`.
@@ -829,6 +762,7 @@ Calls `GET /api/permissions/users`.
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
 | `unit` | no | text | query string | Only this validator. |
+| `app` | no | text | query string | Only what belongs to this app, by the id its app spec gives it. Several separated by commas. |
 
 ### `sandtable user create`
 
@@ -919,7 +853,7 @@ Calls `POST /api/permissions/check`.
 List which users can act, read, or execute as each party, on each validator.
 
 ```sh
-sandtable party access [party] [unit]
+sandtable party access [party] [unit] [app]
 ```
 
 Calls `GET /api/permissions/parties`.
@@ -928,6 +862,7 @@ Calls `GET /api/permissions/parties`.
 | --- | --- | --- | --- | --- |
 | `party` | no | text | query string | One party, by alias or id. |
 | `unit` | no | text | query string | Only parties hosted on this validator. |
+| `app` | no | text | query string | Only what belongs to this app, by the id its app spec gives it. Several separated by commas. |
 
 ### `sandtable user adopt`
 
@@ -954,7 +889,7 @@ From the topology feature, in `features/topology/shared`. Each prints the daemon
 List parties and the units that host them. A unit that could not be read is listed as unknown, never as not hosting.
 
 ```sh
-sandtable parties [unit] [party] [--refresh]
+sandtable parties [unit] [party] [app] [--refresh]
 ```
 
 Calls `GET /api/topology/parties`.
@@ -963,6 +898,7 @@ Calls `GET /api/topology/parties`.
 | --- | --- | --- | --- | --- |
 | `unit` | no | text | query string | Only parties hosted on this unit. |
 | `party` | no | text | query string | Only parties whose alias or id contains this text. |
+| `app` | no | text | query string | Only the parties this app's spec declares or its validators host. Several apps separated by commas. |
 | `refresh` | no | a flag: `--refresh` alone is true | query string | Read from the nodes now, instead of from the cache of the last few seconds. |
 
 ### `sandtable vetting`
@@ -970,7 +906,7 @@ Calls `GET /api/topology/parties`.
 Show which participants have vetted each package, read from one participant and checked against another.
 
 ```sh
-sandtable vetting [package] [--refresh]
+sandtable vetting [package] [app] [--refresh]
 ```
 
 Calls `GET /api/topology/vetting`.
@@ -978,6 +914,7 @@ Calls `GET /api/topology/vetting`.
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
 | `package` | no | text | query string | Only packages whose name or id contains this text. |
+| `app` | no | text | query string | Only this app's validators, and the packages uploaded to them. Several apps separated by commas. |
 | `refresh` | no | a flag: `--refresh` alone is true | query string | Read from the nodes now, instead of from the cache of the last few seconds. |
 
 ### `sandtable topology members`
@@ -1031,56 +968,51 @@ From the wallet feature, in `features/wallet/shared`. Each prints the daemon's a
 Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it listens, the accounts (each seed user with a primary party), the dApps connected to it, the requests that wait for your approval on the Wallet screen, and the last transactions with their update ids or errors.
 
 ```sh
-sandtable wallet
+sandtable wallet [app]
 ```
 
-Takes no arguments. Calls `GET /api/wallet`.
+Calls `GET /api/wallet`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `app` | no | text | query string | Only this app's accounts and their transactions. Requests that wait for approval and connected dApps are always listed. Several apps separated by commas. |
 
 ## What `sandtable help` prints
 
 ```text
 Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 
-Examples and the daemon, with no daemon to call first
-  open [source]   Open an example: a folder where it is, a git URL cloned with your git into your Sandtable home, a spec URL downloaded into it, or hello, the example that ships with Sandtable, copied into it, with the files it names by URL checked against their sha256. Then start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways. Without an argument, pick one of your recent examples
-  daemon          Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. open starts one for you; this is for running one by itself
-  check [folder]  Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide; a file named by URL is downloaded and checked against its sha256 first), every DAR has the sha256 its entry gives, and every app's users are seeded on its units. Prints every problem with its path
-  examples        List your recent examples, newest first: each one's network, when you opened it, the command that opens it, and where it came from
-  new <folder>    Start an example of your own from the template that ships with Sandtable: a spec with an SV, two validators, two parties, and their users, a Daml model and its DAR, a static UI with the client module, and a guide, copied into a new folder. The network is named after the folder when the folder's name is a network name. Check it with check, and open it with open
+Starting Sandtable, with no daemon to call first
+  start [folder]  Start Sandtable for a project folder on this machine: check its spec, and with a sandtable/v2 spec every app spec it lists, put the app specs and DARs it names by URL in place, each checked against its sha256, start Sandtable for the folder and stay in the foreground, print its address, and bring the network up as up does, asking before it approves (or take --yes). Ctrl-C stops Sandtable and says what of the network keeps running
+  daemon          Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. start starts one for you; this is for running one by itself
+  check [folder]  Check a project without a daemon: the spec is valid, and with a sandtable/v2 spec every app spec it lists and the rules across them, every DAR it names exists (an app spec or DAR named by URL is downloaded and checked against its sha256 first), and every DAR has the sha256 its entry gives. Prints every problem with its file and path
 
 Commands
-  status                         Show hosts and units, with their observed status
-  plan                           Make a plan from sandtable.json as it is on disk. Safe steps start; the rest wait for approval
-  plans                          List plans, newest first
-  approve <id> [steps...]        Approve steps of a plan, after printing what they interrupt or lose. Without steps, the disruptive steps that wait; while steps that delete data or uncertain steps also wait, nothing is approved until you name them or pass --approve-destructive
-  decide <id> <step> <decision>  Decide what happens to a step that ended uncertain: rerun, mark-done (you checked its effect is there), or reset (its unit's seed is applied from the start by the next plan)
-  cancel [id]                    Cancel a plan. Without a plan, the one that is not finished
-  logs <id> [tail]               Show a unit's log lines from the hosts it runs in
-  env [format] [template] [out]  Print what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token. As JSON (the connection contract), a dotenv file, or shell export lines, or filled into a template of your own
-  token <user> <on>              Print a Ledger API token for a user on a unit, as in: sandtable token alice-app --on bank-a. Send it as Authorization: Bearer <token>
-  up                             Apply the spec and start every unit. Prints what is interrupted or lost, then approves the disruptive steps
-  down                           Stop every unit, keeping their data. Prints what is interrupted, then approves
+  status [app]                         Show hosts and units, with their observed status
+  plan                                 Make a plan from sandtable.json as it is on disk. Safe steps start; the rest wait for approval
+  plans                                List plans, newest first
+  approve <id> [steps...]              Approve steps of a plan, after printing what they interrupt or lose. Without steps, the disruptive steps that wait; while steps that delete data or uncertain steps also wait, nothing is approved until you name them or pass --approve-destructive
+  decide <id> <step> <decision>        Decide what happens to a step that ended uncertain: rerun, mark-done (you checked its effect is there), or reset (its unit's seed is applied from the start by the next plan)
+  cancel [id]                          Cancel a plan. Without a plan, the one that is not finished
+  logs <id> [tail]                     Show a unit's log lines from the hosts it runs in
+  env [format] [template] [out] [app]  Print what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token. As JSON (the connection contract), a dotenv file, or shell export lines, or filled into a template of your own
+  token <user> <on>                    Print a Ledger API token for a user on a unit, as in: sandtable token alice-app --on bank-a. Send it as Authorization: Bearer <token>
+  up                                   Apply the spec and start every unit. Prints what is interrupted or lost, then approves the disruptive steps
+  down                                 Stop every unit, keeping their data. Prints what is interrupted, then approves
 
 Commands from the agents feature
   agents                      List the agents that may use Sandtable through MCP, with their access and when each was last let in
   agents add <name> [access]  Give an agent its own token. Prints the token once, with the command that connects Claude Code and the JSON other MCP clients take
   agents revoke <name>        Revoke an agent's token. It loses access at once, and its MCP server stops working until it is added again
 
-Commands from the apps feature
-  apps                     List the example's apps, each with its address, its gateway's status, and whether the example is approved
-  apps review              Show what the example brings before anything of it is served: units, DARs with their checksums and main packages, apps with their UI files, parties, users, the guide, and the fingerprint to approve
-  apps guide               Show the example's guide: its text, its steps, the step started last, each started step's mark (the offset each validator had reached), and how many updates each validator has received since
-  apps guide start <step>  Start a step of the guide: record the offset each validator's collector has reached as the step's mark, and make it the current step. Starting it again moves the mark. Links in the step with since=step then show what happened after it
-  apps calls [app]         Show the ledger calls the apps made through their gateways, newest first, the last 500 per app: user, validator, method, path, status, duration, the template and choice of a submission, its update id, and the node's error for a failure
-
 Commands from the deploy feature
   deploy dar <path> <on> [--vetAllPackages] [synchronizerId]                                                 Upload a DAR to validators and vet its packages. Adds packages, interrupts nothing, and leaves the spec as it is
-  deploy dars                                                                                                List the DARs Sandtable knows, whether each is in the spec, and which validators have it
+  deploy dars [app]                                                                                          List the DARs Sandtable knows, whether each is in the spec, and which validators have it
   deploy packages <unit>                                                                                     List the packages a validator has, with names and versions where the node reports them
   party add <alias> <on> [synchronizerId]                                                                    Allocate a party on a validator, with its alias as the hint, and let Sandtable's user act as it. The spec is not changed
-  party list                                                                                                 List the local parties of every validator, and whether each is in the spec
+  party list [app]                                                                                           List the local parties of every validator, and whether each is in the spec
   user add <id> <on> [primaryParty] [actAs] [readAs]                                                         Create a ledger user with party rights, or grant the missing rights to one that exists. The spec is not changed
-  user list                                                                                                  List the users of every validator with their rights, and whether each is in the spec
+  user list [app]                                                                                            List the users of every validator with their rights, and whether each is in the spec
   submit create <on> <actAs> <templateId> <arguments> [readAs] [userId] [commandId]                          Create a contract and wait for the transaction. A committed transaction cannot be undone
   submit exercise <on> <actAs> <templateId> <contractId> <choice> [arguments] [readAs] [userId] [commandId]  Exercise a choice on a contract and wait for the transaction. A committed transaction cannot be undone
   deploy watch                                                                                               Show watch mode: whether it is on, which Daml projects it watches for which seed DARs, whether dpm was found, and the last builds
@@ -1094,12 +1026,12 @@ Commands from the ledger feature
   updates <unit> [party] [after] [before] [limit]                List a unit's updates, newest first, from Sandtable's index. Older history is read from the node
   tx <updateId> [unit] [party]                                   Show one update's events as the nodes return them. Without --unit, asks every participant
   acs <unit> [party] [template] [offset] [pageSize] [pageToken]  List active contracts on a unit at a stated offset. Without --offset, at the ledger end, which the output states
-  ledger collectors                                              Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer
+  ledger collectors [app]                                        Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer
   privacy <updateId>                                             Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant
   contract <unit> <contractId> [party] [template]                Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover
   workflow <unit> <updateId> [party]                             Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others
   ledger types <templateId>                                      Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them
-  ledger recent [unit] [party] [template] [limit]                List the newest updates across units, one entry per unit that holds each, filtered by unit, party, or template
+  ledger recent [unit] [party] [template] [limit] [app]          List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to
   ledger parties <unit>                                          List the parties a unit's participant knows, with the aliases from the spec
 
 Commands from the network feature
@@ -1112,24 +1044,24 @@ Commands from the network feature
   estimate [validators]     Estimate the memory of the network with a number of running validators, and whether it fits in what Docker has. Changes nothing.
 
 Commands from the permissions feature
-  users [unit]                                   List the users of every validator with their rights, and whether the spec has them
+  users [unit] [app]                             List the users of every validator with their rights, and whether the spec has them
   user create <id> <on> [rights] [primaryParty]  Create a ledger user with any rights, or grant the rights it lacks to one that exists. The spec is not changed
   grant <user> <rights> <on>                     Grant rights to a user. Adds access, interrupts nothing, and leaves the spec as it is
   revoke <user> <rights> <on> [confirm]          Say what stops working if rights are revoked from a user. With --confirm true, revoke them
   user delete <user> <on> [confirm]              Say what stops working if a user is deleted, with its rights. With --confirm true, delete it
   can <user> <ability> [party] <on> [prove]      Say whether a user can act, read, or execute as a party, or administer the participant, and why. Changes nothing
-  party access [party] [unit]                    List which users can act, read, or execute as each party, on each validator
+  party access [party] [unit] [app]              List which users can act, read, or execute as each party, on each validator
   user adopt <user> <on> [preview]               Add a user made through Sandtable to the spec's seed, with the parties its rights name, and show the plan
 
 Commands from the topology feature
-  parties [unit] [party] [--refresh]                             List parties and the units that host them. A unit that could not be read is listed as unknown, never as not hosting.
-  vetting [package] [--refresh]                                  Show which participants have vetted each package, read from one participant and checked against another.
+  parties [unit] [party] [app] [--refresh]                       List parties and the units that host them. A unit that could not be read is listed as unknown, never as not hosting.
+  vetting [package] [app] [--refresh]                            Show which participants have vetted each package, read from one participant and checked against another.
   topology members [synchronizer]                                List each synchronizer's sequencers, mediators, and participants from the Admin API, with the nodes that list each one. A node that could not be read is listed as unknown, never as missing.
   topology transactions [store] [mapping] [unit] [text] [limit]  List topology transactions per store, newest first, from the Admin API of the SV and every validator, with the nodes that hold each one.
   topology admin refresh                                         Read members and topology transactions from every node's Admin API again, instead of from the cache of the last few seconds.
 
 Commands from the wallet feature
-  wallet  Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it listens, the accounts (each seed user with a primary party), the dApps connected to it, the requests that wait for your approval on the Wallet screen, and the last transactions with their update ids or errors
+  wallet [app]  Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it listens, the accounts (each seed user with a primary party), the dApps connected to it, the requests that wait for your approval on the Wallet screen, and the last transactions with their update ids or errors
 
 Flags
   --root <dir>             the project directory with sandtable.json (default: the current directory)
@@ -1137,10 +1069,8 @@ Flags
   --json                   print what the daemon answered
   --<argument> <value>     give an argument by name
   --wait, --no-wait        follow a plan until it finishes (approve: off by default; up and down: on)
-  --approve-destructive    approve, up, and open: also approve steps that delete data, and uncertain steps
-  --yes                    up, down, and open: approve without asking. Needed when nobody can be asked
-  --into <folder>          open: clone or download a git URL or spec URL into this folder instead of the home
-  --update                 open: pull a clone already there, fast-forward only, or download the spec again
+  --approve-destructive    approve, up, and start: also approve steps that delete data, and uncertain steps
+  --yes                    up, down, and start: approve without asking. Needed when nobody can be asked
 
 Exit codes: 0 done, 1 failed, 2 usage, 3 a plan waits for an approval this command did not give.
 ```

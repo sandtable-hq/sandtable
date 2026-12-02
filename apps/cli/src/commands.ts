@@ -6,10 +6,24 @@
 import { readdir, stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { featureEntry, install, type Install } from "@sandtable/install";
-import { coreRoutes, type CliArgument, type CliCommand, type ExampleCheck } from "@sandtable/model";
+import { coreRoutes, type CliArgument, type CliCommand } from "@sandtable/model";
+
+// The app filter (PLAN.md v6, phase A8): only what belongs to these apps.
+const APP_ARGUMENT: CliArgument = {
+  name: "app",
+  description: "Only what belongs to this app, by the id its app spec gives it. Several separated by commas",
+  required: false,
+  in: "query",
+  kind: "string",
+};
 
 export const CORE_COMMANDS: CliCommand[] = [
-  { name: "status", summary: "Show hosts and units, with their observed status", route: coreRoutes.network, arguments: [] },
+  {
+    name: "status",
+    summary: "Show hosts and units, with their observed status",
+    route: coreRoutes.network,
+    arguments: [APP_ARGUMENT],
+  },
   {
     name: "plan",
     summary: "Make a plan from sandtable.json as it is on disk. Safe steps start; the rest wait for approval",
@@ -69,6 +83,7 @@ export const CORE_COMMANDS: CliCommand[] = [
         kind: "file",
       },
       { name: "out", description: "Write to this file, readable by you only, instead of printing", required: false, in: "query", kind: "file" },
+      APP_ARGUMENT,
     ],
   },
   {
@@ -100,8 +115,8 @@ export const CORE_COMMANDS: CliCommand[] = [
   },
 ];
 
-// Commands the CLI runs itself, without a daemon to call first: `open` and `daemon` start one, and
-// `check`, `examples`, and `new` need none. Their arguments are positional words, and their flags are their own.
+// Commands the CLI runs itself, without a daemon to call first: `start` and `daemon` start one, and
+// `check` needs none. Their arguments are positional words, and their flags are their own.
 export interface LocalCommand {
   name: string;
   summary: string;
@@ -112,27 +127,19 @@ export interface LocalCommand {
 
 export const LOCAL_COMMANDS: LocalCommand[] = [
   {
-    name: "open",
+    name: "start",
     summary:
-      "Open an example: a folder where it is, a git URL cloned with your git into your Sandtable home, a spec URL downloaded into it, or hello, the example that ships with Sandtable, copied into it, with the files it names by URL checked against their sha256. Then start Sandtable for its folder and stay in the foreground, show what the example brings, ask before approving it (or take --yes), bring the network up as up does, and print Sandtable's address and each app's. Ctrl-C stops Sandtable and the app gateways. Without an argument, pick one of your recent examples",
-    arguments: [
-      {
-        name: "source",
-        description:
-          "The example's folder or spec file; a git URL (https, ssh, file, or user@host:path), where #<ref> picks a branch or tag; an https or file URL of its sandtable.json; or hello, when no folder of that name is here. Default: pick from your recent examples",
-        required: false,
-      },
-    ],
+      "Start Sandtable for a project folder on this machine: check its spec, and with a sandtable/v2 spec every app spec it lists, put the app specs and DARs it names by URL in place, each checked against its sha256, start Sandtable for the folder and stay in the foreground, print its address, and bring the network up as up does, asking before it approves (or take --yes). Ctrl-C stops Sandtable and says what of the network keeps running",
+    arguments: [{ name: "folder", description: "The project's folder, or its spec file (default: the current directory)", required: false }],
     flags: [
-      { name: "into", value: "folder", description: "Clone or download into this folder instead of the home's examples/<name>" },
-      { name: "update", description: "Pull a clone already there, fast-forward only, or download the spec again" },
       { name: "yes", description: "Approve without asking" },
+      { name: "approve-destructive", description: "Also approve steps that delete data, and uncertain steps" },
     ],
   },
   {
     name: "daemon",
     summary:
-      "Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. open starts one for you; this is for running one by itself",
+      "Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. start starts one for you; this is for running one by itself",
     arguments: [],
     flags: [
       { name: "root", value: "folder", description: "The project folder, whose sandtable.json is the spec (default: the current directory)" },
@@ -146,20 +153,8 @@ export const LOCAL_COMMANDS: LocalCommand[] = [
   {
     name: "check",
     summary:
-      "Check an example without a daemon: the spec is valid, every file it names exists (DARs, UI folders with index.html, the guide; a file named by URL is downloaded and checked against its sha256 first), every DAR has the sha256 its entry gives, and every app's users are seeded on its units. Prints every problem with its path",
-    arguments: [{ name: "folder", description: "The example's folder, or its spec file (default: the current directory)", required: false }],
-  },
-  {
-    name: "examples",
-    summary: "List your recent examples, newest first: each one's network, when you opened it, the command that opens it, and where it came from",
-    arguments: [],
-    flags: [{ name: "json", description: "Print the list as JSON" }],
-  },
-  {
-    name: "new",
-    summary:
-      "Start an example of your own from the template that ships with Sandtable: a spec with an SV, two validators, two parties, and their users, a Daml model and its DAR, a static UI with the client module, and a guide, copied into a new folder. The network is named after the folder when the folder's name is a network name. Check it with check, and open it with open",
-    arguments: [{ name: "folder", description: "The folder to make. It must not exist yet, or be empty", required: true }],
+      "Check a project without a daemon: the spec is valid, and with a sandtable/v2 spec every app spec it lists and the rules across them, every DAR it names exists (an app spec or DAR named by URL is downloaded and checked against its sha256 first), and every DAR has the sha256 its entry gives. Prints every problem with its file and path",
+    arguments: [{ name: "folder", description: "The project's folder, or its spec file (default: the current directory)", required: false }],
   },
 ];
 
@@ -177,23 +172,13 @@ function isCommand(value: unknown): value is CliCommand {
   );
 }
 
-function isExampleCheck(value: unknown): value is ExampleCheck {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as Partial<ExampleCheck>).name === "string" &&
-    typeof (value as Partial<ExampleCheck>).run === "function"
-  );
-}
-
-// What a feature brings to the CLI: its commands, and the checks `sandtable check` runs on an example.
+// What a feature brings to the CLI: its commands.
 export interface FeatureCli {
   feature: string;
   commands: CliCommand[];
-  exampleChecks?: ExampleCheck[];
 }
 
-// Every features/<name>/shared/index.ts that exports `cliCommands` or `exampleChecks`, in folder order.
+// Every features/<name>/shared/index.ts that exports `cliCommands`, in folder order.
 // In the installed package each one is index.js (packages/install).
 export async function discoverCliCommands(featuresDir: string, moduleExtension: Install["moduleExtension"] = install.moduleExtension): Promise<FeatureCli[]> {
   let names: string[];
@@ -213,17 +198,11 @@ export async function discoverCliCommands(featuresDir: string, moduleExtension: 
     } catch {
       continue;
     }
-    const loaded = (await import(pathToFileURL(entry).href)) as { cliCommands?: unknown; exampleChecks?: unknown };
-    if (loaded.cliCommands === undefined && loaded.exampleChecks === undefined) continue;
-    const commands = loaded.cliCommands ?? [];
+    const loaded = (await import(pathToFileURL(entry).href)) as { cliCommands?: unknown };
+    if (loaded.cliCommands === undefined) continue;
+    const commands = loaded.cliCommands;
     if (!Array.isArray(commands) || !commands.every(isCommand)) throw new Error(`${entry}: cliCommands must be a list of CliCommand`);
-    if (loaded.exampleChecks === undefined) {
-      found.push({ feature: name, commands });
-      continue;
-    }
-    if (!Array.isArray(loaded.exampleChecks) || !loaded.exampleChecks.every(isExampleCheck))
-      throw new Error(`${entry}: exampleChecks must be a list of ExampleCheck`);
-    found.push({ feature: name, commands, exampleChecks: loaded.exampleChecks });
+    found.push({ feature: name, commands });
   }
   return found;
 }

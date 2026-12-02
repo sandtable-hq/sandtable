@@ -1,9 +1,0 @@
-# Your example's Daml package. Rename it, then build it with `dpm build -o <name>-<version>.dar`
-# in this folder, and point seed.dars in ../sandtable.json at that file. See ../README.md.
-sdk-version: 3.4.11
-name: my-example
-version: 0.1.0
-source: src
-dependencies:
-  - daml-prim
-  - daml-stdlib

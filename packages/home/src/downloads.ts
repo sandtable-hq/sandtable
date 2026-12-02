@@ -1,26 +1,27 @@
-// The files a spec names by URL, put in its example's folder (model downloadsOf): each DAR and guide
-// as a checked copy at `.sandtable/_downloads/<sha256>.<ext>`, and each UI archive unpacked into
-// `.sandtable/_downloads/<sha256>/`. A copy already there with the right checksum is used as it is;
-// an unpacked archive already there is used as it is, since the review fingerprints its files. The
-// example's .sandtable folder is git-ignored, so none of this is ever committed with it.
+// The files a spec names by URL, put in its project's folder: each DAR (model downloadsOf) as a
+// checked copy at `.sandtable/_downloads/<sha256>.dar`, and each app spec a v2 network spec names by
+// URL (appSpecDownloadsOf) at `.sandtable/_downloads/<sha256>.app.json`. A copy already there with
+// the right checksum is used as it is. The project's .sandtable folder is git-ignored, so none of this
+// is ever committed with it.
 
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { downloadsOf, type DownloadKind, type NetworkSpec, type Problem, type SpecDownload } from "@sandtable/model";
+import { downloadedPath, downloadsOf, type DownloadKind, type NetworkFile, type NetworkSpec, type Problem, type SpecDownload } from "@sandtable/model";
 import { ensureStateRoot } from "@sandtable/store";
 import { cachedDownload, ChecksumMismatch, sha256Hex, writeVerified, type CacheOptions } from "./download.ts";
 import { messageOf } from "./errors.ts";
-import { unpackZip } from "./unzip.ts";
 
-// The most bytes taken per kind: a DAR as the zip reader reads it, a UI archive as a UI folder may
-// hold, a guide as the guide panel reads it (features/apps GUIDE_MAX_BYTES).
-export const DOWNLOAD_LIMITS: Readonly<Record<DownloadKind, number>> = {
-  dar: 256 * 1024 * 1024,
-  "ui-archive": 256 * 1024 * 1024,
-  guide: 512 * 1024,
-};
+// The most bytes taken per kind: a DAR as the zip reader reads it, an app spec as a spec file.
+export const DOWNLOAD_LIMITS: Readonly<Record<DownloadKind, number>> = { dar: 256 * 1024 * 1024, "app-spec": 1024 * 1024 };
 
-const WHAT: Readonly<Record<DownloadKind, string>> = { dar: "DAR", "ui-archive": "UI archive", guide: "guide" };
+const WHAT: Readonly<Record<DownloadKind, string>> = { dar: "DAR", "app-spec": "app spec" };
+
+// The app specs a v2 network spec names by URL, as downloads. Their problems are at `apps.<n>`.
+export function appSpecDownloadsOf(network: Pick<NetworkFile, "apps">): SpecDownload[] {
+  return network.apps.flatMap((ref, index) =>
+    "url" in ref ? [{ kind: "app-spec" as const, url: ref.url, sha256: ref.sha256, at: `apps.${index}`, local: downloadedPath("app-spec", ref.sha256) }] : [],
+  );
+}
 
 export interface DownloadsResult {
   // Fetched now, or taken from the cache, and put in the folder.
@@ -35,19 +36,16 @@ export interface DownloadsResult {
 
 export type DownloadsOptions = Omit<CacheOptions, "maxBytes">;
 
-async function exists(path: string): Promise<"file" | "folder" | "other" | null> {
+async function isFile(path: string): Promise<boolean> {
   try {
-    const info = await lstat(path);
-    return info.isFile() ? "file" : info.isDirectory() ? "folder" : "other";
+    return (await lstat(path)).isFile();
   } catch {
-    return null;
+    return false;
   }
 }
 
 async function inPlace(item: SpecDownload, target: string): Promise<boolean> {
-  const kind = await exists(target);
-  if (item.kind === "ui-archive") return kind === "folder";
-  if (kind !== "file") return false;
+  if (!(await isFile(target))) return false;
   try {
     return sha256Hex(new Uint8Array(await readFile(target))) === item.sha256;
   } catch {
@@ -55,11 +53,19 @@ async function inPlace(item: SpecDownload, target: string): Promise<boolean> {
   }
 }
 
-// Puts every file the spec names by URL in the example's folder. Never throws for one file: each that
+// Puts every DAR the spec names by URL in the project's folder. Never throws for one file: each that
 // cannot be put in place is a problem, and the rest are still tried.
-export async function ensureDownloads(spec: Pick<NetworkSpec, "seed" | "apps" | "guide">, folder: string, options: DownloadsOptions): Promise<DownloadsResult> {
+export async function ensureDownloads(spec: Pick<NetworkSpec, "seed">, folder: string, options: DownloadsOptions): Promise<DownloadsResult> {
+  return ensureItems(downloadsOf(spec), folder, options);
+}
+
+// The same for the app specs a v2 network spec names by URL.
+export async function ensureAppSpecs(network: Pick<NetworkFile, "apps">, folder: string, options: DownloadsOptions): Promise<DownloadsResult> {
+  return ensureItems(appSpecDownloadsOf(network), folder, options);
+}
+
+async function ensureItems(items: readonly SpecDownload[], folder: string, options: DownloadsOptions): Promise<DownloadsResult> {
   const result: DownloadsResult = { fetched: [], cached: [], present: [], problems: [] };
-  const items = downloadsOf(spec);
   if (items.length === 0) return result;
   await ensureStateRoot(folder);
   for (const item of items) {
@@ -70,12 +76,7 @@ export async function ensureDownloads(spec: Pick<NetworkSpec, "seed" | "apps" | 
     }
     try {
       const got = await cachedDownload(item.url, item.sha256, { ...options, maxBytes: DOWNLOAD_LIMITS[item.kind] });
-      if (item.kind === "ui-archive") {
-        const unpacked = await unpackZip(got.bytes, target).catch((error: unknown) => {
-          throw new Error(`the UI archive ${item.url} cannot be unpacked: ${messageOf(error)}`);
-        });
-        options.say?.(`Unpacked ${unpacked.files} file${unpacked.files === 1 ? "" : "s"} of ${item.url}`);
-      } else await writeVerified(target, got.bytes);
+      await writeVerified(target, got.bytes);
       if (got.from === "network") options.say?.(`Checked the ${WHAT[item.kind]} against its sha256 ${item.sha256}`);
       (got.from === "network" ? result.fetched : result.cached).push(item);
     } catch (error) {

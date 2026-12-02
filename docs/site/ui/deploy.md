@@ -79,6 +79,16 @@ A participant never replaces a package it has with a different one of the same n
 
 > **Note** Which error code the stack's participant answers with, `KNOWN_DAR_VERSION` or `KNOWN_PACKAGE_VERSION`, and whether a refused upload leaves anything behind, is still to be checked against a live network, with the qualification scenario `e2e/deploy/watch.qual.ts`. A new version that is not a valid upgrade of the one already there (`NOT_VALID_UPGRADE_PACKAGE`) is refused too, and a new version does not help: keep the templates and choices compatible, or give the package a new name.
 
+## The app filter
+
+With the [app filter](opening.md#filtering-by-app) on, each tab keeps what the selected apps keep:
+
+- **DARs**: the apps' validators as columns, and the DARs their app specs declare or their validators hold.
+- **Parties** and **Users**: the apps' validators, with the parties and users on them.
+- **Upload DAR**, **Allocate party**, **Create user**, and **Submit** offer the apps' validators.
+
+**Watch** follows your Daml project, and is not filtered.
+
 ## Adding to the spec
 
 **Add to spec** on a party, user, or DAR shows the exact changes to `sandtable.json` before it writes them, then makes a plan for the new revision. A user brings along the parties its rights name. See [Seed](../concepts/seed.md#adding-what-you-made-to-the-spec).

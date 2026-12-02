@@ -13,7 +13,7 @@ This page is for people who change Sandtable. `PLAN.md` at the repository's root
 | `features/` | One folder per feature, each with `shared/`, `server/`, and `web/` entry points |
 | `stacks/` | One manifest per supported Splice and Canton version |
 | `presets/` | Ready-made specs |
-| `examples/` | The example template authors copy, the hello example, and their tests. See [Write an example](../apps/write.md) |
+| `samples/` | Ready-made projects to try Sandtable with, such as `samples/hello`, and their tests |
 | `fixtures/` | Recorded upstream files and API responses, used by tests |
 | `e2e/` | Qualification suites that run against a real network |
 | `tools/` | Repository checks, the stack upgrade tool, and the tool that builds the npm package |
@@ -72,9 +72,9 @@ npm run package
 
 writes the package into `release/package` and packs it into `release/sandtable-<version>.tgz`. `release/` is git-ignored. `--out <dir>` writes elsewhere, and `--no-pack` writes the folder only. It takes a few seconds.
 
-- **What it holds.** Every runtime module at its own path, compiled to `.js`: the CLI, the daemon, the MCP server, the packages, the unit kinds, the layouts, and each feature's `server/` and `shared/`. It strips each module's types with Node's own stripper, the one that runs the sources, so lines stay where they were, and rewrites `./x.ts` imports to `./x.js` and `@sandtable/<name>` imports to relative paths. Next to them: the web UI built by Vite, `stacks/`, `presets/`, `examples/template`, and `examples/hello`. Its `package.json` takes the repository's version and lists as dependencies only the runtime packages the code imports.
+- **What it holds.** Every runtime module at its own path, compiled to `.js`: the CLI, the daemon, the MCP server, the packages, the unit kinds, the layouts, and each feature's `server/` and `shared/`. It strips each module's types with Node's own stripper, the one that runs the sources, so lines stay where they were, and rewrites `./x.ts` imports to `./x.js` and `@sandtable/<name>` imports to relative paths. Next to them: the web UI built by Vite, `stacks/`, `presets/`, and `samples/hello`. Its `package.json` takes the repository's version and lists as dependencies only the runtime packages the code imports.
 - **What it leaves out.** Tests, the testkit, fixtures, the web UI's sources, the docs, the tools, and every feature's `web/`. The build follows imports from the entry modules, so code nothing runs is not in it, and it stops with the chain of imports when test code or web code would ship.
-- **Finding its own files.** The daemon, the CLI, and the MCP server find features, the web UI, stacks, the examples, and each other through `packages/install`, never by a path relative to their own file. It tells the package from a checkout by its own file's extension, `.js` or `.ts`. The build stops if any other module reads `import.meta.dirname`, `filename`, `url`, or `resolve`.
+- **Finding its own files.** The daemon, the CLI, and the MCP server find features, the web UI, stacks, the samples, and each other through `packages/install`, never by a path relative to their own file. It tells the package from a checkout by its own file's extension, `.js` or `.ts`. The build stops if any other module reads `import.meta.dirname`, `filename`, `url`, or `resolve`.
 - **Trying it.** Install the tarball somewhere outside the repository and run it:
 
   ```sh

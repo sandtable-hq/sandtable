@@ -108,7 +108,7 @@ function harness(
         throw new Error(`starting ${host} was stopped by Ctrl-C`);
       }
       held.add(host);
-      return { id: host, network: host, url: "http://127.0.0.1:1", token: JWT, exampleDir: null };
+      return { id: host, network: host, url: "http://127.0.0.1:1", token: JWT, projectDir: null };
     },
     async close(host) {
       events.push(`close ${host}`);

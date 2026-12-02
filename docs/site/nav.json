@@ -43,7 +43,7 @@
     },
     {
       "title": "Apps",
-      "pages": ["apps/connect", "apps/open", "apps/guide", "apps/wallet", "apps/write"]
+      "pages": ["apps/connect", "apps/wallet"]
     },
     {
       "title": "Agents",
@@ -51,7 +51,12 @@
     },
     {
       "title": "Reference",
-      "pages": ["reference/spec-fields", "reference/security", "reference/troubleshooting"]
+      "pages": [
+        "reference/spec-fields",
+        "reference/app-spec-fields",
+        "reference/security",
+        "reference/troubleshooting"
+      ]
     },
     {
       "title": "Contributing",

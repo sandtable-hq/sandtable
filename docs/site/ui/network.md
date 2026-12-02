@@ -5,13 +5,30 @@ The Network screen shows the SV, the validators, and their links, with what each
 ## What it shows
 
 - **The header**: the network's name, its instance, the spec revision on disk, whether that revision is applied, and when the status was read. **Add validators** is the main action.
-- **Topology**: a picture of the SV in the middle and the validators around it, each with its status and a line to the synchronizer it is linked to. Above it, the three shared processes, `postgres`, `canton`, and `splice`, with their status. A unit that is restarting with them shows `restarting` next to its status. Select a node for its details.
+- **Topology**: a picture of the SV in the middle and the validators around it, each with its status and a line to the synchronizer it is linked to. Each app the network is composed of is drawn as an outline around its validators, with its name. Above it, the three shared processes, `postgres`, `canton`, and `splice`, with their status. A unit that is restarting with them shows `restarting` next to its status. Select a node or an app for its details.
 - **Units**: a table of every unit with its kind, status, intent, and port block, how many have each status, and the endpoints that answer without a token.
 - **Departed**: removed validators, still known to the synchronizer.
 - **Memory**: what the shared processes use now, against what Docker has, and the estimate for the network as it runs.
 - **On the right**: the selected unit, the plan in view, and recent plans. Below 1100 pixels wide, this column comes right after the picture.
 
 When `sandtable.json` differs from what the network runs and no plan waits for it, a callout says so and offers **Make a plan from the spec**.
+
+## Moving around the picture
+
+The topology picture pans and zooms:
+
+| To | Mouse or trackpad | Keyboard, with the picture or a node focused | Buttons at the bottom right |
+| --- | --- | --- | --- |
+| Zoom in or out | Pinch on a trackpad, or scroll with Control held. The point under the pointer stays where it is | `+` and `-` | **Zoom in**, **Zoom out** |
+| Pan | Drag the picture | The arrow keys | |
+| See the whole network | | `0` | **Fit the network** |
+
+- Scrolling over the picture scrolls the page, as anywhere else: the picture never catches it.
+- A drag that starts on a node pans and does not select it. A click without moving selects it.
+- The picture shows the whole network until you zoom or pan, and fits it again when validators are added or removed. After you zoom or pan, it keeps your view until you fit it.
+- Zoom goes out to half the fitted size, and in until one node and its label fill the width, at most eight times. The middle of the view stays over the network, so you cannot lose it.
+- When the keyboard moves focus to a node out of view, the picture pans to show it.
+- The buttons and keys glide to the new view. With reduced motion set in your system, they jump to it.
 
 ## A unit
 
@@ -23,7 +40,27 @@ Select a node, or a row of the table, to open its panel:
 - **Token**: an admin token for the unit, hidden until you choose **Show**, with the audience it is signed for. Upstream's public secret signs it.
 - **Logs**: the newest 500 lines from the processes the unit runs in, filtered by level or text. Following reads them again every three seconds while the tab is visible; **Pause** stops it. Lines the daemon could not tie to the unit are marked.
 
-The address follows what you look at, so you can share a link or open one in a new tab: `/network/units/<id>` for a unit, `/network/departed/<instance id>` for a departed instance, and `/network/add` for the add form.
+## An app
+
+An app is the validators that run it, with the parties, users, and DARs its app spec declares on them. See [A network composed of apps](../concepts/spec.md#a-network-composed-of-apps). On the picture, an app's validators sit next to each other, inside a dashed outline with the app's title outside it. A validator that belongs to no app, such as one for an app's users, has no outline.
+
+Select the outline or the title, or focus it with Tab and press Enter, to open the app's panel. Its outline turns solid. Select it again to close the panel. The panel shows:
+
+- **Spec**: where the app spec is, a path relative to `sandtable.json` or a URL, with a copy button. For a URL, the sha256 it is checked against, and that Sandtable only reads the download and never writes it.
+- **Validators**: each validator that runs the app, with its status. Select one to open its panel. A validator the spec declares that the network has not created yet says so.
+- **Parties**, **Users**, and **DARs**: what the app spec declares on its validators.
+
+To change an app, edit its app spec and make a plan from the spec. Removing a validator from the screen is refused when it is the app's only one, and for an app spec named by URL.
+
+Under the panel, **Endpoints on Connect** opens the [Connect screen](../apps/connect.md#the-connect-screen) at the app's validators, and **Show only this app** turns on the [app filter](opening.md#filtering-by-app) for it alone.
+
+## The app filter
+
+With the [app filter](opening.md#filtering-by-app) on, the picture still draws the whole network, so you see how the apps reach each other through the SV, and fades what the filter leaves out: the validators of other apps and of no app, and other apps' outlines. The SV is never faded. The **Units** and **Departed** tables list only the selected apps' validators, and say how many of the network's units that is.
+
+## The address
+
+The address follows what you look at, so you can share a link or open one in a new tab: `/network/units/<id>` for a unit, `/network/apps/<id>` for an app, `/network/departed/<instance id>` for a departed instance, and `/network/add` for the add form.
 
 ## Changing the network
 

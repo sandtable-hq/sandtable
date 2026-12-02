@@ -20,6 +20,7 @@ import {
 } from "@sandtable/ui";
 import type { LedgerEvent, LedgerUpdate, WebContext } from "@sandtable/model";
 import {
+  appsOfUpdate,
   buildEventTree,
   count,
   countEvents,
@@ -40,7 +41,7 @@ import {
   type TemplateTypesResponse,
   type UnitUpdateResult,
 } from "../shared/index.ts";
-import { ContractLink, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, useLedgerNav } from "./parts.tsx";
+import { AppTags, ContractLink, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, useLedgerNav } from "./parts.tsx";
 import { DecodedView, useTemplateTypes } from "./Values.tsx";
 import styles from "./LedgerScreen.module.css";
 
@@ -158,6 +159,7 @@ function Found({ ctx, unit, update, onViewAs }: { ctx: WebContext; unit: string;
     update.events.map((event) => event.templateId),
   );
   const context: TreeContext = { unit, types, onViewAs };
+  const appFilter = ctx.useAppFilter();
   return (
     <div className={styles.stack}>
       <KeyValue
@@ -166,6 +168,9 @@ function Found({ ctx, unit, update, onViewAs }: { ctx: WebContext; unit: string;
           { label: "Offset", value: h.offset, mono: true },
           { label: "Record time", value: <span title={h.recordTime}>{formatTime(h.recordTime)}</span> },
           { label: "Kind", value: <UpdateKindBadge kind={h.kind} /> },
+          ...(appFilter.apps.length === 0
+            ? []
+            : [{ label: "Apps", value: <AppTags apps={appsOfUpdate(appFilter, { units: [unit], updates: [update] })} filter={appFilter} /> }]),
           { label: "Synchronizer", value: <Id value={h.synchronizerId} head={10} tail={6} what="the synchronizer id" /> },
           { label: "Command id", value: h.commandId ? <Id value={h.commandId} head={10} tail={6} what="the command id" /> : "none" },
           { label: "Workflow id", value: h.workflowId ?? "none" },

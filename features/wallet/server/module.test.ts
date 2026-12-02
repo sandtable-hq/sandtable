@@ -45,6 +45,11 @@ test("the routes answer the status, and refuse what they cannot decide with the 
   const request = (params: Record<string, string>, body: unknown = undefined) => ({ params, body, query: {}, signal: new AbortController().signal });
   const status = (await find(module.routes, walletRoutes.status).handle(request({}), w.ctx)) as WalletStatus;
   assert.equal(status.network, "demo");
+  // `app` names an app the network must have; this one has none.
+  await assert.rejects(
+    find(module.routes, walletRoutes.status).handle({ ...request({}), query: { app: "dex" } }, w.ctx),
+    (error: unknown) => error instanceof RouteError && error.code === "invalid-request" && /no app dex: it is composed of no app/.test(error.message),
+  );
   assert.equal(status.endpoint.state, "listening");
   assert.equal(status.accounts.length, 3);
   await assert.rejects(

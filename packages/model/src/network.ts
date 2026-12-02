@@ -13,6 +13,7 @@ import {
   type UnitActivity,
   type UnitKindName,
 } from "./status.ts";
+import type { AppDef } from "./spec-v2.ts";
 
 export interface NetworkSnapshot {
   name: string;
@@ -32,6 +33,9 @@ export interface NetworkSnapshot {
   // keeps the old one.
   departed: DepartedSnapshot[];
   memory: MemoryUse | null;
+  // The apps the network is composed of (PLAN.md v6), each with the validators that run it and what
+  // its spec declares, as the spec on disk resolves. Their validators are in `units`.
+  apps: AppDef[];
 }
 
 // A process that runs units. In the shared layout: canton, splice, postgres.
@@ -161,6 +165,20 @@ export const NetworkSnapshotSchema = z.object({
   links: z.array(z.object({ from: z.string(), to: z.string(), state: z.enum(["connected", "disconnected", "unknown"]) })),
   departed: z.array(z.object({ id: z.string(), instanceId: z.string(), participantId: z.string().nullable(), removedAt: z.string() })),
   memory: z.object({ usedMiB: z.number(), dockerMiB: z.number() }).nullable(),
+  apps: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      source: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("path"), path: z.string() }),
+        z.object({ kind: z.literal("url"), url: z.string(), sha256: z.string() }),
+      ]),
+      validators: z.array(z.string()),
+      parties: z.array(z.string()),
+      users: z.array(z.string()),
+      dars: z.array(z.string()),
+    }),
+  ),
 });
 
 export interface LogLine {

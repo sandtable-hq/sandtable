@@ -7,12 +7,7 @@
 // --port           the daemon's port, 4600 by default; 0 picks a free one.
 // --dev-origin     the web dev server's origin, http://127.0.0.1:5173 by default; "none" for none.
 // --still          no new ledger activity after the start.
-// --app-ui <dir>   also an app "hello" in the spec that serves this folder of UI files, as alice-app
-//                  on bank-a and bob-app on bank-b. Approve it on the Apps screen. The fake nodes have
-//                  no JSON Ledger API, so its ledger calls answer 502.
-// --guide <file>   also the spec's guide: the file is copied into the project as GUIDE.md, for the
-//                  guide panel, such as examples/hello/GUIDE.md.
-// --daml <dir>     also a Daml project, such as examples/hello/daml: the folder is copied into the
+// --daml <dir>     also a Daml project, such as samples/hello/daml: the folder is copied into the
 //                  project as daml/, and the seed uploads its DAR to bank-a and bank-b, so the Watch
 //                  tab has a project to rebuild with your dpm. Edit the copy under the printed folder.
 //
@@ -29,8 +24,6 @@ const { values } = parseArgs({
     port: { type: "string", default: "4600" },
     "dev-origin": { type: "string", default: "http://127.0.0.1:5173" },
     still: { type: "boolean", default: false },
-    "app-ui": { type: "string" },
-    guide: { type: "string" },
     daml: { type: "string" },
   },
 });
@@ -61,8 +54,6 @@ try {
     devOrigin,
     ...(token !== undefined ? { token } : {}),
     trickleMs: values.still ? null : 20_000,
-    appUi: values["app-ui"] === undefined ? null : resolve(values["app-ui"]),
-    guide: values.guide === undefined ? null : resolve(values.guide),
     daml: values.daml === undefined ? null : resolve(values.daml),
     // The daemon's own lines are for debugging; the demo prints what to do.
     log: (message) => {

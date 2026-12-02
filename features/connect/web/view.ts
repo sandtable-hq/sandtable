@@ -14,9 +14,11 @@ import {
   envVariableName,
   formatDotenv,
   shellValue,
+  envOfApps,
   type Endpoint,
   type Env,
   type EnvUnit,
+  type PublicEnvApp,
 } from "@sandtable/model";
 
 const ENDPOINT_LABELS: Readonly<Record<string, string>> = {
@@ -53,6 +55,33 @@ export function parseEnv(value: unknown): Env {
 // Validators first, as the spec lists them, then the rest: the super validator last.
 export function orderedUnits(env: Env): EnvUnit[] {
   return [...env.units.filter((unit) => unit.kind === "validator"), ...env.units.filter((unit) => unit.kind !== "validator")];
+}
+
+// The cards in groups (PLAN.md v6, phase A8): each app with the validators that run it, in the env's
+// order, then the validators of no app, then the rest, the super validator. With apps selected,
+// only theirs. A network of no app is one group of every unit, as orderedUnits lists them.
+export type UnitGroup = { kind: "app"; app: PublicEnvApp; units: EnvUnit[] } | { kind: "no-app"; units: EnvUnit[] } | { kind: "other"; units: EnvUnit[] };
+
+export function unitGroups(env: Env, selected: readonly string[]): UnitGroup[] {
+  if (env.apps.length === 0) return [{ kind: "no-app", units: orderedUnits(env) }];
+  const byId = new Map(env.units.map((unit) => [unit.id, unit]));
+  const groups: UnitGroup[] = env.apps
+    .filter((app) => selected.length === 0 || selected.includes(app.id))
+    .map((app) => ({ kind: "app", app, units: app.validators.flatMap((id) => byId.get(id) ?? []) }));
+  if (selected.length > 0) return groups;
+  const inApps = new Set(env.apps.flatMap((app) => app.validators));
+  const free = env.units.filter((unit) => unit.kind === "validator" && !inApps.has(unit.id));
+  const other = env.units.filter((unit) => unit.kind !== "validator");
+  if (free.length > 0) groups.push({ kind: "no-app", units: free });
+  if (other.length > 0) groups.push({ kind: "other", units: other });
+  return groups;
+}
+
+// An app's parties by alias, sorted, with the variable each is under.
+export function appPartyRows(app: PublicEnvApp): { alias: string; id: string; variable: string }[] {
+  return Object.entries(app.parties)
+    .map(([alias, id]) => ({ alias, id, variable: envVariableName("APP", app.id, "PARTY", alias) }))
+    .sort((a, b) => a.alias.localeCompare(b.alias));
 }
 
 export function partyRows(unit: EnvUnit): { alias: string; id: string }[] {
@@ -211,13 +240,16 @@ export interface Download {
 
 // The dotenv file and the contract as JSON, as `sandtable env --format dotenv` and `sandtable env`
 // write them. A dotenv file that cannot be written says why.
-export function downloads(env: Env): { dotenv: Download | { problem: string }; json: Download } {
+export function downloads(whole: Env, apps: readonly string[] = []): { dotenv: Download | { problem: string }; json: Download } {
+  // With apps selected, their part only, as `sandtable env --app` prints it.
+  const env = envOfApps(whole, apps);
+  const suffix = apps.length === 0 ? "" : `-${apps.join("-")}`;
   let dotenv: Download | { problem: string };
   try {
-    dotenv = { name: `${env.network}.env`, type: "text/plain", text: formatDotenv(env) };
+    dotenv = { name: `${env.network}${suffix}.env`, type: "text/plain", text: formatDotenv(env) };
   } catch (error) {
     if (!(error instanceof EnvNameClash)) throw error;
     dotenv = { problem: error.message };
   }
-  return { dotenv, json: { name: "env.json", type: "application/json", text: `${JSON.stringify(env, null, 2)}\n` } };
+  return { dotenv, json: { name: apps.length === 0 ? "env.json" : `env${suffix}.json`, type: "application/json", text: `${JSON.stringify(env, null, 2)}\n` } };
 }

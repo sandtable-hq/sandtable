@@ -45,7 +45,7 @@ export type { KeyValueItem, KeyValueProps } from "./KeyValue.tsx";
 export { Meter } from "./Meter.tsx";
 export type { MeterProps } from "./Meter.tsx";
 export { NetworkView } from "./NetworkView.tsx";
-export type { NetworkEdgeState, NetworkViewEdge, NetworkViewNode, NetworkViewProps } from "./NetworkView.tsx";
+export type { NetworkEdgeState, NetworkViewEdge, NetworkViewGroup, NetworkViewNode, NetworkViewProps } from "./NetworkView.tsx";
 export { PageHeader } from "./PageHeader.tsx";
 export type { PageHeaderProps } from "./PageHeader.tsx";
 export { PlanView } from "./PlanView.tsx";

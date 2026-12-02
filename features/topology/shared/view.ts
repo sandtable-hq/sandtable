@@ -2,6 +2,7 @@
 // the web app to its search fields, and the words and tones the screens show. They live in shared/
 // so both sides filter the same way and the tests run under Node.
 
+import type { AppFilter } from "@sandtable/model";
 import type { PartyHosting, PartyRow, ReadOutcome, TopologySnapshot, UnitRead, VettingCell, VettingColumn, VettingMatrix, VettingRow } from "./types.ts";
 
 // ---------------------------------------------------------------------------------------------
@@ -55,6 +56,16 @@ export function filterParties(rows: readonly PartyRow[], filter: PartyFilter): P
 
 export function filterPartyHosting(hosting: PartyHosting, filter: PartyFilter): PartyHosting {
   return { ...hosting, parties: filterParties(hosting.parties, filter) };
+}
+
+// Under the app filter (PLAN.md v6, phase A8): the parties the selected apps' specs declare or their
+// validators host, and the reads of their validators.
+export function partyHostingOfApps(hosting: PartyHosting, filter: Pick<AppFilter, "showsParty" | "showsUnit">): PartyHosting {
+  return {
+    ...hosting,
+    units: hosting.units.filter((read) => filter.showsUnit(read.unit)),
+    parties: hosting.parties.filter((row) => filter.showsParty(row.party, row.hostedOn)),
+  };
 }
 
 export interface HostingBadge {
@@ -162,6 +173,26 @@ export function filterVettingMatrix(matrix: VettingMatrix, filter: VettingFilter
   return { ...matrix, rows: filterVettingRows(matrix.rows, filter) };
 }
 
+// Under the app filter: the columns of the selected apps' validators, the packages uploaded to one of
+// them with their cells in those columns, and those validators' reads.
+export function vettingOfApps(matrix: VettingMatrix, filter: Pick<AppFilter, "showsUnit">): VettingMatrix {
+  const kept: number[] = [];
+  matrix.columns.forEach((column, index) => {
+    if (column.origin === "unit" && column.unit !== null && filter.showsUnit(column.unit)) kept.push(index);
+  });
+  return {
+    ...matrix,
+    columns: kept.map((index) => matrix.columns[index]).filter((column): column is VettingColumn => column !== undefined),
+    rows: matrix.rows
+      .filter((row) => row.uploadedTo.some((unit) => filter.showsUnit(unit)))
+      .map((row) => ({
+        ...row,
+        cells: kept.map((index): VettingCell => row.cells[index] ?? { kind: "unknown", reason: "This cell is missing from the response." }),
+      })),
+    units: matrix.units.filter((read) => filter.showsUnit(read.unit)),
+  };
+}
+
 export interface VettingViewRow {
   row: VettingRow;
   cells: VettingCell[];
@@ -180,14 +211,23 @@ export interface VettingView {
 
 // The columns of one synchronizer, and the rows that match the filter with their cells for those
 // columns. Without a synchronizer, or with one the matrix does not have, the first is shown.
-export function vettingView(matrix: VettingMatrix, filter: VettingFilter & { synchronizer?: string | null | undefined }): VettingView {
+// `shows`, the app filter (PLAN.md v6, phase A8), keeps the columns of the units it keeps and the
+// packages uploaded to one of them. Without it, every column and every package.
+export function vettingView(
+  matrix: VettingMatrix,
+  filter: VettingFilter & { synchronizer?: string | null | undefined; shows?: ((unit: string) => boolean) | undefined },
+): VettingView {
   const wanted = filter.synchronizer ?? null;
   const synchronizer = wanted !== null && matrix.synchronizers.includes(wanted) ? wanted : (matrix.synchronizers[0] ?? null);
+  const shows = filter.shows;
   const indexes: number[] = [];
   matrix.columns.forEach((column, index) => {
-    if (column.synchronizerId === synchronizer) indexes.push(index);
+    if (column.synchronizerId !== synchronizer) return;
+    if (shows !== undefined && (column.unit === null || column.origin !== "unit" || !shows(column.unit))) return;
+    indexes.push(index);
   });
-  const rows = filterVettingRows(matrix.rows, filter).map((row) => {
+  const kept = shows === undefined ? matrix.rows : matrix.rows.filter((row) => row.uploadedTo.some(shows));
+  const rows = filterVettingRows(kept, filter).map((row) => {
     const cells = indexes.map((index): VettingCell => row.cells[index] ?? { kind: "unknown", reason: "This cell is missing from the response." });
     return { row, cells, vetted: cells.filter((cell) => cell.kind === "vetted").length };
   });
@@ -196,7 +236,7 @@ export function vettingView(matrix: VettingMatrix, filter: VettingFilter & { syn
     synchronizers: matrix.synchronizers,
     columns: indexes.map((index) => matrix.columns[index]).filter((column): column is VettingColumn => column !== undefined),
     rows,
-    total: matrix.rows.length,
+    total: kept.length,
   };
 }
 

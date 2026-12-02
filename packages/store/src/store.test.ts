@@ -36,13 +36,11 @@ after(async () => {
 const mode = async (path: string): Promise<number> => (await stat(path)).mode & 0o777;
 
 const spec = {
-  apiVersion: "sandtable/v1",
+  apiVersion: "sandtable/v2",
   name: "demo",
   stack: "splice-0.10.3",
-  units: [
-    { id: "global", kind: "sv" },
-    { id: "bank-a", kind: "validator" },
-  ],
+  synchronizer: { id: "global" },
+  validators: [{ id: "bank-a" }],
 };
 
 test("a spec is read with defaults and a revision that ignores formatting", async () => {
@@ -57,7 +55,18 @@ test("a spec is read with defaults and a revision that ignores formatting", asyn
   // Defaults written out and keys reordered: the same spec, so the same revision.
   await writeFile(
     path,
-    JSON.stringify({ units: spec.units, runtime: { portBase: 20000, layout: "shared" }, stack: spec.stack, name: "demo", apiVersion: "sandtable/v1" }, null, 4),
+    JSON.stringify(
+      {
+        validators: spec.validators,
+        synchronizer: spec.synchronizer,
+        runtime: { portBase: 20000, layout: "shared" },
+        stack: spec.stack,
+        name: "demo",
+        apiVersion: "sandtable/v2",
+      },
+      null,
+      4,
+    ),
   );
   const second = await readSpec(path);
   assert.ok(second.ok);
@@ -76,12 +85,12 @@ test("a broken spec reports every problem with its path, and a missing one says 
   assert.ok(!garbled.ok);
   assert.match(garbled.problems[0]?.message ?? "", /not JSON/);
 
-  await writeFile(path, JSON.stringify({ ...spec, name: "Bad_Name", units: [{ id: "bank-a", kind: "validator" }] }));
+  await writeFile(path, JSON.stringify({ ...spec, name: "Bad_Name", synchronizer: {} }));
   const invalid = await readSpec(path);
   assert.ok(!invalid.ok);
   const paths = invalid.problems.map((problem) => problem.path);
   assert.ok(paths.includes("name"));
-  assert.ok(paths.includes("units"));
+  assert.ok(paths.includes("synchronizer.id"));
 });
 
 test("writing a spec keeps it as written, with a final newline", async () => {

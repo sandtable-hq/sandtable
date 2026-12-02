@@ -3,7 +3,7 @@
 // accounts. Every decision here goes through routes for your session only: an agent never approves.
 
 import { useEffect, useState } from "react";
-import type { ScreenProps, WebContext } from "@sandtable/model";
+import type { AppFilter, ScreenProps, WebContext } from "@sandtable/model";
 import {
   Badge,
   Button,
@@ -26,6 +26,9 @@ import {
 import { walletRoutes, WALLET_TOPICS } from "../shared/routes.ts";
 import type { ConnectedDapp, PendingRequest, WalletAccount, WalletStatus, WalletTransaction } from "../shared/types.ts";
 import {
+  accountsByApp,
+  appOfAccount,
+  transactionsOfApps,
   AUTO_APPROVE_TEXT,
   accountOptions,
   accountText,
@@ -63,6 +66,7 @@ export function WalletScreen({ ctx }: ScreenProps) {
   const { events, cache } = ctx;
   useEffect(() => events.subscribe(WALLET_TOPICS.status, (data) => cache.set(KEY, data as WalletStatus)), [events, cache]);
   const now = useNow();
+  const filter = ctx.useAppFilter();
   const data = status.data;
   const badge = data === undefined ? null : endpointBadge(data.endpoint);
 
@@ -91,8 +95,8 @@ export function WalletScreen({ ctx }: ScreenProps) {
           <RequestsCard ctx={ctx} status={data} now={now} />
           <EndpointCard status={data} />
           <DappsCard ctx={ctx} status={data} now={now} />
-          <TransactionsCard ctx={ctx} status={data} now={now} />
-          <AccountsCard status={data} />
+          <TransactionsCard ctx={ctx} status={data} now={now} filter={filter} />
+          <AccountsCard status={data} filter={filter} />
         </>
       )}
       <HowItWorks />
@@ -357,7 +361,7 @@ function DappItem({ ctx, dapp, accounts, now }: { ctx: WebContext; dapp: Connect
   );
 }
 
-function TransactionsCard({ ctx, status, now }: { ctx: WebContext; status: WalletStatus; now: number }) {
+function TransactionsCard({ ctx, status, now, filter }: { ctx: WebContext; status: WalletStatus; now: number; filter: AppFilter }) {
   const columns: Column<WalletTransaction>[] = [
     { id: "when", header: "When", width: "7rem", cell: (tx) => <time dateTime={tx.createdAt}>{ago(tx.createdAt, now)}</time> },
     {
@@ -406,12 +410,16 @@ function TransactionsCard({ ctx, status, now }: { ctx: WebContext; status: Walle
     },
   ];
   return (
-    <Card title="Recent transactions" description="The last 100 the dApps sent, newest first, until Sandtable stops." flush>
+    <Card
+      title="Recent transactions"
+      description={`The last 100 the dApps sent, newest first, until Sandtable stops${filter.selected.length === 0 ? "" : `: those of ${filter.selected.map(filter.titleOf).join(" and ")}`}.`}
+      flush
+    >
       <Table
         caption="Transactions sent through the wallet"
         hideCaption
         columns={columns}
-        rows={status.transactions}
+        rows={filter.selected.length === 0 ? status.transactions : transactionsOfApps(status.transactions, filter)}
         rowKey={(tx) => tx.id}
         empty={<EmptyState compact icon="transfer" title="No transactions yet" description="A transaction a dApp sends shows here, with its outcome." />}
       />
@@ -419,9 +427,22 @@ function TransactionsCard({ ctx, status, now }: { ctx: WebContext; status: Walle
   );
 }
 
-function AccountsCard({ status }: { status: WalletStatus }) {
+function AccountsCard({ status, filter }: { status: WalletStatus; filter: AppFilter }) {
   const columns: Column<WalletAccount>[] = [
     { id: "alias", header: "Account", cell: (account) => <span className={styles.mono}>{account.alias}</span> },
+    ...(filter.apps.length === 0
+      ? []
+      : [
+          {
+            id: "app",
+            header: "App",
+            width: "10rem",
+            cell: (account: WalletAccount) => {
+              const app = appOfAccount(account, filter);
+              return app === null ? <span className={styles.muted}>none</span> : filter.titleOf(app);
+            },
+          },
+        ]),
     {
       id: "party",
       header: "Party",
@@ -441,7 +462,7 @@ function AccountsCard({ status }: { status: WalletStatus }) {
         caption="The wallet's accounts"
         hideCaption
         columns={columns}
-        rows={status.accounts}
+        rows={accountsByApp(status.accounts, filter)}
         rowKey={(account) => `${account.unit}/${account.user}`}
         empty={
           <EmptyState

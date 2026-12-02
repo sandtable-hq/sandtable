@@ -15,7 +15,7 @@
 // daml/multi-package.yaml, the file list of daml/dars, frontend/src/api.ts and vite.config.ts.
 // Sandtable's side: packages/model/src/env.ts and network.ts (the connection contract and endpoint
 // names), units/validator/src/config.ts and ports.ts, units/sv/src/ports.ts, layouts/shared/src/
-// upstream.ts and render.ts, features/apps (the app gateway), examples/hello/sandtable.json.
+// upstream.ts and render.ts, features/apps (the app gateway), samples/hello/sandtable.json.
 
 export const QUICKSTART = {
   repository: "https://github.com/digital-asset/cn-quickstart",

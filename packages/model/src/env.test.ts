@@ -11,6 +11,11 @@ import {
   TokenRequestSchema,
   adminTokenOf,
   dotenvValue,
+  envAppOfParty,
+  envAppOfUnit,
+  envAppsOf,
+  envAppsOfParties,
+  envOfApps,
   envVariableName,
   envVariables,
   formatDotenv,
@@ -23,6 +28,7 @@ import {
   shellValue,
   templateTokens,
   tokenKey,
+  unknownApps,
   type Env,
   type PublicEnv,
 } from "./index.ts";
@@ -55,6 +61,7 @@ const env: Env = {
       adminToken: "eyJ.admin.bank-a",
     },
   ],
+  apps: [],
 };
 
 // The run-time schemas parse to exactly the interfaces.
@@ -303,4 +310,118 @@ test("the tokens a template asks for are listed once each, after the whole templ
       /alias zed/.test(error.message) &&
       /unknown placeholder \{\{ tokn/.test(error.message),
   );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Apps (PLAN.md v6, phase A8)
+
+// A registry on issuer, a DEX on market, and bank-a for traders, in no app.
+const withApps: Env = {
+  ...env,
+  units: [
+    ...env.units,
+    {
+      id: "issuer",
+      kind: "validator",
+      endpoints: [{ name: "json-api", address: "http://127.0.0.1:20275", protocol: "http", auth: "token" }],
+      parties: { "registry-admin": "registry-admin::1220cc" },
+      users: ["registry-app"],
+      adminToken: "eyJ.admin.issuer",
+    },
+    {
+      id: "market",
+      kind: "validator",
+      endpoints: [{ name: "json-api", address: "http://127.0.0.1:20375", protocol: "http", auth: "token" }],
+      parties: { dex: "dex::1220dd" },
+      users: [],
+      adminToken: "eyJ.admin.market",
+    },
+  ],
+  apps: [
+    { id: "registry", title: "Token registry", validators: ["issuer"], parties: { "registry-admin": "registry-admin::1220cc" }, users: ["registry-app"] },
+    { id: "dex", title: "DEX", validators: ["market"], parties: { dex: "dex::1220dd" }, users: [] },
+  ],
+};
+
+test("the apps section is part of the contract, and an env written before it reads as one of no app", () => {
+  assert.deepEqual(EnvSchema.parse(withApps), withApps);
+  const { apps: _apps, ...before } = env;
+  assert.deepEqual(EnvSchema.parse(before), env);
+  assert.deepEqual(PublicEnvSchema.parse(publicEnv(withApps)).apps, withApps.apps);
+  assert.equal(EnvSchema.safeParse({ ...withApps, apps: [{ id: "dex" }] }).success, false);
+  const open = publicEnv(withApps);
+  open.apps[0]?.validators.push("changed");
+  assert.deepEqual(withApps.apps[0]?.validators, ["issuer"], "a copy, not a view");
+});
+
+test("an env narrowed to apps keeps those apps and the units that run them", () => {
+  const registry = envOfApps(withApps, ["registry"]);
+  assert.deepEqual(
+    registry.units.map((unit) => unit.id),
+    ["issuer"],
+  );
+  assert.deepEqual(
+    registry.apps.map((app) => app.id),
+    ["registry"],
+  );
+  assert.equal(adminTokenOf(registry.units[0] ?? assert.fail()), "eyJ.admin.issuer", "a whole env stays whole");
+  assert.deepEqual(
+    envOfApps(withApps, ["dex", "registry"]).units.map((unit) => unit.id),
+    ["issuer", "market"],
+    "in the env's order",
+  );
+  assert.equal(envOfApps(withApps, []), withApps, "no app: the env as it is");
+  assert.deepEqual(envOfApps(withApps, ["nope"]).units, []);
+  assert.deepEqual(unknownApps(withApps, ["dex", "nope", "other"]), ["nope", "other"]);
+});
+
+test("a party or unit is found in the app whose spec declares it, and a transaction's parties name the apps it is between", () => {
+  assert.equal(envAppOfParty(withApps, "dex::1220dd"), "dex");
+  assert.equal(envAppOfParty(withApps, "alice::1220aa"), null, "a trader's party is in no app");
+  assert.equal(envAppOfUnit(withApps, "issuer"), "registry");
+  assert.equal(envAppOfUnit(withApps, "bank-a"), null);
+  assert.deepEqual(envAppsOfParties(withApps, ["alice::1220aa", "dex::1220dd", "registry-admin::1220cc", "dex::1220dd"]), ["registry", "dex"]);
+  assert.deepEqual(envAppsOfParties(withApps, ["alice::1220aa"]), []);
+});
+
+test("an app's parties are a template's placeholders and variables of their own", () => {
+  assert.equal(renderTemplate("admin={{ apps.registry.parties.registry-admin }}", withApps), "admin=registry-admin::1220cc");
+  assert.throws(() => renderTemplate("{{ apps.nope.parties.x }}", withApps), /network demo has no app nope\. Its apps: registry, dex/);
+  assert.throws(() => renderTemplate("{{ apps.dex.parties.alice }}", withApps), /app dex has no party with the alias alice\. Its parties: dex/);
+  assert.throws(() => renderTemplate("{{ apps.dex.endpoints.json-api }}", withApps), /unknown placeholder/);
+  const variables = envVariables(withApps);
+  assert.deepEqual(
+    variables.filter((variable) => variable.app !== null).map((variable) => `${variable.name}=${variable.value} ${variable.source}`),
+    [
+      "SANDTABLE_APP_REGISTRY_PARTY_REGISTRY_ADMIN=registry-admin::1220cc apps.registry.parties.registry-admin",
+      "SANDTABLE_APP_DEX_PARTY_DEX=dex::1220dd apps.dex.parties.dex",
+    ],
+  );
+  const dotenv = formatDotenv(publicEnv(withApps));
+  assert.match(dotenv, /\n# issuer \(validator, app registry\)\nSANDTABLE_ISSUER_JSON_API=/);
+  assert.match(dotenv, /\n# bank-a \(validator\)\n/);
+  assert.match(dotenv, /\n# app registry \(Token registry\)\nSANDTABLE_APP_REGISTRY_PARTY_REGISTRY_ADMIN=registry-admin::1220cc\n\n# app dex \(DEX\)\n/);
+});
+
+test("the apps section takes each app's created validators and the party ids its units resolved", () => {
+  const units = withApps.units.filter((unit) => unit.id !== "market");
+  const apps = envAppsOf(
+    [
+      {
+        id: "registry",
+        title: "Token registry",
+        source: { kind: "path", path: "r.app.json" },
+        validators: ["issuer", "issuer-2"],
+        parties: ["registry-admin", "later"],
+        users: ["registry-app", "registry-app"],
+        dars: [],
+      },
+      { id: "dex", title: "DEX", source: { kind: "path", path: "d.app.json" }, validators: ["market"], parties: ["dex"], users: [], dars: [] },
+    ],
+    units,
+  );
+  assert.deepEqual(apps, [
+    { id: "registry", title: "Token registry", validators: ["issuer"], parties: { "registry-admin": "registry-admin::1220cc" }, users: ["registry-app"] },
+    { id: "dex", title: "DEX", validators: [], parties: {}, users: [] },
+  ]);
 });

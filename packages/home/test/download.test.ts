@@ -3,9 +3,8 @@ import { createHash } from "node:crypto";
 import { chmod, lstat, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { makeZip } from "@sandtable/dar/testing";
 import { parseSpec, type NetworkSpec } from "@sandtable/model";
-import { ChecksumMismatch, DownloadError, cachedDownload, ensureDownloads, fetchLimited, unpackZip, UnsafeArchive, ARCHIVE_LIMITS } from "../src/index.ts";
+import { ChecksumMismatch, DownloadError, cachedDownload, ensureDownloads, fetchLimited } from "../src/index.ts";
 import { Temp, serve } from "./helpers.ts";
 
 const temp = new Temp();
@@ -88,61 +87,7 @@ test("a download is checked against its sha256 before it is kept, kept by checks
   await assert.rejects(cachedDownload(`${server.base}/app.dar`, "1".repeat(64), options), DownloadError);
 });
 
-function zipOf(entries: { name: string; data?: string; unixMode?: number }[]): Uint8Array {
-  return makeZip(
-    entries.map((entry) => ({
-      name: entry.name,
-      data: text(entry.data ?? ""),
-      method: 8,
-      ...(entry.unixMode === undefined ? {} : { unixMode: entry.unixMode }),
-    })),
-  );
-}
-
-test("an archive unpacks into a new folder, read-only, with its folders", async () => {
-  const dir = await temp.dir();
-  const target = join(dir, "ui");
-  const unpacked = await unpackZip(
-    zipOf([
-      { name: "index.html", data: "<!doctype html>", unixMode: 0o100644 },
-      { name: "assets/", unixMode: 0o040755 },
-      { name: "assets/app.js", data: "console.log(1)" },
-    ]),
-    target,
-  );
-  assert.deepEqual(unpacked, { files: 2, bytes: 29 });
-  assert.equal(await readFile(join(target, "assets", "app.js"), "utf8"), "console.log(1)");
-  assert.equal((await stat(join(target, "index.html"))).mode & 0o777, 0o444);
-  assert.deepEqual(await readdir(dir), ["ui"], "no partial folder left");
-});
-
-test("an archive with a symbolic link, a path outside it, too many entries, or too many bytes is refused, and leaves nothing", async () => {
-  const dir = await temp.dir();
-  const refused = async (bytes: Uint8Array, pattern: RegExp, limits = ARCHIVE_LIMITS): Promise<void> => {
-    await assert.rejects(unpackZip(bytes, join(dir, "ui"), limits), (error: unknown) => error instanceof UnsafeArchive && pattern.test(error.message));
-    assert.deepEqual(await readdir(dir), [], "nothing left behind");
-  };
-  await refused(zipOf([{ name: "index.html" }, { name: "link", data: "/etc/passwd", unixMode: 0o120777 }]), /link is a symbolic link/);
-  await refused(zipOf([{ name: "fifo", unixMode: 0o010644 }]), /fifo is neither a file nor a folder/);
-  await refused(zipOf([{ name: "../evil.js" }]), /leaves the archive's folder/);
-  await refused(zipOf([{ name: "a/../../evil.js" }]), /leaves the archive's folder/);
-  await refused(zipOf([{ name: "/etc/evil" }]), /is an absolute path/);
-  await refused(zipOf([{ name: "C:/evil" }]), /is an absolute path/);
-  await refused(zipOf([{ name: "a\\..\\evil" }]), /backslash/);
-  await refused(zipOf([{ name: "index.html" }, { name: "INDEX.html" }]), /is in it twice/);
-  await refused(
-    zipOf([
-      { name: "a", data: "file" },
-      { name: "a/b", data: "under a file" },
-    ]),
-    /is in it twice, as a file and a folder/,
-  );
-  await refused(zipOf([{ name: "a" }, { name: "b" }, { name: "c" }]), /holds 3 entries, more than the 2/, { entries: 2, bytes: 1024 });
-  await refused(zipOf([{ name: "a", data: "x".repeat(2000) }]), /unpacks to 2000 bytes, more than/, { entries: 10, bytes: 1024 });
-  await refused(text("not a zip"), /not a zip archive Sandtable can read/);
-});
-
-function specWith(base: string, sums: { dar: string; ui: string; guide: string }): NetworkSpec {
+function specWith(base: string, sums: { app: string; lib: string }): NetworkSpec {
   const parsed = parseSpec({
     apiVersion: "sandtable/v1",
     name: "packed",
@@ -154,83 +99,71 @@ function specWith(base: string, sums: { dar: string; ui: string; guide: string }
     seed: {
       parties: [{ alias: "alice", on: "bank-a" }],
       users: [{ id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }] }],
-      dars: [{ url: `${base}/app.dar`, sha256: sums.dar, on: ["bank-a"] }],
+      dars: [
+        { url: `${base}/app.dar`, sha256: sums.app, on: ["bank-a"] },
+        { url: `${base}/lib.dar`, sha256: sums.lib, on: ["bank-a"] },
+      ],
     },
-    apps: [{ id: "packed", ui: { archive: { url: `${base}/ui.zip`, sha256: sums.ui } }, on: ["bank-a"], users: ["alice-app"] }],
-    guide: { url: `${base}/GUIDE.md`, sha256: sums.guide },
   });
   assert.ok(parsed.ok, JSON.stringify(parsed.ok ? null : parsed.problems));
   return parsed.value;
 }
 
-test("every file a spec names by URL is put in its folder, checked; what is there already is used as it is", async () => {
-  const dar = text("dar bytes");
-  const ui = zipOf([{ name: "index.html", data: "<!doctype html><title>Packed</title>" }]);
-  const guide = text("# Packed\n");
-  const server = await serve({ "/app.dar": dar, "/ui.zip": ui, "/GUIDE.md": guide });
+test("every DAR a spec names by URL is put in its folder, checked; what is there already is used as it is", async () => {
+  const app = text("app dar bytes");
+  const lib = text("lib dar bytes");
+  const server = await serve({ "/app.dar": app, "/lib.dar": lib });
   const folder = await temp.dir();
   const cacheDir = join(await temp.dir(), "cache");
   const said: string[] = [];
   try {
-    const spec = specWith(server.base, { dar: sha(dar), ui: sha(ui), guide: sha(guide) });
+    const spec = specWith(server.base, { app: sha(app), lib: sha(lib) });
     const first = await ensureDownloads(spec, folder, { cacheDir, say: (line) => said.push(line) });
     assert.deepEqual(first.problems, []);
-    assert.deepEqual(
-      first.fetched.map((item) => item.kind),
-      ["dar", "ui-archive", "guide"],
-    );
-    assert.deepEqual(new Uint8Array(await readFile(join(folder, ".sandtable", "_downloads", `${sha(dar)}.dar`))), dar);
-    assert.equal(await readFile(join(folder, ".sandtable", "_downloads", sha(ui), "index.html"), "utf8"), "<!doctype html><title>Packed</title>");
-    assert.equal(await readFile(join(folder, ".sandtable", "_downloads", `${sha(guide)}.md`), "utf8"), "# Packed\n");
-    // The example's .sandtable folder ignores everything in it, for git.
+    assert.equal(first.fetched.length, 2);
+    assert.deepEqual(new Uint8Array(await readFile(join(folder, ".sandtable", "_downloads", `${sha(app)}.dar`))), app);
+    // The project's .sandtable folder ignores everything in it, for git.
     assert.match(await readFile(join(folder, ".sandtable", ".gitignore"), "utf8"), /^\*$/m);
-    assert.ok(said.some((line) => line === `Checked the DAR against its sha256 ${sha(dar)}`));
+    assert.ok(said.some((line) => line === `Checked the DAR against its sha256 ${sha(app)}`));
 
     const second = await ensureDownloads(spec, folder, { cacheDir });
-    assert.equal(second.present.length, 3);
+    assert.equal(second.present.length, 2);
     // Another folder takes them from the cache.
     const other = await temp.dir();
     const hits = server.hits.length;
     const third = await ensureDownloads(spec, other, { cacheDir });
-    assert.equal(third.cached.length, 3);
+    assert.equal(third.cached.length, 2);
     assert.equal(server.hits.length, hits);
 
     // A copy changed in the folder is replaced by the checked one, from the cache.
-    const copy = join(folder, ".sandtable", "_downloads", `${sha(dar)}.dar`);
+    const copy = join(folder, ".sandtable", "_downloads", `${sha(app)}.dar`);
     await chmod(copy, 0o644);
     await writeFile(copy, "tampered");
     const fourth = await ensureDownloads(spec, folder, { cacheDir });
-    assert.deepEqual(
-      fourth.cached.map((item) => item.kind),
-      ["dar"],
-    );
-    assert.deepEqual(new Uint8Array(await readFile(copy)), dar);
+    assert.equal(fourth.cached.length, 1);
+    assert.deepEqual(new Uint8Array(await readFile(copy)), app);
+    assert.equal((await stat(copy)).mode & 0o777, 0o444, "read-only");
   } finally {
     await server.close();
   }
 });
 
-test("a file whose bytes are not its sha256, or an archive that cannot be unpacked, is a problem at its place in the spec, and the rest still arrive", async () => {
-  const dar = text("dar bytes");
-  const unsafe = zipOf([{ name: "../evil.js", data: "x" }]);
-  const guide = text("# Guide\n");
-  const server = await serve({ "/app.dar": "not the bytes the spec says", "/ui.zip": unsafe, "/GUIDE.md": guide });
+test("a DAR whose bytes are not its sha256 is a problem at its place in the spec, and the rest still arrive", async () => {
+  const app = text("app dar bytes");
+  const lib = text("lib dar bytes");
+  const server = await serve({ "/app.dar": "not the bytes the spec says", "/lib.dar": lib });
   const folder = await temp.dir();
   try {
-    const spec = specWith(server.base, { dar: sha(dar), ui: sha(unsafe), guide: sha(guide) });
+    const spec = specWith(server.base, { app: sha(app), lib: sha(lib) });
     const result = await ensureDownloads(spec, folder, { cacheDir: join(await temp.dir(), "cache") });
     assert.deepEqual(
       result.problems.map((problem) => problem.path),
-      ["seed.dars.0.sha256", "apps.0.ui.archive.url"],
+      ["seed.dars.0.sha256"],
     );
-    assert.match(result.problems[0]?.message ?? "", new RegExp(`has sha256 ${sha(text("not the bytes the spec says"))}, but the spec says ${sha(dar)}`));
-    assert.match(result.problems[1]?.message ?? "", /cannot be unpacked: "..\/evil.js" leaves the archive's folder/);
-    assert.deepEqual(
-      result.fetched.map((item) => item.kind),
-      ["guide"],
-    );
-    await assert.rejects(lstat(join(folder, ".sandtable", "_downloads", `${sha(dar)}.dar`)));
-    await assert.rejects(lstat(join(folder, ".sandtable", "_downloads", sha(unsafe))));
+    assert.match(result.problems[0]?.message ?? "", new RegExp(`has sha256 ${sha(text("not the bytes the spec says"))}, but the spec says ${sha(app)}`));
+    assert.equal(result.fetched.length, 1);
+    await assert.rejects(lstat(join(folder, ".sandtable", "_downloads", `${sha(app)}.dar`)));
+    assert.deepEqual(await readdir(join(folder, ".sandtable", "_downloads")), [`${sha(lib)}.dar`]);
   } finally {
     await server.close();
   }

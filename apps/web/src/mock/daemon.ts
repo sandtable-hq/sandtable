@@ -13,6 +13,7 @@ import {
   coreRoutes,
   CORE_TOPICS,
   ENV_VERSION,
+  envAppsOf,
   EVENTS_PATH,
   hostsLedgerApi,
   publicEnv,
@@ -43,6 +44,7 @@ const MOCK_SEED: Readonly<Record<string, { parties: readonly string[]; users: re
   "bank-a": { parties: ["alice"], users: ["alice-app", "ops-dashboard"] },
   "bank-b": { parties: ["bob"], users: ["bob-app"] },
   issuer: { parties: ["carol"], users: ["issuer-app"] },
+  market: { parties: ["dex-operator"], users: ["dex-app"] },
 };
 
 /** HTTP status the mock answers each error code with: the daemon's, from the model. */
@@ -335,19 +337,15 @@ export function createMockDaemon(options: MockDaemonOptions = {}): MockDaemon {
   }
 
   function env(): Env {
-    return {
-      version: ENV_VERSION,
-      network: network.name,
-      audience: "https://canton.network.global",
-      units: network.units.map((u) => ({
-        id: u.id,
-        kind: u.kind,
-        endpoints: u.endpoints,
-        parties: Object.fromEntries((MOCK_SEED[u.id]?.parties ?? []).map((alias) => [alias, `${alias}::${fingerprint(`${u.id}/${alias}`)}`])),
-        users: [...(MOCK_SEED[u.id]?.users ?? [])],
-        adminToken: `mock-admin-token-${u.id}`,
-      })),
-    };
+    const units: Env["units"] = network.units.map((u) => ({
+      id: u.id,
+      kind: u.kind,
+      endpoints: u.endpoints,
+      parties: Object.fromEntries((MOCK_SEED[u.id]?.parties ?? []).map((alias) => [alias, `${alias}::${fingerprint(`${u.id}/${alias}`)}`])),
+      users: [...(MOCK_SEED[u.id]?.users ?? [])],
+      adminToken: `mock-admin-token-${u.id}`,
+    }));
+    return { version: ENV_VERSION, network: network.name, audience: "https://canton.network.global", units, apps: envAppsOf(network.apps, units) };
   }
 
   // Any user on a unit with a Ledger API gets a made-up token, as POST /api/tokens answers.

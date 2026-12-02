@@ -43,7 +43,9 @@ describe("generated reference pages", () => {
     for (const route of ["GET /api/network", "GET /api/events", "POST /api/deploy/dars", "GET /api/ledger/privacy/updates/:updateId"])
       assert.ok(routes.includes(route), route);
     const spec = pages.get("docs/site/reference/spec-fields.md") ?? "";
-    for (const field of ["`portBase`", "`connects`", "`primaryParty`", "`participantAdmin`"]) assert.ok(spec.includes(field), field);
+    for (const field of ["`portBase`", "`synchronizer`", "`apps[]`", "`primaryParty`", "`participantAdmin`"]) assert.ok(spec.includes(field), field);
+    const app = pages.get("docs/site/reference/app-spec-fields.md") ?? "";
+    for (const field of ["`app`", "`synchronizer`", "`validators[]`", "`primaryParty`"]) assert.ok(app.includes(field), field);
   });
 
   it("refuse two generators that write the same page", async () => {

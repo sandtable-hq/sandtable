@@ -62,7 +62,7 @@ curl -s -X POST "$URL/api/network/changes" \
 
 | `op` | Fields | Does |
 | --- | --- | --- |
-| `add-validator` | `id`, optional `connects` | Adds a validator |
+| `add-validator` | `id`, optional `connects`, which can only name the synchronizer | Adds a validator to `sandtable.json`, as one that belongs to no app |
 | `remove-unit` | `id` | Removes a unit |
 | `set-intent` | `id`, `intent`: `running`, `stopped`, or `offline` | Changes a unit's run intent. It goes into the plan, not the spec |
 | `adopt-party` | `party`: a seed party | Adds a party to the spec's seed |
@@ -96,12 +96,6 @@ curl -s -X POST "$URL/api/tokens" \
 ```
 
 An agent needs operate access for it, because a token carries the user's rights. A unit that does not exist, or is not created yet, answers `404`; one without a Ledger API answers `400`. The contract's fields, and the same values as variables and templates, are in [Connect your app](../apps/connect.md).
-
-## An example's apps
-
-`GET /api/apps` lists the example's apps, each with its address and its gateway's status, and whether the example is approved as it is now. `GET /api/apps/review` answers the review, with the `fingerprint` to approve. `POST /api/apps/approve` with `{ "fingerprint": "<the review's>" }` approves it; if the example changed since the review, it answers `409` (`stale-revision`) and approves nothing. Approving is for your session only, never an agent. The app gateways are not part of this API: each listens on its own port. See [Open an example](../apps/open.md).
-
-`GET /api/apps/guide` answers the example's guide: its text, its steps, the step started last, each started step's mark, and how many updates each validator received since. `POST /api/apps/guide/steps/<step>/start` starts a step and answers the same; it is a change, so an agent needs operate access. `GET /api/apps/calls` answers the ledger calls the apps made through their gateways, newest first; `?app=<id>` keeps one app's. The topics `apps/guide` and `apps/calls` carry the same as they change. See [Follow a guide](../apps/guide.md) and [the call log](../apps/open.md#the-call-log).
 
 ## Errors
 

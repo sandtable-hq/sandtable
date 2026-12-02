@@ -5,13 +5,13 @@
 
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { BUNDLED_EXAMPLES, TEMPLATE_EXAMPLE } from "@sandtable/install";
+import { SAMPLES } from "@sandtable/install";
 import { buildPackage, type BuildResult } from "./build.ts";
 import { PACKAGE_BINS, PACKAGE_FOLDERS, PACKAGE_NAME } from "./manifest.ts";
 import { verifyPackage } from "./verify.ts";
@@ -57,14 +57,11 @@ test("the package holds the runtime modules as JavaScript, the web app, the stac
     "stacks/splice-0.10.3.json",
     "presets/minimal.json",
     "presets/ten-validators.json",
-    `examples/${TEMPLATE_EXAMPLE}/sandtable.json`,
-    `examples/${TEMPLATE_EXAMPLE}/ui/sandtable.js`,
-    `examples/${TEMPLATE_EXAMPLE}/daml/my-example-0.1.0.dar`,
-    ...BUNDLED_EXAMPLES.flatMap((name) => [`examples/${name}/sandtable.json`, `examples/${name}/GUIDE.md`, `examples/${name}/ui/index.html`]),
+    ...SAMPLES.flatMap((name) => [`samples/${name}/sandtable.json`, `samples/${name}/README.md`]),
   ])
     assert.ok(files.has(path), path);
   // Every feature's server/ and shared/ entry, which the daemon, the CLI, and the MCP server discover.
-  for (const feature of ["agents", "apps", "connect", "deploy", "ledger", "network", "permissions", "topology"])
+  for (const feature of ["agents", "connect", "deploy", "ledger", "network", "permissions", "topology", "wallet"])
     for (const area of ["server", "shared"])
       assert.equal(files.has(`features/${feature}/${area}/index.js`), await sourceExists(`features/${feature}/${area}/index.ts`), `${feature}/${area}`);
   assert.equal((await readFile(join(built.dir, "apps/web/dist/assets/app.js"), "utf8")).includes("sourceMappingURL"), false);
@@ -78,14 +75,13 @@ test("the package leaves out TypeScript, tests, the testkit, fixtures, the web a
     /^packages\/testkit\//,
     /^features\/[^/]+\/web\//,
     /^apps\/(?:web\/(?!dist\/)|docs\/|desktop\/)/,
-    /^examples\/test\//,
     /^(?:docs|e2e|fixtures|tools)\//,
     /(?:^|\/)\.[^/]+/,
   ];
-  // An example is shipped whole, its Daml tests included: they are the example's, not Sandtable's.
-  for (const path of built.files.filter((file) => !file.startsWith("examples/"))) for (const pattern of unwanted) assert.doesNotMatch(path, pattern);
-  assert.ok(built.files.includes("examples/hello/daml/test/HelloTest.daml"));
-  for (const path of built.files.filter((file) => file.startsWith("examples/"))) assert.doesNotMatch(path, /(?:^|\/)\.[^/]+/);
+  // A sample is shipped whole, its Daml tests included: they are the sample's, not Sandtable's.
+  for (const path of built.files.filter((file) => !file.startsWith("samples/"))) for (const pattern of unwanted) assert.doesNotMatch(path, pattern);
+  assert.ok(built.files.includes("samples/hello/daml/test/HelloTest.daml"));
+  for (const path of built.files.filter((file) => file.startsWith("samples/"))) assert.doesNotMatch(path, /(?:^|\/)\.[^/]+/);
   const tops = new Set(built.files.map((path) => path.split("/")[0]));
   assert.deepEqual([...tops].sort(), ["README.md", ...PACKAGE_FOLDERS, "package.json"].sort());
 });
@@ -152,23 +148,21 @@ async function node(args: string[], cwd: string, env: Record<string, string> = {
   }
 }
 
-test("compiled, it runs with type stripping off: help, new, and check, with the template from inside the package", async () => {
+test("compiled, it runs with type stripping off: help, and check on a copy of the sample it holds", async () => {
   const cli = join(built.dir, "apps", "cli", "src", "main.js");
   const cwd = await mkdtemp(join(temp, "cwd-"));
   const env = { SANDTABLE_HOME: join(temp, "home") };
   const help = await node([cli, "help"], cwd, env);
   assert.equal(help.code, 0, help.err);
-  assert.match(help.out, /new <folder> {4}Start an example of your own/);
+  assert.match(help.out, /start \[folder\] +Start Sandtable for a project folder/);
   assert.match(help.out, /Commands from the ledger feature/);
-  const made = await node([cli, "new", "my-example"], cwd, env);
-  assert.equal(made.code, 0, made.err);
-  assert.match(made.out, /from the example template that ships with Sandtable/);
-  const checked = await node([cli, "check", "my-example"], cwd, env);
+  await cp(join(built.dir, "samples", "hello"), join(cwd, "hello"), { recursive: true });
+  const checked = await node([cli, "check", "hello"], cwd, env);
   assert.equal(checked.code, 0, checked.err);
-  assert.match(checked.out, /is ready to open: 3 units, 1 DAR, 1 app/);
+  assert.match(checked.out, /is ready to start: 1 app \(hello\), an SV and 2 validators/);
 });
 
-test("compiled, it knows it is the package: the daemon open starts and the MCP server the Agents screen hands out are the package's", async () => {
+test("compiled, it knows it is the package: the daemon start starts and the MCP server the Agents screen hands out are the package's", async () => {
   const script = [
     `const { install, versionOf } = await import(${JSON.stringify(pathToFileURL(join(built.dir, "packages/install/src/index.js")).href)});`,
     `const { findMcpEntry, launchFor } = await import(${JSON.stringify(pathToFileURL(join(built.dir, "features/agents/server/launch.js")).href)});`,

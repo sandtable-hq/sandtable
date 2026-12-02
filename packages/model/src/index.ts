@@ -4,6 +4,7 @@
 
 export * from "./names.ts";
 export * from "./spec.ts";
+export * from "./spec-v2.ts";
 export * from "./revision.ts";
 export * from "./lock.ts";
 export * from "./stack.ts";
@@ -13,6 +14,7 @@ export * from "./network.ts";
 export * from "./env.ts";
 export * from "./env-format.ts";
 export * from "./env-template.ts";
+export * from "./apps.ts";
 export * from "./plan.ts";
 export * from "./ledger.ts";
 export * from "./nodes.ts";

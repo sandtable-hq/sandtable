@@ -13,6 +13,22 @@ or, with this Node:
 
 `sandtable daemon` runs the daemon that comes with the CLI you ran, in the foreground. The second command names the same daemon by its full path: `apps/daemon/src/main.ts` in a checkout, `apps/daemon/src/main.js` in the installed package. The CLI looks for `.sandtable/<network>/daemon.json` in the project directory, which the daemon writes while it runs. Start the daemon for that project, or pass the right `--root`. If the file exists but the daemon does not answer, it stopped without cleaning up: start it again.
 
+## sandtable start starts nothing
+
+```text
+/path/to/my-net/sandtable.json cannot be started:
+  sandtable.json seed.dars.0.sha256: ./app.dar has sha256 9f2c…, but the spec says 4be1…
+Nothing was started.
+```
+
+`start` checks the spec, and every DAR it names, before it starts anything, and lists every problem with its path in the spec. Fix them, and run `sandtable check <folder>` to check again without starting anything. A DAR named by URL that cannot be downloaded, or whose download has another sha256, is a problem at its `url` or `sha256`.
+
+When the spec is fine but the daemon does not come up, `start` says `the daemon did not start` with its exit code, or that it did not answer within 120 seconds, and prints the lines the daemon wrote. The daemon's first start downloads the stack's upstream files: see [The daemon cannot fetch upstream files](#the-daemon-cannot-fetch-upstream-files).
+
+## The network still runs after Ctrl-C
+
+That is intended. Ctrl-C stops Sandtable, not the network's containers, and `start` says which units keep running. To stop them, keeping their data, start Sandtable again with `sandtable start <folder>`. When every unit already runs, it has nothing to do; if it offers a plan, answer no. Then run `sandtable down --root <folder>` in another terminal, and press Ctrl-C.
+
 ## The daemon mentions a .workbench/ folder
 
 Sandtable was called Canton Workbench before. A project from then keeps its state in `.workbench/`, and its network's containers are named `wb-<network>-*`. Sandtable keeps its state in `.sandtable/` and does not read the old folder, so it neither sees nor manages a network made then. Stop that network with the version that made it before you bring one up here: both would use the same ports.
@@ -65,7 +81,7 @@ Or raise the disk limit in Docker Desktop's settings, if your computer has the r
 
 ## A plan fails while you read it
 
-A plan's safe steps run at once, while it waits for you to approve the disruptive ones. When one of them fails before your answer arrives, `sandtable up` and `sandtable open` say `failed before the approval reached it, so nothing was approved`, then name the step that failed and why. Fix the cause and run the command again.
+A plan's safe steps run at once, while it waits for you to approve the disruptive ones. When one of them fails before your answer arrives, `sandtable up` and `sandtable start` say `failed before the approval reached it, so nothing was approved`, then name the step that failed and why. Fix the cause and run the command again.
 
 ## The daemon cannot fetch upstream files
 

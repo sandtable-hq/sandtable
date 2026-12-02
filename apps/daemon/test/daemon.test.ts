@@ -114,7 +114,7 @@ test("the daemon listens on loopback, writes its owner-only daemon file, and gua
 test("the spec file can be named, and its network is the one served", async () => {
   const h = await harness();
   cleanups.push(() => h.cleanup());
-  await writeFile(join(h.dir, "alt.json"), JSON.stringify({ apiVersion: "sandtable/v1", name: "alt", stack: "s", units: [{ id: "global", kind: "sv" }] }));
+  await writeFile(join(h.dir, "alt.json"), JSON.stringify({ apiVersion: "sandtable/v2", name: "alt", stack: "s", synchronizer: { id: "global" } }));
   const daemon = createDaemon(depsFor(h, { spec: join(h.dir, "alt.json") }));
   const info = await daemon.start();
   cleanups.push(() => daemon.stop());

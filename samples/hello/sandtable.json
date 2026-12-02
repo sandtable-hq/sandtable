@@ -1,0 +1,48 @@
+{
+  "apiVersion": "sandtable/v2",
+  "name": "hello",
+  "stack": "splice-0.10.3",
+  "runtime": {
+    "layout": "shared",
+    "portBase": 26000
+  },
+  "synchronizer": {
+    "id": "global"
+  },
+  "apps": [
+    {
+      "path": "sandtable.app.json"
+    }
+  ],
+  "validators": [
+    {
+      "id": "bank-b"
+    }
+  ],
+  "seed": {
+    "parties": [
+      {
+        "alias": "bob",
+        "on": "bank-b"
+      }
+    ],
+    "users": [
+      {
+        "id": "bob-app",
+        "on": "bank-b",
+        "rights": [
+          {
+            "actAs": "bob"
+          }
+        ],
+        "primaryParty": "bob"
+      }
+    ],
+    "dars": [
+      {
+        "path": "./daml/sandtable-hello-0.1.0.dar",
+        "on": ["bank-b"]
+      }
+    ]
+  }
+}

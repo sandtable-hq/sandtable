@@ -45,7 +45,7 @@ export const UpdatePageRequestSchema = z.preprocess(
   z.strictObject({
     // Only updates with an offset below this. Absent for the newest page.
     before: z.coerce.number().int().positive().optional(),
-    // Only updates with an offset above this one, such as the offset a guide step was started at.
+    // Only updates with an offset above this one, such as the ledger end before an action.
     after: z.coerce.number().int().nonnegative().optional(),
     limit: z.coerce.number().int().min(1).max(MAX_UPDATE_PAGE).optional(),
     // Only updates this party witnessed. A party id or an alias.
@@ -105,6 +105,8 @@ export const LiveRequestSchema = z.preprocess(
     party: party.optional(),
     template: template.optional(),
     limit: z.coerce.number().int().min(1).max(MAX_LIVE).optional(),
+    // The app filter (PLAN.md v6, phase A8): an app id, or several separated by commas.
+    app: z.string().trim().min(1).optional(),
   }),
 );
 export type LiveRequest = z.output<typeof LiveRequestSchema>;
@@ -308,6 +310,10 @@ export interface LiveSnapshot {
   // the package ids the units list, so the web can apply the same filter to what arrives.
   filter: { unit: string | null; party: string | null; template: ResolvedTemplateRef | null };
   collectors: LedgerCollectorStatus[];
+  // The apps each update belongs to, by update id (model apps.ts): those whose validators hold it, among
+  // the headers listed, and those whose parties witnessed it. Two or more: it is between them. Only
+  // updates of some app are listed; empty for a network of no app.
+  apps: Record<string, string[]>;
 }
 
 // Event data on LEDGER_TOPICS.updates: updates a live collector stored, newest last. `dropped` is

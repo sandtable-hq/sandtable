@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { callerMay, routeAccess } from "@sandtable/model";
+import { callerMay, routeAccess, type NetworkSnapshot } from "@sandtable/model";
+import type { DarListResponse, PartyListResponse, UserListResponse } from "../shared/types.ts";
 import deploy, { createDeployModule } from "./index.ts";
 import { deployRoutes } from "../shared/routes.ts";
 import { harness, memoryDeps } from "./testing.ts";
@@ -67,4 +68,36 @@ test("watch mode runs as the module's service, and its routes answer through the
   assert.equal(start.body.safeParse({}).success, true);
   assert.equal(start.body.safeParse({ force: true }).success, false);
   await assert.rejects(start.handle({ params: {}, body: undefined, query: {}, signal: new AbortController().signal }, h.ctx), /dpm was not found/);
+});
+
+test("party list, user list, and deploy dars take app: that app's validators, and an app the network lacks is refused", async () => {
+  const h = harness();
+  h.nodes["bank-a"]!.parties.push({ party: "alice::1220", local: true });
+  h.nodes["bank-b"]!.parties.push({ party: "dex::1220", local: true });
+  // A DEX on bank-b.
+  h.ctx.network.snapshot = async () =>
+    ({
+      specRevision: "rev-on-disk",
+      apps: [{ id: "dex", title: "DEX", source: { kind: "path", path: "d.json" }, validators: ["bank-b"], parties: [], users: [], dars: [] }],
+    }) as unknown as NetworkSnapshot;
+  h.ctx.network.env = async () => Promise.reject(new Error("not read"));
+  const module = createDeployModule({ store: () => memoryDeps().store({ specDir: "/p", stateDir: "/p/.sandtable/demo" }) });
+  const call = async (path: string, app: string) => {
+    const route = module.routes.find((candidate) => candidate.path === path && candidate.method === "GET");
+    assert.ok(route);
+    return route.handle({ params: {}, body: undefined, query: { app }, signal: new AbortController().signal }, h.ctx);
+  };
+  const parties = (await call(deployRoutes.parties.path, "dex")) as PartyListResponse;
+  assert.deepEqual(
+    parties.units.map((unit) => unit.unit),
+    ["bank-b"],
+  );
+  const users = (await call(deployRoutes.users.path, "dex")) as UserListResponse;
+  assert.deepEqual(
+    users.units.map((unit) => unit.unit),
+    ["bank-b"],
+  );
+  const dars = (await call(deployRoutes.dars.path, "dex")) as DarListResponse;
+  assert.deepEqual(dars.validators, ["bank-b"]);
+  await assert.rejects(call(deployRoutes.parties.path, "registry"), /no app registry: its apps are dex/);
 });

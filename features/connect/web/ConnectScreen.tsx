@@ -1,10 +1,22 @@
 // The Connect screen under /connect: per validator, what an application needs to reach it, its
-// endpoints, parties by alias, users, a token for a user, and snippets that use them. And the
-// whole network's .env and env.json. Everything comes from the core's GET /api/env, which the shell
-// keeps current from the `env` topic, and POST /api/tokens.
+// endpoints, parties by alias, users, a token for a user, and snippets that use them, grouped by the
+// app each validator runs (PLAN.md v6, phase A8). And the network's .env and env.json, or the
+// selected apps' part of them. Everything comes from the core's GET /api/env, which the shell keeps
+// current from the `env` topic, and POST /api/tokens.
 
 import { useId, useState } from "react";
-import { CORE_QUERY_KEYS, coreRoutes, hostsLedgerApi, type Env, type EnvUnit, type LedgerToken, type ScreenProps, type WebContext } from "@sandtable/model";
+import {
+  CORE_QUERY_KEYS,
+  coreRoutes,
+  envVariableName,
+  hostsLedgerApi,
+  type Env,
+  type EnvUnit,
+  type LedgerToken,
+  type PublicEnvApp,
+  type ScreenProps,
+  type WebContext,
+} from "@sandtable/model";
 import {
   Badge,
   Button,
@@ -32,15 +44,17 @@ import {
   defaultChoice,
   downloads,
   endpointLabel,
+  appPartyRows,
   kindLabel,
-  orderedUnits,
   parseEnv,
   partyRows,
   snippet,
   tokenChoices,
+  unitGroups,
   userProblem,
   type Download,
   type SnippetKind,
+  type UnitGroup,
 } from "./view.ts";
 import styles from "./Connect.module.css";
 
@@ -63,9 +77,13 @@ const KEEP_OUT = "It holds admin tokens: keep it out of git.";
 
 export function ConnectScreen({ ctx }: ScreenProps) {
   const env = ctx.useQuery(CORE_QUERY_KEYS.env, async (signal) => parseEnv(await ctx.api.call(coreRoutes.env, { signal })));
+  const filter = ctx.useAppFilter();
   const data = env.data;
-  const files = data === undefined ? null : downloads(data);
-  const units = data === undefined ? [] : orderedUnits(data);
+  const selected = filter.selected;
+  const files = data === undefined ? null : downloads(data, selected);
+  const groups = data === undefined ? [] : unitGroups(data, selected);
+  const units = groups.flatMap((group) => group.units);
+  const whose = selected.length === 0 ? "Every unit's" : `The ${selected.map(filter.titleOf).join(" and ")} part:`;
 
   return (
     <div className={styles.screen}>
@@ -88,14 +106,18 @@ export function ConnectScreen({ ctx }: ScreenProps) {
           <>
             <Button
               disabled={files === null || !("text" in files.dotenv)}
-              title={files !== null && "problem" in files.dotenv ? files.dotenv.problem : `Every unit's values as SANDTABLE_* variables. ${KEEP_OUT}`}
+              title={files !== null && "problem" in files.dotenv ? files.dotenv.problem : `${whose} values as SANDTABLE_* variables. ${KEEP_OUT}`}
               onClick={() => {
                 if (files !== null && "text" in files.dotenv) save(files.dotenv);
               }}
             >
               Download .env
             </Button>
-            <Button disabled={files === null} title={`The connection contract as JSON. ${KEEP_OUT}`} onClick={() => files !== null && save(files.json)}>
+            <Button
+              disabled={files === null}
+              title={`${selected.length === 0 ? "The" : `${whose} the`} connection contract as JSON. ${KEEP_OUT}`}
+              onClick={() => files !== null && save(files.json)}
+            >
               Download env.json
             </Button>
           </>
@@ -142,6 +164,14 @@ export function ConnectScreen({ ctx }: ScreenProps) {
             </div>
           </Card>
         )
+      ) : units.length === 0 && selected.length > 0 ? (
+        <Card>
+          <EmptyState
+            icon="plug"
+            title="Nothing to connect to in this app yet"
+            description="None of its validators has been created. Each appears here once it exists."
+          />
+        </Card>
       ) : units.length === 0 ? (
         <Card>
           <EmptyState
@@ -156,10 +186,99 @@ export function ConnectScreen({ ctx }: ScreenProps) {
           />
         </Card>
       ) : (
-        units.map((unit) => <UnitCard key={unit.id} ctx={ctx} env={data} unit={unit} />)
+        groups.map((group) => (
+          <Group key={group.kind === "app" ? `app-${group.app.id}` : group.kind} ctx={ctx} env={data} group={group} grouped={data.apps.length > 0} />
+        ))
       )}
       <FromYourProject />
     </div>
+  );
+}
+
+// One app with its validators, the validators of no app, or the super validator. A network of no app
+// has one group and no heading.
+function Group({ ctx, env, group, grouped }: { ctx: WebContext; env: Env; group: UnitGroup; grouped: boolean }) {
+  const headingId = useId();
+  const cards = group.units.map((unit) => <UnitCard key={unit.id} ctx={ctx} env={env} unit={unit} />);
+  if (!grouped) return <>{cards}</>;
+  const title = group.kind === "app" ? group.app.title : group.kind === "no-app" ? "Validators of no app" : "Super validator";
+  const description =
+    group.kind === "app"
+      ? `App ${group.app.id}: the validators that run it, and the parties and users its app spec declares.`
+      : group.kind === "no-app"
+        ? "Validators the network spec declares, such as those for the people who use the apps."
+        : "The synchronizer's own node.";
+  return (
+    <section className={styles.group} aria-labelledby={headingId}>
+      <header className={styles.groupHead}>
+        <h2 id={headingId} className={styles.groupTitle}>
+          {title}
+        </h2>
+        <p className={styles.muted}>{description}</p>
+      </header>
+      {group.kind === "app" ? <AppCard app={group.app} /> : null}
+      {group.kind === "app" && group.units.length === 0 ? <p className={styles.muted}>None of its validators has been created yet.</p> : cards}
+    </section>
+  );
+}
+
+// What the app spec declares, under the app's id: as the `apps` section and the SANDTABLE_APP_
+// variables carry it.
+function AppCard({ app }: { app: PublicEnvApp }) {
+  const parties = appPartyRows(app);
+  return (
+    <Card
+      title="What its app spec declares"
+      description={
+        <>
+          Under the id <code className={styles.unitTitle}>{app.id}</code>: in <code>env.json</code>'s <code>apps</code>, the{" "}
+          <code>{envVariableName("APP", app.id)}_</code> variables, and templates.
+        </>
+      }
+    >
+      <div className={styles.column}>
+        <section className={styles.section} aria-label={`Validators of ${app.title}`}>
+          <h3 className={styles.heading}>Validators</h3>
+          {app.validators.length === 0 ? (
+            <p className={styles.muted}>None created yet.</p>
+          ) : (
+            <p>{app.validators.join(", ")}: their endpoints are on the cards below.</p>
+          )}
+        </section>
+        <section className={styles.section} aria-label={`Parties of ${app.title}`}>
+          <h3 className={styles.heading}>Parties</h3>
+          {parties.length === 0 ? (
+            <p className={styles.muted}>None allocated by alias: the app spec declares none, or they are not allocated yet.</p>
+          ) : (
+            <ul className={styles.rows}>
+              {parties.map((party) => (
+                <li key={party.alias} className={styles.appParty}>
+                  <span className={styles.alias}>{party.alias}</span>
+                  <Id value={party.id} head={14} tail={8} what={`the party id of ${party.alias}`} />
+                  <code className={styles.small}>
+                    {party.variable} · {`{{ apps.${app.id}.parties.${party.alias} }}`}
+                  </code>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className={styles.section} aria-label={`Users of ${app.title}`}>
+          <h3 className={styles.heading}>Users</h3>
+          {app.users.length === 0 ? (
+            <p className={styles.muted}>None from the app spec.</p>
+          ) : (
+            <ul className={styles.users}>
+              {app.users.map((user) => (
+                <li key={user} className={styles.user}>
+                  {user}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </Card>
   );
 }
 

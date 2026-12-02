@@ -4,8 +4,9 @@
 //
 // It has a public part and secrets, kept apart in the types so a later consumer, such as the app
 // gateway, can hand out the public part alone:
-//   PublicEnv  the network, the token audience, and per unit its kind, endpoints, parties by alias,
-//              and the ledger users the spec seeds on it. No secrets.
+//   PublicEnv  the network, the token audience, per unit its kind, endpoints, parties by alias,
+//              and the ledger users the spec seeds on it, and per app its validators, parties by
+//              alias, and users. No secrets.
 //   Env        the public part plus each unit's admin token.
 //
 // `version` changes only when a field changes meaning or goes away. A field added within a version
@@ -18,6 +19,7 @@ import { z } from "zod";
 import { ENDPOINT_NAMES, EndpointSchema, type Endpoint } from "./network.ts";
 import { UNIT_ID, USER_ID, USER_ID_RULE, UNIT_ID_RULE } from "./names.ts";
 import { UNIT_KINDS, type UnitKindName } from "./status.ts";
+import type { AppDef } from "./spec-v2.ts";
 
 export const ENV_VERSION = 1;
 
@@ -34,6 +36,20 @@ export interface PublicEnvUnit {
   users: string[];
 }
 
+// An app the network is composed of (PLAN.md v6, phase A8): what its app spec declares, with the
+// values the network resolved. Its endpoints are its validators' endpoints, in `units`.
+export interface PublicEnvApp {
+  // As its app spec names it: `app`.
+  id: string;
+  title: string;
+  // The validators that run it, in its spec's order. As in `units`, one not created yet is left out.
+  validators: string[];
+  // Alias to party id, for the parties its spec declares. A party not allocated yet is left out.
+  parties: Record<string, string>;
+  // The ledger user ids its spec seeds, each once.
+  users: string[];
+}
+
 export interface PublicEnv {
   version: typeof ENV_VERSION;
   network: string;
@@ -42,6 +58,9 @@ export interface PublicEnv {
   // Every unit state knows, in spec order: units the spec names that have not been created yet are
   // left out.
   units: PublicEnvUnit[];
+  // Every app the network spec lists, in its order. Empty for a network of no app, and when read
+  // from an env written before apps were added.
+  apps: PublicEnvApp[];
 }
 
 export interface EnvUnit extends PublicEnvUnit {
@@ -63,11 +82,25 @@ const PublicEnvUnitShape = {
   users: z.array(z.string()),
 };
 
+// `apps` arrived within version 1, so an env without it reads as one of no app.
+const AppsSchema = z
+  .array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      validators: z.array(z.string()),
+      parties: z.record(z.string(), z.string()),
+      users: z.array(z.string()),
+    }),
+  )
+  .default([]);
+
 export const PublicEnvSchema = z.object({
   version: z.literal(ENV_VERSION),
   network: z.string(),
   audience: z.string(),
   units: z.array(z.object(PublicEnvUnitShape)),
+  apps: AppsSchema,
 });
 
 export const EnvSchema = z.object({
@@ -75,7 +108,12 @@ export const EnvSchema = z.object({
   network: z.string(),
   audience: z.string(),
   units: z.array(z.object({ ...PublicEnvUnitShape, adminToken: z.string() })),
+  apps: AppsSchema,
 });
+
+function copyApp(app: PublicEnvApp): PublicEnvApp {
+  return { id: app.id, title: app.title, validators: [...app.validators], parties: { ...app.parties }, users: [...app.users] };
+}
 
 // The public part of an env: the same, without any secret.
 export function publicEnv(env: PublicEnv | Env): PublicEnv {
@@ -90,7 +128,56 @@ export function publicEnv(env: PublicEnv | Env): PublicEnv {
       parties: { ...unit.parties },
       users: [...unit.users],
     })),
+    apps: env.apps.map(copyApp),
   };
+}
+
+// The env's apps section: each app the spec resolved, with the validators of `units` that run it and
+// the party ids `units` give its aliases.
+export function envAppsOf(apps: readonly AppDef[], units: readonly PublicEnvUnit[]): PublicEnvApp[] {
+  const created = new Set(units.map((unit) => unit.id));
+  const partyIds = new Map(units.flatMap((unit) => Object.entries(unit.parties)));
+  return apps.map((app) => ({
+    id: app.id,
+    title: app.title,
+    validators: app.validators.filter((id) => created.has(id)),
+    parties: Object.fromEntries(app.parties.flatMap((alias) => (partyIds.has(alias) ? [[alias, partyIds.get(alias) ?? ""]] : []))),
+    users: [...new Set(app.users)],
+  }));
+}
+
+// The app ids of `ids` the env does not have, in the order given.
+export function unknownApps(env: Pick<PublicEnv, "apps">, ids: readonly string[]): string[] {
+  return ids.filter((id) => !env.apps.some((app) => app.id === id));
+}
+
+// The env narrowed to some apps, for `sandtable env --app` and the Connect screen's filter: those
+// apps, and the units that run them, in the env's order. Ids the env does not have select nothing;
+// unknownApps names them. With no id, the env as it is.
+export function envOfApps<E extends PublicEnv | Env>(env: E, ids: readonly string[]): E {
+  if (ids.length === 0) return env;
+  const apps = env.apps.filter((app) => ids.includes(app.id));
+  const units = new Set(apps.flatMap((app) => app.validators));
+  return { ...env, units: env.units.filter((unit) => units.has(unit.id)), apps: apps.map(copyApp) };
+}
+
+// The app whose spec declares a party, by the party's id. Null for a party of no app, such as a
+// trader's on a wallet validator, and for one the env does not know. One file declares each alias,
+// so a party belongs to one app at most.
+export function envAppOfParty(env: Pick<PublicEnv, "apps">, partyId: string): string | null {
+  return env.apps.find((app) => Object.values(app.parties).includes(partyId))?.id ?? null;
+}
+
+// The app a unit runs, or null for a unit of no app.
+export function envAppOfUnit(env: Pick<PublicEnv, "apps">, unitId: string): string | null {
+  return env.apps.find((app) => app.validators.includes(unitId))?.id ?? null;
+}
+
+// The apps the parties of a transaction belong to, each once, in the env's order. Two or more: the
+// transaction is between those apps.
+export function envAppsOfParties(env: Pick<PublicEnv, "apps">, partyIds: Iterable<string>): string[] {
+  const ids = new Set(partyIds);
+  return env.apps.filter((app) => Object.values(app.parties).some((party) => ids.has(party))).map((app) => app.id);
 }
 
 // The unit's admin token, when the env carries secrets. Null for a public env.

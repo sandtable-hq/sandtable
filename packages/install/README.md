@@ -13,10 +13,10 @@ Everything that finds a file of Sandtable's own, rather than of a project, asks 
 | --- | --- |
 | `install` | The tree this code runs from: `kind` (`checkout` or `package`), `root`, `moduleExtension` (`.ts` or `.js`), and the paths below |
 | `install.features` | `features/`, which the daemon, the CLI, and the MCP server discover by folder. `featureEntry(install, name, "server" \| "shared")` is a feature's `index.ts` or `index.js` |
-| `install.daemonMain`, `cliMain`, `mcpMain` | The entry modules: the daemon `sandtable open` starts as a child process, and the MCP server the Agents screen's setup starts |
+| `install.daemonMain`, `cliMain`, `mcpMain` | The entry modules: the daemon `sandtable start` and `sandtable daemon` start as a child process, and the MCP server the Agents screen's setup starts |
 | `install.webDist` | The web UI the daemon serves. In a checkout it exists once `npm run build -w apps/web` has run; the package always holds it |
-| `install.stacks`, `presets`, `examples` | The stack manifests, the ready-made specs, and the examples that ship with Sandtable |
-| `BUNDLED_EXAMPLES`, `TEMPLATE_EXAMPLE` | `hello`, which `sandtable open hello` copies into the home, and `template`, which `sandtable new` copies |
+| `install.stacks`, `presets`, `samples` | The stack manifests, the ready-made specs, and the samples that ship with Sandtable |
+| `SAMPLES` | The samples by their folder in `samples/`: `hello` |
 | `daemonCommand(root)` | The command that starts the daemon for a project, by the daemon's full path, quoted for the shell. The CLI and the MCP server print it when no daemon runs |
 | `versionOf(install)` | The root `package.json`'s version, which the package takes from the repository's |
 | `installAt(file)` | The tree a module at `file` belongs to, for tests |

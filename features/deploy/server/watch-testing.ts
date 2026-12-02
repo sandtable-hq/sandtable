@@ -191,9 +191,9 @@ export function fakeDpm(...plan: ((input: BuildInput) => Promise<BuildResult>)[]
   return dpm;
 }
 
-// A copy of an example's daml/ folder, as an example's project holds it, in `specDir`.
-export async function copyExampleDaml(example: "hello" | "template", specDir: string): Promise<string> {
+// A copy of a sample's daml/ folder, as the sample's project holds it, in `specDir`.
+export async function copySampleDaml(sample: "hello", specDir: string): Promise<string> {
   const target = join(specDir, "daml");
-  await cp(join(REPO, "examples", example, "daml"), target, { recursive: true, filter: (source) => !source.includes(`${"/"}.daml`) });
+  await cp(join(REPO, "samples", sample, "daml"), target, { recursive: true, filter: (source) => !source.includes(`${"/"}.daml`) });
   return target;
 }

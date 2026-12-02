@@ -87,6 +87,7 @@ function world(): World {
     links: [],
     departed: [{ id: "c1", instanceId: "c1-1", participantId: `PAR::${uid.c1}`, removedAt: "2026-11-29T12:00:00.000Z" }],
     memory: null,
+    apps: [],
   };
 
   const everyone = [

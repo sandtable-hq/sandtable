@@ -1,7 +1,7 @@
-// How the phase A0 experiments E15 and E20 talk to the JSON Ledger API: directly with a user's token,
-// or through an app's gateway, which adds the token itself. One call function for both, which never
-// throws on an HTTP status and keeps what a comparison needs (status, headers, raw and decoded bytes,
-// time); the request bodies the experiments send; and one reader for the messages of every stream.
+// How the phase A0 experiments talk to the JSON Ledger API, directly with a user's token: one call
+// function, which never throws on an HTTP status and keeps status, headers, raw and decoded bytes, and
+// time; the request bodies the experiments send; and one reader for the messages of every stream. E15
+// also compared answers through v5's app gateway, which PLAN.md v6 removed.
 //
 // Shapes, from the JSON Ledger API OpenAPI document on docs.canton.network (version 3.7.5, a patch
 // newer than the stack) and its AsyncAPI channel pages, and from the Canton source at the stack's
@@ -25,7 +25,7 @@ import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
 // Where a call goes and how it is authenticated. The token of a direct target is in its headers and
 // subprotocols only: never put a target in a finding.
 export interface LedgerTarget {
-  via: "direct" | "gateway";
+  via: "direct";
   // Every JSON Ledger API path is appended to it.
   base: string;
   headers: Readonly<Record<string, string>>;
@@ -39,16 +39,6 @@ export function directTarget(base: string, token: string): LedgerTarget {
     base: base.replace(/\/+$/, ""),
     headers: { authorization: `Bearer ${token}` },
     wsProtocols: ["daml.ws.auth", `jwt.token.${token}`],
-  };
-}
-
-// The gateway adds the token, so a page sends none and offers only `daml.ws.auth`.
-export function gatewayTarget(gateway: string, unit: string, user: string): LedgerTarget {
-  return {
-    via: "gateway",
-    base: `${gateway.replace(/\/+$/, "")}/sandtable/ledger/${encodeURIComponent(unit)}/${encodeURIComponent(user)}`,
-    headers: {},
-    wsProtocols: ["daml.ws.auth"],
   };
 }
 
@@ -227,82 +217,6 @@ export function ledgerErrorOf(value: unknown): LedgerError | null {
 
 // Fields of an error that differ on every call even when the error is the same: the trace and
 // correlation ids, and the trace and submission ids the node also puts in the context.
-const VOLATILE_ERROR_FIELDS = ["traceId", "correlationId"];
-const VOLATILE_CONTEXT_FIELD = /^(tid|trace[_-]?id|correlation[_-]?id|submission[_-]?id)$/i;
-
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  const object = record(value);
-  if (object === null) return value;
-  return Object.fromEntries(
-    Object.keys(object)
-      .sort()
-      .map((key) => [key, canonical(object[key])]),
-  );
-}
-
-// A body to compare two answers by: JSON with sorted keys and an error's trace ids removed, or the
-// text trimmed.
-export function comparableBody(body: string): string {
-  const parsed = jsonOf(body);
-  if (parsed === undefined) return body.trim();
-  const object = record(parsed);
-  if (object !== null && ledgerErrorOf(object) !== null) {
-    const copy: Record<string, unknown> = { ...object };
-    for (const field of VOLATILE_ERROR_FIELDS) delete copy[field];
-    const context = record(copy["context"]);
-    if (context !== null) copy["context"] = Object.fromEntries(Object.entries(context).filter(([key]) => !VOLATILE_CONTEXT_FIELD.test(key)));
-    return JSON.stringify(canonical(copy));
-  }
-  return JSON.stringify(canonical(parsed));
-}
-
-export function contentTypeOf(headers: IncomingHttpHeaders): string {
-  return String(headers["content-type"] ?? "")
-    .replace(/\s+/g, "")
-    .toLowerCase();
-}
-
-// How two answers to the same call differ: status, content type, and body as comparableBody reads
-// them. Empty when they are the same.
-export function answerDifferences(direct: HttpAnswer, gateway: HttpAnswer): string[] {
-  const differences: string[] = [];
-  if (direct.status !== gateway.status) differences.push(`status ${direct.status} directly, ${gateway.status} through the gateway`);
-  if (contentTypeOf(direct.headers) !== contentTypeOf(gateway.headers))
-    differences.push(`content type "${contentTypeOf(direct.headers)}" directly, "${contentTypeOf(gateway.headers)}" through the gateway`);
-  if (comparableBody(direct.text) !== comparableBody(gateway.text)) differences.push(`the bodies differ (${direct.bytes} and ${gateway.bytes} bytes)`);
-  if ((direct.error === null) !== (gateway.error === null))
-    differences.push(`the connection failed ${direct.error === null ? "through the gateway" : "directly"}: ${direct.error ?? gateway.error ?? ""}`);
-  return differences;
-}
-
-// Headers that belong to one connection or one moment, left out when comparing answers.
-const PER_CONNECTION_HEADERS = new Set(["date", "connection", "keep-alive", "transfer-encoding", "content-length"]);
-
-// Which response headers one side has and the other lacks, and which have other values.
-export function headerDifferences(
-  direct: IncomingHttpHeaders,
-  gateway: IncomingHttpHeaders,
-): { onlyDirect: string[]; onlyGateway: string[]; changed: string[] } {
-  const names = (headers: IncomingHttpHeaders): Set<string> =>
-    new Set(
-      Object.keys(headers)
-        .map((name) => name.toLowerCase())
-        .filter((name) => !PER_CONNECTION_HEADERS.has(name)),
-    );
-  const left = names(direct);
-  const right = names(gateway);
-  const value = (headers: IncomingHttpHeaders, name: string): string => {
-    const found = headers[name];
-    return Array.isArray(found) ? found.join(", ") : String(found ?? "");
-  };
-  return {
-    onlyDirect: [...left].filter((name) => !right.has(name)).sort(),
-    onlyGateway: [...right].filter((name) => !left.has(name)).sort(),
-    changed: [...left].filter((name) => right.has(name) && value(direct, name) !== value(gateway, name)).sort(),
-  };
-}
-
 // ---- Requests ------------------------------------------------------------------------------------
 
 export const WILDCARD = { cumulative: [{ identifierFilter: { WildcardFilter: { value: { includeCreatedEventBlob: false } } } }] };

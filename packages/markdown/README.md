@@ -1,6 +1,6 @@
 # @sandtable/markdown
 
-The Markdown parser that the docs site (`apps/docs`) and the guide panel (`features/apps`) share. It turns text into a tree of blocks and inlines, and the UI kit's `Markdown` component renders that tree with React, which escapes every string. HTML in a document is never interpreted: a tag is text, and an HTML comment is dropped.
+The Markdown parser of the docs site (`apps/docs`). It turns text into a tree of blocks and inlines, and the UI kit's `Markdown` component renders that tree with React, which escapes every string. HTML in a document is never interpreted: a tag is text, and an HTML comment is dropped.
 
 Pure TypeScript with no Node or browser imports, so it runs in the browser, in the daemon, and in the CLI.
 
@@ -9,7 +9,7 @@ Pure TypeScript with no Node or browser imports, so it runs in the browser, in t
 ```ts
 import { parseMarkdown, splitSections, linksOf } from "@sandtable/markdown";
 
-const doc = parseMarkdown(source, { schemes: ["sandtable:"] });
+const doc = parseMarkdown(source);
 doc.title; // the first level-1 heading
 doc.headings; // every heading with its GitHub-style anchor
 const { before, sections } = splitSections(doc.blocks, 2); // the text before the first ##, and one section per ##
@@ -27,7 +27,7 @@ linksOf(doc.blocks); // every link target, for checks
 
 The subset: ATX headings (`#` to `####`), paragraphs, `**bold**`, `*italic*` and `_italic_`, `` `code` ``, `[links](target)`, ordered and unordered lists nested by indentation, fenced code blocks with a language, pipe tables with alignment, blockquotes, callouts (a blockquote that starts with **Note**, **Tip**, **Warning**, or **Danger**), thematic breaks, and backslash escapes.
 
-A link with a scheme the reader does not allow is not a link. The docs site allows none beyond the safe three; the guide panel allows `sandtable:`, which it turns into a Sandtable screen or an app's address, never into an href the browser follows by itself.
+A link with a scheme the reader does not allow is not a link. The docs site allows none beyond the safe three. A reader that needs one more names it in `schemes`, and decides what such a link opens through the `Markdown` component's `renderLink`.
 
 ## Tests
 

@@ -10,21 +10,24 @@ These come with the MCP server. The ones that change the network answer with a p
 
 ### `network_status`
 
-The network as observed now: its hosts and units (the SV and the validators), each unit's status and run intent, endpoints, memory, and the spec revision changes are made against.
+The network as observed now: its hosts and units (the SV and the validators), each unit's status and run intent, endpoints, memory, the apps it is composed of, and the spec revision changes are made against. With app, only those apps' validators.
 
 Who may call it: any agent.
 
-Takes no arguments.
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `app` | no | text | Only what belongs to this app, by the id its app spec gives it. Several separated by commas. network\_status lists the apps. |
 
 ### `network_env`
 
-What an application needs to reach the network, the connection contract without its secrets: each unit's kind, endpoints, its parties' ids by alias, and the ledger users the spec seeds on it. As JSON, or as the dotenv file or shell export lines \`sandtable env --format\` writes, with SANDTABLE\_<UNIT>\_<ENDPOINT> and SANDTABLE\_<UNIT>\_PARTY\_<ALIAS> variables. For a token, use mint\_token, which needs operate access.
+What an application needs to reach the network, the connection contract without its secrets: each unit's kind, endpoints, its parties' ids by alias, and the ledger users the spec seeds on it, and each app's validators, parties by alias, and users. As JSON, or as the dotenv file or shell export lines \`sandtable env --format\` writes, with SANDTABLE\_<UNIT>\_<ENDPOINT>, SANDTABLE\_<UNIT>\_PARTY\_<ALIAS>, and SANDTABLE\_APP\_<APP>\_PARTY\_<ALIAS> variables. With app, that app's part only. For a token, use mint\_token, which needs operate access.
 
 Who may call it: any agent.
 
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `format` | no | one of `json`, `dotenv`, `shell` | json (the default), dotenv, or shell. |
+| `app` | no | text | Only what belongs to this app, by the id its app spec gives it. Several separated by commas. network\_status lists the apps. |
 
 ### `mint_token`
 
@@ -130,54 +133,6 @@ Who may call it: agents with operate access.
 | --- | --- | --- | --- |
 | `plan` | no | text | The plan's id, as list\_plans and change\_network give it. |
 
-## Apps tools
-
-One for each command of the apps feature. Each answers with the daemon's JSON.
-
-### `apps`
-
-List the example's apps, each with its address, its gateway's status, and whether the example is approved. The same as [`sandtable apps`](../cli/reference.md#sandtable-apps).
-
-Who may call it: any agent.
-
-Takes no arguments.
-
-### `apps_review`
-
-Show what the example brings before anything of it is served: units, DARs with their checksums and main packages, apps with their UI files, parties, users, the guide, and the fingerprint to approve. The same as [`sandtable apps review`](../cli/reference.md#sandtable-apps-review).
-
-Who may call it: any agent.
-
-Takes no arguments.
-
-### `apps_guide`
-
-Show the example's guide: its text, its steps, the step started last, each started step's mark (the offset each validator had reached), and how many updates each validator has received since. The same as [`sandtable apps guide`](../cli/reference.md#sandtable-apps-guide).
-
-Who may call it: any agent.
-
-Takes no arguments.
-
-### `apps_guide_start`
-
-Start a step of the guide: record the offset each validator's collector has reached as the step's mark, and make it the current step. Starting it again moves the mark. Links in the step with since=step then show what happened after it. The same as [`sandtable apps guide start`](../cli/reference.md#sandtable-apps-guide-start).
-
-Who may call it: agents with operate access.
-
-| Argument | Required | Type | Description |
-| --- | --- | --- | --- |
-| `step` | yes | text | The step's id, the anchor of its heading, such as 2-the-issuer-gives-alice-a-token. |
-
-### `apps_calls`
-
-Show the ledger calls the apps made through their gateways, newest first, the last 500 per app: user, validator, method, path, status, duration, the template and choice of a submission, its update id, and the node's error for a failure. The same as [`sandtable apps calls`](../cli/reference.md#sandtable-apps-calls).
-
-Who may call it: any agent.
-
-| Argument | Required | Type | Description |
-| --- | --- | --- | --- |
-| `app` | no | text | Only this app's calls. |
-
 ## Deploy tools
 
 One for each command of the deploy feature. Each answers with the daemon's JSON.
@@ -201,7 +156,9 @@ List the DARs Sandtable knows, whether each is in the spec, and which validators
 
 Who may call it: any agent.
 
-Takes no arguments.
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `app` | no | text | Only this app's validators, and the DARs its spec declares or they hold. Several apps separated by commas. |
 
 ### `deploy_packages`
 
@@ -231,7 +188,9 @@ List the local parties of every validator, and whether each is in the spec. The 
 
 Who may call it: any agent.
 
-Takes no arguments.
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `app` | no | text | Only this app's validators and their parties. Several apps separated by commas. |
 
 ### `deploy_user_add`
 
@@ -253,7 +212,9 @@ List the users of every validator with their rights, and whether each is in the 
 
 Who may call it: any agent.
 
-Takes no arguments.
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `app` | no | text | Only this app's validators and their users. Several apps separated by commas. |
 
 ### `deploy_submit_create`
 
@@ -324,7 +285,7 @@ Who may call it: any agent.
 | --- | --- | --- | --- |
 | `unit` | yes | text | The unit, such as bank-a. |
 | `party` | no | any JSON value | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
-| `after` | no | any JSON value | Only updates with an offset above this one, such as where a guide step started. Text, or a JSON value. |
+| `after` | no | any JSON value | Only updates with an offset above this one, such as the ledger end before you acted. Text, or a JSON value. |
 | `before` | no | any JSON value | Only updates with an offset below this one, to page back. Text, or a JSON value. |
 | `limit` | no | any JSON value | How many, at most 500. Default 50. Text, or a JSON value. |
 
@@ -361,7 +322,9 @@ Show each unit's update collector: its state, how far it has read, and the recor
 
 Who may call it: any agent.
 
-Takes no arguments.
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `app` | no | text | Only the collectors of this app's validators. Several apps separated by commas. |
 
 ### `ledger_privacy`
 
@@ -410,7 +373,7 @@ Who may call it: any agent.
 
 ### `ledger_recent`
 
-List the newest updates across units, one entry per unit that holds each, filtered by unit, party, or template. The same as [`sandtable ledger recent`](../cli/reference.md#sandtable-ledger-recent).
+List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to. The same as [`sandtable ledger recent`](../cli/reference.md#sandtable-ledger-recent).
 
 Who may call it: any agent.
 
@@ -420,6 +383,7 @@ Who may call it: any agent.
 | `party` | no | any JSON value | Only updates this party witnessed. A party alias from the spec's seed, such as alice, or a party id. Text, or a JSON value. |
 | `template` | no | any JSON value | Only updates that touch this template: Module:Template, #package-name:Module:Template, or a full template id. Text, or a JSON value. |
 | `limit` | no | any JSON value | How many, at most 200. Default 50. Text, or a JSON value. |
+| `app` | no | text | Only updates of this app: held by its validators or witnessed by its parties. Several apps separated by commas. |
 
 ### `ledger_parties`
 
@@ -519,6 +483,7 @@ Who may call it: any agent.
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `unit` | no | text | Only this validator. |
+| `app` | no | text | Only what belongs to this app, by the id its app spec gives it. Several separated by commas. |
 
 ### `permissions_user_create`
 
@@ -594,6 +559,7 @@ Who may call it: any agent.
 | --- | --- | --- | --- |
 | `party` | no | text | One party, by alias or id. |
 | `unit` | no | text | Only parties hosted on this validator. |
+| `app` | no | text | Only what belongs to this app, by the id its app spec gives it. Several separated by commas. |
 
 ### `permissions_user_adopt`
 
@@ -621,6 +587,7 @@ Who may call it: any agent.
 | --- | --- | --- | --- |
 | `unit` | no | text | Only parties hosted on this unit. |
 | `party` | no | text | Only parties whose alias or id contains this text. |
+| `app` | no | text | Only the parties this app's spec declares or its validators host. Several apps separated by commas. |
 | `refresh` | no | true or false | Read from the nodes now, instead of from the cache of the last few seconds. |
 
 ### `topology_vetting`
@@ -632,6 +599,7 @@ Who may call it: any agent.
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `package` | no | text | Only packages whose name or id contains this text. |
+| `app` | no | text | Only this app's validators, and the packages uploaded to them. Several apps separated by commas. |
 | `refresh` | no | true or false | Read from the nodes now, instead of from the cache of the last few seconds. |
 
 ### `topology_members`
@@ -676,4 +644,6 @@ Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it 
 
 Who may call it: any agent.
 
-Takes no arguments.
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `app` | no | text | Only this app's accounts and their transactions. Requests that wait for approval and connected dApps are always listed. Several apps separated by commas. |

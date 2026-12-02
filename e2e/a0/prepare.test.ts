@@ -46,7 +46,7 @@ test("the verified copy of the upstream files is found by checksum, and copied i
   );
   const verified = await findVerifiedUpstream(manifest, candidates);
   assert.equal(verified, join(root, ".workbench", "cache", "upstream"), "the changed copy is passed over");
-  const dirs = [join(root, "lifecycle"), join(root, "examples", "hello")];
+  const dirs = [join(root, "lifecycle"), join(root, "samples", "hello")];
   assert.deepEqual(await seedUpstream(manifest, verified ?? "", dirs), dirs);
   assert.equal(await readFile(join(cacheRootOf(dirs[0]!), "alpha", "localnet", "compose.yaml"), "utf8"), COMPOSE);
   assert.deepEqual(await seedUpstream(manifest, verified ?? "", dirs), [], "a folder with a copy is left alone");

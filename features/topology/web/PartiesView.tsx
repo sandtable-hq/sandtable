@@ -2,7 +2,7 @@
 // that was not read is shown as unknown next to each party, never as not hosting it.
 
 import { Badge, Callout, Card, EmptyState, Id, IconButton, KeyValue, SelectField, Table, TextField, type Column } from "@sandtable/ui";
-import type { ScreenProps } from "@sandtable/model";
+import type { AppFilter, ScreenProps } from "@sandtable/model";
 import {
   filterParties,
   hostingBadges,
@@ -20,20 +20,22 @@ import styles from "./Topology.module.css";
 export function PartiesView({ ctx, route }: ScreenProps) {
   const query = useViewQuery(ctx, "parties");
   const search = useSearch(ctx, route);
+  const filter = ctx.useAppFilter();
   return (
     <div className={styles.view}>
       <QueryState query={query} what="Party hosting">
-        {(hosting) => <Hosting hosting={hosting} search={search} />}
+        {(hosting) => <Hosting hosting={hosting} search={search} filter={filter} />}
       </QueryState>
     </div>
   );
 }
 
-function Hosting({ hosting, search }: { hosting: PartyHosting; search: Search }) {
+function Hosting({ hosting, search, filter }: { hosting: PartyHosting; search: Search; filter: AppFilter }) {
   const text = search.get("q");
   const unit = search.get("unit");
   const selectedId = search.get("party");
-  const rows = filterParties(hosting.parties, { text, unit });
+  // The app filter keeps the parties its apps declare and those hosted on their validators.
+  const rows = filterParties(hosting.parties, { text, unit }).filter((row) => filter.showsParty(row.party, row.hostedOn));
   const selected = hosting.parties.find((row) => row.party === selectedId) ?? null;
   const problems = readProblems(hosting.units, "parties");
   const reveal = useReveal(selected?.party ?? null);
@@ -116,7 +118,7 @@ function Hosting({ hosting, search }: { hosting: PartyHosting; search: Search })
               <PartyDetails row={selected} units={hosting.units} onClose={() => search.set("party", "")} />
             </div>
           ) : null}
-          <UnitsPanel units={hosting.units} />
+          <UnitsPanel units={hosting.units.filter((read) => filter.showsUnit(read.unit))} />
         </div>
       </div>
     </>

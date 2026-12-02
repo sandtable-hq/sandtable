@@ -4,9 +4,10 @@
 // plan (PLAN.md section 7.4).
 
 import {
+  type AppDef,
   CORE_TOPICS,
   ENV_VERSION,
-  appsOf,
+  envAppsOf,
   canonicalJson,
   darFieldOf,
   darKeyOf,
@@ -28,15 +29,27 @@ import {
   type TokenRequest,
 } from "@sandtable/model";
 import { dirname } from "node:path";
-import { PRIVATE_FILE_MODE, checkSpec, ensurePrivateDir, lockFile, readSpec, toJsonText, writeFileAtomic, writeSpec } from "@sandtable/store";
-import { applyChanges, restoreRemoved } from "./changes.ts";
+import { readFile } from "node:fs/promises";
+import {
+  PRIVATE_FILE_MODE,
+  checkFiles,
+  ensurePrivateDir,
+  lockFile,
+  readSpec,
+  sha256OfText,
+  toJsonText,
+  writeFileAtomic,
+  writeSpec,
+  type SpecFile,
+} from "@sandtable/store";
+import { applyChangesToFiles, isFilesBefore, restoreRemovedInFiles } from "./changes.ts";
 import { ADMIN_USER, type NetworkContext } from "./context.ts";
 import { OperationEngine, type EngineOptions } from "./engine.ts";
 import { STATUS_CALL } from "./driver.ts";
 import { ServiceError, messageOf } from "./errors.ts";
 import type { EventBus } from "./events.ts";
 import { linesFor, parseLogLine } from "./logs.ts";
-import { appPorts, updateLock, withAppPorts } from "./lock.ts";
+import { updateLock } from "./lock.ts";
 import { ownershipProblems } from "./ownership.ts";
 import { makePlan, makeRecoveryPlan } from "./planner.ts";
 import { isFinal, type PlanRecord } from "./plan-record.ts";
@@ -70,7 +83,11 @@ interface Follower {
 
 interface CurrentSpec {
   spec: NetworkSpec;
+  // The apps of a v2 network, each with what its spec declared. None for v1.
+  apps: AppDef[];
   raw: unknown;
+  // Every file the network was read from, the network spec first.
+  files: SpecFile[];
   revision: string;
 }
 
@@ -158,6 +175,7 @@ export class NetworkController implements NetworkService {
     const current = await this.#currentSpec();
     return deriveSnapshot(this.#ctx, {
       spec: current.spec,
+      apps: current.apps,
       specRevision: current.revision,
       state: this.#engine.state,
       activity: this.#engine.activity(),
@@ -178,7 +196,7 @@ export class NetworkController implements NetworkService {
   // The connection contract (model env.ts): every unit state knows, in spec order, with its kind, its
   // endpoints, its parties by alias, the users the spec seeds on it, and an admin token.
   async env(): Promise<Env> {
-    const { spec } = await this.#currentSpec();
+    const { spec, apps: appDefs } = await this.#currentSpec();
     const state = this.#engine.state;
     const units: Env["units"] = [];
     for (const unit of spec.units) {
@@ -200,7 +218,8 @@ export class NetworkController implements NetworkService {
         adminToken: this.#ctx.tokens.token(ADMIN_USER),
       });
     }
-    return { version: ENV_VERSION, network: spec.name, audience: this.#ctx.tokens.audience, units };
+    // Each app with what the network resolved for it: its created validators and allocated parties.
+    return { version: ENV_VERSION, network: spec.name, audience: this.#ctx.tokens.audience, units, apps: envAppsOf(appDefs, units) };
   }
 
   // A Ledger API token for a user on a unit that hosts a participant. The user need not exist: the
@@ -275,13 +294,18 @@ export class NetworkController implements NetworkService {
       if (stops && open !== null && !this.#engine.replaceable()) await this.#engine.cancel(open.plan.id, { wait: true });
       this.#assertReplaceable();
       await this.#requireHosts(current.spec);
-      const applied = applyChanges(current.raw, request.changes);
-      const checked = await checkSpec(applied.raw);
+      // Each change goes to the file that declares what it changes (changes.ts applyChangesToFiles).
+      const applied = applyChangesToFiles(current, request.changes);
+      const checked = await checkFiles(applied.files, dirname(this.#ctx.project.spec));
       if (!checked.ok) throw new ServiceError("invalid-spec", "the change would make the spec invalid", checked.problems);
-      if (canonicalJson(applied.raw) !== canonicalJson(current.raw)) await writeSpec(this.#ctx.project.spec, applied.raw);
+      await this.#writeFiles(applied.files, applied.changed);
       const removed = request.changes.flatMap((change) => (change.op === "remove-unit" ? [change.id] : []));
-      const restore = removed.length > 0 ? { before: current.raw, removed } : undefined;
-      return this.#plan({ spec: checked.spec, raw: checked.raw, revision: checked.revision }, applied.intents, restore);
+      const restore = removed.length > 0 ? { before: { files: current.files.map((file) => ({ name: file.name, raw: file.raw })) }, removed } : undefined;
+      return this.#plan(
+        { spec: checked.spec, apps: checked.apps, raw: checked.raw, files: checked.files, revision: checked.revision },
+        applied.intents,
+        restore,
+      );
     });
   }
 
@@ -429,15 +453,20 @@ export class NetworkController implements NetworkService {
         this.#ctx.log(`plan ${id} was cancelled, and ${restore.removed.join(", ")} stay out of the spec: it changed since the plan was made`);
         return plan;
       }
-      const restored = restoreRemoved(current.raw, restore.before, restore.removed);
-      const checked = await checkSpec(restored);
+      // A plan made before PLAN.md v6 kept a v1 spec, which is no longer read: nothing to put back.
+      if (!isFilesBefore(restore.before)) {
+        this.#ctx.log(`plan ${id} was cancelled, and ${restore.removed.join(", ")} stay out of the spec: the plan was made for a sandtable/v1 spec`);
+        return plan;
+      }
+      const back = restoreRemovedInFiles(current.files, restore.before, restore.removed);
+      const checked = await checkFiles(back.files, dirname(this.#ctx.project.spec));
       if (!checked.ok) {
         this.#ctx.log(
           `plan ${id} was cancelled, but ${restore.removed.join(", ")} cannot be put back: ${checked.problems.map((problem) => problem.message).join("; ")}`,
         );
         return plan;
       }
-      await writeSpec(this.#ctx.project.spec, restored);
+      await this.#writeFiles(back.files, back.changed);
       this.#ctx.log(`plan ${id} was cancelled: ${restore.removed.join(", ")} are back in the spec`);
       return plan;
     });
@@ -585,7 +614,17 @@ export class NetworkController implements NetworkService {
     const read = await readSpec(this.#ctx.project.spec);
     if (!read.ok) throw new ServiceError("invalid-spec", `${this.#ctx.project.spec} is not a valid spec`, read.problems);
     this.#lastSpec = read.spec;
-    return { spec: read.spec, raw: read.raw, revision: read.revision };
+    return { spec: read.spec, apps: read.apps, raw: read.raw, files: read.files, revision: read.revision };
+  }
+
+  // Writes the files a change changed. An app spec named by URL is never among them: the change was
+  // refused (changes.ts).
+  async #writeFiles(files: readonly SpecFile[], changed: readonly string[]): Promise<void> {
+    for (const name of changed) {
+      const file = files.find((item) => item.name === name);
+      if (file === undefined || !file.writable) throw new ServiceError("internal", `${name} cannot be written`);
+      await writeSpec(file.path, file.raw);
+    }
   }
 
   #assertReplaceable(): void {
@@ -600,15 +639,18 @@ export class NetworkController implements NetworkService {
     // The seed's files are read before anything changes, so a missing DAR refuses the plan.
     const seed = await seedInputs(current.spec, dirname(this.#ctx.project.spec));
     if (seed.problems.length > 0) throw new ServiceError("invalid-spec", "the seed cannot be applied", seed.problems);
-    if (this.#options.frozen === true) await this.#checkFrozen(current.spec, seed.dars);
-    const apps = await this.#appPorts(current.spec);
+    const appSpecs = await this.#appSpecSums(current);
+    if (this.#options.frozen === true) {
+      await this.#checkFrozen(current.spec, seed.dars);
+      await this.#checkFrozenApps(appSpecs);
+    }
     // Asked before anything changes, so a refusal cancels no plan.
     await this.#requireHosts(current.spec);
     await this.#requireOwnProject(current.spec);
     const replaced = await this.#engine.replaceOpen();
     if (this.#options.frozen !== true) {
       await this.#lockDars(seed.dars);
-      await this.#lockApps(apps);
+      await this.#lockAppSpecs(appSpecs);
     }
     const requested = { ...(replaced?.requestedIntents ?? {}), ...intents };
     // Intents for units the spec no longer has are dropped with them.
@@ -635,6 +677,63 @@ export class NetworkController implements NetworkService {
     return this.#engine.submit(record);
   }
 
+  // Each app spec's source and the sha256 of its file as read now (PLAN.md section 10.2). None for v1.
+  async #appSpecSums(current: CurrentSpec): Promise<Record<string, { source: string; sha256: string }>> {
+    const sums: Record<string, { source: string; sha256: string }> = {};
+    for (const app of current.apps) {
+      const source = app.source.kind === "url" ? app.source.url : app.source.path;
+      const file = current.files.find((item) => item.name === source);
+      if (file === undefined) continue;
+      try {
+        sums[app.id] = { source, sha256: sha256OfText(await readFile(file.path, "utf8")) };
+      } catch (error) {
+        throw new ServiceError("invalid-spec", `${source} cannot be read: ${messageOf(error)}`);
+      }
+    }
+    return sums;
+  }
+
+  // The lock follows the app specs: each one's source and sha256, and only those the network spec
+  // lists. What changed is logged.
+  async #lockAppSpecs(sums: Record<string, { source: string; sha256: string }>): Promise<void> {
+    const entries = Object.entries(sums);
+    const before = await updateLock(this.#ctx, (lock) => {
+      const { appSpecs: _old, ...rest } = lock;
+      return entries.length === 0 ? rest : { ...rest, appSpecs: sums };
+    });
+    for (const [id, entry] of entries) {
+      const old = before?.appSpecs?.[id];
+      if (old === undefined) this.#ctx.log(`the lock now pins app ${id}'s spec, ${entry.source}, at ${entry.sha256}`);
+      else if (old.sha256 !== entry.sha256 || old.source !== entry.source)
+        this.#ctx.log(`app ${id}'s spec changed: the lock now pins ${entry.source} at ${entry.sha256}, it pinned ${old.source} at ${old.sha256}`);
+    }
+  }
+
+  // With --frozen, an app spec whose file differs from the lock, or that the lock does not name,
+  // refuses the plan.
+  async #checkFrozenApps(sums: Record<string, { source: string; sha256: string }>): Promise<void> {
+    const entries = Object.entries(sums);
+    if (entries.length === 0) return;
+    let lock;
+    try {
+      lock = await lockFile(this.#ctx.project.lock).read();
+    } catch (error) {
+      throw new ServiceError("invalid-spec", `with --frozen the lock must be readable: ${messageOf(error)}`);
+    }
+    const problems: { file: string; path: string; message: string }[] = [];
+    for (const [id, entry] of entries) {
+      const locked = lock?.appSpecs?.[id];
+      if (locked === undefined) problems.push({ file: entry.source, path: "", message: `app ${id} is not in the lock` });
+      else if (locked.sha256 !== entry.sha256 || locked.source !== entry.source)
+        problems.push({
+          file: entry.source,
+          path: "",
+          message: `app ${id}'s spec has sha256 ${entry.sha256}, and the lock pins ${locked.source} at ${locked.sha256}`,
+        });
+    }
+    if (problems.length > 0) throw new ServiceError("invalid-spec", "with --frozen, every app spec must match the lock", problems);
+  }
+
   // In development the lock follows the DARs: each one's checksum and main package, and only those
   // the spec names. What changed is logged.
   async #lockDars(dars: Record<string, { sha256: string; mainPackageId: string }>): Promise<void> {
@@ -643,37 +742,6 @@ export class NetworkController implements NetworkService {
       const old = before?.dars[path];
       if (old === undefined) this.#ctx.log(`the lock now pins ${path} at ${entry.sha256}`);
       else if (old.sha256 !== entry.sha256) this.#ctx.log(`${path} changed: the lock now pins ${entry.sha256}, it pinned ${old.sha256}`);
-    }
-  }
-
-  // Each app's gateway port (appPorts), from the lock as it is now. A problem refuses the plan before
-  // anything changes. With --frozen, every app must have the port the lock records.
-  async #appPorts(spec: NetworkSpec): Promise<Record<string, number>> {
-    let lock: Lock | null = null;
-    try {
-      lock = await lockFile(this.#ctx.project.lock).read();
-    } catch (error) {
-      if (this.#options.frozen === true) throw new ServiceError("invalid-spec", `with --frozen the lock must be readable: ${messageOf(error)}`);
-      this.#ctx.log(`the lock cannot be read, so app ports are assigned without it: ${messageOf(error)}`);
-    }
-    const { ports, problems } = appPorts(spec, this.#engine.state?.units ?? {}, lock);
-    if (this.#options.frozen === true) {
-      appsOf(spec).forEach((app, index) => {
-        const locked = lock?.apps?.[app.id]?.port;
-        if (locked === undefined) problems.push({ path: `apps.${index}`, message: `app ${app.id} has no port in the lock` });
-        else if (locked !== ports[app.id]) problems.push({ path: `apps.${index}`, message: `app ${app.id}'s port ${locked} in the lock is no longer free` });
-      });
-    }
-    if (problems.length > 0) throw new ServiceError("invalid-spec", "the apps cannot be given ports", problems);
-    return ports;
-  }
-
-  // The lock follows the spec's apps. A new port is logged.
-  async #lockApps(ports: Record<string, number>): Promise<void> {
-    const before = await updateLock(this.#ctx, (lock) => withAppPorts(lock, ports));
-    for (const [id, port] of Object.entries(ports)) {
-      const old = before?.apps?.[id]?.port;
-      if (old !== port) this.#ctx.log(`the lock now gives app ${id} port ${port}${old === undefined ? "" : `; it gave it ${old}`}`);
     }
   }
 

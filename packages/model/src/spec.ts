@@ -4,14 +4,12 @@
 //
 // Frozen for M1 and M2: an `sv` unit, `validator` units, the shared layout, and a seed of parties,
 // users, and DARs. Synchronizer units (M4), the isolated layout, and seed scripts (M3) extend it
-// through a reviewed change to this file. Phase A2 added `apps` and `guide`, both optional. Phase A4
-// added files named by URL with their sha256: a seed DAR, an app's UI as a zip archive, and the
-// guide (see "Files named by URL" below).
+// through a reviewed change to this file. Phase A4 added DARs named by URL with their sha256 (see
+// "Files named by URL" below). PLAN.md v6 removed v5's `apps` and `guide`: an app is now a part of
+// the network, described by an app spec (spec-v2.ts), and this shape is what the files resolve to.
 
 import { z } from "zod";
 import {
-  APP_ID,
-  APP_ID_RULE,
   EPHEMERAL_PORT_START,
   MIN_PORT_BASE,
   NETWORK_NAME,
@@ -79,12 +77,12 @@ export const SeedUserSchema = z.strictObject({
 });
 
 // ---------------------------------------------------------------------------------------------
-// Files named by URL (PLAN.md section 12, "Examples are code"; phase A4)
+// Files named by URL (PLAN.md section 12, "A spec is code"; phase A4)
 //
-// A spec published on its own names the files it brings by URL, each with its sha256. Sandtable
-// fetches each one, checks it against its sha256 before it is used, keeps it by checksum, and puts a
-// copy in the example's folder under DOWNLOADS_DIR, named by that checksum. Everything that reads the
-// file reads that copy: `darFileOf`, `uiDirOf`, and `guideFileOf` say where it is.
+// A spec names a DAR it does not hold by URL, with its sha256. Sandtable fetches it, checks it
+// against its sha256 before it is used, keeps it by checksum, and puts a copy in the project's folder
+// under DOWNLOADS_DIR, named by that checksum. Everything that reads the file reads that copy:
+// `darFileOf` says where it is.
 
 export const SHA256_HEX = /^[0-9a-f]{64}$/;
 export const SHA256_RULE = "the file's sha256, as 64 lowercase hexadecimal digits";
@@ -114,14 +112,12 @@ export function isDownloadUrl(text: string): boolean {
 // letter).
 export const DOWNLOADS_DIR = ".sandtable/_downloads";
 
-export type DownloadKind = "dar" | "ui-archive" | "guide";
+// A DAR, or an app spec (spec-v2.ts) the network spec names by URL.
+export type DownloadKind = "dar" | "app-spec";
 
-// The copy of a downloaded file in the example's folder, relative to the spec. A UI archive is a
-// folder: its files, unpacked.
+// The copy of a downloaded file in the project's folder, relative to the spec.
 export function downloadedPath(kind: DownloadKind, sha256: string): string {
-  if (kind === "dar") return `${DOWNLOADS_DIR}/${sha256}.dar`;
-  if (kind === "guide") return `${DOWNLOADS_DIR}/${sha256}.md`;
-  return `${DOWNLOADS_DIR}/${sha256}`;
+  return `${DOWNLOADS_DIR}/${sha256}.${kind === "app-spec" ? "app.json" : kind}`;
 }
 
 const sha256Field = z.string().regex(SHA256_HEX, { error: `a sha256 is ${SHA256_RULE}` });
@@ -163,45 +159,6 @@ export const SeedDarUrlSchema = z.strictObject(
 
 export const SeedDarSchema = z.union([SeedDarPathSchema, SeedDarUrlSchema]);
 
-// A path inside the spec's folder, written relative to it with forward slashes: "ui/dist",
-// "GUIDE.md". Not absolute, and never through "..", so everything an example brings is in its folder.
-export const RELATIVE_PATH_RULE = "a path inside the spec's folder, relative to it, with forward slashes and no .. segment";
-export function isRelativeInside(path: string): boolean {
-  if (path === "" || path.includes("\\") || path.includes("\0") || path.startsWith("/") || /^[A-Za-z]:/.test(path)) return false;
-  return path.split("/").every((segment) => segment !== "..");
-}
-const relativePath = z
-  .string()
-  .min(1)
-  .refine(isRelativeInside, { error: `use ${RELATIVE_PATH_RULE}` });
-
-// An app's UI: a folder of the example, or a zip archive of its files fetched from a URL, unpacked
-// into the example's folder once it matches its sha256. `index.html` is at the archive's root.
-export const AppUiSchema = z.union([
-  z.strictObject({
-    // The folder of static files, relative to the spec. It must hold index.html.
-    dir: relativePath,
-  }),
-  z.strictObject({ archive: DownloadSchema }),
-]);
-
-// The guide: a Markdown file of the example, or one fetched from a URL.
-export const GuideSchema = z.union([relativePath, DownloadSchema]);
-
-// An app (PLAN.md section 18, phase A2): a UI as static files that Sandtable serves on its own
-// loopback port, the app gateway, with its ledger calls proxied to the validators it names, acting as
-// the users it declares. The UI never holds a token.
-export const AppSpecSchema = z.strictObject({
-  id: z.string().regex(APP_ID, { error: `an app id is ${APP_ID_RULE}` }),
-  // Shown in Sandtable. Defaults to the id.
-  title: z.string().min(1).max(80).optional(),
-  ui: AppUiSchema,
-  // The validators whose JSON Ledger API the app reaches, by unit id.
-  on: z.array(unitId).min(1),
-  // The ledger users the app may act as. Each is seeded (seed.users) on at least one unit in `on`.
-  users: z.array(userId),
-});
-
 export const RuntimeSpecSchema = z
   .strictObject({
     layout: z.literal("shared").default("shared"),
@@ -225,10 +182,6 @@ export const NetworkSpecShape = z.strictObject({
   runtime: RuntimeSpecSchema,
   units: z.array(UnitSpecSchema).min(1),
   seed: SeedSpecSchema,
-  // Optional and without defaults, so a spec that does not use them parses, and hashes, as before.
-  apps: z.array(AppSpecSchema).optional(),
-  // The example's walkthrough, a Markdown file relative to the spec, or named by URL.
-  guide: GuideSchema.optional(),
 });
 
 export type SvUnitSpec = z.infer<typeof SvUnitSpecSchema>;
@@ -241,9 +194,6 @@ export type SeedDarPath = z.infer<typeof SeedDarPathSchema>;
 export type SeedDarUrl = z.infer<typeof SeedDarUrlSchema>;
 export type SeedDar = z.infer<typeof SeedDarSchema>;
 export type Download = z.infer<typeof DownloadSchema>;
-export type AppUi = z.infer<typeof AppUiSchema>;
-export type Guide = z.infer<typeof GuideSchema>;
-export type AppSpec = z.infer<typeof AppSpecSchema>;
 // After parsing: defaults filled in.
 export type NetworkSpec = z.infer<typeof NetworkSpecShape>;
 // As written in the file: defaults may be left out.
@@ -253,6 +203,9 @@ export interface Problem {
   // Dotted path into the spec, such as "units.2.id". Empty for the whole spec.
   path: string;
   message: string;
+  // The file it is in, when a network is read from more than one (spec-v2.ts): "sandtable.json", or
+  // an app spec by its path or URL as the network spec writes it. Absent for a v1 spec.
+  file?: string | undefined;
 }
 
 // Rules that span fields. Each returns every problem it finds, so a developer sees them all at once.
@@ -289,8 +242,7 @@ export function specProblems(spec: NetworkSpec): Problem[] {
   const { portBase } = spec.runtime;
   if (portBase % PORT_BLOCK_SIZE !== 0 || portBase < MIN_PORT_BASE)
     add(["runtime", "portBase"], `the port base must be a multiple of ${PORT_BLOCK_SIZE}, at least ${MIN_PORT_BASE}`);
-  // Apps' gateways share one block of their own (appBlockCount).
-  const lastPort = portBase + PORT_BLOCK_SIZE * (spec.units.length + appBlockCount(spec));
+  const lastPort = portBase + PORT_BLOCK_SIZE * spec.units.length;
   if (lastPort > EPHEMERAL_PORT_START) add(["runtime", "portBase"], `port blocks up to ${lastPort} reach the ephemeral port range at ${EPHEMERAL_PORT_START}`);
 
   const aliases = new Map<string, { index: number; on: string }>();
@@ -330,38 +282,7 @@ export function specProblems(spec: NetworkSpec): Problem[] {
     });
   });
 
-  const appIds = new Map<string, number>();
-  (spec.apps ?? []).forEach((app, index) => {
-    const earlier = appIds.get(app.id);
-    if (earlier !== undefined) add(["apps", index, "id"], `app id "${app.id}" is also used by apps.${earlier}`);
-    else appIds.set(app.id, index);
-    const on = new Set<string>();
-    app.on.forEach((target, position) => {
-      if (on.has(target)) add(["apps", index, "on", position], `"${target}" is named twice`);
-      on.add(target);
-      if (!validators.has(target)) add(["apps", index, "on", position], `"${target}" is not a validator in this spec`);
-    });
-    const declared = new Set<string>();
-    app.users.forEach((user, position) => {
-      if (declared.has(user)) add(["apps", index, "users", position], `user "${user}" is named twice`);
-      declared.add(user);
-      if (!spec.seed.users.some((seeded) => seeded.id === user && on.has(seeded.on)))
-        add(["apps", index, "users", position], `"${user}" is not seeded (seed.users) on any of the app's units: ${app.on.join(", ")}`);
-    });
-  });
-
   return problems;
-}
-
-// The port blocks the apps' gateways take after the units' blocks: one for every app, when there is
-// any (PORT_BLOCK_SIZE gateways fit in it).
-export function appBlockCount(spec: Pick<NetworkSpec, "apps">): number {
-  return (spec.apps ?? []).length > 0 ? 1 : 0;
-}
-
-// The spec's apps, or none.
-export function appsOf(spec: Pick<NetworkSpec, "apps">): AppSpec[] {
-  return spec.apps ?? [];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -387,54 +308,23 @@ export function darFieldOf(dar: SeedDar): "path" | "url" {
   return "url" in dar ? "url" : "path";
 }
 
-// The folder an app's UI is served from, relative to the spec: its `dir`, or where its archive is
-// unpacked.
-export function uiDirOf(app: Pick<AppSpec, "ui">): string {
-  return "archive" in app.ui ? downloadedPath("ui-archive", app.ui.archive.sha256) : app.ui.dir;
-}
-
-// The archive an app's UI comes from, or null for a folder of the example.
-export function uiArchiveOf(app: Pick<AppSpec, "ui">): Download | null {
-  return "archive" in app.ui ? app.ui.archive : null;
-}
-
-// The guide's file, relative to the spec, or undefined when the spec names none.
-export function guideFileOf(spec: Pick<NetworkSpec, "guide">): string | undefined {
-  const guide = spec.guide;
-  if (guide === undefined) return undefined;
-  return typeof guide === "string" ? guide : downloadedPath("guide", guide.sha256);
-}
-
-// How the guide is named: its path, or its URL.
-export function guideNameOf(spec: Pick<NetworkSpec, "guide">): string | undefined {
-  const guide = spec.guide;
-  return guide === undefined || typeof guide === "string" ? guide : guide.url;
-}
-
 // One file the spec names by URL.
 export interface SpecDownload {
   kind: DownloadKind;
   url: string;
   sha256: string;
-  // Where it is named in the spec, dotted: "seed.dars.0", "apps.1.ui.archive", "guide".
+  // Where it is named in the spec, dotted: "seed.dars.0".
   at: string;
-  // Its checked copy, relative to the spec: a file, or for a UI archive the folder it is unpacked into.
+  // Its checked copy, relative to the spec.
   local: string;
 }
 
-// Every file the spec names by URL, in the order the spec names them: DARs, apps' UI archives, the
-// guide.
-export function downloadsOf(spec: Pick<NetworkSpec, "seed" | "apps" | "guide">): SpecDownload[] {
+// Every file the spec names by URL, in the order the spec names them.
+export function downloadsOf(spec: Pick<NetworkSpec, "seed">): SpecDownload[] {
   const found: SpecDownload[] = [];
   spec.seed.dars.forEach((dar, index) => {
     if ("url" in dar) found.push({ kind: "dar", url: dar.url, sha256: dar.sha256, at: `seed.dars.${index}`, local: darFileOf(dar) });
   });
-  appsOf(spec).forEach((app, index) => {
-    const archive = uiArchiveOf(app);
-    if (archive !== null) found.push({ kind: "ui-archive", ...archive, at: `apps.${index}.ui.archive`, local: uiDirOf(app) });
-  });
-  if (spec.guide !== undefined && typeof spec.guide !== "string")
-    found.push({ kind: "guide", ...spec.guide, at: "guide", local: downloadedPath("guide", spec.guide.sha256) });
   return found;
 }
 

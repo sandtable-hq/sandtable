@@ -32,7 +32,7 @@ const host: HostHandle = {
   network: "qual-a0",
   url: "http://127.0.0.1:4100",
   token: "session-token",
-  exampleDir: "/repo/.sandtable/qualification/experiments/hello",
+  projectDir: "/repo/.sandtable/qualification/experiments/hello",
 };
 
 function context(fields: Partial<EnvContext> = {}): EnvContext {
@@ -49,7 +49,7 @@ function context(fields: Partial<EnvContext> = {}): EnvContext {
     tenValidators: false,
     dockerRestart: null,
     helloSdk: { version: "9.1.0", installed: true },
-    helloDar: "/repo/examples/hello/daml/hello.dar",
+    helloDar: "/repo/samples/hello/daml/hello.dar",
     helloDarEntry: "./daml/hello.dar",
     daemonDirs: [".sandtable/qualification/lifecycle"],
     experiments: [experiment],
@@ -91,15 +91,15 @@ test("each suite gets what its header asks for", async () => {
   assert.deepEqual(JSON.parse(deploy["SANDTABLE_QUAL_CREATE"] ?? ""), { issuer: "{{a}}", owner: "{{b}}", description: "qual" });
   const permissions = (await stepEnv(ctx, step("permissions"), null)).env;
   assert.deepEqual(JSON.parse(permissions["SANDTABLE_QUAL_CREATE"] ?? ""), { issuer: "{{a}}", owner: "{{a}}", description: "qual" }, "one signatory");
-  assert.equal(permissions["SANDTABLE_QUAL_DAR"], "/repo/examples/hello/daml/hello.dar");
+  assert.equal(permissions["SANDTABLE_QUAL_DAR"], "/repo/samples/hello/daml/hello.dar");
   assert.equal((await stepEnv(ctx, step("ledger"), host)).env["SANDTABLE_DAEMON_URL"], host.url);
   const offline = (await stepEnv(ctx, step("offline"), host)).env;
   assert.deepEqual([offline["SANDTABLE_QUALIFY"], offline["SANDTABLE_NETWORK"], offline["SANDTABLE_QUAL_OFFLINE"]], ["network", "qual-a0", "bank-b"]);
   const watch = (await stepEnv(ctx, step("watch"), host)).env;
-  assert.deepEqual([watch["SANDTABLE_QUAL_WATCH_DAR"], watch["SANDTABLE_QUAL_WATCH_SPEC_DIR"]], ["./daml/hello.dar", host.exampleDir]);
+  assert.deepEqual([watch["SANDTABLE_QUAL_WATCH_DAR"], watch["SANDTABLE_QUAL_WATCH_SPEC_DIR"]], ["./daml/hello.dar", host.projectDir]);
   assert.equal((await stepEnv(ctx, step("privacy"), null)).env["SANDTABLE_QUAL_PRIVACY_DAR"], "/repo/.sandtable/a0/run/prepare/p.dar");
   assert.equal((await stepEnv(ctx, step("shared-layout"), null)).env["SANDTABLE_UPSTREAM_DIR"], "/repo/.sandtable/cache/upstream/alpha");
-  assert.equal((await stepEnv(ctx, step("examples"), null)).env["SANDTABLE_QUAL_CLI"], "/usr/local/bin/node apps/cli/src/main.ts");
+  assert.equal((await stepEnv(ctx, step("samples"), null)).env["SANDTABLE_QUAL_CLI"], "/usr/local/bin/node apps/cli/src/main.ts");
   const prepare = (await stepEnv(ctx, step("prepare"), null)).env;
   assert.deepEqual([prepare["SANDTABLE_A0_DAML_SDK"], prepare["SANDTABLE_A0_DAEMON_DIRS"]], ["9.2.0", ".sandtable/qualification/lifecycle"]);
   const stop = (await stepEnv(ctx, step("a0-stop"), null)).env;

@@ -3,10 +3,10 @@
 // - Submitting a dApp's commands: POST /v2/commands/submit-and-wait with JsCommands, whose answer is
 //   SubmitAndWaitResponse { updateId, completionOffset } (the JSON Ledger API's OpenAPI document,
 //   version 3.7.5, on docs.canton.network). That is exactly CIP-103's TxChangedExecutedPayload.
-// - `ledgerApi`: one JSON Ledger API request, passed on as the dApp wrote it, as the app gateway passes
-//   an app's calls on (features/apps). Reads only, by READ_ROUTES below.
+// - `ledgerApi`: one JSON Ledger API request, passed on as the dApp wrote it. Reads only, by
+//   READ_ROUTES below.
 //
-// Like the app gateway, the wallet is a pass-through for a format the standard fixes: CIP-103 defines
+// The wallet is a pass-through for a format the standard fixes: CIP-103 defines
 // prepareExecute's commands and ledgerApi's requests as the JSON Ledger API's own, so they are not
 // translated into Sandtable's domain model (whose Submission has no disclosed contracts, no
 // create-and-exercise, and no exercise-by-key).

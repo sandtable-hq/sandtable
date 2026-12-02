@@ -12,7 +12,7 @@ npm run a0 -- --dry-run    # checks the machine and prints the plan; asks and ru
 npm run a0                 # checks, shows the plan, asks, then runs
 ```
 
-Run it in a terminal: it asks before it starts anything. The whole run takes about three and a half hours; the experiments alone, `e15` to `a0-stop`, about 20 minutes. Every figure it shows is an estimate from measurements on the reference machine, by the spike and by phase A0's first run, not a promise.
+Run it in a terminal: it asks before it starts anything. The whole run takes a little over three hours; the experiments alone, `e16` to `a0-stop`, about 16 minutes. Every figure it shows is an estimate from measurements on the reference machine, by the spike and by phase A0's first run, not a promise.
 
 ## What it runs
 
@@ -21,12 +21,12 @@ The steps run one at a time, each in its own process. Only one network runs at a
 | Steps | What they prove | Network (port base) |
 | --- | --- | --- |
 | `prepare` | The stack's upstream files are cached and verified, and the privacy suite's DAR is built with dpm | none |
-| `e15` to `e20` | The questions of phase A0's experiments, each answer recorded as a finding, a "no" included | `qual-a0` (36000) |
+| `e16` to `e20` | The questions of phase A0's experiments, each answer recorded as a finding, a "no" included | `qual-a0` (36000) |
 | `a0-stop` | `qual-a0` is stopped through the control API, its data kept | `qual-a0` |
 | `shared-layout`, `runtime` | Rendering against the pinned files, and the runtime driver against a throwaway Compose project | none |
 | `topology`, `deploy`, `ledger`, `admin`, `watch`, `offline` | Reads, a DAR and a two-party transaction, the Admin API, watch mode, and taking a validator offline | `qual-a0`, which the runner starts again and holds for them |
 | `permissions` | Rights are refused and granted as the node says | `qual-perm` (33000) |
-| `examples` | The hello example opens with one command and its three steps check out | `qual-hello` (35000) |
+| `samples` | `sandtable start --yes` prints Sandtable's address, brings a copy of `samples/hello` up and seeds it, gives a token the node accepts, and on Ctrl-C says what keeps running | `qual-hello` (35000) |
 | `privacy` | What each participant sees of a workflow | `qual-privacy` (32000) |
 | `network` | Adding, parking, and removing validators through the daemon's routes | `qual-net` (34000), held by the runner |
 | `lifecycle` | A network comes up, grows, parks, removes, and rolls back | `qual-life` (30000) |
@@ -40,7 +40,7 @@ The cheapest and least disruptive steps come first, and `recovery`, with its Doc
 | --- | --- |
 | Docker memory | About 6 GB free for the largest step: about 4.2 GB for the SV and its shared processes, 0.3 GB per validator, and what an experiment starts beside them. `--list` gives each step's figure. Ten validators (`--ten-validators`) need about 7.2 GB |
 | Free disk | About 1 GB for each of the seven networks it makes, which keep their data when stopped, and the stack's images if they are not there yet. The run keeps 2 GB free |
-| Tools | Node 22.18 or later, Docker Compose at or above the stack's minimum, git, and dpm: with a Daml SDK for the privacy DAR, and with the SDK the hello example's `daml.yaml` names for the `watch` step |
+| Tools | Node 22.18 or later, Docker Compose at or above the stack's minimum, git, and dpm: with a Daml SDK for the privacy DAR, and with the SDK the hello sample's `daml.yaml` names for the `watch` step |
 
 ## Before anything runs
 

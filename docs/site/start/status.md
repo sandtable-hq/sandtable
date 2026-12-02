@@ -13,20 +13,26 @@ Sandtable is built in milestones. This page says which are done, so you know wha
 | M3. Understand | The privacy view, rights management, topology from the Admin API, forms from DAR types, taking a validator offline | Built |
 | | Seed scripts and the script runner | Planned |
 | A1. Connect | Connecting your own app's backend and UI by configuration: `sandtable env` as a versioned contract in JSON, dotenv, shell, or any template, `env.json`, `sandtable token`, and the Connect screen. See [Connect your app](../apps/connect.md) | Built |
-| A2. Apps | Apps declared in the spec, each UI served on its own address by the app gateway with its ledger calls proxied for the users it declares, the review and approval of an example, `sandtable open <folder>`, `sandtable check`, and the Apps screen. The example template and the hello example in `examples/`, with `sandtable.js`, the client module example UIs use. See [Open an example](../apps/open.md) and [Write an example](../apps/write.md) | Built |
-| A3. Understand | The guide panel beside every screen, with links into Sandtable and what changed since each step started, and the call log on the Apps screen. On the Ledger screen: the latest transaction since a step, contracts by template with decoded fields, a page per contract, the workflow around a transaction, and a live view across validators. See [Follow a guide](../apps/guide.md) and [Ledger](../ui/ledger.md) | Built |
-| A4. Open from anywhere | `sandtable open` of a git URL, cloned with your git into your Sandtable home, or of a spec URL whose DARs, UI archives, and guide are named by URL and checked against their sha256; recent examples; the Examples view of the Apps screen; and watch mode, which rebuilds your Daml with your dpm and uploads the DAR when its sources change. See [Open an example](../apps/open.md) and [Write an example](../apps/write.md) | Built |
-| A5. Services and payments | The npm package, so `sandtable` runs without a checkout: the CLI, the daemon, and the MCP server compiled to JavaScript with the web UI, the stacks, the presets, the template, and the hello example, with `sandtable open hello` and `sandtable new`. See [Install](install.md) | Built, not published yet |
-| | An example's own services from its Compose file, wallet UIs and Canton Coin for apps that charge, and the licensing app as an advanced example | Planned, next |
+| A2 to A5 | On the Ledger screen: contracts by template with decoded fields, a page per contract, the workflow around a transaction, the newest update after an offset, and a live view across validators. Seed DARs named by URL and checked against their sha256. Watch mode, which rebuilds your Daml with your dpm and uploads the DAR. The CIP-103 wallet for the dApps you test. The npm package. See [Ledger](../ui/ledger.md), [Watch](../ui/deploy.md#watch), and [Test with a wallet](../apps/wallet.md) | Built. The npm package is not published yet |
+| A6. App specs | `sandtable start [folder]` and `sandtable check [folder]`, and the hello sample in `samples/hello` as a network spec. See [Your first network](first-network.md) | Built |
+| | App specs: an app described in a spec of its own, kept in the app's repository, and a network's `sandtable.json` at `sandtable/v2` composed of the app specs it lists, by path or by URL. Changes from the UI and CLI are written into the file that declares what they change, and the lock records each app spec. See [A network composed of apps](../concepts/spec.md#a-network-composed-of-apps) | Built. The hello sample is one app spec and a validator of its users; the presets are networks with no app. A `sandtable/v1` file is refused, and `sandtable check` prints it as v2 |
+| A7. Apps on the network view | Pan and zoom on the network picture. See [Network](../ui/network.md) | Built |
+| | Each app drawn as a named outline around its validators, with a panel of its own at `/network/apps/<id>`. See [An app](../ui/network.md#an-app) | Built |
+| A8. Every screen by app | The app filter in the sidebar and the address, applied by every screen. Connect grouped by app, and the connection contract's `apps` section. Transactions between apps marked as such on Ledger. See [Filtering by app](../ui/opening.md#filtering-by-app) | Built |
+| | `--app` on the CLI's commands that list things, `status`, `env`, `ledger recent`, `users`, `deploy dars`, and the rest, and `app` on the MCP tools made from them. See [the CLI guide](../cli/guide.md#values-for-your-application) | Built |
 | M4. Synchronizers | More synchronizers than the global one, drawing links between validators and synchronizers, reassignment | Planned |
 | M5. Traffic | Measured, estimated, and projected synchronizer traffic | Planned |
 | M6. Packaging | A signed macOS desktop app, and qualification across supported stacks | Planned |
 
 The tool that turns a new Splice release into a stack manifest, `tools/stack-bump`, exists. See [Stacks](../concepts/stacks.md).
 
-A wallet for the dApps you test is built too: an optional CIP-103 remote wallet on a loopback port that acts as the parties your spec seeds, with each connection and transaction approved on the Wallet screen. See [Test with a wallet](../apps/wallet.md).
-
 Agent access is built too: coding agents use Sandtable through an MCP server, each with its own token and the access you choose. See [Connect an agent (MCP)](../agents/mcp.md).
+
+## Removed
+
+An earlier plan had Sandtable host example apps. That was built and has been removed: the app gateway that served an example's UI on its own address and proxied its ledger calls, the Apps screen with its review and approval of an example and its call log, guides and the guide panel, the `apps` and `guide` fields of `sandtable.json`, `sandtable open` with git and spec URLs, recent examples, `sandtable examples`, `sandtable new`, and the example template. `sandtable start` replaces `sandtable open` for a folder on your machine. You run your app's UI and backend yourself, and connect them from the [Connect screen](../apps/connect.md).
+
+A lock written while apps existed may still list their ports. Sandtable reads it as it is and drops them the next time it writes the lock.
 
 ## Planned for later
 

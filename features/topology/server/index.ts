@@ -3,7 +3,7 @@
 // topology transaction timeline, read from the Admin API of every running node (M3). Read-only: it
 // changes nothing on any node.
 
-import { ADMIN_USER, handler, type Actor, type ServerModule } from "@sandtable/model";
+import { ADMIN_USER, appFilterFor, handler, type Actor, type ServerModule } from "@sandtable/model";
 import {
   filterMembers,
   filterPartyHosting,
@@ -11,11 +11,13 @@ import {
   filterVettingMatrix,
   MEMBERS_QUERY,
   parseLimit,
+  partyHostingOfApps,
   PARTIES_QUERY,
   TOPOLOGY_TOPICS,
   topologyRoutes,
   TRANSACTIONS_QUERY,
   VETTING_QUERY,
+  vettingOfApps,
   type AdminTopology,
 } from "../shared/index.ts";
 import { deriveAdminTopology } from "./admin-derive.ts";
@@ -75,12 +77,16 @@ export function createTopologyModule(options: TopologyModuleOptions = {}): Serve
     name: "topology",
     routes: [
       handler(topologyRoutes.parties, undefined, async ({ query }, ctx) => {
+        const filter = await appFilterFor(ctx.network, query[PARTIES_QUERY.app]);
         const { parties } = await (query[PARTIES_QUERY.refresh] === "true" ? cache.refresh(ctx) : cache.get(ctx));
-        return filterPartyHosting(parties, { unit: query[PARTIES_QUERY.unit], text: query[PARTIES_QUERY.party] });
+        const hosting = filterPartyHosting(parties, { unit: query[PARTIES_QUERY.unit], text: query[PARTIES_QUERY.party] });
+        return filter === null ? hosting : partyHostingOfApps(hosting, filter);
       }),
       handler(topologyRoutes.vetting, undefined, async ({ query }, ctx) => {
+        const filter = await appFilterFor(ctx.network, query[VETTING_QUERY.app]);
         const { vetting } = await (query[VETTING_QUERY.refresh] === "true" ? cache.refresh(ctx) : cache.get(ctx));
-        return filterVettingMatrix(vetting, { text: query[VETTING_QUERY.package] });
+        const matrix = filterVettingMatrix(vetting, { text: query[VETTING_QUERY.package] });
+        return filter === null ? matrix : vettingOfApps(matrix, filter);
       }),
       handler(topologyRoutes.refresh, undefined, async (_request, ctx) => cache.refresh(ctx)),
       handler(topologyRoutes.members, undefined, async ({ query }, ctx) => {

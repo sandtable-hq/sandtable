@@ -1,4 +1,6 @@
 // The experiments of phase A0 (PLAN.md section 18), as `npm run a0` lists, estimates, and runs them.
+// E15, the JSON Ledger API behind v5's app gateway, answered on the first run (F21 in
+// docs/spike-findings.md) and was removed with the gateway in PLAN.md v6.
 // Each runs on the shared qual-a0 network (network.ts) and records its answers as findings
 // (../harness/findings.ts). An experiment passes when it answered its questions, whatever the
 // answers are.
@@ -32,24 +34,6 @@ export interface Experiment {
 }
 
 export const EXPERIMENTS: readonly Experiment[] = [
-  {
-    id: "E15",
-    title: "The JSON Ledger API behind the app gateway",
-    file: "e15-proxy.qual.ts",
-    asks: "The JSON Ledger API works behind a proxy, streams included",
-    // Measured: 4.2 min, nearly all of it the idle and closing checks' waits (148 s and 90 s).
-    minutes: 5,
-    extraMemoryMB: 0,
-    downloads: [],
-    env: [
-      {
-        name: "SANDTABLE_E15_CONTRACTS",
-        meaning: "How many of the issuer's Tokens make the large active-contracts answer; created once per network and topped up on later runs (default 300)",
-        required: false,
-      },
-      { name: "SANDTABLE_E15_IDLE_S", meaning: "Seconds the streams stay idle before E15 looks at which were closed and how (default 150)", required: false },
-    ],
-  },
   {
     id: "E16",
     title: "Containers reaching loopback ports through host.docker.internal",

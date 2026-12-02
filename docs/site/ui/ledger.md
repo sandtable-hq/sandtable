@@ -6,7 +6,7 @@ It has five tabs: **Overview**, **Updates**, **Active contracts**, **Live**, and
 
 ## Addresses
 
-Every view has its own address, so a guide, a call log, or a colleague can link straight to it. Paths are below `/ledger`:
+Every view has its own address, so you, a colleague, or your app's own tooling can link straight to it. Paths are below `/ledger`:
 
 | Path | Shows |
 | --- | --- |
@@ -26,7 +26,7 @@ Parties are shown by alias wherever the spec gives them one, with the full id in
 
 ## Overview
 
-One update collector per participant unit, the SV and every validator, in a table: its state, the offset it has read up to, how many updates it has indexed and from which offset, the record time its node has reached, and why the state is what it is. Pick a unit to see its updates and active contracts.
+One update collector per participant unit, the SV and every validator, in a table. With the [app filter](opening.md#filtering-by-app) on, the table and the unit bar above **Updates** and **Active contracts** keep the selected apps' validators. Each row has: its state, the offset it has read up to, how many updates it has indexed and from which offset, the record time its node has reached, and why the state is what it is. Pick a unit to see its updates and active contracts.
 
 A collector reads its unit's updates as `st-reader`, Sandtable's user that reads as any party. Its state is one of:
 
@@ -51,9 +51,9 @@ A failed read changes the state and keeps everything already read. It never empt
 
 Above it, a bar has one button per participant unit, with its collector's state, and a view picker: **The whole validator**, or one party. A party's view is what the node returns with that party's filter, not something Sandtable works out.
 
-With `?after=<offset>`, the list keeps only updates with a greater offset and says "Since offset N" above it, with how many have arrived. A guide uses it to show what a step changed. Offsets are per unit, so the offset belongs to the unit in the path.
+With `?after=<offset>`, the list keeps only updates with a greater offset and says "Since offset N" above it, with how many have arrived: note the ledger end before you try something, and see what it changed. Offsets are per unit, so the offset belongs to the unit in the path.
 
-Open an update for its events as a tree, children under the exercise that caused them, with witnesses, arguments, choice arguments, and results. Arguments are decoded as described under [Fields](#fields). **Ask every unit** asks every other participant for the same update id. The update id is the same on every participant; offsets are not. **Workflow** and **Privacy view** are one click away.
+Open an update for its events as a tree. When the network has apps, **Apps** names those the update belongs to: the app of the unit it is read on, and the apps whose parties are its signatories, observers, acting parties, or witnesses, so a transaction between apps is marked as such even on one participant's view. The tree puts children under the exercise that caused them, and shows witnesses, arguments, choice arguments, and results. Arguments are decoded as described under [Fields](#fields). **Ask every unit** asks every other participant for the same update id. The update id is the same on every participant; offsets are not. **Workflow** and **Privacy view** are one click away.
 
 ### The newest update
 
@@ -96,6 +96,8 @@ Each transaction lists the units it was found on, with its offset there. The **C
 
 `/ledger/live` lists updates as they happen, across units, one row per update id with every unit that holds it and its offset there. It opens with the newest ones Sandtable has indexed, then adds each update as a collector reads it, over the event stream: nothing is polled. Filter by unit, party (alias or id), and template; the filters are in the address. New rows are marked **new**. If the event stream closes, or updates arrive faster than they are sent one by one, the view says so.
 
+When the network is composed of apps, an **Apps** column names the apps each update belongs to: those whose validators hold it, and those whose parties witnessed it. An update that belongs to two apps or more is marked as between them, such as **between Token registry and DEX**: a settlement the DEX runs against the registry's holdings. With the [app filter](opening.md#filtering-by-app) on, the list keeps the updates of the selected apps, so that settlement shows under either app.
+
 ## Privacy
 
 For each transaction, one cell per participant unit, decided from what each node answers when asked:
@@ -113,18 +115,18 @@ Reach it by picking updates in an update list, across pages, and choosing **Priv
 
 ## From the command line
 
-Every `--party` takes an alias or an id.
+Every `--party` takes an alias or an id. `--app` takes an [app](../concepts/spec.md#a-network-composed-of-apps)'s id, or several separated by commas: `ledger collectors --app` keeps those apps' validators, and `ledger recent --app` the newest updates those apps' validators hold or their parties witnessed. `ledger recent` also answers `apps`, the apps each update listed belongs to, by update id, so an update between two apps names both.
 
 | Screen | Command |
 | --- | --- |
-| Overview | `sandtable ledger collectors` |
+| Overview | `sandtable ledger collectors [--app]` |
 | Updates | `sandtable updates <unit> [--party] [--after <offset>] [--before <offset>] [--limit <n>]` |
 | An update | `sandtable tx <updateId> [--unit <unit>] [--party]` |
 | Active contracts | `sandtable acs <unit> [--party] [--template] [--offset] [--pageSize] [--pageToken]` |
 | A contract | `sandtable contract <unit> <contractId> [--party] [--template]` |
 | A workflow | `sandtable workflow <unit> <updateId> [--party]` |
 | A template's types | `sandtable ledger types <templateId>` |
-| Live | `sandtable ledger recent [--unit] [--party] [--template] [--limit]` |
+| Live | `sandtable ledger recent [--unit] [--party] [--template] [--limit] [--app]` |
 | Privacy | `sandtable privacy <updateId>` |
 | A unit's parties | `sandtable ledger parties <unit>` |
 

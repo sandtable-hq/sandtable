@@ -1,7 +1,7 @@
 // Qualification of the wallet feature against a running daemon and network: Sandtable's CIP-103
 // endpoint driven over HTTP the way the dApp SDK's remote adapter drives a remote wallet, with each
 // approval made through the routes for the person's session. Not part of `npm test`: it needs Docker
-// and the hello example up, which `sandtable open examples/hello` brings (its seed gives issuer-app
+// and the hello sample up, which `sandtable start samples/hello` brings (its seed gives issuer-app
 // and alice-app primary parties on bank-a, and bob-app on bank-b, and its DAR has Hello:Token).
 //
 //   SANDTABLE_URL=http://127.0.0.1:<port> SANDTABLE_TOKEN=<session token> \
@@ -20,7 +20,7 @@
 //   5. ledgerApi refuses a submission
 //   6. disconnect ends the session
 //
-// Assumes: the hello example's template id and create arguments as examples/hello/daml/src/Hello.daml
+// Assumes: the hello sample's template id and create arguments as samples/hello/daml/src/Hello.daml
 // writes them; and that the JSON Ledger API answers /v2/updates/update-by-id with the update when the
 // filter names the submitting party (docs.canton.network, JSON Ledger API 3.7.5, UpdateFormat).
 
@@ -74,7 +74,7 @@ async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean
   }
 }
 
-describe("wallet qualification", { skip: ready ? false : "set SANDTABLE_URL and SANDTABLE_TOKEN of a daemon running the hello example" }, () => {
+describe("wallet qualification", { skip: ready ? false : "set SANDTABLE_URL and SANDTABLE_TOKEN of a daemon running the hello sample" }, () => {
   let status: WalletStatus;
   let rpcUrl = "";
   let origin = "";

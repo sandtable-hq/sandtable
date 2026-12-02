@@ -6,6 +6,7 @@
 //   SANDTABLE_<UNIT>_<ENDPOINT>        an endpoint's address, such as SANDTABLE_BANK_A_JSON_API
 //   SANDTABLE_<UNIT>_PARTY_<ALIAS>     a party's id, such as SANDTABLE_BANK_A_PARTY_ALICE
 //   SANDTABLE_<UNIT>_ADMIN_TOKEN       the unit's admin token, only when the env carries secrets
+//   SANDTABLE_APP_<APP>_PARTY_<ALIAS>  a party's id, under the app whose spec declares it
 //
 // Ids are uppercased, and every character other than a letter or digit becomes `_`. Two values that
 // would get one name are an error that names both, never one silently replacing the other.
@@ -20,8 +21,10 @@ export interface EnvVariable {
   // Where the value comes from, in the template's words: "units.bank-a.endpoints.json-api".
   source: string;
   secret: boolean;
-  // The unit it belongs to. Null for the network-wide values.
+  // The unit it belongs to. Null for the network-wide values and an app's.
   unit: string | null;
+  // The app it is listed under, for SANDTABLE_APP_ variables. Null for the others.
+  app: string | null;
 }
 
 // Two values would get the same variable name.
@@ -46,11 +49,12 @@ export function envVariableName(...parts: string[]): string {
 }
 
 // Every variable, in a stable order: the network's, then per unit its endpoints, its parties by
-// alias, and its admin token. Throws EnvNameClash when two values would share a name.
+// alias, and its admin token, then per app its parties by alias. Throws EnvNameClash when two values
+// would share a name.
 export function envVariables(env: PublicEnv | Env): EnvVariable[] {
   const variables: EnvVariable[] = [
-    { name: envVariableName("NETWORK"), value: env.network, source: "network", secret: false, unit: null },
-    { name: envVariableName("AUDIENCE"), value: env.audience, source: "audience", secret: false, unit: null },
+    { name: envVariableName("NETWORK"), value: env.network, source: "network", secret: false, unit: null, app: null },
+    { name: envVariableName("AUDIENCE"), value: env.audience, source: "audience", secret: false, unit: null, app: null },
   ];
   for (const unit of env.units) {
     for (const endpoint of unit.endpoints) {
@@ -60,6 +64,7 @@ export function envVariables(env: PublicEnv | Env): EnvVariable[] {
         source: `units.${unit.id}.endpoints.${endpoint.name}`,
         secret: false,
         unit: unit.id,
+        app: null,
       });
     }
     for (const alias of Object.keys(unit.parties).sort()) {
@@ -69,11 +74,31 @@ export function envVariables(env: PublicEnv | Env): EnvVariable[] {
         source: `units.${unit.id}.parties.${alias}`,
         secret: false,
         unit: unit.id,
+        app: null,
       });
     }
     const token = adminTokenOf(unit);
     if (token !== null)
-      variables.push({ name: envVariableName(unit.id, "ADMIN_TOKEN"), value: token, source: `units.${unit.id}.adminToken`, secret: true, unit: unit.id });
+      variables.push({
+        name: envVariableName(unit.id, "ADMIN_TOKEN"),
+        value: token,
+        source: `units.${unit.id}.adminToken`,
+        secret: true,
+        unit: unit.id,
+        app: null,
+      });
+  }
+  for (const app of env.apps) {
+    for (const alias of Object.keys(app.parties).sort()) {
+      variables.push({
+        name: envVariableName("APP", app.id, "PARTY", alias),
+        value: app.parties[alias] ?? "",
+        source: `apps.${app.id}.parties.${alias}`,
+        secret: false,
+        unit: null,
+        app: app.id,
+      });
+    }
   }
   const seen = new Map<string, string>();
   for (const variable of variables) {
@@ -114,12 +139,20 @@ function header(env: PublicEnv | Env, variables: readonly EnvVariable[]): string
 function lines(env: PublicEnv | Env, write: (variable: EnvVariable) => string): string {
   const variables = envVariables(env);
   const out = header(env, variables);
-  let unit: string | null = null;
+  let group: string | null = null;
   for (const variable of variables) {
-    if (variable.unit !== unit) {
-      unit = variable.unit;
-      const kind = env.units.find((candidate) => candidate.id === unit)?.kind;
-      out.push("", `# ${unit ?? ""}${kind === undefined ? "" : ` (${kind})`}`);
+    const key = variable.app !== null ? `app ${variable.app}` : variable.unit;
+    if (key !== group) {
+      group = key;
+      if (variable.app !== null) {
+        const title = env.apps.find((candidate) => candidate.id === variable.app)?.title;
+        out.push("", `# app ${variable.app}${title === undefined || title === variable.app ? "" : ` (${title})`}`);
+      } else {
+        const unit = variable.unit;
+        const kind = env.units.find((candidate) => candidate.id === unit)?.kind;
+        const app = unit === null ? null : env.apps.find((candidate) => candidate.validators.includes(unit));
+        out.push("", `# ${unit ?? ""}${kind === undefined ? "" : ` (${kind}${app ? `, app ${app.id}` : ""})`}`);
+      }
     }
     out.push(write(variable));
   }

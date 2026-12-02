@@ -1,7 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { PendingRequest } from "../shared/types.ts";
-import { accountOptions, ago, approveStatement, commandText, dappState, endpointBadge, sdkSnippet, timeLeft, transactionBadge, updatePath } from "./view.ts";
+import { appFilterOf, type AppDef } from "@sandtable/model";
+import type { PendingRequest, WalletTransaction } from "../shared/types.ts";
+import {
+  accountsByApp,
+  appOfAccount,
+  transactionsOfApps,
+  accountOptions,
+  ago,
+  approveStatement,
+  commandText,
+  dappState,
+  endpointBadge,
+  sdkSnippet,
+  timeLeft,
+  transactionBadge,
+  updatePath,
+} from "./view.ts";
 
 test("the snippet registers Sandtable as a RemoteAdapter with the endpoint's URL", () => {
   const snippet = sdkSnippet("http://127.0.0.1:52011/api/v0/dapp");
@@ -63,5 +78,48 @@ test("badges, times, and links", () => {
   assert.equal(
     dappState({ id: "x", origin: null, connectedAt: "", primary: "p", autoApprove: false, pickedUp: false, streams: 0 }),
     "Approved; waiting for the dApp to pick up its connection",
+  );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Apps (PLAN.md v6, phase A8)
+
+test("accounts are grouped by app, and the app filter keeps the selected apps' accounts and transactions", () => {
+  const apps: AppDef[] = [
+    {
+      id: "registry",
+      title: "Token registry",
+      source: { kind: "path", path: "r.json" },
+      validators: ["issuer"],
+      parties: [],
+      users: ["registry-app"],
+      dars: [],
+    },
+    { id: "dex", title: "DEX", source: { kind: "path", path: "d.json" }, validators: ["market"], parties: [], users: [], dars: [] },
+  ];
+  const accounts = [
+    { alias: "alice", unit: "bank-a", user: "alice-app", partyId: "alice::1" },
+    { alias: "dex", unit: "market", user: "dex-app", partyId: "dex::2" },
+    { alias: "admin", unit: "issuer", user: "registry-app", partyId: "admin::3" },
+  ];
+  const all = appFilterOf(apps, null, []);
+  assert.deepEqual(
+    accountsByApp(accounts, all).map((account) => [account.alias, appOfAccount(account, all)]),
+    [
+      ["admin", "registry"],
+      ["dex", "dex"],
+      ["alice", null],
+    ],
+  );
+  const dex = appFilterOf(apps, null, ["dex"]);
+  assert.deepEqual(
+    accountsByApp(accounts, dex).map((account) => account.alias),
+    ["dex"],
+  );
+  const tx = (alias: string, unit: string, user: string, actAs: string[]) =>
+    ({ id: alias, account: { alias, unit, user, partyId: `${alias}::x` }, actAs }) as unknown as WalletTransaction;
+  assert.deepEqual(
+    transactionsOfApps([tx("alice", "bank-a", "alice-app", ["alice::1"]), tx("dex", "market", "dex-app", ["dex::2"])], dex).map((item) => item.id),
+    ["dex"],
   );
 });

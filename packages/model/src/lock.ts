@@ -23,9 +23,12 @@ export const LockSchema = z.strictObject({
   portBlocks: z.record(z.string().regex(UNIT_ID), z.number().int().nonnegative()),
   // DAR path, as the spec writes it, to its checksum and main package.
   dars: z.record(z.string(), z.strictObject({ sha256: sha256Hex, mainPackageId: z.string().min(1) })),
-  // App id to the loopback port its gateway listens on (phase A2). Every app's port is in one port
-  // block that no unit uses. Absent in a lock written before apps existed.
-  apps: z.record(z.string().regex(APP_ID), z.strictObject({ port: z.number().int().min(1).max(65535) })).optional(),
+  // Written by PLAN.md v5 for its app gateways' ports, which v6 removed. Read, so an older lock still
+  // works, and dropped when the lock is written next.
+  apps: z.record(z.string(), z.unknown()).optional(),
+  // App id to the app spec it was read from (PLAN.md v6, section 10.2): its path or URL as the
+  // network spec writes it, and the sha256 of the file. Absent for a v1 network.
+  appSpecs: z.record(z.string().regex(APP_ID), z.strictObject({ source: z.string().min(1), sha256: sha256Hex })).optional(),
 });
 
 export type Lock = z.infer<typeof LockSchema>;

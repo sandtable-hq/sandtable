@@ -1,6 +1,7 @@
 // A router over the browser's history API. Pure apart from the browser it is
 // given, so it is tested with a fake one.
 
+import { keepApps } from "@sandtable/model";
 import { normalizePath } from "./match.ts";
 
 export interface LocationSnapshot {
@@ -21,13 +22,21 @@ export interface BrowserLike {
 
 export interface NavigateOptions {
   replace?: boolean;
+  /**
+   * Whether the app filter, `?app=`, comes along to a target that names no app (model apps.ts).
+   * True unless the filter itself is being changed.
+   */
+  keepApps?: boolean;
 }
 
 export interface HistoryRouter {
   /** The same object until the location changes, as useSyncExternalStore needs. */
   getSnapshot(): LocationSnapshot;
   subscribe(listener: () => void): () => void;
-  /** Goes to a same-origin path. A relative path resolves against the current one. */
+  /**
+   * Goes to a same-origin path. A relative path resolves against the current one. The app filter
+   * is kept unless `keepApps` is false.
+   */
   navigate(to: string, options?: NavigateOptions): void;
 }
 
@@ -60,7 +69,7 @@ export function createHistoryRouter(browser: BrowserLike): HistoryRouter {
     },
     navigate(to, options = {}) {
       const { origin } = browser.location;
-      const url = new URL(to, `${origin}${snapshot.pathname}`);
+      const url = new URL(options.keepApps === false ? to : keepApps(to, snapshot.search), `${origin}${snapshot.pathname}`);
       if (url.origin !== origin) throw new Error(`Refusing to navigate to another origin: ${to}`);
       const target = `${normalizePath(url.pathname)}${url.search}`;
       const current = `${snapshot.pathname}${snapshot.search}`;

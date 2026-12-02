@@ -5,6 +5,7 @@ import {
   ENDPOINT_NAMES,
   PORT_BLOCK_SIZE,
   UNIT_STATUSES,
+  type AppFilter,
   type DepartedSnapshot,
   type Endpoint,
   type LayoutName,
@@ -14,7 +15,7 @@ import {
   type Plan,
   type UnitSnapshot,
 } from "@sandtable/model";
-import type { NetworkViewEdge, NetworkViewNode } from "@sandtable/ui";
+import type { NetworkViewEdge, NetworkViewGroup, NetworkViewNode } from "@sandtable/ui";
 import { joinNames } from "@sandtable/ui/plan";
 import { activePlan, pendingPlan } from "./plans.ts";
 
@@ -23,10 +24,12 @@ import { activePlan, pendingPlan } from "./plans.ts";
 //   /                     the overview
 //   /units/<id>           a unit, with its logs
 //   /departed/<instance>  a departed instance
+//   /apps/<id>            an app: its validators, parties, users, and DARs
 //   /add                  the form that adds validators
 // and `?plan=<id>` keeps one plan in view, so a person sees the plan they asked for until they close it.
 
-export type Selection = { kind: "overview" } | { kind: "unit"; id: string } | { kind: "departed"; instanceId: string } | { kind: "add" };
+export type Selection =
+  { kind: "overview" } | { kind: "unit"; id: string } | { kind: "departed"; instanceId: string } | { kind: "app"; id: string } | { kind: "add" };
 
 export interface ScreenLocation {
   selection: Selection;
@@ -49,6 +52,7 @@ export function parseLocation(rest: string, search: string): ScreenLocation {
   if (parts.length === 1 && parts[0] === "add") selection = { kind: "add" };
   else if (parts.length === 2 && parts[0] === "units" && value) selection = { kind: "unit", id: value };
   else if (parts.length === 2 && parts[0] === "departed" && value) selection = { kind: "departed", instanceId: value };
+  else if (parts.length === 2 && parts[0] === "apps" && value) selection = { kind: "app", id: value };
   return { selection, planId: planId === "" ? null : planId };
 }
 
@@ -60,9 +64,11 @@ export function locationPath(location: ScreenLocation): string {
       ? `/units/${encodeURIComponent(selection.id)}`
       : selection.kind === "departed"
         ? `/departed/${encodeURIComponent(selection.instanceId)}`
-        : selection.kind === "add"
-          ? "/add"
-          : "";
+        : selection.kind === "app"
+          ? `/apps/${encodeURIComponent(selection.id)}`
+          : selection.kind === "add"
+            ? "/add"
+            : "";
   return location.planId === null ? path : `${path}?plan=${encodeURIComponent(location.planId)}`;
 }
 
@@ -142,6 +148,8 @@ export function isUnitStatus(status: ObservedStatus): boolean {
 export interface NetworkGraph {
   nodes: NetworkViewNode[];
   edges: NetworkViewEdge[];
+  // Each app, drawn around the validators that run it (PLAN.md v6).
+  groups: NetworkViewGroup[];
 }
 
 const IN_PROGRESS: ReadonlySet<ObservedStatus> = new Set(["creating", "joining"]);
@@ -206,7 +214,21 @@ export function buildGraph(network: NetworkSnapshot, plans: readonly Plan[]): Ne
     });
   }
 
-  return { nodes, edges };
+  const groups: NetworkViewGroup[] = network.apps.map((app) => ({ id: app.id, label: app.title, members: app.validators }));
+  return { nodes, edges, groups };
+}
+
+// The picture under the app filter (PLAN.md v6, phase A8): the whole network stays, so how the apps
+// connect is still seen, and what the filter leaves out is faded: the validators of other apps and
+// of no app, and other apps' outlines. The SV and synchronizers are never faded. With no app
+// selected, the graph as it is.
+export function graphUnderFilter(graph: NetworkGraph, filter: Pick<AppFilter, "selected" | "showsUnit">): NetworkGraph {
+  if (filter.selected.length === 0) return graph;
+  return {
+    nodes: graph.nodes.map((node) => (node.kind !== "validator" || filter.showsUnit(node.label ?? node.id) ? node : { ...node, muted: true })),
+    edges: graph.edges,
+    groups: graph.groups.map((group) => (filter.selected.includes(group.id) ? group : { ...group, muted: true })),
+  };
 }
 
 function rank(unit: UnitSnapshot): number {

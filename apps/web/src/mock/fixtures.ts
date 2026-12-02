@@ -172,6 +172,28 @@ export function initialNetwork(now: Date): NetworkSnapshot {
       { id: "broker", instanceId: "ui-broker-4f4c", participantId: participantIdOf("broker", "ui-broker-4f4c"), removedAt: hoursAgo(3) },
     ],
     memory: null,
+    // Two apps (PLAN.md v6): a token registry on issuer and a DEX on market. bank-a and bank-b hold
+    // the parties who use them, and belong to no app.
+    apps: [
+      {
+        id: "registry",
+        title: "Token registry",
+        source: { kind: "path", path: "../registry/sandtable.app.json" },
+        validators: ["issuer"],
+        parties: ["carol"],
+        users: ["issuer-app"],
+        dars: ["../registry/dist/registry-1.0.0.dar"],
+      },
+      {
+        id: "dex",
+        title: "DEX",
+        source: { kind: "url", url: "https://example.com/dex/sandtable.app.json", sha256: "4f1d9c2b7e6a5d4c3b2a19f8e7d6c5b4a3928170f6e5d4c3b2a1908f7e6d5c4b" },
+        validators: ["market"],
+        parties: ["dex-operator"],
+        users: ["dex-app"],
+        dars: ["https://example.com/dex/dex-1.0.0.dar"],
+      },
+    ],
   });
 }
 

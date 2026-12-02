@@ -43,11 +43,7 @@ export interface DemoOptions {
   trickleMs?: number | null;
   // The built web app to serve. Defaults to apps/web/dist when it exists.
   webDist?: string | null;
-  // A folder of UI files to serve as an app of the spec, through the apps feature's gateway.
-  appUi?: string | null;
-  // A Markdown file to copy into the project as the spec's guide.
-  guide?: string | null;
-  // A Daml project's folder, such as examples/hello/daml, to copy into the project as daml/, with its
+  // A Daml project's folder, such as samples/hello/daml, to copy into the project as daml/, with its
   // DAR in the seed, for watch mode. Uploads of DARs built from it reach the fake nodes with their
   // real packages.
   daml?: string | null;
@@ -172,7 +168,7 @@ function client(url: string, token: string) {
 export async function startDemo(options: DemoOptions = {}): Promise<DemoHandle> {
   const scenario = options.scenario ?? "default";
   const log = options.log ?? ((message: string) => console.error(message));
-  const project = await makeProject({ appUi: options.appUi ?? null, guide: options.guide ?? null, daml: options.daml ?? null });
+  const project = await makeProject({ daml: options.daml ?? null });
   const timers: ReturnType<typeof setInterval>[] = [];
   let daemon: Daemon | null = null;
   const stop = async (): Promise<void> => {

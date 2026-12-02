@@ -366,7 +366,11 @@ test("plans from the spec, feature routes, and published events", async (t) => {
 test("logs and env come from the fixture when given", async (t) => {
   const network = buildNetworkSnapshot();
   const { client } = await daemon(t, {
-    fixtures: { network, logs: { "bank-a": buildLogLines("canton", "bank-a", ["one", "two"]) }, env: { version: 1, network: "x", audience: "a", units: [] } },
+    fixtures: {
+      network,
+      logs: { "bank-a": buildLogLines("canton", "bank-a", ["one", "two"]) },
+      env: { version: 1, network: "x", audience: "a", units: [], apps: [] },
+    },
   });
   assert.deepEqual(
     (await client.call(coreRoutes.unitLogs, { params: { id: "bank-a" } })).map((line) => line.text),

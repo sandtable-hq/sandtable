@@ -153,7 +153,7 @@ describe("connecting", () => {
   test("refusals: no account yet, a primary that is not an account, a decided request, an unknown id", async () => {
     const w = await world();
     const noParties = await world();
-    noParties.ctx.network.env = async () => ({ version: 1, network: "demo", audience: "a", units: [] });
+    noParties.ctx.network.env = async () => ({ version: 1, network: "demo", audience: "a", units: [], apps: [] });
     const empty = await setup({ w: noParties });
     const { id: early } = connectRequest(empty.wallet, ORIGIN);
     assert.equal(
@@ -320,6 +320,7 @@ describe("accounts", () => {
       network: "demo",
       audience: "a",
       units: Object.entries(allocated).map(([id, parties]) => ({ id, kind: "validator", endpoints: [], parties, users: [], adminToken: "x" })),
+      apps: [],
     });
     const { wallet } = await setup({ w });
     const status = await wallet.walletStatus();

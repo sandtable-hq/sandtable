@@ -4,7 +4,7 @@ import type { WebModule } from "@sandtable/model";
 import { isWithin, normalizePath } from "../router/match.ts";
 
 /** Sorted by section, then order, then name. Fails on two modules with one name or one path. */
-export function arrangeModules<M extends WebModule<unknown, unknown>>(modules: readonly M[]): M[] {
+export function arrangeModules<M extends WebModule<unknown>>(modules: readonly M[]): M[] {
   const names = new Set<string>();
   const paths = new Set<string>();
   for (const m of modules) {
@@ -26,7 +26,7 @@ export interface ModuleMatch<M> {
 }
 
 /** The module whose path holds the pathname. The longest path wins. */
-export function findModule<M extends WebModule<unknown, unknown>>(modules: readonly M[], pathname: string): ModuleMatch<M> | null {
+export function findModule<M extends WebModule<unknown>>(modules: readonly M[], pathname: string): ModuleMatch<M> | null {
   let best: ModuleMatch<M> | null = null;
   for (const module of modules) {
     const base = normalizePath(module.nav.path);
@@ -39,7 +39,7 @@ export function findModule<M extends WebModule<unknown, unknown>>(modules: reado
 }
 
 /** Where "/" goes: the first module in the main section. */
-export function homePath(modules: readonly WebModule<unknown, unknown>[]): string | null {
+export function homePath(modules: readonly WebModule<unknown>[]): string | null {
   const first = modules.find((m) => m.nav.section === "main") ?? modules[0];
   return first ? normalizePath(first.nav.path) : null;
 }

@@ -1,0 +1,256 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { networkPaths, readDaemonInfo } from "@sandtable/store";
+import { EXIT, buildTable, helpText, runCli, type CliIo } from "../src/index.ts";
+import { SPEC, harness, onDisk, type Harness } from "../../../packages/services/test/fakes.ts";
+import { start } from "./starting.ts";
+
+const cleanups: (() => Promise<void>)[] = [];
+after(async () => {
+  for (const cleanup of cleanups.reverse()) await cleanup();
+});
+
+const PROJECT = {
+  ...SPEC,
+  seed: {
+    parties: [
+      { alias: "alice", on: "bank-a" },
+      { alias: "bob", on: "bank-b" },
+    ],
+    users: [
+      { id: "alice-app", on: "bank-a", rights: [{ actAs: "alice" }], primaryParty: "alice" },
+      { id: "bob-app", on: "bank-b", rights: [{ actAs: "bob" }], primaryParty: "bob" },
+    ],
+  },
+};
+
+async function project(spec: unknown = PROJECT): Promise<Harness> {
+  const h = await harness(spec);
+  cleanups.push(() => h.cleanup());
+  return h;
+}
+
+test("check: a valid project with every file in place", async () => {
+  const h = await project();
+  const out: string[] = [];
+  const err: string[] = [];
+  const io = { cwd: h.dir, out: (text: string) => out.push(text), err: (text: string) => err.push(text) } as unknown as CliIo;
+  assert.equal(
+    await runCli(["check"], { ...io, fetch: () => Promise.reject(new Error("no daemon")), features: [], sleep: async () => undefined }),
+    EXIT.ok,
+    err.join("\n"),
+  );
+  assert.match(out.join("\n"), /is ready to start: an SV and 2 validators, 2 parties, 2 users, 0 DARs. Every file it names is there/);
+});
+
+test("check: every problem with its path, the spec's rules first, then the files it names", async () => {
+  const h = await project();
+  const run = async (argv: string[]): Promise<{ code: number; err: string }> => {
+    const err: string[] = [];
+    const code = await runCli(argv, {
+      cwd: "/",
+      out: () => undefined,
+      err: (text) => err.push(text),
+      fetch: () => Promise.reject(new Error("no daemon")),
+      features: [],
+      sleep: async () => undefined,
+    });
+    return { code, err: err.join("\n") };
+  };
+  await writeFile(
+    join(h.dir, "sandtable.json"),
+    JSON.stringify(onDisk({ ...PROJECT, seed: { ...PROJECT.seed, users: [{ id: "carol-app", on: "bank-a", rights: [{ actAs: "carol" }] }] } })),
+  );
+  const invalid = await run(["check", h.dir]);
+  assert.equal(invalid.code, 1);
+  assert.match(invalid.err, /sandtable.json seed.users.0.rights.0: no party of this file has the alias "carol"/);
+
+  await writeFile(
+    join(h.dir, "sandtable.json"),
+    JSON.stringify(onDisk({ ...PROJECT, seed: { ...PROJECT.seed, dars: [{ path: "./dars/missing.dar", on: ["bank-a"] }] } })),
+  );
+  await mkdir(join(h.dir, "dars"));
+  const missing = await run(["check", join(h.dir, "sandtable.json")]);
+  assert.equal(missing.code, 1);
+  assert.match(missing.err, /has 1 problem/);
+  assert.match(missing.err, /sandtable.json seed.dars.0.path: .\/dars\/missing.dar does not exist/);
+  assert.equal((await run(["check", join(h.dir, "nowhere")])).code, 1);
+  assert.equal((await run(["check", "a", "b"])).code, EXIT.usage);
+});
+
+test("check: a v2 network, with an app spec by path and one by URL that it downloads and checks first", async () => {
+  const h = await project();
+  const dex = `${JSON.stringify({ apiVersion: "sandtable-app/v1", app: "dex", synchronizer: "global", validators: [{ id: "dex" }] }, null, 2)}\n`;
+  const sha = createHash("sha256").update(dex, "utf8").digest("hex");
+  const url = "https://example.com/dex/sandtable.app.json";
+  const network = {
+    apiVersion: "sandtable/v2",
+    name: "tokens",
+    stack: "splice-0.10.3",
+    synchronizer: { id: "global" },
+    apps: [{ path: "registry/sandtable.app.json" }, { url, sha256: sha }],
+    validators: [{ id: "wallet" }],
+  };
+  await mkdir(join(h.dir, "registry"));
+  await writeFile(
+    join(h.dir, "registry", "sandtable.app.json"),
+    JSON.stringify({ apiVersion: "sandtable-app/v1", app: "registry", synchronizer: "global", validators: [{ id: "registry" }] }),
+  );
+  await writeFile(join(h.dir, "sandtable.json"), JSON.stringify(network));
+  const home = await mkdtemp(join(tmpdir(), "st-cli-home-"));
+  cleanups.push(() => rm(home, { recursive: true, force: true }));
+  const run = async (served: string): Promise<{ code: number; out: string; err: string }> => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runCli(["check", h.dir], {
+      cwd: "/",
+      out: (text) => out.push(text),
+      err: (text) => err.push(text),
+      fetch: async (asked) => (asked === url ? new Response(served) : new Response("not found", { status: 404 })),
+      features: [],
+      sleep: async () => undefined,
+      home,
+    });
+    return { code, out: out.join("\n"), err: err.join("\n") };
+  };
+
+  const tampered = await run(dex.replace("dex", "other"));
+  assert.equal(tampered.code, 1);
+  assert.match(tampered.err, new RegExp(`sandtable.json apps.1.sha256: .*but the spec says ${sha}`));
+
+  const ok = await run(dex);
+  assert.equal(ok.code, EXIT.ok, ok.err);
+  assert.match(ok.out, /is ready to start: 2 apps \(registry, dex\), an SV and 3 validators, 0 parties, 0 users, 0 DARs/);
+
+  // A rule across files names the file the problem is in.
+  await writeFile(join(h.dir, "sandtable.json"), JSON.stringify({ ...network, validators: [{ id: "registry" }] }));
+  const clash = await run(dex);
+  assert.equal(clash.code, 1);
+  assert.match(clash.err, /registry\/sandtable.app.json validators.0.id: validator id "registry" is also declared in sandtable.json/);
+});
+
+test("check and start refuse a v1 spec and print the same network as v2, which checks", async () => {
+  const h = await project();
+  await writeFile(join(h.dir, "sandtable.json"), JSON.stringify(PROJECT));
+  const out: string[] = [];
+  const err: string[] = [];
+  const io = {
+    cwd: h.dir,
+    out: (text: string) => out.push(text),
+    err: (text: string) => err.push(text),
+    fetch: () => Promise.reject(new Error("no daemon")),
+    features: [],
+    sleep: async () => undefined,
+  };
+  assert.equal(await runCli(["check"], io as CliIo), 1);
+  const said = err.join("\n");
+  assert.match(said, /sandtable.json apiVersion: sandtable\/v1 is no longer read/);
+  const form = said.slice(said.indexOf("{"));
+  assert.deepEqual(JSON.parse(form), onDisk(PROJECT));
+  const refused = await start(h, ["start", h.dir, "--yes"]);
+  assert.equal(refused.code, 1);
+  assert.equal(refused.started, 0, "nothing starts");
+  assert.match(refused.err, /The same network as sandtable\/v2, to write over sandtable.json:/);
+
+  await writeFile(join(h.dir, "sandtable.json"), form);
+  assert.equal(await runCli(["check"], io as CliIo), EXIT.ok, err.join("\n"));
+});
+
+test("start: starts Sandtable, prints its address, brings the network up with --yes, and on Ctrl-C says what keeps running", { timeout: 120_000 }, async () => {
+  const h = await project();
+  const started = await start(h, ["start", h.dir, "--yes"]);
+  assert.equal(started.code, EXIT.ok, `${started.out}\n${started.err}`);
+  assert.equal(started.started, 1);
+  assert.match(started.out, /Starting Sandtable for network demo/);
+  assert.ok(started.out.indexOf("Sandtable is at http://127.0.0.1:") < started.out.indexOf("Bringing the network up"), "the address comes first");
+  // The plan says what it interrupts before it is approved.
+  assert.ok(started.out.indexOf("This interrupts or loses") < started.out.indexOf("is done."));
+  assert.match(started.out, /Sandtable: http:\/\/127\.0\.0\.1:\d+\/#token=/);
+  assert.match(started.out, /Sandtable runs until you press Ctrl-C, which stops it. The network's containers keep running/);
+  assert.match(started.out, /Network demo keeps running, with its 3 units: their containers stay up/);
+  assert.equal(started.stopped, 1, "Ctrl-C stopped the daemon");
+  assert.equal(await readDaemonInfo(networkPaths(h.dir, "demo").daemon), null);
+
+  // Started again, unchanged: nothing to do.
+  const again = await start(h, ["start", h.dir]);
+  assert.equal(again.code, EXIT.ok, again.err);
+  assert.match(again.out, /Nothing to do: the network already matches the spec/);
+});
+
+test("start: says when the web UI build is stale, and asks before it approves", { timeout: 120_000 }, async () => {
+  const h = await project();
+  const declined = await start(h, ["start", h.dir], { ask: "n", webBuildWarning: async () => "The web UI in apps/web/dist was built earlier" });
+  assert.match(declined.err, /The web UI in apps\/web\/dist was built earlier/);
+  assert.notEqual(declined.code, EXIT.ok);
+  assert.equal(h.world.restarts, 0, "no plan ran");
+  assert.equal(declined.stopped, 1);
+  const fresh = await start(h, ["start", h.dir], { ask: "y", webBuildWarning: async () => null });
+  assert.equal(fresh.code, EXIT.ok, fresh.err);
+  assert.doesNotMatch(fresh.err, /web UI/);
+});
+
+test("start: a failure once the daemon has started stops it again; a broken spec starts nothing", { timeout: 120_000 }, async () => {
+  const h = await project();
+  const failed = await start(h, ["start", h.dir, "--yes"], {
+    untilInterrupted: () => {
+      throw new Error("Cannot access 'interrupted' before initialization");
+    },
+  });
+  assert.equal(failed.started, 1);
+  assert.notEqual(failed.code, EXIT.ok);
+  assert.match(failed.err, /Cannot access 'interrupted' before initialization/);
+  assert.equal(failed.stopped, 1, "the daemon it started is stopped");
+
+  await writeFile(
+    join(h.dir, "sandtable.json"),
+    JSON.stringify(onDisk({ ...PROJECT, seed: { ...PROJECT.seed, dars: [{ path: "missing.dar", on: ["bank-a"] }] } })),
+  );
+  const broken = await start(h, ["start", h.dir, "--yes"]);
+  assert.equal(broken.code, 1);
+  assert.equal(broken.started, 0);
+  assert.match(broken.err, /sandtable.json seed.dars.0.path: missing.dar does not exist\nNothing was started\./);
+});
+
+test("start and check are listed first in help, and no feature may take their names", () => {
+  const help = helpText(buildTable([]));
+  assert.match(help, /Starting Sandtable, with no daemon to call first\n {2}start \[folder\] +Start Sandtable for a project folder/);
+  assert.match(help, / {2}check \[folder\] +Check a project without a daemon/);
+  assert.doesNotMatch(help, /\bopen\b|\bexamples\b|--into/);
+  assert.throws(
+    () => buildTable([{ feature: "check", commands: [{ name: "check", summary: "x", route: { method: "GET", path: "/api/check" }, arguments: [] }] }]),
+    /already taken/,
+  );
+});
+
+test("daemon passes every argument through to the daemon and ends with its exit code", async () => {
+  const given: string[][] = [];
+  const code = await runCli(["daemon", "--root", "/p/net", "--offline", "--port", "0"], {
+    cwd: "/p",
+    out: () => undefined,
+    err: () => undefined,
+    fetch: async () => new Response(null, { status: 500 }),
+    features: [],
+    sleep: async () => undefined,
+    runDaemon: async (args) => {
+      given.push(args);
+      return 3;
+    },
+  });
+  assert.equal(code, 3);
+  assert.deepEqual(given, [["--root", "/p/net", "--offline", "--port", "0"]]);
+  const errors: string[] = [];
+  const missing = await runCli(["daemon"], {
+    cwd: "/p",
+    out: () => undefined,
+    err: (text) => errors.push(text),
+    fetch: async () => new Response(null, { status: 500 }),
+    features: [],
+    sleep: async () => undefined,
+  });
+  assert.equal(missing, 1);
+  assert.match(errors.join("\n"), /cannot start the daemon here/);
+});
