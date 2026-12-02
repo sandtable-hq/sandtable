@@ -137,7 +137,7 @@ export const SHARED_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
 // SHARED_FIELD_DESCRIPTIONS unless they are given here.
 export const NETWORK_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
   apiVersion: `The file's format. Always \`${NETWORK_API_VERSION}\` for a network composed of app specs`,
-  synchronizer: "The super validator, whose synchronizer every validator of the network links to. A network has one until synchronizers arrive in M4",
+  synchronizer: "The super validator, whose synchronizer every validator of the network links to. A network has one",
   "synchronizer.id": "The SV unit's id. Every app spec names it in its own `synchronizer`",
   apps: "The app specs the network is composed of, in the order their validators are added",
   "apps[path]": "An app spec on this machine",
@@ -159,7 +159,7 @@ export const APP_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
   apiVersion: `The file's format. Always \`${APP_API_VERSION}\``,
   app: "The app's id, unique among the network's apps. Sandtable shows the app under it",
   title: "The app's name in Sandtable. Defaults to the id",
-  synchronizer: "The synchronizer the app targets, by the id the network spec gives it. It must be the network's: a network has one until M4",
+  synchronizer: "The synchronizer the app targets, by the id the network spec gives it. It must be the network's: a network has one",
   validators: "The validators that run the app. Each belongs to this app only, and an app has at least one",
   "validators[].id":
     "The validator's id, unique across the network spec and every app spec. It names the validator's participant, databases, and party hint, so it cannot be a name upstream uses for its own nodes",

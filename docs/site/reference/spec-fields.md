@@ -14,7 +14,7 @@ The file is strict: a field that is not listed here is an error. Editors can che
 | `name` | string | yes |  | The network's name. It becomes part of container and database names, which is why it is short. Format: 1 to 16 lowercase letters, digits, or hyphens, starting with a letter. |
 | `stack` | string | yes |  | The stack the network runs: the name of a manifest in `stacks/`, without `.json`. The presets name the supported one. Not empty. |
 | `runtime` | object, see [`runtime`](#runtime) | no | `{}` | How the network runs. |
-| `synchronizer` | object, see [`synchronizer`](#synchronizer) | yes |  | The super validator, whose synchronizer every validator of the network links to. A network has one until synchronizers arrive in M4. |
+| `synchronizer` | object, see [`synchronizer`](#synchronizer) | yes |  | The super validator, whose synchronizer every validator of the network links to. A network has one. |
 | `apps` | list, see [`apps[]`](#apps) | no | `[]` | The app specs the network is composed of, in the order their validators are added. |
 | `validators` | list, see [`validators[]`](#validators) | no | `[]` | Validators that belong to no app, such as a wallet validator for the people who use the apps. |
 | `seed` | object, see [`seed`](#seed) | no | `{}` | What this file seeds on its own validators: parties, users, and DARs. Seed only adds: removing an entry deletes nothing on the ledger. |

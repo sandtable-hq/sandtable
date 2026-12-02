@@ -2,13 +2,7 @@
   "sections": [
     {
       "title": "Get started",
-      "pages": [
-        "start/overview",
-        "start/status",
-        "start/install",
-        "start/demo",
-        "start/first-network"
-      ]
+      "pages": ["start/overview", "start/install", "start/first-network"]
     },
     {
       "title": "Concepts",
@@ -54,13 +48,19 @@
       "pages": [
         "reference/spec-fields",
         "reference/app-spec-fields",
+        "reference/limitations",
         "reference/security",
         "reference/troubleshooting"
       ]
     },
     {
       "title": "Contributing",
-      "pages": ["contributing/repository", "contributing/docs", "contributing/live-checks"]
+      "pages": [
+        "contributing/repository",
+        "contributing/demo",
+        "contributing/docs",
+        "contributing/live-checks"
+      ]
     }
   ]
 }

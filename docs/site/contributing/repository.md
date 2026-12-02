@@ -21,6 +21,8 @@ This page is for people who change Sandtable. `PLAN.md` at the repository's root
 
 Each directory has a README that says what belongs in it.
 
+`external/` is git-ignored. It holds other repositories worked on next to Sandtable, each a checkout of its own: example apps that use Sandtable the way anyone's app does, through their own app specs and the connection contract, and the libraries they build from. Nothing in Sandtable reads it.
+
 ## How the parts fit
 
 - **The model**, `packages/model`, holds the schemas, the domain types, and every interface. Everything depends on it, and changes to it are proposed and reviewed on their own.
@@ -70,7 +72,7 @@ The repository runs from its TypeScript sources, but Node strips types only outs
 npm run package
 ```
 
-writes the package into `release/package` and packs it into `release/sandtable-<version>.tgz`. `release/` is git-ignored. `--out <dir>` writes elsewhere, and `--no-pack` writes the folder only. It takes a few seconds.
+writes the package, `@ericnordelo/sandtable`, into `release/package` and packs it into `release/ericnordelo-sandtable-<version>.tgz`, the name `npm pack` gives a scoped package. `release/` is git-ignored. `--out <dir>` writes elsewhere, and `--no-pack` writes the folder only. It takes a few seconds.
 
 - **What it holds.** Every runtime module at its own path, compiled to `.js`: the CLI, the daemon, the MCP server, the packages, the unit kinds, the layouts, and each feature's `server/` and `shared/`. It strips each module's types with Node's own stripper, the one that runs the sources, so lines stay where they were, and rewrites `./x.ts` imports to `./x.js` and `@sandtable/<name>` imports to relative paths. Next to them: the web UI built by Vite, `stacks/`, `presets/`, and `samples/hello`. Its `package.json` takes the repository's version and lists as dependencies only the runtime packages the code imports.
 - **What it leaves out.** Tests, the testkit, fixtures, the web UI's sources, the docs, the tools, and every feature's `web/`. The build follows imports from the entry modules, so code nothing runs is not in it, and it stops with the chain of imports when test code or web code would ship.
@@ -78,11 +80,11 @@ writes the package into `release/package` and packs it into `release/sandtable-<
 - **Trying it.** Install the tarball somewhere outside the repository and run it:
 
   ```sh
-  cd "$(mktemp -d)" && npm init -y && npm install /path/to/release/sandtable-0.0.0.tgz
-  sandtable help
+  cd "$(mktemp -d)" && npm init -y && npm install /path/to/release/ericnordelo-sandtable-0.0.0.tgz
+  npx sandtable help
   ```
 
-Publishing is the maintainer's: `npm publish release/sandtable-<version>.tgz`. The package's name is kept in one place, `PACKAGE_NAME` in `tools/package/src/manifest.ts`. See `tools/package/README.md`.
+Publishing is the maintainer's: `npm publish release/ericnordelo-sandtable-<version>.tgz`. Its `package.json` says `"publishConfig": { "access": "public" }`, since npm publishes a scoped package as private otherwise. The package's name is kept in one place, `PACKAGE_NAME` in `tools/package/src/manifest.ts`. The commands keep their names whatever it is. See `tools/package/README.md`.
 
 ## Git
 

@@ -1,6 +1,6 @@
 # Install
 
-Run Sandtable from a checkout of its repository, with the `sandtable` command set up as below. An npm package is built from the repository, but it is not published yet and its npm name is not chosen.
+Run Sandtable from a checkout of its repository, with the `sandtable` command set up as below. An npm package, `@ericnordelo/sandtable`, is built from the repository, but it is not published yet.
 
 ## Requirements
 
@@ -51,7 +51,7 @@ sandtable start samples/hello   # starts it: run from the repository's root
 
 `sandtable start <folder>` takes a project folder with a `sandtable.json`, or the spec file itself. It checks the spec, starts Sandtable's daemon for the folder and stays in the foreground, prints the address of the web UI, and brings the network up once you approve the plan. Ctrl-C stops Sandtable; the network's containers keep running. [Your first network](first-network.md) walks through it. The hello sample is described in `samples/hello/README.md`.
 
-> **Warning** Do not run `npx sandtable` outside the repository. Inside it, `npx` finds the checkout's CLI. Anywhere else it downloads the npm package named `sandtable`, which is an unrelated project.
+> **Warning** Do not run `npx sandtable` outside the repository. Inside it, `npx` finds the checkout's CLI. Anywhere else it downloads the npm package named `sandtable`, which is an unrelated project. Sandtable's package is `@ericnordelo/sandtable`.
 
 To run the daemon by itself for a project, without bringing the network up:
 
@@ -67,7 +67,14 @@ When a spec names a DAR by URL, `sandtable start` and `sandtable check` download
 
 ## The npm package
 
-`npm run package` builds the package into `release/sandtable-<version>.tgz`: the CLI, the daemon, and the MCP server compiled to JavaScript, the web UI, the stack manifests, the presets, and the hello sample in `samples/hello`. Installed, it gives two commands, `sandtable` and `sandtable-mcp`, and behaves as a checkout does. It is not published yet: until it is, install the tarball itself, such as `npm install -g ./release/sandtable-<version>.tgz`. Copy a sample out of the package into a folder of your own before you start it.
+`npm run package` builds the package, `@ericnordelo/sandtable`, into `release/ericnordelo-sandtable-<version>.tgz`: the CLI, the daemon, and the MCP server compiled to JavaScript, the web UI, the stack manifests, the presets, and the hello sample in `samples/hello`. Installed, it gives two commands, `sandtable` and `sandtable-mcp`, and behaves as a checkout does. It is not published yet: until it is, install the tarball itself, with `npm install -g ./release/ericnordelo-sandtable-<version>.tgz`. Once it is, `npm install -g @ericnordelo/sandtable` installs it, and `npx @ericnordelo/sandtable <command>` runs `sandtable` without installing it. Copy a sample out of the package into a folder of your own before you start it:
+
+```sh
+cp -R "$(npm root -g)/@ericnordelo/sandtable/samples/hello" hello
+sandtable start hello
+```
+
+If the unrelated `sandtable` package is installed globally too, the two `sandtable` commands replace each other. Uninstall one of them.
 
 To build the package yourself, see [Build the package](../contributing/repository.md#build-the-package).
 
@@ -88,5 +95,4 @@ Before it starts anything, the daemon checks that Docker answers, that Compose i
 ## Next
 
 - [Run your first network](first-network.md) with `sandtable start`.
-- [Try the demo](demo.md), which needs no Docker. It runs from a checkout.
 - [Connect your app](../apps/connect.md) to the network.

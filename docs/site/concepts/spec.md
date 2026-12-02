@@ -98,7 +98,7 @@ The registry's own spec, at `../registry/sandtable.app.json`:
 ```
 
 - **Where app specs come from.** A path is relative to `sandtable.json`, with forward slashes, and may leave the folder with `..`, never absolute. A URL carries the file's sha256: `sandtable start` and `sandtable check` download it, check it, keep it by checksum in your Sandtable home, and put a copy in `.sandtable/_downloads/`, which is what the daemon reads.
-- **One synchronizer.** Every app spec names the network's synchronizer in its `synchronizer`, or the network does not start. More synchronizers arrive with M4.
+- **One synchronizer.** Every app spec names the network's synchronizer in its `synchronizer`, or the network does not start.
 - **An app is the validators that run it.** A file seeds parties, users, and DARs only on its own validators, and a validator belongs to at most one app. The people who use an app are not part of it: declare their validators and parties in `sandtable.json`, or in another app.
 - **Names are unique** across `sandtable.json` and every app spec: app ids, validator ids, party aliases, and user ids. A clash is reported in the file that declares the name second, naming the file that declared it first. Within one file, a user id may still be seeded on several of its validators.
 - **DARs.** A DAR's path in an app spec is relative to that app spec. The same DAR named by several files, or by two spellings of one path, is uploaded once to every validator any of them names. An app spec named by URL names its DARs by URL, each with its sha256.

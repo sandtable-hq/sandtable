@@ -52,7 +52,7 @@ A DAR you do not keep in your project can be named by `url` instead of `path`, w
 
 - **Each entry is applied once per unit.** Sandtable records each entry it applied, with a fingerprint of it. Running the seed again skips what is done. An edited entry is applied again.
 - **Removing an entry deletes nothing on the ledger.** The party, user, or package stays, and shows as not in the spec.
-- **Contracts are not part of the seed.** Seed scripts, which will create them, are planned for milestone M3's remaining work.
+- **Contracts are not part of the seed.** Create them with your app's own scripts, through the endpoints and tokens [Connect](../apps/connect.md) gives you, or with Deploy's **Submit**.
 
 ## Adding what you made to the spec
 

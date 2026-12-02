@@ -53,7 +53,6 @@ Removing a validator deletes its databases, onboarding secret, and port block. I
 
 Adding a validator with the same id again creates a new instance with new keys, and the SV then lists two licenses for that name.
 
-## Not built yet
+## Kinds the spec accepts
 
-- A `synchronizer` unit, for a second synchronizer, arrives with milestone M4.
-- The spec accepts only `sv` and `validator` units until then.
+A network has one synchronizer, its SV's, so the spec accepts only `sv` and `validator` units. See [Limitations](../reference/limitations.md).

@@ -1,7 +1,17 @@
 // What the published package is called and what its package.json says. The name is kept here and
-// nowhere else in the code, so a scoped name, such as an organisation's, is a change of one line.
+// nowhere else in the code, so changing it is a change of one line.
+//
+// It is scoped, chosen by the maintainer on 2026-12-02: `sandtable` on npm is an unrelated project
+// that also installs a `sandtable` command. The commands keep their names (PACKAGE_BINS), and
+// `npx @ericnordelo/sandtable` runs `sandtable`, the command named as the package is without its scope.
 
-export const PACKAGE_NAME = "sandtable";
+export const PACKAGE_NAME = "@ericnordelo/sandtable";
+
+// The file `npm pack` writes for a package: its name without the "@", with "-" for the "/", then
+// the version. "@ericnordelo/sandtable" 0.1.0 is ericnordelo-sandtable-0.1.0.tgz.
+export function tarballName(name: string, version: string): string {
+  return `${name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;
+}
 
 // The commands the package installs, and the compiled entry each one runs.
 export const PACKAGE_BINS: Readonly<Record<string, string>> = {
@@ -32,6 +42,8 @@ export function packageManifest(input: PackageManifestInput): Record<string, unk
     engines: { ...input.engines },
     bin: { ...PACKAGE_BINS },
     files: [...PACKAGE_FOLDERS],
+    // A scoped package is published as private unless it says otherwise.
+    publishConfig: { access: "public" },
     dependencies: Object.fromEntries(Object.entries(input.dependencies).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
   };
 }
@@ -42,23 +54,33 @@ export function packageReadme(name: string): string {
 
 A local development environment for Canton Network applications. Describe a network in one file, run it on real Splice and Canton images in Docker, connect your own apps to it, and inspect topology, ledgers, and permissions from a web UI, the command line, or a coding agent over MCP.
 
+Sandtable is not made or endorsed by Digital Asset or the Canton Foundation.
+
 ## Requirements
 
 - Node 22.18 or newer.
 - Docker with Compose 2.26 or newer, with about 5 GB of memory for a super validator and one validator.
 
-## Start
+## Install
 
 \`\`\`sh
-npx ${name} open hello                         # the hello example: a network of two validators, a Daml model, and an app
-npx ${name} open https://github.com/<org>/<example>   # an example from its repository
-npx ${name} new my-example                     # an example of your own, from the template
-npx ${name} help                               # every command
+npm install -g ${name}
+sandtable help
 \`\`\`
 
-\`open\` shows what an example brings and asks before anything runs. Then it starts Sandtable, brings the network up, and prints the address of Sandtable's UI and of each app.
+It installs two commands: \`sandtable\`, and \`sandtable-mcp\`, the MCP server for coding agents. Without installing, \`npx ${name} <command>\` runs \`sandtable\`. The npm package named \`sandtable\` is another project.
 
-Installed in a project with \`npm install ${name}\`, the commands are \`sandtable\` and \`sandtable-mcp\`, the MCP server for coding agents.
+## Start
+
+A network is a folder with a \`sandtable.json\`: its validators, and the parties, users, and DARs to create on them, or the app specs it is composed of. Copy the hello sample, or a preset, out of the package to start from:
+
+\`\`\`sh
+cp -R "$(npm root -g)/${name}/samples/hello" hello
+sandtable check hello    # checks the spec and its DAR, and starts nothing
+sandtable start hello    # starts Sandtable, plans bringing the network up, and asks before it runs
+\`\`\`
+
+\`start\` prints the address of Sandtable's web UI. Ctrl-C stops Sandtable; the network's containers keep running until \`sandtable down\`.
 
 ## What is in the package
 

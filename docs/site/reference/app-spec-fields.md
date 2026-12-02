@@ -13,7 +13,7 @@ The file is strict: a field that is not listed here is an error. Editors can che
 | `apiVersion` | `"sandtable-app/v1"` | yes |  | The file's format. Always `sandtable-app/v1`. |
 | `app` | string | yes |  | The app's id, unique among the network's apps. Sandtable shows the app under it. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
 | `title` | string | no |  | The app's name in Sandtable. Defaults to the id. Not empty. |
-| `synchronizer` | string | yes |  | The synchronizer the app targets, by the id the network spec gives it. It must be the network's: a network has one until M4. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
+| `synchronizer` | string | yes |  | The synchronizer the app targets, by the id the network spec gives it. It must be the network's: a network has one. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
 | `validators` | list, at least 1, see [`validators[]`](#validators) | yes |  | The validators that run the app. Each belongs to this app only, and an app has at least one. |
 | `seed` | object, see [`seed`](#seed) | no | `{}` | What the app seeds on its own validators: parties, users, and DARs. A DAR's path is relative to this file. In an app spec named by URL, DARs are named by URL. |
 

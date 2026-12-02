@@ -14,6 +14,10 @@ release/
 # The M0 spike's scripts (e2e/spike) keep their files here, from before the project was named Sandtable
 .workbench/
 
+# Other repositories worked on next to Sandtable, such as example apps and the libraries they
+# build from, each a checkout of its own. See docs/site/contributing/repository.md.
+external/
+
 # Daml build output
 .daml/
 

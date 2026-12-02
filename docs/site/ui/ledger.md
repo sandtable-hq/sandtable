@@ -136,4 +136,4 @@ Every `--party` takes an alias or an id. `--app` takes an [app](../concepts/spec
 - The index keeps up to 20,000 updates or 16 MB per unit instance, and drops the oldest past that. Older history is read from the node. A contract's search reads only what the index points to, and says when its history is older than that.
 - A search reads at most 200 updates; a contract whose template has more is searched partly, and the page says so.
 - Fields are decoded only for templates in the DARs the spec's seed names.
-- Traffic cost per transaction is shown when the node reports it. Nothing adds it up yet: that is milestone M5.
+- Traffic cost per transaction is shown when the node reports it. Nothing adds it up.

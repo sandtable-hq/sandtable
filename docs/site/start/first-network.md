@@ -1,154 +1,141 @@
 # Your first network
 
-This page brings up a real network: an SV and one validator, on the Splice and Canton images, in Docker. You need Docker running and the [requirements](install.md#requirements) met.
+You will run a Canton network of three apps on your machine, send a token between people in different wallets, and see in Sandtable which apps and validators each transfer touches.
 
-## 1. Make a project
+| App | Its validator | Who is on it |
+| --- | --- | --- |
+| **Token registry** | `registry` | `registry-admin`, who issues the token |
+| **Wallet A** | `wallet-a` | `alice` and `bob` |
+| **Wallet B** | `wallet-b` | `carol` and `dave` |
 
-A project is a folder with a `sandtable.json`, the spec. Start from the smallest preset:
+The token is OpenZeppelin's implementation of the Canton Token Standard (CIP-112). The network runs on the real Splice and Canton images.
 
-```sh
-mkdir -p my-net
-cp presets/minimal.json my-net/sandtable.json
-```
+## Before you start
 
-The commands on this page run from a checkout of the repository, with the `sandtable` command set up as [Install](install.md#the-sandtable-command) shows. From the installed npm package, the preset is in the package's `presets/` folder.
+- Sandtable, as [Install](install.md) sets it up, and Docker running with about 5 GB of memory.
+- Node 22.18 or newer.
+- [dpm](https://docs.canton.network/sdks-tools/cli-tools/dpm) and Java 21, to build the token. OpenZeppelin has not published it ready-built yet.
 
-It names the network `minimal`, an SV called `global`, and one validator, `validator-1`. In your own application's repository, put `sandtable.json` next to your code and commit it. [The spec](../concepts/spec.md) explains every part.
-
-For a network with two validators, parties, users, and a DAR already in its seed, start the hello sample instead: `sandtable start samples/hello`.
-
-## 2. Start it
-
-```sh
-sandtable start my-net
-```
-
-`start` takes the project's folder, or its spec file. It checks the spec first: when the spec has problems, it lists each one with its path and starts nothing. To check a project without starting it, run `sandtable check my-net`.
-
-Then it starts Sandtable's daemon for the folder, and stays in the foreground. As soon as the daemon answers, it prints the address of the web UI, with a token:
-
-```text
-Starting Sandtable for network minimal in /path/to/my-net ...
-Sandtable is at http://127.0.0.1:52011/#token=...
-Open it to watch the network come up.
-
-Bringing the network up:
-```
-
-On its first start the daemon downloads the upstream files its stack pins into `my-net/.sandtable/cache/upstream/`, and checks each one against the stack's checksums. That needs a connection to GitHub. The daemon also writes its port and token to `my-net/.sandtable/minimal/daemon.json`, readable by you only, which is how the CLI finds it.
-
-`start` then makes a plan that creates and starts every unit, prints it with what each step interrupts or loses, and asks before it approves anything:
-
-```text
-Approve and run these steps? [y/N]
-```
-
-Answer `y`, and `start` follows the plan until it is done. Without a terminal to ask at, pass `--yes`. A step that deletes data is approved only with `--approve-destructive`. If you answer no, nothing is approved and Sandtable keeps running: approve the plan later on the Network screen, or with the `sandtable approve` command it prints.
-
-The first start takes a while:
-
-- Docker Compose downloads the stack's images, several gigabytes.
-- The network starts in two phases. The SV comes up first, which took about 135 seconds on the reference machine. Then the validator joins with an onboarding secret the SV issues.
-- The daemon checks memory, Compose, and ports first, and refuses with the reason if one fails.
-
-When the network is up, `start` prints the address again and keeps Sandtable running:
-
-```text
-Sandtable: http://127.0.0.1:52011/#token=...
-Connect your apps from its Connect screen, or with sandtable env.
-
-Sandtable runs until you press Ctrl-C, which stops it. The network's containers keep running: to stop them, run sandtable down in another terminal first.
-```
-
-Leave it running, and use another terminal for the rest of this page. If a daemon already runs for the network, `start` uses it as it is: it brings the network up through that daemon, then ends and leaves the daemon running.
-
-## 3. Look at it
+## 1. Get the example
 
 ```sh
-sandtable status --root my-net
+git clone https://github.com/<owner>/token-example.git
+cd token-example
+```
+
+## 2. Build the token
+
+```sh
+git clone https://github.com/OpenZeppelin/canton-contracts.git ../canton-contracts
+(cd ../canton-contracts && dpm install)
+node scripts/build-dar.ts ../canton-contracts
+```
+
+This builds the token from OpenZeppelin's source and puts it in `dars/`, where the example's specs expect it.
+
+## 3. Start the network
+
+```sh
+sandtable start .
+```
+
+Sandtable checks the example's files, prints the address of its web UI, and shows what it will create: an SV, the three validators, the five parties and their users, and the token on every validator. Answer `y`.
+
+The first time takes a while: Docker downloads the images, several gigabytes, and the SV takes about two minutes before the validators join. Open the address it printed to watch the network come up. Leave `start` running, and use another terminal from here on.
+
+## 4. Issue the token
+
+```sh
+sandtable env --template scripts/config.json.tmpl --out scripts/config.json
+node scripts/setup.ts
 ```
 
 ```text
-Network minimal (net-05f7b61a4620), spec 1a8a9e2ca1fb, applied
-Hosts
-  postgres  running  376 MiB
-  canton    running  2320 MiB of 2776
-  splice    running  1825 MiB of 2368
-Units
-  global       sv         running  ports 20000
-  validator-1  validator  running  ports 20100
+Created the registry's rules contract 00d76e6e6788966b… as registry-admin
+Offered 1000 DEMO to alice (wallet-a)
+alice accepted 1000 DEMO
+…
 ```
 
-Or open the address `start` printed. The [Network screen](../ui/network.md) shows the same, with each node's endpoints, token, and logs.
+The first command gives the example's scripts what they need to reach the network: each validator's address, the party ids, and a token for each user. Your own app connects the same way. The second launches the registry and gives each of the four people 1000 DEMO.
 
-## 4. Connect your application
+## 5. Send some tokens
 
 ```sh
-sandtable env --root my-net
+node scripts/transfer.ts alice bob 10      # inside Wallet A
+node scripts/transfer.ts alice carol 25    # from Wallet A to Wallet B
+node scripts/balances.ts
 ```
-
-`env` prints, as JSON, every unit's endpoints, the party ids your aliases resolved to, the users the spec seeds, and an admin token for each participant. Party ids differ on every network, so read them from here rather than writing them into your application. Every endpoint listens on 127.0.0.1.
-
-The same values come as a `.env` file, or filled into a config file of your own, and a token for any ledger user is one command away:
-
-```sh
-sandtable env --format dotenv --out .env --root my-net
-sandtable env --template config.yaml.tmpl --out config.yaml --root my-net
-sandtable token ledger-api-user --on validator-1 --root my-net
-```
-
-The **Connect** screen shows them per validator, with snippets. [Connect your app](../apps/connect.md) walks through it, for a backend and for a browser UI.
-
-## 5. Change it
-
-Add a validator, from the Network screen's **Add validators**, or from the command line:
-
-```sh
-sandtable add bank-a --root my-net
-```
-
-`add` writes the change into `sandtable.json` and makes a plan. Adding a validator restarts the shared processes, which interrupts every node for a minute or two, so the plan waits for your approval. `add` prints the plan as JSON. Approve it by its `id`:
-
-```sh
-sandtable approve <plan> --root my-net --wait
-```
-
-`approve` prints what the steps interrupt before it approves them. You can also edit `sandtable.json` by hand and run `sandtable plan --root my-net`: a hand edit does nothing until you ask for a plan.
-
-## 6. Stop it
-
-While Sandtable runs, in another terminal:
-
-```sh
-sandtable down --root my-net
-```
-
-`down` stops every node and keeps its data. Then press Ctrl-C where `start` runs, to stop Sandtable.
-
-Ctrl-C stops Sandtable, not the network. When units still run, `start` says so before it ends:
 
 ```text
-Network minimal keeps running, with its 2 units: their containers stay up and hold their memory. To stop them, keeping their data, run sandtable down while Sandtable runs: start it again with sandtable start.
+account  wallet    available  locked  waiting for it
+alice    wallet-a  965.00     0.00    -
+bob      wallet-a  1010.00    0.00    -
+carol    wallet-b  1025.00    0.00    -
+dave     wallet-b  1000.00    0.00    -
 ```
 
-Run `sandtable start my-net` again to manage the network. The daemon picks up where it left off and resumes an operation that was interrupted, and the plan brings back any unit that is not running, with the same identities.
+## 6. See it in Sandtable
 
-> **Note** Removing a validator deletes its databases, with its ledger data and keys. Sandtable runs such a step only after you approve it by name. See [Plans and approvals](../concepts/plans.md).
+Open the address `sandtable start` printed.
 
-## The daemon by itself
+1. **Network.** The three apps appear as named outlines around their validators. Select **Wallet A** for its panel: its validator, its parties, its users, and the token.
+2. **Ledger, then Live.** Both transfers are there. The **Apps** column says which apps each one touched: alice to bob is between the Token registry and Wallet A, and alice to carol between all three. The registry signs every holding of its token, so its validator takes part in every transfer.
+3. **The app filter.** Under **Apps** in the sidebar, choose **Wallet B**. Every screen now shows only Wallet B's part of the network: alice to bob is gone, and alice to carol stays.
+4. **Privacy.** Choose **Show everything** to turn the filter off, select alice to bob, and choose **Privacy view: who saw it**. Wallet B's validator holds nothing of it: only the validators of the parties in a transaction see it.
+5. **Connect.** Each app's endpoints, party ids, and users, grouped by app. This is what you give your own app's backend or UI.
 
-`start` is the daemon and `up` in one command. You can run them apart, in two terminals:
+## 7. Stop it
 
 ```sh
-sandtable daemon --root my-net   # runs in the foreground, prints the address, stops on Ctrl-C
-sandtable up --root my-net       # in another terminal: the same plan and question as start
+sandtable down
 ```
 
-Only `start` and `check` download the DARs a spec names by URL. With a daemon you start yourself, run `sandtable check my-net` first. See [Seed](../concepts/seed.md#dars).
+Then press Ctrl-C where `sandtable start` runs. `down` stops the network and keeps its data, and `sandtable start .` brings it back with the same parties and balances.
+
+## How the example is made
+
+The example is three apps, each described in an app spec of its own, as it would be in its own repository. `sandtable.json` puts them on one network:
+
+```json
+{
+  "apiVersion": "sandtable/v2",
+  "name": "tokens",
+  "stack": "splice-0.10.3",
+  "runtime": { "layout": "shared", "portBase": 22000 },
+  "synchronizer": { "id": "global" },
+  "apps": [{ "path": "registry/sandtable.app.json" }, { "path": "wallet-a/sandtable.app.json" }, { "path": "wallet-b/sandtable.app.json" }]
+}
+```
+
+An app spec says which validators run the app, and the parties, users, and packages to create on them. Wallet A's:
+
+```json
+{
+  "apiVersion": "sandtable-app/v1",
+  "app": "wallet-a",
+  "title": "Wallet A",
+  "synchronizer": "global",
+  "validators": [{ "id": "wallet-a" }],
+  "seed": {
+    "parties": [
+      { "alias": "alice", "on": "wallet-a" },
+      { "alias": "bob", "on": "wallet-a" }
+    ],
+    "users": [
+      { "id": "alice-app", "on": "wallet-a", "rights": [{ "actAs": "alice" }], "primaryParty": "alice" },
+      { "id": "bob-app", "on": "wallet-a", "rights": [{ "actAs": "bob" }], "primaryParty": "bob" }
+    ],
+    "dars": [{ "path": "../dars/openzeppelin-token-cip112-v1-0.1.0.dar", "on": ["wallet-a"] }]
+  }
+}
+```
+
+The scripts in `scripts/` are the apps' own code, which Sandtable does not run: they call each validator's JSON Ledger API with the values `sandtable env` wrote. A transfer takes two steps, as the token standard defines it: the sender's wallet asks the registry's transfer factory to send, and the receiver's wallet accepts.
 
 ## Next
 
-- [Concepts](../concepts/spec.md): the spec, units, plans, run intents, and seed.
-- [Using the CLI](../cli/guide.md) and the [command reference](../cli/reference.md).
-- [Connect an agent (MCP)](../agents/mcp.md) to let Claude Code, Cursor, or another coding agent use your network.
-- [Troubleshooting](../reference/troubleshooting.md) if something does not come up.
+- [A network composed of apps](../concepts/spec.md#a-network-composed-of-apps): write an app spec for your own app, and add it to a network.
+- [Connect your app](../apps/connect.md): every value your app can get from Sandtable, as JSON, environment variables, or a config file of your own.
+- [Using the UI](../ui/opening.md): each screen, and what the app filter keeps on it.
+- [Troubleshooting](../reference/troubleshooting.md), if something does not come up.

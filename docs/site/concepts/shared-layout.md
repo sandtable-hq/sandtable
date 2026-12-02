@@ -57,6 +57,6 @@ The configuration lives in a folder named by a hash of its content, and the over
 - **Network and volume definitions never change for a running network.** Compose recreates a volume whose definition changed, and recreating a volume deletes its data.
 - **Sandtable never answers a Compose prompt for you**, and runs Compose with only the variables it sets on purpose.
 
-## Planned
+## The only layout
 
-The isolated layout runs each unit as its own Compose project, one process per component, for a node you want to stop, limit, or crash on its own. The spike built and ran it. It is planned as an option per unit after the first release; until then the spec accepts only `"layout": "shared"`.
+The spec accepts only `"layout": "shared"`. Running a node in a Compose project and processes of its own, to stop, limit, or crash it alone, is not available. See [Limitations](../reference/limitations.md).

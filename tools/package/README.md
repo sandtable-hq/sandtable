@@ -3,12 +3,12 @@
 Builds Sandtable's npm package, so that `sandtable` runs without a checkout (PLAN.md section 18, phase A5). Node runs TypeScript only outside `node_modules`, so the package holds JavaScript. The repository keeps running from its TypeScript sources with no build step (decision 7): the package is a release artifact built from them.
 
 ```sh
-npm run package                  # writes release/package and packs release/sandtable-<version>.tgz
+npm run package                  # writes release/package and packs release/ericnordelo-sandtable-<version>.tgz
 npm run package -- --out <dir>   # somewhere else
 npm run package -- --no-pack     # the folder only
 ```
 
-`release/` is git-ignored. Nothing is published: publishing is the maintainer's, with `npm publish release/sandtable-<version>.tgz`. To try the package first, install the tarball somewhere else: `npm install <path to the tarball>`, then `npx sandtable help`.
+`release/` is git-ignored. Nothing is published: publishing is the maintainer's, with `npm publish release/ericnordelo-sandtable-<version>.tgz`. To try the package first, install the tarball somewhere else: `npm install <path to the tarball>`, then `npx sandtable help`.
 
 ## What it builds
 
@@ -19,7 +19,7 @@ The package is the repository's runtime tree compiled in place (`src/modules.ts`
 - Because the tree keeps its layout, the daemon, the CLI, and the MCP server still discover features by folder, and `packages/install` finds everything else by the same relative paths: it tells the package from a checkout by its own file's extension.
 - The web app, built by Vite into `apps/web/dist`, without source maps.
 - `stacks/*.json`, `presets/*.json`, and the samples (`samples/hello`), without files whose names start with a dot.
-- A `package.json` (`src/manifest.ts`): the name, kept in `PACKAGE_NAME` and nowhere else, the repository's version and `engines`, the commands `sandtable` and `sandtable-mcp`, and as dependencies only the runtime packages the compiled code imports, at the range the workspaces give them: today zod, `@grpc/grpc-js`, and `@grpc/proto-loader`.
+- A `package.json` (`src/manifest.ts`): the name, `@ericnordelo/sandtable`, kept in `PACKAGE_NAME` and nowhere else (scoped because `sandtable` on npm is another project, and public by its `publishConfig`), the repository's version and `engines`, the commands `sandtable` and `sandtable-mcp`, and as dependencies only the runtime packages the compiled code imports, at the range the workspaces give them: today zod, `@grpc/grpc-js`, and `@grpc/proto-loader`.
 
 The build stops, saying why, when a module would bring test code (test files, `test/`, `testing/`, the testkit, fixtures), a web module, or a package outside the allowlist's runtime section; when a module other than `packages/install` finds files relative to itself with `import.meta`, which would find nothing once installed; or when the finished folder holds TypeScript, test code, or an import that does not resolve inside it (`src/verify.ts`). It writes into a new folder next to `release/package`, which takes its place once it is checked, so a failed build leaves the previous one as it was.
 

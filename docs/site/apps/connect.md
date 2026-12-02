@@ -2,8 +2,6 @@
 
 Your application reaches a Sandtable network as it would reach any Canton validator: through a validator's JSON or gRPC Ledger API, with a token for a ledger user. Sandtable gives you every value it needs, the addresses, the party ids, the users, and the tokens, as JSON, as environment variables, or filled into a config file of your own. You never copy one by hand, and party ids, which differ on every network, never end up in your code. You run your app's UI, backend, and scripts your own way: Sandtable serves none of them.
 
-<!-- Built: phase A1, and from phase A8 of PLAN.md v6 the contract's apps section and the screen grouped by app. -->
-
 ## What Sandtable gives you
 
 `sandtable env` prints the **connection contract**: for every unit, its kind, its endpoints, its parties by alias, the ledger users the spec seeds on it, and an admin token, and for every [app](../concepts/spec.md#a-network-composed-of-apps), the validators that run it, its parties by alias, and its users.

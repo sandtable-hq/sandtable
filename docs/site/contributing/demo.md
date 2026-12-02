@@ -1,6 +1,6 @@
-# Try the demo
+# The demo, for UI work
 
-The demo shows every screen of Sandtable without Docker. It runs the real daemon, layout, units, and features on fake nodes, brings up a small network through the daemon's own API, and fills it with ledger activity.
+The demo is for working on Sandtable's UI without Docker. It runs the real daemon, layout, units, and features on the testkit's fake nodes, brings up a small network through the daemon's own API, and fills it with ledger activity, so every screen has something to show in a few seconds.
 
 ## Start it
 
@@ -74,7 +74,3 @@ Then open `http://127.0.0.1:5173/#token=<token>`, with the token the demo printe
 ## What it does not show
 
 Nothing in the demo is a real node. It says nothing about real images, Compose, or timings. It also does not show traffic, a "not linked then" cell in the privacy view (every validator joins before the first transaction), or more than one synchronizer.
-
-## Next
-
-For a real network, write or copy a `sandtable.json` and run `sandtable start <folder>`: see [Your first network](first-network.md). Then [connect your app](../apps/connect.md) from the Connect screen.

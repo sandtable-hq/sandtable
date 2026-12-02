@@ -48,6 +48,5 @@ What you can do with a running network:
 
 ## Where to go next
 
-- [Try the demo](demo.md): every screen, on fake nodes, without Docker. It takes a minute.
-- [Install](install.md), then [run your first network](first-network.md).
-- [What is built](status.md): what works today and what is planned.
+- [Install](install.md), then [run your first network](first-network.md): three apps, a token registry and two wallets, and a token moving between them.
+- [Limitations](../reference/limitations.md): what Sandtable does not do, before you rely on it.

@@ -21,7 +21,7 @@ sandtable start samples/hello                     # the hello sample: an SV, two
 
 `start` checks the folder's `sandtable.json` and the DARs it names, starts Sandtable for the folder in the foreground, prints the address of Sandtable's UI, and brings the network up once you approve the plan (`--yes` approves without asking). Connect your app from the UI's Connect screen, or with `sandtable env`. Ctrl-C stops Sandtable; the network's containers keep running until you run `sandtable down` while Sandtable runs. For a network of your own, write or copy a `sandtable.json` into a folder and run `sandtable start <folder>`.
 
-The npm package is built from this repository with `npm run package`, which writes `release/sandtable-<version>.tgz`. It is not published yet, and its npm name is not chosen. `sandtable` on npm is an unrelated package, so do not run `npx sandtable` outside a checkout of this repository.
+The npm package, `@ericnordelo/sandtable`, is built from this repository with `npm run package`, which writes `release/ericnordelo-sandtable-<version>.tgz`. It is not published yet. Installed, its commands are `sandtable` and `sandtable-mcp`. `sandtable` on npm is an unrelated package, so do not run `npx sandtable` outside a checkout of this repository: `npx @ericnordelo/sandtable` is this one.
 
 ## Run it step by step
 

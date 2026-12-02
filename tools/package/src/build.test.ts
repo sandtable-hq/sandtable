@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { SAMPLES } from "@sandtable/install";
 import { buildPackage, type BuildResult } from "./build.ts";
-import { PACKAGE_BINS, PACKAGE_FOLDERS, PACKAGE_NAME } from "./manifest.ts";
+import { PACKAGE_BINS, PACKAGE_FOLDERS, PACKAGE_NAME, tarballName } from "./manifest.ts";
 import { verifyPackage } from "./verify.ts";
 
 const run = promisify(execFile);
@@ -102,11 +102,24 @@ test("its package.json: the name, the repository's version and engines, two comm
       name,
     );
   for (const absent of ["devDependencies", "scripts", "workspaces", "private"]) assert.equal(manifest[absent], undefined, absent);
+  // Scoped, so it is public only by saying so.
+  assert.ok(PACKAGE_NAME.startsWith("@"));
+  assert.deepEqual(manifest["publishConfig"], { access: "public" });
+});
+
+test("the tarball is named as npm pack names it, and the README uses only commands the CLI has", async () => {
+  assert.equal(tarballName("@ericnordelo/sandtable", "0.1.0"), "ericnordelo-sandtable-0.1.0.tgz");
+  assert.equal(tarballName("sandtable", "0.1.0"), "sandtable-0.1.0.tgz");
+  const readme = await readFile(join(built.dir, "README.md"), "utf8");
+  assert.match(readme, new RegExp(`npm install -g ${PACKAGE_NAME.replace("/", "\\/")}`));
+  for (const removed of [" open ", " new "])
+    assert.ok(!readme.includes(`sandtable${removed}`) && !readme.includes(`${PACKAGE_NAME}${removed}`), removed.trim());
+  for (const command of ["help", "check", "start", "down"]) assert.ok(readme.includes(`sandtable ${command}`), command);
 });
 
 test("the tarball holds what the folder holds, and every import inside it resolves", async () => {
   assert.ok(built.tarball !== null);
-  assert.equal(built.tarball.path, join(temp, "out", `${PACKAGE_NAME}-${built.version}.tgz`));
+  assert.equal(built.tarball.path, join(temp, "out", tarballName(PACKAGE_NAME, built.version)));
   assert.deepEqual(built.tarball.files, built.files);
   const verified = await verifyPackage(built.dir, new Set(Object.keys(built.dependencies)));
   assert.deepEqual(verified.problems, []);
@@ -188,7 +201,10 @@ test("a build refuses to write over a folder it did not make, and over the repos
   const out = join(temp, "taken");
   await mkdir(join(out, "package"), { recursive: true });
   await writeFile(join(out, "package", "notes.txt"), "mine");
-  await assert.rejects(buildPackage({ root: REPO, out, webDist: join(temp, "web"), pack: false }), /holds something other than a build of sandtable/);
+  await assert.rejects(
+    buildPackage({ root: REPO, out, webDist: join(temp, "web"), pack: false }),
+    new RegExp(`holds something other than a build of ${PACKAGE_NAME}`),
+  );
   assert.equal(await readFile(join(out, "package", "notes.txt"), "utf8"), "mine");
   await assert.rejects(buildPackage({ root: REPO, out: REPO, pack: false }), /holds the repository/);
 });
