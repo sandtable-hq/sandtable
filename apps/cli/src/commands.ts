@@ -115,8 +115,8 @@ export const CORE_COMMANDS: CliCommand[] = [
   },
 ];
 
-// Commands the CLI runs itself, without a daemon to call first: `start` and `daemon` start one, and
-// `check` needs none. Their arguments are positional words, and their flags are their own.
+// Commands the CLI runs itself, without a daemon to call first: `start` and `daemon` start one,
+// `mcp` starts the MCP server, which finds one itself, and `check` and `docs` need none. Their arguments are positional words, and their flags are their own.
 export interface LocalCommand {
   name: string;
   summary: string;
@@ -148,6 +148,18 @@ export const LOCAL_COMMANDS: LocalCommand[] = [
       { name: "dev-origin", value: "origin", description: "The one extra origin allowed, such as the web dev server's" },
       { name: "offline", description: "Only check the upstream files and protos already in the cache, never fetch or copy them" },
       { name: "frozen", description: "Refuse a plan whose seed DARs differ from the lock, instead of updating the lock" },
+    ],
+  },
+  {
+    name: "mcp",
+    summary:
+      "Run Sandtable's MCP server for a coding agent, over standard input and output: an MCP client starts it, not a person. With --docs-only it offers only the documentation tools and needs no network, daemon, or token. Otherwise it reads the agent's token from SANDTABLE_AGENT_TOKEN, which the Agents screen and agents add give. Every flag goes to the server as it is",
+    arguments: [],
+    flags: [
+      { name: "docs-only", description: "Serve only docs_search and docs_read, for this Sandtable's documentation, with no project" },
+      { name: "root", value: "folder", description: "The project folder, whose sandtable.json is the spec (default: the current directory)" },
+      { name: "network", value: "name", description: "The network's name, when it is not the one the spec names" },
+      { name: "spec", value: "file", description: "The spec file, when it is not sandtable.json; its folder is the project folder" },
     ],
   },
   {

@@ -12,6 +12,7 @@ import {
   commandTool,
   confirmationOf,
   createSandtableServer,
+  DOCS_ONLY_INSTRUCTIONS,
   toolNameOf,
   type AgentClient,
   type Tool,
@@ -398,4 +399,28 @@ test("a daemon that does not answer in time is reported, not waited for", async 
     silent.close();
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("without a client, the server offers the tools it was given and never asks a daemon", async () => {
+  const fake: Tool = {
+    description: { name: "docs_echo", description: "Echo", inputSchema: { type: "object" } },
+    access: "read",
+    run: async (args, client) => {
+      // A tool that tries the daemon anyway is told why it cannot.
+      if (args["daemon"] === true) await client.call("GET", "/api/network");
+      return { text: "echo" };
+    },
+  };
+  const server = createSandtableServer({ client: null, tools: [fake], version: "1" });
+  assert.equal(await server.instructions(), DOCS_ONLY_INSTRUCTIONS);
+  assert.match(DOCS_ONLY_INSTRUCTIONS, /--docs-only/);
+  assert.match(DOCS_ONLY_INSTRUCTIONS, /Agents screen/);
+  assert.deepEqual(
+    (await server.list()).map((description) => description.name),
+    ["docs_echo"],
+  );
+  assert.equal((await server.call("docs_echo", {})).content[0]?.text, "echo");
+  const tried = await server.call("docs_echo", { daemon: true });
+  assert.equal(tried.isError, true);
+  assert.match(tried.content[0]?.text ?? "", /runs with --docs-only, so it reads no network/);
 });

@@ -1,0 +1,16 @@
+{
+  "name": "@sandtable/workflow-match",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Matches the network's transactions to the steps of workflow specs: by action, conditions, and lineage, one participant's view at a time. Pure; the Workflows and Ledger features read the updates and pass them in.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  },
+  "dependencies": {
+    "@sandtable/model": "0.0.0"
+  }
+}

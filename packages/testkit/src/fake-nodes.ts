@@ -977,6 +977,7 @@ export class FakeNodeAccess implements NodeAccess {
         eventId,
         contractId: contract.contractId,
         templateId: command.templateId,
+        interfaceId: null,
         choice: command.choice,
         consuming,
         actingParties,

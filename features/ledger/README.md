@@ -18,7 +18,7 @@ web/      the WebModule: the Ledger nav item and its screen, with the privacy, c
 2. It reads pages forward from the last offset it read. A full page is followed by the next page at once.
 3. At the end, it reads the ledger end with the record time the node has reached on each synchronizer, and polls every second.
 
-It stores headers only, keyed by offset, so an update delivered twice is stored once, and reconnecting is reading the next page. Its state is one of the model's `COLLECTOR_STATES`:
+It stores headers only, keyed by offset, so an update delivered twice is stored once, and reconnecting is reading the next page. Each header (`LedgerHeader`, `shared/roots.ts`) adds `roots` to the model's: the update's root actions in the unit's view, each an exercise's choice, template, interface, and acting parties, or a create's template and signatories, each distinct one once. Headers read from the node for older history carry them too. Its state is one of the model's `COLLECTOR_STATES`:
 
 | State | When |
 | --- | --- |
@@ -56,13 +56,15 @@ All under `/api/ledger`. Filtered reads are `POST` with a JSON body, because `Ro
 | `GET /api/ledger/templates/:templateId/types` | A template's fields, signatories, observers, key, and choices, with every data type they reach, from the spec's DARs: `read`, `no-dar`, or `unknown` with the reason |
 | `POST /api/ledger/units/:unit/contracts/:contractId` `{ party?, template? }` | The contract's lifecycle: created event, uses, the archive, its state, and what the search covered |
 | `POST /api/ledger/units/:unit/updates/:updateId/lineage` `{ party? }` | The update, the contracts it used and created, and the transactions before and after, with the units each was seen on and where the view ends |
-| `POST /api/ledger/live` `{ unit?, party?, template?, limit?, app?, hideAutomation? }` | The newest headers across units that match, newest first by record time, with the filter as resolved and the collectors' statuses |
+| `POST /api/ledger/live` `{ unit?, party?, template?, workflow?, step?, limit?, app?, hideAutomation? }` | The newest headers across units that match, newest first by record time, with the filter as resolved and the collectors' statuses |
 
 `updates` also takes `after`, and `active-contracts/page` takes `template`. `updates` and `live` take `hideAutomation` (below). Every `party` is a party id or an alias from the spec's seed, resolved with the connection contract (`ctx.network.env()`) on the unit the request names first, then on any unit; the response states the id. An alias that cannot be resolved is `not-found` with the aliases there are; an env that cannot be read is `internal`. Neither falls back to every party's view.
 
 A template is `Module:Template`, `#package-name:Module:Template`, or a full template id. A package name is resolved against the packages the unit lists (`LedgerApi.packages`, as the reader user): every version of that package matches. With a template, `active-contracts/page` reads the node's pages and filters them until it has `pageSize` contracts or the node has no more, at most 20 pages, and returns every match of the pages it read, so the next page token skips none.
 
 Errors use the model's codes. A node that refuses `st-reader` is `node-unreachable`, not `unauthorized`, which means the session token.
+
+**Workflow steps** (`server/workflows.ts`, milestone W, phase W2). When the app specs list workflow specs, `live` and `lookup` first bring each unit's matching up to its newest indexed update, with `packages/workflow-match`: one pass per unit instance, oldest first, from where the last request stopped, reading from the node (as `st-reader`, every party) only the updates that touch a template a workflow names or one that implements an interface it names, from the seed's DARs. One request at a time advances a unit. The specs are read with `packages/store` on every request, and a change to them starts every pass over. A read that fails stops that unit's pass there with the reason. `live` takes `workflow` (`<app>/<id>`) and `step`, which keep the headers matched to that workflow or step (an unplaced update counts under each step it fits, and an update past where its unit stopped is left out), and answers `workflows`: the options for the filter, each listed update's steps merged across units (a unit that placed it is believed over one that left it unplaced), each unit's coverage, and how many problems the specs have; null without workflow specs. `lookup` answers `workflows` with each found unit's steps, or why they are unknown. An unknown workflow or step is `not-found` with the ones there are.
 
 The event topic `ledger/collectors` carries the same list as `GET /api/ledger/collectors` when a collector changes state or stores headers. `ledger/updates` carries the headers a collector stored while it was already live, `{ unit, instanceId, headers, dropped }`: updates as they happen, never history read while catching up. Each publish sends at most 100 headers per unit instance, the newest, and counts the rest in `dropped`. It is sent before the statuses that count the same headers.
 
@@ -82,7 +84,7 @@ Phase A3 adds:
 - `contracts?template=`, one column per field. Values are decoded by `shared/values.ts`: with the template's types, by type; without, as the node returned them, drawing only a known party id as a party and a contract id by its form, and saying which.
 - `contracts/<contractId>`: the lifecycle, the fields, and who sees it, from the privacy row of the creating transaction.
 - `updates/<updateId>/lineage`: the transactions before and after, and where the unit's view ends.
-- `/live?unit=&party=&template=`: the newest headers, then `ledger/updates` as it arrives, one row per update id across units.
+- `/live?unit=&party=&template=&workflow=&step=`: the newest headers, then `ledger/updates` as it arrives, one row per update id across units. With workflow specs, a Workflow column, and what arrives is marked new and the list read again, at most once a second, since only the daemon knows an update's steps.
 
 Without a party, the update list and the live view hide network automation, with a switch and the count of what was hidden; `?automation=show` turns it off and keeps that in the address. A party's view hides nothing.
 

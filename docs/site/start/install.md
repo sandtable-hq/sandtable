@@ -28,7 +28,7 @@ Then install it globally:
 npm install -g ./sandtable-hq-sandtable-<version>.tgz
 ```
 
-The package gives you two commands: `sandtable`, and `sandtable-mcp`, which coding agents start (see [Connect an agent](../agents/mcp.md)). It holds the CLI, the daemon, the MCP server, the web UI, these docs, the stack manifests, the presets, and the hello sample.
+The package gives you two commands: `sandtable`, and `sandtable-mcp`, which coding agents start (see [Connect an agent](../agents/mcp.md)). `sandtable mcp` runs the same server. It holds the CLI, the daemon, the MCP server, the web UI, these docs, the stack manifests, the presets, and the hello sample.
 
 `sandtable docs` opens these docs in your browser, from the copy in the package, so they always describe the version you installed and need no network connection. `sandtable docs start/first-network` opens a page, and `--print` prints the address instead of opening it.
 
@@ -119,4 +119,5 @@ Before it starts anything, the daemon checks that Docker answers, that Compose i
 ## Next
 
 - [Run your first network](first-network.md) with `sandtable start`.
+- Learn Sandtable with a coding agent before you have a network: `claude mcp add --transport stdio sandtable-docs -- sandtable mcp --docs-only` gives it these docs. See [Learn Sandtable with an agent](../agents/mcp.md#learn-sandtable-with-an-agent).
 - [Connect your app](../apps/connect.md) to the network.

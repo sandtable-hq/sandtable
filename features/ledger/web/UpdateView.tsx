@@ -40,8 +40,9 @@ import {
   type EventNode,
   type TemplateTypesResponse,
   type UnitUpdateResult,
+  type UpdateLookup,
 } from "../shared/index.ts";
-import { AppTags, ContractLink, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, useLedgerNav } from "./parts.tsx";
+import { AppTags, ContractLink, formatTime, Parties, Pending, RefreshNote, UpdateKindBadge, useLedgerNav, WorkflowTags } from "./parts.tsx";
 import { DecodedView, useTemplateTypes } from "./Values.tsx";
 import styles from "./LedgerScreen.module.css";
 
@@ -111,13 +112,28 @@ export function UpdateView({ ctx, unit, party, updateId, onBack, onViewAs, onOpe
         actions={<IconButton icon="refresh" size="sm" variant="secondary" label="Read the update again" busy={query.fetching} onClick={query.refetch} />}
       >
         <div className={styles.stack}>
-          <KeyValue items={[{ label: "Update id", value: <Id value={updateId} head={16} tail={10} what="the update id" /> }]} />
+          <KeyValue
+            items={[
+              { label: "Update id", value: <Id value={updateId} head={16} tail={10} what="the update id" /> },
+              ...(query.data?.workflows === undefined
+                ? []
+                : [{ label: "Workflow step", value: <WorkflowLine unit={unit} workflows={query.data.workflows} /> }]),
+            ]}
+          />
           {result ? <Outcome ctx={ctx} unit={unit} result={result} party={party} onViewAs={onViewAs} /> : <Pending query={query} what="the update" lines={6} />}
         </div>
       </Card>
       <Elsewhere ctx={ctx} updateId={updateId} party={party} current={unit} onOpenOn={onOpenOn} />
     </div>
   );
+}
+
+// The workflow steps the update was matched to on this unit, legs included, or why that is not known.
+function WorkflowLine({ unit, workflows }: { unit: string; workflows: NonNullable<UpdateLookup["workflows"]> }) {
+  const labels = workflows.labels[unit];
+  if (labels !== undefined) return <WorkflowTags labels={labels} legs />;
+  const reason = workflows.unknown[unit];
+  return <span className={styles.muted}>{reason === undefined ? "none" : `unknown: ${reason}`}</span>;
 }
 
 function Outcome({

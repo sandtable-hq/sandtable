@@ -42,6 +42,7 @@ import {
   type ResolvedTemplateRef,
   type UnitUpdateResult,
   type UpdatePage,
+  type WorkflowLabel,
 } from "../shared/index.ts";
 import { resolveParty } from "./aliases.ts";
 import { describe, headerOf, presenceOf, READER, readerLedger, type UnitPresence } from "./collector.ts";
@@ -51,6 +52,7 @@ import { filterFor, locate, requireNode } from "./locate.ts";
 import type { LedgerIndex } from "./store.ts";
 import { isParticipantUnit, listStatuses, notCollected } from "./supervisor.ts";
 import { ContractTracer } from "./trace.ts";
+import { createWorkflowMatching, type WorkflowMatches, type WorkflowMatching } from "./workflows.ts";
 
 export interface RouteDeps {
   index: LedgerIndex;
@@ -58,6 +60,19 @@ export interface RouteDeps {
   lastSnapshot(): NetworkSnapshot | null;
   types?: TemplateTypesReader;
   tracer?: ContractTracer;
+  workflows?: WorkflowMatching;
+}
+
+// The steps of an update across the units that hold it. A unit that placed it, as one step, is
+// believed over one that left it unplaced, which may not have seen the contract it exercises created.
+function mergeLabels(lists: readonly WorkflowLabel[][]): WorkflowLabel[] {
+  const placed = lists.filter((list) => list.some((label) => label.leg === null && !label.unplaced));
+  const merged: WorkflowLabel[] = [];
+  for (const list of placed.length > 0 ? placed : lists)
+    for (const label of list)
+      if (!merged.some((item) => item.app === label.app && item.workflow === label.workflow && item.step === label.step && item.leg === label.leg))
+        merged.push(label);
+  return merged;
 }
 
 // With a template filter, at most this many of the node's pages are read to fill one page.
@@ -67,6 +82,7 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
   const { index } = deps;
   const types = deps.types ?? createTemplateTypes();
   const tracer = deps.tracer ?? new ContractTracer(index);
+  const workflows = deps.workflows ?? createWorkflowMatching({ packages: (ctx) => types.packages(ctx) });
 
   // The network's parties besides the DSO, which network automation is judged by (automation.ts):
   // the units' operator parties, from the snapshot the collectors last saw when the network cannot
@@ -156,7 +172,7 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
       const unit = snapshot?.units.find((u) => u.id === body.unit) ?? null;
       if (snapshot && !unit) {
         if (index.find(body.unit))
-          return { updateId: params.updateId, party, results: [{ unit: body.unit, outcome: "unknown", reason: "The unit was removed." }] };
+          return { updateId: params.updateId, party, results: [{ unit: body.unit, outcome: "unknown" as const, reason: "The unit was removed." }] };
         throw new RouteError("not-found", `There is no unit named ${body.unit}.`, { unit: body.unit });
       }
       if (unit && !isParticipantUnit(unit))
@@ -168,7 +184,29 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
       targets = snapshot.units.filter(isParticipantUnit).map((unit) => ({ id: unit.id, presence: presenceOf(unit) }));
     }
     const results = await Promise.all(targets.map((target) => lookupOn(ctx, target, params.updateId, filter)));
-    return { updateId: params.updateId, party, results };
+    // The workflow steps it was matched to, on each unit that holds it.
+    const found = results.flatMap((result) => (result.outcome === "found" ? [result] : []));
+    let flows: WorkflowMatches | null = null;
+    if (found.length > 0)
+      flows = await workflows.advance(
+        ctx,
+        index.currentUnits().filter((ix) => found.some((result) => result.unit === ix.unit)),
+      );
+    if (flows === null) return { updateId: params.updateId, party, results };
+    const labels: Record<string, WorkflowLabel[]> = {};
+    const unknown: Record<string, string> = {};
+    for (const result of found) {
+      const steps = flows.labelsOf(result.unit, params.updateId, result.update.header.offset);
+      if (steps !== null) labels[result.unit] = steps;
+      else {
+        const stopped = flows.coverage.find((item) => item.unit === result.unit)?.stopped;
+        unknown[result.unit] =
+          stopped !== null && stopped !== undefined
+            ? `Matching stopped at offset ${stopped.offset} on ${result.unit}: ${stopped.reason}`
+            : `Sandtable's index on ${result.unit} has not reached this update yet`;
+      }
+    }
+    return { updateId: params.updateId, party, results, workflows: { labels, unknown } };
   });
 
   const activeContracts = handler(ledgerRoutes.activeContracts, ActiveContractsRequestSchema, async ({ params, body }, ctx) => {
@@ -281,8 +319,34 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
     const asked = await appFilterFor(ctx.network, body.app);
     const apps = asked ?? (snapshot !== null && snapshot.apps.length > 0 ? appFilterOf(snapshot.apps, await ctx.network.env().catch(() => null), []) : null);
     const parties = body.hideAutomation === true ? await networkParties(ctx) : null;
+    // Workflow steps (milestone W, phase W2): every unit's matching brought up to date, so each
+    // update's steps are known on every unit that holds it.
+    const flows = await workflows.advance(ctx, index.currentUnits());
+    let wanted: { app: string; workflow: string; step: string | null } | null = null;
+    if (body.workflow !== undefined) {
+      const [app = "", id = ""] = body.workflow.split("/");
+      const option = flows?.options.find((item) => item.app === app && item.workflow === id);
+      if (option === undefined)
+        throw new RouteError(
+          "not-found",
+          `No app lists a sound workflow spec ${body.workflow}.${flows === null || flows.options.length === 0 ? "" : ` The workflows are ${flows.options.map((item) => `${item.app}/${item.workflow}`).join(", ")}.`}`,
+        );
+      if (body.step !== undefined && !option.steps.some((step) => step.id === body.step))
+        throw new RouteError(
+          "not-found",
+          `${body.workflow} has no step ${body.step} that a transaction is matched to. Those it has are ${option.steps.map((step) => step.id).join(", ")}.`,
+        );
+      wanted = { app, workflow: id, step: body.step ?? null };
+    }
+    const ofWorkflow = (header: UpdateHeader): boolean =>
+      wanted === null ||
+      (flows?.labelsOf(header.unit, header.updateId, header.offset) ?? []).some(
+        (label) => label.app === wanted.app && label.workflow === wanted.workflow && label.leg === null && (wanted.step === null || label.step === wanted.step),
+      );
     const matches = (header: UpdateHeader): boolean =>
-      (party === null || header.witnesses.includes(party)) && (template === null || header.templates.some((id) => templateMatches(template, id)));
+      (party === null || header.witnesses.includes(party)) &&
+      (template === null || header.templates.some((id) => templateMatches(template, id))) &&
+      ofWorkflow(header);
     // Without automation: each unit's newest headers that are not automation there, with the
     // automation headers newer than the last of them, so an update that is automation on one unit
     // and not on another is listed with every unit that holds it.
@@ -322,12 +386,22 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
     const headers = (asked === null ? candidates : candidates.filter((header) => asked.showsApps(appsOf[header.updateId] ?? []))).slice(0, limit);
     const listed = new Set(headers.map((header) => header.updateId));
     const shownApps = Object.fromEntries(Object.entries(appsOf).filter(([updateId]) => listed.has(updateId)));
+    const labels: Record<string, WorkflowLabel[]> = {};
+    if (flows !== null)
+      for (const updateId of listed) {
+        const lists = headers
+          .filter((header) => header.updateId === updateId)
+          .map((header) => flows.labelsOf(header.unit, header.updateId, header.offset) ?? []);
+        const merged = mergeLabels(lists);
+        if (merged.length > 0) labels[updateId] = merged;
+      }
     return {
       headers,
-      filter: { unit, party, template },
+      filter: { unit, party, template, workflow: wanted },
       collectors: statuses,
       apps: shownApps,
       automation: automationOf(parties, judged.hidden, read, headers, limit),
+      workflows: flows === null ? null : { options: flows.options, labels, coverage: flows.coverage, problems: flows.problems },
     };
   });
 

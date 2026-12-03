@@ -898,7 +898,7 @@ Approved by the maintainer on 2026-12-03, as a model change of its own. W2 build
 - `in` says where it is read: `argument`, the choice's argument, which an exercise reads by default, or `contract`, the contract the choice is exercised on, or the one a create creates, which a create reads by default.
 - `equals` gives one value, or `oneOf` several, as the JSON Ledger API writes them: Text, Party, Int64, and Numeric as strings, Bool as a boolean, and an Optional's None as null.
 
-Rules: a condition has one of `equals` and `oneOf`; a create has no argument to read; an outcome has no conditions. Whether a field exists in the choice's argument or the contract, with a type its value can have, is checked against the DARs by the Workflows feature in W2, as names are. Until W2, `sandtable check` checks how conditions are written, and nothing reads them.
+Rules: a condition has one of `equals` and `oneOf`; a create has no argument to read; an outcome has no conditions. Whether a field exists in the choice's argument or the contract, with a type its value can have, is to be checked against the DARs by the Workflows feature, as names are; W2 reads conditions when it matches, and does not check field paths yet.
 
 ### 10.2 Lock
 
@@ -1330,7 +1330,7 @@ A role names no party: each run binds it to the party that acted in it, so one s
 
 **Checks.** Sandtable already reads a DAR's templates, choices, interfaces, and the fields that name signatories and observers. Against those, the check confirms that every name exists, that every choice belongs to the template or interface named, that `next` names steps of the workflow, and that every step can be reached. The DAR reader does not evaluate a choice's controllers, which are Daml expressions, so the spec says who acts, and a run shows who did.
 
-**Matching.** A transaction matches a step when one of its root events is the step's create or exercise. An exercised event names the interface it was exercised through `[V]`, so a spec written against the token standard's interfaces matches any registry's templates. The index already keeps each update's workflow id and the templates it touches (section 8.2), and W2 adds the interfaces. Candidates come from the index, and the match is decided on the update read from the node, as the transaction tree is. When two steps take the same action, lineage places every step after a run's first, and conditions on the first step, `where` (section 10.1), tell the rest apart. A transaction that still matches several steps is listed under each, marked as unplaced, never guessed.
+**Matching.** A transaction matches a step when one of its root events is the step's create or exercise. An exercised event names the interface it was exercised through `[V]`, so a spec written against the token standard's interfaces matches any registry's templates. The index already keeps each update's workflow id and the templates it touches (section 8.2). A step named by template finds its candidates there; a step named by interface finds them through the templates that implement the interface, which the DARs say, so the index's headers stay as they are. The match is decided on the update read from the node, as the transaction tree is: its root events against the steps, its other exercises against the legs. When two steps take the same action, lineage places every step after a run's first, and conditions on the first step, `where` (section 10.1), tell the rest apart. A transaction that still matches several steps is listed under each, marked as unplaced, never guessed.
 
 **Runs.** A matched transaction joins a run by the first of these that applies:
 
@@ -1348,7 +1348,7 @@ A transaction that matches a step but no run is listed as unplaced. A read that 
 
 **For agents.** `workflows_check` reports problems with their paths and the closest names. `workflows_read` returns a workflow as the board shows it. `workflows_runs` returns each run's state and its differences from the spec. `workflows_draft` writes a draft spec from a transaction and the transactions around it, for an agent to name and correct. The spec's field reference is generated from its schema into the docs, so `docs_read` serves it. The CLI has the same commands.
 
-**Model change.** Reviewed on its own before W1, like A6's and B1's: the workflow spec `sandtable-workflow/v1` and its JSON Schema, a `workflows` list of paths in the app spec, and the resolved workflows in the resolved spec. Matching is a service in `packages/services`, used by the Workflows screen and the Ledger screen, because features never import each other.
+**Model change.** Reviewed on its own before W1, like A6's and B1's: the workflow spec `sandtable-workflow/v1` and its JSON Schema, a `workflows` list of paths in the app spec, and the resolved workflows in the resolved spec. W2's, approved by the maintainer on 2026-12-03: an exercised event names the interface its choice came through, `interfaceId`, or null (`LedgerEvent` in `ledger.ts`), which the codec reads from the JSON Ledger API `[V]`. Matching is a pure package, `packages/workflow-match`, which the Workflows feature and the Ledger feature both use, each reading the specs with `packages/store`, because features never import each other.
 
 **Phases.**
 
@@ -1356,7 +1356,7 @@ A transaction that matches a step but no run is listed as unplaced. A read that 
 | --- | --- | --- |
 | W0. Proof | Needs Docker, run by the maintainer, with the DvP sample (decision 44). E23: a command with a workflow id, read back on every participant that sees its transaction. E24: allocations made through the token standard's interfaces on each registry, with the interface id read back. E25: a factory choice exercised with the registry's disclosed contracts, to confirm that the transaction read back does not mark them. E26: the settlement's privacy view, to write down which registry sees which leg | Findings written |
 | W1. Spec and board | Built on 2026-12-03: `features/workflows`, `sandtable check` and `sandtable workflows check` and `read`, `workflows_check` and `workflows_read`, the Workflows screen, and the field reference. A spec listed by URL is reported, not downloaded, and run keys' field paths are not checked yet. The model change first. Workflow files loaded and checked against the DARs, the board, the step panel, and the matrix, from the spec alone. `workflows_check`, `workflows_read`, the CLI, and the field reference. The Ledger screen's Workflow view renamed Lineage (decision 43) | A DvP spec in the fixtures draws. Every check has a fixture test, and a wrong name is reported with its path and the closest names |
-| W2. Matching | The DvP sample first (decision 44). Transactions matched to steps, interfaces in the index headers, the workflow and step on a transaction tree, and the Ledger filter | On the sample, every transaction of a DvP names its step, and the filter keeps exactly those |
+| W2. Matching | Built on 2026-12-03: `packages/workflow-match`; the Ledger feature matches each unit's indexed updates on request, from where it stopped, and adds a Workflow column, a Workflow and Step filter to Live, `ledger recent --workflow --step`, and a Workflow step line on the transaction tree; the Workflows screen links a workflow and each step to its transactions. Condition field paths are not checked against the DARs yet, and the exit check on the token example is the maintainer's to run. The model change first: `interfaceId` on exercised events. Transactions matched to steps and legs in `packages/workflow-match`, by action, conditions, and lineage; candidates through the templates that implement an interface; the workflow and step on a transaction tree, and the Ledger filter by workflow and step. Checked on the token example's registry, whose transfer, mint, and burn share choices, before the DvP sample (decision 48) | On the token example, every transaction of a transfer, a mint, and a burn names its workflow and step, none is unplaced, and the filter keeps exactly those |
 | W3. Runs | Runs grouped by workflow id, field, and lineage, the runs list, a run drawn on the board, `workflows_runs`, and `workflows_draft` | A settled, a waiting, and a released run of the sample show with the right states, and a draft from the settled run lists its steps |
 | W4. Expected and observed privacy | The comparison on the board, in the matrix, and in `workflows_runs` | A spec that leaves out a role that saw a step is flagged on the run, and the flag goes once the spec lists the role |
 
@@ -1396,7 +1396,7 @@ A vertical adds its own adapter functions in its own files under `packages/canto
 - **Wave 5, v7.** Milestone B: B1's and B2's model changes reviewed first, then the topology writes in `packages/canton-client`, the seed steps in `units/validator`, and the Topology screen. Then M5's phases, T1 and T2 in parallel, T3 and T4 after. Then X.
 - **Wave 6.** I and J.
 - **Milestone A under v6.** A6's model change first, reviewed on its own. Then, in parallel: D loads, resolves, and watches the specs, writes the lock, and builds `sandtable start` and the removals; F builds the groups and the app filter in the shell; the connect, ledger, topology, permissions, deploy, and wallet verticals apply the filter; H rewrites the fixtures and qualification specs and writes `samples/hello`. A7's pan and zoom needs nothing first and can start at once.
-- **Milestone W, next.** W1 needs no network: its model change is reviewed on its own, and the board is built in `packages/ui` against fixtures alongside it. The DvP sample is written before W2, and W0 is run on it by the maintainer. The workflows vertical builds W1 to W4 in order. The matching service in `packages/services` arrives with W2, and the ledger vertical adds its filter and the label on the transaction tree.
+- **Milestone W, next.** W1 needs no network: its model change is reviewed on its own, and the board is built in `packages/ui` against fixtures alongside it. The DvP sample is written before W2, and W0 is run on it by the maintainer. The workflows vertical builds W1 to W4 in order. Matching arrives with W2 as `packages/workflow-match` (decision 47), and the ledger vertical adds its filter and the label on the transaction tree.
 
 ### Rules for every agent
 
@@ -1512,6 +1512,12 @@ Taken for milestone W on 2026-12-03, approved by the maintainer:
 Taken for W2 on 2026-12-03, approved by the maintainer:
 
 45. A step or a leg may list conditions, `where`, on a field of its choice's argument or of its contract, each one value (`equals`) or several (`oneOf`). They tell apart steps that take the same action. Lineage places the steps after a run's first.
+
+Taken for W2 on 2026-12-03, approved by the maintainer:
+
+46. An exercised event carries the interface its choice came through (`interfaceId`). Candidates for a step named by interface come from the templates that implement it, so the index's headers do not change.
+47. Matching is a pure package, `packages/workflow-match`, shared by the Workflows and Ledger features.
+48. W2 is checked live on the token example's registry; the DvP sample of decision 44 follows it.
 
 ## 22. Questions for the maintainer
 

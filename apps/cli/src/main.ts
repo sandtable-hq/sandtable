@@ -51,7 +51,8 @@ process.exitCode = await runCli(argv, {
         },
       }
     : {}),
-  runDaemon,
+  runDaemon: (args) => runEntry(install.daemonMain, args, "the daemon"),
+  runMcp: (args) => runEntry(install.mcpMain, args, "the MCP server"),
 });
 // `start` may leave a follow loop waiting on a daemon it stopped: it is done.
 if (starting) process.exit();
@@ -68,10 +69,10 @@ function openInBrowser(url: string): Promise<boolean> {
   });
 }
 
-// `sandtable daemon`: the daemon's entry with this same Node, its output on this terminal, and
-// Ctrl-C passed on to it, which stops itself.
-function runDaemon(args: string[]): Promise<number> {
-  const child = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", install.daemonMain, ...args], { stdio: "inherit" });
+// `sandtable daemon` and `sandtable mcp`: the entry with this same Node, on this process's standard
+// input and output, and Ctrl-C passed on to it, which stops itself.
+function runEntry(entry: string, args: string[], what: string): Promise<number> {
+  const child = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", entry, ...args], { stdio: "inherit" });
   const forward = (signal: NodeJS.Signals) => () => child.kill(signal);
   const onInt = forward("SIGINT");
   const onTerm = forward("SIGTERM");
@@ -84,7 +85,7 @@ function runDaemon(args: string[]): Promise<number> {
       resolveExit(code ?? (signal === null ? 1 : 0));
     });
     child.once("error", (error) => {
-      process.stderr.write(`the daemon could not start: ${error.message}\n`);
+      process.stderr.write(`${what} could not start: ${error.message}\n`);
       resolveExit(1);
     });
   });

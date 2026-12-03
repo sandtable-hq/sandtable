@@ -2,6 +2,28 @@
 
 Coding agents such as Claude Code and Cursor can use Sandtable through the Model Context Protocol (MCP). An agent can read your network, its plans, ledger, topology, and permissions, and, if you allow it, change the network. Each agent connects with its own token, and you can revoke it at any time.
 
+## Learn Sandtable with an agent
+
+To ask an agent about Sandtable before you have a network, start the server with `--docs-only`. It offers only `docs_search` and `docs_read`, over the documentation of the Sandtable you installed, and needs no network, daemon, or token. For Claude Code:
+
+```bash
+claude mcp add --transport stdio sandtable-docs -- sandtable mcp --docs-only
+```
+
+For Cursor, Claude Desktop, and other clients that read an `mcpServers` object:
+
+```json
+{
+  "mcpServers": {
+    "sandtable-docs": { "command": "sandtable", "args": ["mcp", "--docs-only"] }
+  }
+}
+```
+
+A client started from a desktop app may not find `sandtable` or `node` on its path. If it says so, give both in full: `"command"` is the output of `which node`, and `"args"` starts with the output of `which sandtable`, followed by `"mcp"` and `"--docs-only"`. In a checkout, where `sandtable` is an alias, `"command"` is `node` and `"args"` are `"--disable-warning=ExperimentalWarning"`, the full path of `apps/mcp/src/main.ts`, and `"--docs-only"`.
+
+Once you have a network, connect the agent to it with its own token, as the rest of this page describes. That server has the documentation tools too, so you can then remove `sandtable-docs`.
+
 ## Before you start
 
 - A daemon running for your project. See [Getting started](../start/first-network.md).
@@ -65,7 +87,7 @@ Most clients read an `mcpServers` object from a JSON file, such as `~/.cursor/mc
 
 > **Note** A file that holds a token is a secret, so keep it out of version control.
 
-The setup names the Node that runs your daemon, so a client started from a desktop app finds it even when `node` is not on its path. It also gives the full path of the MCP server that comes with that daemon. That path is `apps/mcp/src/main.ts` in a checkout and `apps/mcp/src/main.js` inside the npm package when you run Sandtable from the installed package. The package also installs the server as the command `sandtable-mcp`.
+The setup names the Node that runs your daemon, so a client started from a desktop app finds it even when `node` is not on its path. It also gives the full path of the MCP server that comes with that daemon. That path is `apps/mcp/src/main.ts` in a checkout and `apps/mcp/src/main.js` inside the npm package when you run Sandtable from the installed package. The package also installs the server as the command `sandtable-mcp`, and `sandtable mcp` runs it with the arguments you give it.
 
 ## 3. Try it
 
@@ -97,7 +119,7 @@ Most MCP clients also ask you before an agent runs a tool that changes things.
 
 An agent with read access is offered only the tools that read. The [MCP tools reference](tools.md) lists every tool and its arguments.
 
-When the agent connects, the server also tells it what Sandtable is. It says that the network is declared in `sandtable.json` and its app specs, including a party hosted on several validators. It also explains that every change becomes a plan and how approvals work, and asks the agent to look up a file's format or a workflow with the documentation tools before guessing, and to check a workflow spec it writes with `workflows_check`. Last, it says that the wallet's connections and transactions are yours to approve on the Wallet screen, and which access the agent's token has.
+When the agent connects, the server also tells it what Sandtable is. It says that the network is declared in `sandtable.json` and its app specs, including a party hosted on several validators. It also explains that every change becomes a plan and how approvals work, and asks the agent to look up a file's format or a workflow with the documentation tools before guessing, and to check a workflow spec it writes with `workflows_check`. Last, it says that the wallet's connections and transactions are yours to approve on the Wallet screen, and which access the agent's token has. With `--docs-only`, it says that only the documentation tools are there, and how to connect the agent to a network.
 
 ## When something goes wrong
 
@@ -108,7 +130,7 @@ The agent reads what went wrong from the tool's answer, and usually tells you.
 | No Sandtable daemon is running | Start the daemon for your project. The server finds it again on the next call. |
 | Sandtable did not accept this agent's token | The token was revoked, or mistyped. Connect the agent again and update the token in your client. |
 | Sandtable refused (forbidden): … has read access | The agent asked for a change with read access. Connect it again with operate access if you want it to. |
-| The server does not start: `SANDTABLE_AGENT_TOKEN is not set` | The client does not pass the token. Check the `env` part of its setup. |
+| The server does not start: `SANDTABLE_AGENT_TOKEN is not set` | The client does not pass the token. Check the `env` part of its setup. To read only the documentation, add `--docs-only` instead. |
 
 ## How it works
 

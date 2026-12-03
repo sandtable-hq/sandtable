@@ -47,7 +47,9 @@ A failed read changes the state, and the list keeps everything already read inst
 
 ## Updates
 
-`/ledger/units/<unit>` lists the unit's updates, newest first, with their offset, record time, kind, update id, templates, witnesses, and command id. **Older** pages back. History older than the index holds is read from the node, and the list says so.
+`/ledger/units/<unit>` lists the unit's updates, newest first, with their offset, record time, kind, update id, choice, acting parties, templates, witnesses, and command id.
+
+**Choice** and **Acting parties** say what started each transaction: the choice of each of its root actions, the ones nothing else in the transaction caused, and the parties that exercised it. A root create shows **create**, and its signatories, who authorized it, stand in for acting parties. A participant sees only the part of a transaction its parties take part in, so on a unit that sees only a leg of a settlement, the root is that leg. Hover over the choice for its template and the interface it comes through. **Older** pages back. History older than the index holds is read from the node, and the list says so.
 
 Above it, a bar has one button per participant unit, with its collector's state, and a view picker for **The whole validator** or one party. A party's view is what the node itself returns with that party's filter, rather than something Sandtable works out.
 
@@ -55,7 +57,7 @@ The whole validator's list hides [network automation](#network-automation) unles
 
 With `?after=<offset>`, the list keeps only updates with a greater offset and says so above it ("Only bank-a's updates after offset N"), with how many have arrived. That way you can note the ledger end before you try something, and then see what it changed. Offsets are per unit, so the offset belongs to the unit in the path.
 
-Open an update to see its events as a tree. When the network has apps, **Apps** names the apps the update belongs to. Those are the app of the unit it is read on and the apps whose parties are its signatories, observers, acting parties, or witnesses, so a transaction between apps is marked as such even on one participant's view. The tree puts children under the exercise that caused them, and shows witnesses, arguments, choice arguments, and results, with arguments decoded as described under [Fields](#fields). **Ask every unit** asks every other participant for the same update id. The update id is the same on every participant, while each participant has its own offsets. **Lineage**, **Privacy view**, and **Traffic** are one click away, and **Traffic** shows what the transaction cost on the [Traffic](traffic.md) screen.
+Open an update to see its events as a tree. When the apps list workflow specs, **Workflow step** names the steps the update was matched to on that unit, legs included, or says why that is unknown. When the network has apps, **Apps** names the apps the update belongs to. Those are the app of the unit it is read on and the apps whose parties are its signatories, observers, acting parties, or witnesses, so a transaction between apps is marked as such even on one participant's view. The tree puts children under the exercise that caused them, and shows witnesses, arguments, choice arguments, and results, with arguments decoded as described under [Fields](#fields). **Ask every unit** asks every other participant for the same update id. The update id is the same on every participant, while each participant has its own offsets. **Lineage**, **Privacy view**, and **Traffic** are one click away, and **Traffic** shows what the transaction cost on the [Traffic](traffic.md) screen.
 
 ### The newest update
 
@@ -96,11 +98,26 @@ Each transaction lists the units it was found on, with its offset on each. For e
 
 ## Live
 
-`/ledger/live` lists updates across units as they happen, with one row per update id that shows every unit holding it and its offset there. It opens with the newest updates Sandtable has indexed, then adds each update as a collector reads it. The updates arrive over the event stream rather than by polling. You can filter by unit, party (alias or id), and template, and the filters are part of the address. New rows are marked **new**. If the event stream closes, or updates arrive too fast to send one by one, the view says so.
+`/ledger/live` lists updates across units as they happen, with one row per update id that shows every unit holding it and its offset there. **Choice** and **Acting parties** are as in [Updates](#updates), from the submitting participant's view when it holds the update (it is the one that reports the traffic paid), and otherwise from the first unit's; the choice's tooltip names the unit. It opens with the newest updates Sandtable has indexed, then adds each update as a collector reads it. The updates arrive over the event stream rather than by polling. You can filter by unit, party (alias or id), and template, and the filters are part of the address. New rows are marked **new**. If the event stream closes, or updates arrive too fast to send one by one, the view says so.
 
 Without a party filter, the view hides [network automation](#network-automation) and says how many of the newest updates it hid. An update is hidden only when it is automation on every unit that holds it.
 
 When the network is composed of apps, an **Apps** column names the apps each update belongs to, which are those whose validators hold it and those whose parties witnessed it. An update that belongs to two apps or more is marked as between them. For example, a settlement the DEX runs against the registry's holdings is marked **between Token registry and DEX**. With the [app filter](opening.md#filtering-by-app) on, the list keeps the updates of the selected apps, so that settlement shows under either app.
+
+### Workflow steps
+
+When the apps list [workflow specs](../apps/workflows.md), a **Workflow** column shows the step each update was [matched to](../apps/workflows.md#matching-transactions): the workflow's title and the step's, linked to the step on the [Workflows](workflows.md) screen. The column shows one of these:
+
+| Cell | Means |
+| --- | --- |
+| A step | The update was matched to that step |
+| **fits N**, with dashed steps | The update fits several steps, and neither conditions nor lineage tell them apart, so it is listed under each |
+| none | Sandtable matched the update to no step |
+| unknown | Sandtable has not matched the update yet on any unit that holds it |
+
+**Workflow** and **Step** list only the updates matched to one workflow, or to one step of it, and they are part of the address as `?workflow=<app>/<id>&step=<step>`. Only the daemon knows an update's step, so while the network has workflow specs, the view marks what arrives as **new** and reads the list again, at most once a second.
+
+When a unit's matching stopped at a read that failed, the view says from which offset and why. The updates after it are unknown, so the workflow filter leaves them out until **Try again** reads past them. When a workflow spec has a problem, it is left out of matching, and the view says so.
 
 ## Network automation
 
@@ -137,6 +154,8 @@ To open it, pick updates in an update list, across pages, and choose **Privacy v
 
 Every `--party` takes an alias or an id. `--app` takes an [app](../concepts/spec.md#a-network-composed-of-apps)'s id, or several separated by commas. With it, `ledger collectors --app` keeps those apps' validators, and `ledger recent --app` keeps the newest updates those apps' validators hold or their parties witnessed. `ledger recent` also answers `apps`, the apps each listed update belongs to, by update id, so an update between two apps names both.
 
+`ledger recent --workflow <app>/<id> [--step <step>]` keeps the updates matched to that workflow or step, and when the network has workflow specs it answers `workflows`: the workflows and steps the filter offers, each listed update's steps, and how far each unit's updates are matched. `tx` answers `workflows`, each unit's steps of the update.
+
 The command line and agents list everything by default, and `--hideAutomation` on `updates` and `ledger recent` leaves out [network automation](#network-automation). With it, `updates` answers `hiddenAutomation`, how many it left out of the page, and `ledger recent` answers `automation`, with how many of the newest it left out and the network parties it judged by.
 
 | Screen | Command |
@@ -148,7 +167,7 @@ The command line and agents list everything by default, and `--hideAutomation` o
 | A contract | `sandtable contract <unit> <contractId> [--party] [--template]` |
 | Lineage | `sandtable lineage <unit> <updateId> [--party]` |
 | A template's types | `sandtable ledger types <templateId>` |
-| Live | `sandtable ledger recent [--unit] [--party] [--template] [--limit] [--app] [--hideAutomation]` |
+| Live | `sandtable ledger recent [--unit] [--party] [--template] [--workflow <app>/<id>] [--step] [--limit] [--app] [--hideAutomation]` |
 | Privacy | `sandtable privacy <updateId>` |
 | A unit's parties | `sandtable ledger parties <unit>` |
 

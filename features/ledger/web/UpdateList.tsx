@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { Button, Card, EmptyState, IconButton, Id, Table, type Column } from "@sandtable/ui";
-import type { UpdateHeader, WebContext } from "@sandtable/model";
+import type { WebContext } from "@sandtable/model";
 import {
   count,
   describeCoverage,
@@ -19,6 +19,7 @@ import {
   templateList,
   togglePick,
   type LedgerCollectorStatus,
+  type LedgerHeader,
 } from "../shared/index.ts";
 import {
   AutomationSwitch,
@@ -28,6 +29,8 @@ import {
   Parties,
   Pending,
   RefreshNote,
+  RootChoices,
+  RootParties,
   UpdateKindBadge,
   useLedgerNav,
   partyLabel,
@@ -70,7 +73,7 @@ export function UpdateList({ ctx, unit, party, before, after, collector, showAut
   const status = collector ?? page?.collector ?? null;
 
   const full = picked.length >= MAX_PRIVACY_ROWS;
-  const columns: Column<UpdateHeader>[] = [
+  const columns: Column<LedgerHeader>[] = [
     {
       id: "pick",
       header: <span title="Pick updates to compare in the privacy view">Pick</span>,
@@ -104,6 +107,8 @@ export function UpdateList({ ctx, unit, party, before, after, collector, showAut
     },
     { id: "kind", header: "Kind", cell: (h) => <UpdateKindBadge kind={h.kind} /> },
     { id: "id", header: "Update id", cell: (h) => <Id value={h.updateId} head={10} tail={6} what="the update id" /> },
+    { id: "choice", header: "Choice", minWidth: "11rem", cell: (h) => <RootChoices roots={h.roots} /> },
+    { id: "acting", header: "Acting parties", cell: (h) => <RootParties roots={h.roots} /> },
     { id: "templates", header: "Templates", cell: (h) => <span title={h.templates.join("\n")}>{templateList(h.templates)}</span> },
     { id: "witnesses", header: "Witnesses", cell: (h) => <Parties ids={h.witnesses.slice(0, 3)} /> },
     {

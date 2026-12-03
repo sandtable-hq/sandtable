@@ -117,7 +117,7 @@ export const cliCommands: CliCommand[] = [
   {
     name: "ledger recent",
     summary:
-      "List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to",
+      "List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, app, or workflow, with the apps each update belongs to and, when the apps list workflow specs, the workflow steps each was matched to",
     route: ledgerRoutes.live,
     arguments: [
       { name: "unit", description: "Only this unit's updates", required: false, in: "body", kind: "string" },
@@ -138,6 +138,14 @@ export const cliCommands: CliCommand[] = [
         in: "body",
         kind: "boolean",
       },
+      {
+        name: "workflow",
+        description: "Only updates matched to this workflow, as <app>/<workflow id>, such as registry/transfer. workflows check lists them",
+        required: false,
+        in: "body",
+        kind: "string",
+      },
+      { name: "step", description: "With workflow: only updates matched to this step of it, by its id", required: false, in: "body", kind: "string" },
     ],
   },
   {

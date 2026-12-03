@@ -38,7 +38,9 @@ Select a step on the board, or a column of the matrix, to see it under the board
 - **Legs**: each sub-action of the transaction with its own action, the roles expected to see it, and its disclosed contracts. A settlement's legs show which registry sees which leg.
 - **Reached by**: for an outcome, the transactions or the deadline that end a run there.
 - **Next**: the steps that can come after it. Choose one to go to it.
+- **On the ledger**: **Transactions of this step** opens the Ledger's [Live view](ledger.md#workflow-steps) with the transactions Sandtable matched to the step. An outcome reached only by a deadline has none.
 
+**Transactions**, at the top of the board, opens the Live view with every transaction Sandtable matched to a step of the workflow. Each step tag in the Live view links back to its step here.
 ## Who sees what
 
 The matrix has a row per role and a column per step. A step with legs has a column for its root action and one for each leg, grouped under its title. A filled dot marks the role that acts, a ring marks a role expected to see the column, and a dash marks one that does not. This is what the spec expects, and it says which participant should hold which part of each transaction.

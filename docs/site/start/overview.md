@@ -26,7 +26,7 @@ What you can do with a running network:
 | [Topology](../ui/topology.md) | Which participants host each party, which have vetted each package, synchronizer members, and topology transactions |
 | [Deploy](../ui/deploy.md) | Upload DARs, allocate parties, create users, and submit commands, with forms built from your DAR's types |
 | [Ledger](../ui/ledger.md) | Each validator's updates, a party's view, transaction trees, active contracts with their fields, a contract's lifecycle, the lineage of a transaction, updates as they happen, and who holds what of a transaction |
-| [Workflows](../ui/workflows.md) | Each app's workflows from its [workflow specs](../apps/workflows.md), drawn as boards: who acts in each step, who is expected to see it, and what comes in disclosed |
+| [Workflows](../ui/workflows.md) | Each app's workflows from its [workflow specs](../apps/workflows.md), drawn as boards: who acts in each step, who is expected to see it, and what comes in disclosed, with links to the transactions matched to each step |
 | [Traffic](../ui/traffic.md) | What the synchronizer charges: each transaction's cost envelope by envelope, every member's traffic over time, and the cost at MainNet's prices |
 | [Permissions](../ui/permissions.md) | Users and rights on each validator, grant and revoke, and ask a node what a user may do |
 | [Agents](../agents/mcp.md) | Let a coding agent use Sandtable over MCP, with its own token and access you choose |

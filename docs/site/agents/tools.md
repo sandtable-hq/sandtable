@@ -400,7 +400,7 @@ Who may call it: any agent.
 
 ### `ledger_recent`
 
-List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to. The same as [`sandtable ledger recent`](../cli/reference.md#sandtable-ledger-recent).
+List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, app, or workflow, with the apps each update belongs to and, when the apps list workflow specs, the workflow steps each was matched to. The same as [`sandtable ledger recent`](../cli/reference.md#sandtable-ledger-recent).
 
 Who may call it: any agent.
 
@@ -412,6 +412,8 @@ Who may call it: any agent.
 | `limit` | no | a number | How many, at most 200. Default 50. |
 | `app` | no | text | Only updates of this app: held by its validators or witnessed by its parties. Several apps separated by commas. |
 | `hideAutomation` | no | true or false | Leave out network automation: transactions of Splice templates that only the units' operator parties and the DSO party witnessed, such as rewards and rounds. The answer says how many it left out. An update is left out only when it is automation on every unit that holds it. |
+| `workflow` | no | text | Only updates matched to this workflow, as <app>/<workflow id>, such as registry/transfer. workflows check lists them. |
+| `step` | no | text | With workflow: only updates matched to this step of it, by its id. |
 
 ### `ledger_parties`
 

@@ -1,6 +1,7 @@
 // Sandtable as an MCP ToolServer: the tools an agent's access allows, run against the daemon
 // with the agent's token. A tool that fails answers why, as text the model reads, so it can tell the
-// person or try again.
+// person or try again. Without a client, it serves the documentation tools alone (`--docs-only`):
+// no network, daemon, or token, for someone learning Sandtable with an agent.
 
 import { callerMay, coreRoutes, type Caller } from "@sandtable/model";
 import { DaemonRefused, DaemonUnavailable, type AgentClient } from "./daemon.ts";
@@ -25,21 +26,38 @@ export const INSTRUCTIONS = [
   "Credentials here are upstream's public demo defaults. Never use this network for anything of real value.",
 ].join("\n");
 
+// What an agent is told when the server serves the documentation alone.
+export const DOCS_ONLY_INSTRUCTIONS = [
+  INSTRUCTIONS.split("\n")[0] ?? "",
+  "This server runs with --docs-only: it offers Sandtable's documentation, for the version installed, through docs_search and docs_read, and reads no network. Answer questions about Sandtable from it, and look a file's format up there before guessing: reference/spec-fields, reference/app-spec-fields, and reference/workflow-spec-fields give every field of sandtable.json, of an app spec, and of a workflow spec.",
+  "To read or change a network, the person starts one with `sandtable start <folder>` (start/first-network) and connects an agent on the Agents screen, which gives the full server's setup (agents/mcp).",
+].join("\n");
+
+// The client of a docs-only server: no tool it offers calls the daemon.
+const NO_DAEMON: AgentClient = {
+  project: { root: "" },
+  call: () => Promise.reject(new DaemonUnavailable("This server runs with --docs-only, so it reads no network.")),
+};
+
 export interface SandtableServerOptions {
-  client: AgentClient;
+  // The daemon, as the agent. Null: the server serves the documentation tools alone.
+  client: AgentClient | null;
   tools: readonly Tool[];
   version: string;
   now?: () => number;
 }
 
 export function createSandtableServer(options: SandtableServerOptions): ToolServer {
-  const { client, tools } = options;
+  const { tools } = options;
+  const client = options.client ?? NO_DAEMON;
+  const docsOnly = options.client === null;
   const now = options.now ?? (() => Date.now());
   const byName = new Map(tools.map((tool) => [tool.description.name, tool]));
   let known: { caller: Caller | null; at: number } | null = null;
 
   // Who the daemon says this token is, or null when it cannot tell now.
   async function caller(): Promise<Caller | null> {
+    if (docsOnly) return null;
     if (known !== null && now() - known.at < CALLER_TTL_MS) return known.caller;
     const answer = await client.call<Caller>("GET", coreRoutes.access.path, undefined, { timeoutMs: CALLER_TIMEOUT_MS }).catch(() => null);
     known = { caller: answer, at: now() };
@@ -68,6 +86,7 @@ export function createSandtableServer(options: SandtableServerOptions): ToolServ
   return {
     info: { name: "sandtable", title: "Sandtable", version: options.version } satisfies ServerInfo,
     async instructions() {
+      if (docsOnly) return DOCS_ONLY_INSTRUCTIONS;
       const who = await caller();
       if (who === null) return `${INSTRUCTIONS}\nThe daemon cannot be reached right now, or does not accept this agent's token: tools say why when called.`;
       if (who.kind === "session") return `${INSTRUCTIONS}\nThis server uses the person's own session.`;

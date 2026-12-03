@@ -27,6 +27,7 @@ A spec that breaks a rule is left out of the list, with its problems. A name the
 
 ## Not done yet
 
-- Runs: matching the network's transactions to steps (W2) and grouping them into runs (W3), and comparing who saw each step with who the spec expects (W4).
+- Runs: grouping the transactions matched to steps into runs (W3), and comparing who saw each step with who the spec expects (W4). Matching itself (W2) is in `packages/workflow-match`, and the Ledger feature runs it; this screen links a workflow and each step to the Ledger's Live view, filtered to them.
+- Condition field paths are not checked against the templates' fields.
 - Specs listed by URL: reported, not downloaded.
 - Run keys' field paths are not checked against the templates' fields.

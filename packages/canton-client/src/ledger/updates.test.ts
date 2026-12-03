@@ -236,3 +236,47 @@ test("an update of an unknown kind is a protocol error", async () => {
   });
   await assert.rejects(accessWith(fake.fetch).ledger("bank-a", reader).updateById("x", anyParty), { reason: "protocol" });
 });
+
+test("an exercised event names the interface its choice came through, and null for a choice of the template", async () => {
+  const { transactionFrom } = await import("./update-codec.ts");
+  const exercised = (nodeId: number, choice: string, interfaceId?: string) => ({
+    ExercisedEvent: {
+      offset: 7,
+      nodeId,
+      contractId: `00c${nodeId}`,
+      templateId: "1220aa:OpenZeppelin.Token.Cip112.V1.Registry:TokenRules",
+      ...(interfaceId === undefined ? {} : { interfaceId }),
+      choice,
+      choiceArgument: { transfer: { receiver: { id: "cip-112/burn" } } },
+      actingParties: ["holder::1220"],
+      consuming: false,
+      witnessParties: ["holder::1220"],
+      lastDescendantNodeId: nodeId,
+      exerciseResult: null,
+      packageName: "openzeppelin-token-cip112-v1",
+    },
+  });
+  const update = transactionFrom(
+    "wallet-a",
+    {
+      updateId: "1220ff",
+      commandId: "c1",
+      workflowId: "",
+      effectiveAt: "2026-12-03T10:00:00Z",
+      events: [exercised(0, "TransferFactory_Transfer", "1220bb:Splice.Api.Token.TransferInstructionV2:TransferFactory"), exercised(1, "TokenRules_OfferMint")],
+      offset: 7,
+      synchronizerId: "global::1220",
+      recordTime: "2026-12-03T10:00:01Z",
+    },
+    "test",
+  );
+  const events = update.events as Extract<LedgerEvent, { kind: "exercised" }>[];
+  assert.deepEqual(
+    events.map((event) => [event.choice, event.interfaceId]),
+    [
+      ["TransferFactory_Transfer", "1220bb:Splice.Api.Token.TransferInstructionV2:TransferFactory"],
+      ["TokenRules_OfferMint", null],
+    ],
+  );
+  assert.deepEqual(events[0]?.argument, { transfer: { receiver: { id: "cip-112/burn" } } });
+});

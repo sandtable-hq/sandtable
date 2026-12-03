@@ -2,6 +2,7 @@
 // Pure: the server reads (server/trace.ts, server/routes.ts), the web screens draw.
 
 import type { UpdateHeader } from "@sandtable/model";
+import type { LedgerHeader, RootAction } from "./roots.ts";
 import type { ContractState, LiveSnapshot, PrivacyRow, LineageStep } from "./routes.ts";
 import { templateMatches } from "./templates.ts";
 import { count, templateName, type Glyph, type Tone } from "./view.ts";
@@ -123,9 +124,13 @@ export interface LiveRow {
   witnesses: string[];
   // Every unit that holds it, with its offset there, in the order they arrived.
   seenOn: { unit: string; offset: number }[];
+  // What started it, as one unit sees it (roots.ts): the submitting participant's view when it is
+  // here, which is the one that reports the traffic paid, else the first unit's. Null when no
+  // header here says.
+  roots: { unit: string; actions: RootAction[]; submitter: boolean } | null;
 }
 
-export function liveMatches(header: UpdateHeader, filter: LiveSnapshot["filter"]): boolean {
+export function liveMatches(header: UpdateHeader, filter: Pick<LiveSnapshot["filter"], "unit" | "party" | "template">): boolean {
   if (filter.unit !== null && header.unit !== filter.unit) return false;
   if (filter.party !== null && !header.witnesses.includes(filter.party)) return false;
   const template = filter.template;
@@ -133,8 +138,12 @@ export function liveMatches(header: UpdateHeader, filter: LiveSnapshot["filter"]
   return true;
 }
 
+function rootsOf(header: LedgerHeader): LiveRow["roots"] {
+  return header.roots === undefined ? null : { unit: header.unit, actions: header.roots, submitter: header.paidTrafficCost !== null };
+}
+
 // Adds headers to the rows: one row per update id, newest first by record time, at most `limit`.
-export function mergeLive(rows: readonly LiveRow[], headers: readonly UpdateHeader[], limit: number): LiveRow[] {
+export function mergeLive(rows: readonly LiveRow[], headers: readonly LedgerHeader[], limit: number): LiveRow[] {
   const byId = new Map(rows.map((row) => [row.updateId, { ...row, seenOn: [...row.seenOn], templates: [...row.templates], witnesses: [...row.witnesses] }]));
   for (const header of headers) {
     const row = byId.get(header.updateId);
@@ -146,10 +155,13 @@ export function mergeLive(rows: readonly LiveRow[], headers: readonly UpdateHead
         templates: [...header.templates],
         witnesses: [...header.witnesses],
         seenOn: [{ unit: header.unit, offset: header.offset }],
+        roots: rootsOf(header),
       });
       continue;
     }
     if (!row.seenOn.some((seen) => seen.unit === header.unit)) row.seenOn.push({ unit: header.unit, offset: header.offset });
+    const roots = rootsOf(header);
+    if (roots !== null && (row.roots === null || (roots.submitter && !row.roots.submitter))) row.roots = roots;
     for (const template of header.templates) if (!row.templates.includes(template)) row.templates.push(template);
     for (const party of header.witnesses) if (!row.witnesses.includes(party)) row.witnesses.push(party);
   }

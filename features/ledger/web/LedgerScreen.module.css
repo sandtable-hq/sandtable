@@ -854,3 +854,76 @@
   font-size: var(--st-text-xs);
   font-weight: var(--st-weight-medium);
 }
+
+/* ---- Workflow steps an update was matched to: links to the Workflows screen ---- */
+
+.workflowTags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.workflowTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 22px;
+  white-space: nowrap;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid var(--st-color-border-strong);
+  border-radius: var(--st-radius-pill);
+  background: var(--st-color-surface);
+  color: var(--st-color-text);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
+  text-decoration: none;
+}
+
+.workflowTag:hover {
+  border-color: var(--st-color-accent);
+  color: var(--st-color-accent-text);
+  text-decoration: none;
+}
+
+.workflowTag > svg {
+  flex: none;
+  color: var(--st-color-accent);
+}
+
+.workflowStep {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--st-color-text-muted);
+  font-weight: var(--st-weight-regular);
+  text-overflow: ellipsis;
+}
+
+.workflowTagUnplaced {
+  border-style: dashed;
+  border-color: var(--st-tone-attention-border);
+}
+
+.reasons {
+  margin: 0;
+  padding-left: 1.2em;
+  overflow-wrap: anywhere;
+}
+
+/* ---- What started an update: its root choices ---- */
+
+.choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.choice {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  white-space: nowrap;
+}

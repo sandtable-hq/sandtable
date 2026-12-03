@@ -164,6 +164,7 @@ test("events are listed with their kind, template, choice, and witnesses", () =>
       eventId: "u1:2",
       contractId: "c",
       templateId: "p:M:T",
+      interfaceId: null,
       choice: "Give",
       consuming: true,
       actingParties: [BOB],
@@ -173,7 +174,14 @@ test("events are listed with their kind, template, choice, and witnesses", () =>
       children: [],
     },
   ]);
-  assert.deepEqual(events[2], { eventId: "u1:2", kind: "exercised", templateId: "p:M:T", contractId: "c", choice: "Give", witnesses: [BOB] });
+  assert.deepEqual(events[2], {
+    eventId: "u1:2",
+    kind: "exercised",
+    templateId: "p:M:T",
+    contractId: "c",
+    choice: "Give",
+    witnesses: [BOB],
+  });
   assert.deepEqual(events.map(describePrivacyEvent), ["Created M:T", "Archived M:T", "Exercised Give on M:T"]);
 });
 

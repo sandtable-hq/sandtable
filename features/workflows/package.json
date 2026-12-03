@@ -13,7 +13,8 @@
     "@sandtable/dar": "0.0.0",
     "@sandtable/model": "0.0.0",
     "@sandtable/store": "0.0.0",
-    "@sandtable/ui": "0.0.0"
+    "@sandtable/ui": "0.0.0",
+    "@sandtable/workflow-match": "0.0.0"
   },
   "peerDependencies": {
     "react": "19.3.1"

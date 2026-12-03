@@ -4,7 +4,12 @@
 
 ```
 SANDTABLE_AGENT_TOKEN=<token> node apps/mcp/src/main.ts --root <project> [--network <name>] [--spec <file>]
+node apps/mcp/src/main.ts --docs-only
 ```
+
+`sandtable mcp` runs it too, with the arguments it is given, so an installed Sandtable's setup can name the `sandtable` command.
+
+With `--docs-only`, the server offers the documentation tools alone, with `DOCS_ONLY_INSTRUCTIONS` as its instructions, and needs no project, daemon, or token: `createSandtableServer` is given no client, so it never asks a daemon who the caller is. It is for someone learning Sandtable with an agent before they have a network. It refuses `--root`, `--network`, and `--spec`.
 
 Get a token, and the exact setup for your MCP client, from the Agents screen or `sandtable agents add <name>` (see `features/agents`). The client starts the server itself. The token is read from the environment, never from the arguments. The server finds the project's daemon on every call, through `.sandtable/<network>/daemon.json`, so a restarted daemon is found again.
 

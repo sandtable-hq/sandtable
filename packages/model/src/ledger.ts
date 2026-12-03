@@ -82,7 +82,12 @@ export type LedgerEvent =
       kind: "exercised";
       eventId: string;
       contractId: string;
+      // The template that defines the choice, as the node reports it: the contract's template.
       templateId: string;
+      // The interface the choice was exercised through, when it belongs to one, such as the token
+      // standard's TransferFactory; null for a choice of the template itself. Milestone W matches
+      // a step named by interface with it.
+      interfaceId: string | null;
       choice: string;
       consuming: boolean;
       actingParties: string[];

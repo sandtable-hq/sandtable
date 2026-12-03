@@ -148,6 +148,7 @@ function eventFrom(updateId: string, wire: unknown, where: string): Positioned {
           eventId: eventIdOf(updateId, event, where),
           contractId: string(event, "contractId", where),
           templateId: string(event, "templateId", where),
+          interfaceId: optionalString(event, "interfaceId", where),
           choice: string(event, "choice", where),
           consuming: event.consuming === true,
           actingParties: strings(event, "actingParties", where),

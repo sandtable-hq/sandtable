@@ -44,6 +44,23 @@ Takes no arguments.
 | `--offline` | Only check the upstream files and protos already in the cache, never fetch or copy them. |
 | `--frozen` | Refuse a plan whose seed DARs differ from the lock, instead of updating the lock. |
 
+### `sandtable mcp`
+
+Run Sandtable's MCP server for a coding agent, over standard input and output: an MCP client starts it, not a person. With --docs-only it offers only the documentation tools and needs no network, daemon, or token. Otherwise it reads the agent's token from SANDTABLE\_AGENT\_TOKEN, which the Agents screen and agents add give. Every flag goes to the server as it is.
+
+```sh
+sandtable mcp
+```
+
+Takes no arguments.
+
+| Flag | Description |
+| --- | --- |
+| `--docs-only` | Serve only docs\_search and docs\_read, for this Sandtable's documentation, with no project. |
+| `--root <folder>` | The project folder, whose sandtable.json is the spec (default: the current directory). |
+| `--network <name>` | The network's name, when it is not the one the spec names. |
+| `--spec <file>` | The spec file, when it is not sandtable.json; its folder is the project folder. |
+
 ### `sandtable check`
 
 Check a project without a daemon: the spec is valid, and with a sandtable/v2 spec every app spec it lists and the rules across them, every DAR it names exists (an app spec or DAR named by URL is downloaded and checked against its sha256 first), and every DAR has the sha256 its entry gives. Prints every problem with its file and path.
@@ -629,10 +646,10 @@ Calls `GET /api/ledger/templates/:templateId/types`.
 
 ### `sandtable ledger recent`
 
-List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to.
+List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, app, or workflow, with the apps each update belongs to and, when the apps list workflow specs, the workflow steps each was matched to.
 
 ```sh
-sandtable ledger recent [unit] [party] [template] [limit] [app] [--hideAutomation]
+sandtable ledger recent [unit] [party] [template] [limit] [app] [--hideAutomation] [workflow] [step]
 ```
 
 Calls `POST /api/ledger/live`.
@@ -645,6 +662,8 @@ Calls `POST /api/ledger/live`.
 | `limit` | no | a whole number | body | How many, at most 200. Default 50. |
 | `app` | no | text | body | Only updates of this app: held by its validators or witnessed by its parties. Several apps separated by commas. |
 | `hideAutomation` | no | a flag: `--hideAutomation` alone is true | body | Leave out network automation: transactions of Splice templates that only the units' operator parties and the DSO party witnessed, such as rewards and rounds. The answer says how many it left out. An update is left out only when it is automation on every unit that holds it. |
+| `workflow` | no | text | body | Only updates matched to this workflow, as <app>/<workflow id>, such as registry/transfer. workflows check lists them. |
+| `step` | no | text | body | With workflow: only updates matched to this step of it, by its id. |
 
 ### `sandtable ledger parties`
 
@@ -1081,6 +1100,7 @@ Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 Without a daemon to call first
   start [folder]  Start Sandtable for a project folder on this machine: check its spec, and with a sandtable/v2 spec every app spec it lists, put the app specs and DARs it names by URL in place, each checked against its sha256, start Sandtable for the folder and stay in the foreground, print its address, and bring the network up as up does, asking before it approves (or take --yes). Ctrl-C stops Sandtable and says what of the network keeps running
   daemon          Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. start starts one for you; this is for running one by itself
+  mcp             Run Sandtable's MCP server for a coding agent, over standard input and output: an MCP client starts it, not a person. With --docs-only it offers only the documentation tools and needs no network, daemon, or token. Otherwise it reads the agent's token from SANDTABLE_AGENT_TOKEN, which the Agents screen and agents add give. Every flag goes to the server as it is
   check [folder]  Check a project without a daemon: the spec is valid, and with a sandtable/v2 spec every app spec it lists and the rules across them, every DAR it names exists (an app spec or DAR named by URL is downloaded and checked against its sha256 first), and every DAR has the sha256 its entry gives. Prints every problem with its file and path
   docs [page]     Open Sandtable's documentation in the browser: the copy that comes with this Sandtable, so it describes the version you run. It needs no network connection
 
@@ -1120,16 +1140,16 @@ Commands from the deploy feature
   spec add <kind> <id> [on] [--preview]                                                                      Add a party, user, or DAR made through Sandtable to the spec's seed, and show the plan for the new revision
 
 Commands from the ledger feature
-  updates <unit> [party] [after] [before] [limit] [--hideAutomation]        List a unit's updates, newest first, from Sandtable's index. Older history is read from the node
-  tx <updateId> [unit] [party]                                              Show one update's events as the nodes return them. Without --unit, asks every participant
-  acs <unit> [party] [template] [offset] [pageSize] [pageToken]             List active contracts on a unit at a stated offset. Without --offset, at the ledger end, which the output states
-  ledger collectors [app]                                                   Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer
-  privacy <updateId>                                                        Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant
-  contract <unit> <contractId> [party] [template]                           Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover
-  lineage <unit> <updateId> [party]                                         Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others
-  ledger types <templateId>                                                 Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them
-  ledger recent [unit] [party] [template] [limit] [app] [--hideAutomation]  List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to
-  ledger parties <unit>                                                     List the parties a unit's participant knows, with the aliases from the spec
+  updates <unit> [party] [after] [before] [limit] [--hideAutomation]                          List a unit's updates, newest first, from Sandtable's index. Older history is read from the node
+  tx <updateId> [unit] [party]                                                                Show one update's events as the nodes return them. Without --unit, asks every participant
+  acs <unit> [party] [template] [offset] [pageSize] [pageToken]                               List active contracts on a unit at a stated offset. Without --offset, at the ledger end, which the output states
+  ledger collectors [app]                                                                     Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer
+  privacy <updateId>                                                                          Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant
+  contract <unit> <contractId> [party] [template]                                             Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover
+  lineage <unit> <updateId> [party]                                                           Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others
+  ledger types <templateId>                                                                   Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them
+  ledger recent [unit] [party] [template] [limit] [app] [--hideAutomation] [workflow] [step]  List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, app, or workflow, with the apps each update belongs to and, when the apps list workflow specs, the workflow steps each was matched to
+  ledger parties <unit>                                                                       List the parties a unit's participant knows, with the aliases from the spec
 
 Commands from the network feature
   add <ids...>              Add one or more validators in one plan. Makes a plan and runs nothing until it is approved. When it runs: The shared processes restart once for the whole plan, however many changes it holds. Every node in them is away for one to two minutes. Data is kept.

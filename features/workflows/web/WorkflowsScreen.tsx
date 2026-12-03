@@ -9,6 +9,7 @@ import type { QueryResult, ScreenProps, WebContext, WorkflowDef, WorkflowStep } 
 import {
   Badge,
   Button,
+  ButtonLink,
   Callout,
   Card,
   EmptyState,
@@ -33,6 +34,7 @@ import {
   parseWorkflowPath,
   pickerGroups,
   selectedStep,
+  transactionsHref,
   workflowPath,
   workflowsKeys,
   workflowsRoutes,
@@ -287,6 +289,16 @@ function Workflow({ ctx, workflow, step, onStep }: WorkflowProps) {
               {filter.titleOf(workflow.app)}
             </Badge>
             <code title="The workflow spec's file, from sandtable.json">{file}</code>
+            <ButtonLink
+              size="sm"
+              variant="secondary"
+              icon="ledger"
+              href={transactionsHref(workflow) ?? ""}
+              onNavigate={(to) => ctx.navigate(to)}
+              title="The transactions Sandtable matched to this workflow's steps, on the Ledger's Live view"
+            >
+              Transactions
+            </ButtonLink>
           </span>
         }
         flush
@@ -308,7 +320,11 @@ function Workflow({ ctx, workflow, step, onStep }: WorkflowProps) {
         </div>
       </Card>
       <div className={styles.split}>
-        {selected ? <StepDetails workflow={workflow} step={selected} slots={slots} appTitle={filter.titleOf} onStep={onStep} /> : <span />}
+        {selected ? (
+          <StepDetails workflow={workflow} step={selected} slots={slots} appTitle={filter.titleOf} onStep={onStep} onNavigate={(to) => ctx.navigate(to)} />
+        ) : (
+          <span />
+        )}
         <Card title="Who sees what" description="A row per role, and a column per step and per leg of a step's transaction, as the spec expects.">
           <WorkflowMatrix
             label={`Who acts in and sees each step of ${workflow.title}`}
@@ -330,9 +346,10 @@ interface StepDetailsProps {
   slots: Map<string, RoleSlot | null>;
   appTitle: (id: string) => string;
   onStep: (id: string) => void;
+  onNavigate: (to: string) => void;
 }
 
-function StepDetails({ workflow, step, slots, appTitle, onStep }: StepDetailsProps) {
+function StepDetails({ workflow, step, slots, appTitle, onStep, onNavigate }: StepDetailsProps) {
   const role = (id: string) => {
     const found = workflow.roles.find((item) => item.id === id);
     return <RoleBadge key={id} label={found?.title ?? id} slot={slots.get(id)} party={found?.party} />;
@@ -407,9 +424,10 @@ function StepDetails({ workflow, step, slots, appTitle, onStep }: StepDetailsPro
                   <span>{reach.deadline}</span>
                 </>
               ) : (
-                <>
+                // One flex item, so the choice and its actor wrap as words do.
+                <span>
                   <code>{reach.exercise?.choice}</code> by {reach.actor ? role(reach.actor) : null}
-                </>
+                </span>
               )}
             </li>
           ))}
@@ -427,6 +445,17 @@ function StepDetails({ workflow, step, slots, appTitle, onStep }: StepDetailsPro
             </Button>
           ))}
         </span>
+      ),
+    });
+
+  const transactions = transactionsHref(workflow, step);
+  if (transactions !== null)
+    items.push({
+      label: "On the ledger",
+      value: (
+        <ButtonLink size="sm" variant="secondary" icon="ledger" href={transactions} onNavigate={onNavigate}>
+          Transactions of this step
+        </ButtonLink>
       ),
     });
 

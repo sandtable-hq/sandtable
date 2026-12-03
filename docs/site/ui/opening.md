@@ -54,7 +54,7 @@ Without `SANDTABLE_DAEMON_URL`, the dev server runs the UI against an in-page mo
 - [Wallet](../apps/wallet.md): Sandtable's CIP-103 wallet for the dApps you test, with its endpoint and a snippet for the dApp SDK, the connections and transactions that wait for your approval, the connected dApps, recent transactions, and the accounts.
 - [Topology](topology.md): party hosting, package vetting, synchronizer members, topology transactions.
 - [Deploy](deploy.md): DARs, parties, users, and command submission.
-- [Ledger](ledger.md): updates, transaction trees, active contracts with their fields, contracts' lifecycles, workflows, the live view, and the privacy view.
+- [Ledger](ledger.md): updates, transaction trees, active contracts with their fields, contracts' lifecycles, lineage, the live view with each transaction's workflow step, and the privacy view.
 - [Traffic](traffic.md): what the synchronizer charges, what each transaction cost, every member's traffic, and MainNet's prices.
 - [Permissions](permissions.md): users, rights, and what a user may do.
 - [Agents](../agents/mcp.md): the coding agents that may use Sandtable through MCP, their access, and revoking them.

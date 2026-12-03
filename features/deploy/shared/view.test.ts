@@ -322,6 +322,7 @@ test("outcomes: committed with its events, rejected with the node's words, uncer
         eventId: "1",
         contractId: "00a",
         templateId: "T",
+        interfaceId: null,
         choice: "Go",
         consuming: true,
         actingParties: [],

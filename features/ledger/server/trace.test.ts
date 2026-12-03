@@ -324,6 +324,7 @@ test("where a unit's view ends, the lineage view asks the other units", async ()
         eventId: "e:0",
         contractId: world.token,
         templateId: TOKEN,
+        interfaceId: null,
         choice: "Inspect",
         consuming: false,
         actingParties: [world.bob],

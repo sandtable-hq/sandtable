@@ -294,6 +294,37 @@ test("start and check are listed first in help, and no feature may take their na
   );
 });
 
+test("mcp passes every argument through to the MCP server and ends with its exit code, printing nothing", async () => {
+  const given: string[][] = [];
+  const out: string[] = [];
+  const code = await runCli(["mcp", "--docs-only"], {
+    cwd: "/p",
+    out: (text) => out.push(text),
+    err: () => undefined,
+    fetch: async () => new Response(null, { status: 500 }),
+    features: [],
+    sleep: async () => undefined,
+    runMcp: async (args) => {
+      given.push(args);
+      return 0;
+    },
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(given, [["--docs-only"]]);
+  assert.deepEqual(out, [], "standard output is the MCP client's");
+  const errors: string[] = [];
+  const missing = await runCli(["mcp", "--root", "/p/net"], {
+    cwd: "/p",
+    out: () => undefined,
+    err: (text) => errors.push(text),
+    fetch: async () => new Response(null, { status: 500 }),
+    features: [],
+    sleep: async () => undefined,
+  });
+  assert.equal(missing, 1);
+  assert.match(errors.join("\n"), /cannot start the MCP server here/);
+});
+
 test("daemon passes every argument through to the daemon and ends with its exit code", async () => {
   const given: string[][] = [];
   const code = await runCli(["daemon", "--root", "/p/net", "--offline", "--port", "0"], {

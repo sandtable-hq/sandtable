@@ -202,7 +202,7 @@ const exercise = (at: string, what: string): Record<string, string> => ({
   [`${at}.choice`]: "The choice's name, as the DAR declares it on that template or interface",
 });
 const conditions = (at: string, what: string): Record<string, string> => ({
-  [at]: `Conditions a transaction meets to be ${what}, all of them. They tell apart steps that take the same action, such as a burn and a transfer that both exercise TransferFactory_Transfer and differ only in the receiver. Sandtable checks how they are written; it does not match transactions to steps yet`,
+  [at]: `Conditions a transaction meets to be ${what}, all of them. They tell apart steps that take the same action, such as a burn and a transfer that both exercise TransferFactory_Transfer and differ only in the receiver. Sandtable reads them when it matches transactions to steps`,
   [`${at}[].field`]: "The field, through records, such as transfer.receiver.id",
   [`${at}[].in`]:
     "Where the field is read: `argument`, the choice's argument, which an exercise reads by default; or `contract`, the contract the choice is exercised on, or the one a create creates, which a create reads by default",

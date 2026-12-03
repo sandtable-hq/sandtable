@@ -42,6 +42,7 @@ export function makeUpdate(offset: number, options: { parties?: string[]; update
       eventId: `${updateId}:0`,
       contractId: `contract-${offset}-old`,
       templateId: template,
+      interfaceId: null,
       choice: "Transfer",
       consuming: true,
       actingParties: parties.slice(0, 1),

@@ -27,6 +27,7 @@ import {
   type UpdateKind,
   type VisibilityCell,
 } from "@sandtable/model";
+import type { LedgerHeader } from "./roots.ts";
 import type { ResolvedTemplateRef } from "./templates.ts";
 
 export const MAX_UPDATE_PAGE = 500;
@@ -114,6 +115,14 @@ export const LiveRequestSchema = z.preprocess(
     // Leave out network automation (automation.ts): updates that are automation on every unit that
     // holds them.
     hideAutomation: flag.optional(),
+    // Only the updates of one workflow (milestone W, phase W2), as <app>/<workflow id>, and of one of
+    // its steps.
+    workflow: z
+      .string()
+      .trim()
+      .regex(/^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/, { error: "a workflow is <app>/<workflow id>, such as registry/transfer" })
+      .optional(),
+    step: z.string().trim().min(1).optional(),
   }),
 );
 export type LiveRequest = z.output<typeof LiveRequestSchema>;
@@ -147,7 +156,7 @@ export interface UpdatePage {
   // The `after` the page was read with: only offsets above it. Null for no lower bound.
   after: number | null;
   // Newest first.
-  headers: UpdateHeader[];
+  headers: LedgerHeader[];
   // "index": Sandtable's index. "node": read from the node, for history older than the index holds.
   source: "index" | "node";
   // Pass as `before` for the next older page. Null when the node has nothing older to give.
@@ -163,6 +172,37 @@ export interface UpdatePage {
 
 // What one unit's node answered for one update id. "not-found" is the node's answer for that view
 // at the time it was asked. "unknown" is anything else, with the reason: a failed read is never absent.
+// A step of a workflow an update was matched to (milestone W, phase W2), on one participant's view.
+// `unplaced`: the update fits several steps that conditions and lineage could not tell apart, and is
+// listed under each.
+export interface WorkflowLabel {
+  app: string;
+  workflow: string;
+  title: string;
+  step: string;
+  stepTitle: string;
+  leg: string | null;
+  legTitle: string | null;
+  how: "action" | "condition" | "lineage";
+  unplaced: boolean;
+}
+
+// A workflow the Live filter offers, with its steps.
+export interface WorkflowOption {
+  app: string;
+  workflow: string;
+  title: string;
+  steps: { id: string; title: string }[];
+}
+
+// How far matching has read a unit's updates, and where it stopped when a read failed: updates after
+// it are not matched yet, which is not the same as matching nothing.
+export interface WorkflowCoverage {
+  unit: string;
+  through: number | null;
+  stopped: { offset: number; reason: string } | null;
+}
+
 export type UnitUpdateResult =
   { unit: string; outcome: "found"; update: LedgerUpdate } | { unit: string; outcome: "not-found" } | { unit: string; outcome: "unknown"; reason: string };
 
@@ -170,6 +210,9 @@ export interface UpdateLookup {
   updateId: string;
   party: string | null;
   results: UnitUpdateResult[];
+  // The workflow steps the update matched, by unit, when the network has workflow specs; and why a
+  // unit's match is not known, such as a read that stopped before it.
+  workflows?: { labels: Record<string, WorkflowLabel[]>; unknown: Record<string, string> } | undefined;
 }
 
 export interface ActiveContractsPage {
@@ -315,10 +358,15 @@ export interface Lineage {
 
 export interface LiveSnapshot {
   // Newest first by record time: the newest `limit` that match, from every unit's index.
-  headers: UpdateHeader[];
+  headers: LedgerHeader[];
   // The filters as applied. A party alias is resolved; a template by package name is resolved to
   // the package ids the units list, so the web can apply the same filter to what arrives.
-  filter: { unit: string | null; party: string | null; template: ResolvedTemplateRef | null };
+  filter: {
+    unit: string | null;
+    party: string | null;
+    template: ResolvedTemplateRef | null;
+    workflow: { app: string; workflow: string; step: string | null } | null;
+  };
   collectors: LedgerCollectorStatus[];
   // The apps each update belongs to, by update id (model apps.ts): those whose validators hold it, among
   // the headers listed, and those whose parties witnessed it. Two or more: it is between them. Only
@@ -328,6 +376,10 @@ export interface LiveSnapshot {
   // web can judge what arrives later the same way, and how many updates newer than the oldest one
   // listed were left out. Null when the request did not hide them.
   automation: { networkParties: string[]; hidden: number } | null;
+  // When the network has workflow specs: what the filter offers, each listed update's steps by update
+  // id, how far each unit's updates are matched, and how many problems the specs have. Null without
+  // workflow specs.
+  workflows: { options: WorkflowOption[]; labels: Record<string, WorkflowLabel[]>; coverage: WorkflowCoverage[]; problems: number } | null;
 }
 
 // Event data on LEDGER_TOPICS.updates: updates a live collector stored, newest last. `dropped` is
@@ -335,7 +387,7 @@ export interface LiveSnapshot {
 export interface LiveBatch {
   unit: string;
   instanceId: string;
-  headers: UpdateHeader[];
+  headers: LedgerHeader[];
   dropped: number;
 }
 

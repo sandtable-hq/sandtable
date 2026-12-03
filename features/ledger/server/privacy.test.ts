@@ -180,6 +180,7 @@ test("a fetch-only informee's participant shows no events, worded so it does not
         eventId: "#rename:0",
         contractId: "00asset",
         templateId: TEMPLATE,
+        interfaceId: null,
         choice: "Rename",
         consuming: true,
         actingParties: [alice],

@@ -173,3 +173,55 @@ test("with no daemon running, tools say so and how to start one", { timeout: 30_
   assert.ok(toolsOf(run.answers.get(1)).length > 10);
   assert.match(textOf(run.answers.get(2)), /No Sandtable daemon is running for network demo/);
 });
+
+// Starts a command with no token in its environment, sends each message, and returns the answers by id.
+async function run(command: string, args: string[], messages: unknown[]): Promise<{ answers: Map<number, Answer>; code: number | null; stderr: string }> {
+  const child = spawn(command, args, { env: { PATH: process.env["PATH"] ?? "" }, stdio: ["pipe", "pipe", "pipe"] });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
+  child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+  for (const message of messages) child.stdin.write(`${JSON.stringify(message)}\n`);
+  child.stdin.end();
+  const code = await new Promise<number | null>((resolveExit) => child.once("exit", resolveExit));
+  const answers = new Map<number, Answer>();
+  for (const line of stdout.split("\n").filter(Boolean)) {
+    const answer = JSON.parse(line) as Answer;
+    answers.set(answer.id, answer);
+  }
+  return { answers, code, stderr };
+}
+
+const LEARN = [
+  { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } } },
+  { jsonrpc: "2.0", method: "notifications/initialized" },
+  { jsonrpc: "2.0", id: 2, method: "tools/list" },
+  call(3, "docs_read", { page: "concepts/seed", section: "a-party-on-several-validators" }),
+  call(4, "docs_search", { query: "alsoOn" }),
+];
+
+test("--docs-only needs no project, daemon, or token, and offers the documentation tools alone, also through sandtable mcp", { timeout: 30_000 }, async () => {
+  const node = process.execPath;
+  const flags = ["--disable-warning=ExperimentalWarning"];
+  const cli = resolve(import.meta.dirname, "../../cli/src/main.ts");
+  for (const [command, args] of [
+    [node, [...flags, ENTRY, "--docs-only"]],
+    [node, [...flags, cli, "mcp", "--docs-only"]],
+  ] as const) {
+    const result = await run(command, [...args], LEARN);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(String(result.answers.get(1)?.result?.["instructions"]), /runs with --docs-only/);
+    assert.deepEqual(
+      toolsOf(result.answers.get(2)).map((item) => item.name),
+      ["docs_search", "docs_read"],
+    );
+    assert.match(textOf(result.answers.get(3)), /alsoOn/);
+    assert.match(textOf(result.answers.get(4)), /a-party-on-several-validators/);
+  }
+  const mixed = await run(node, [...flags, ENTRY, "--docs-only", "--root", "/somewhere"], []);
+  assert.equal(mixed.code, 2);
+  assert.match(mixed.stderr, /takes no project/);
+  const tokenless = await run(node, [...flags, ENTRY, "--root", "/somewhere"], []);
+  assert.equal(tokenless.code, 2);
+  assert.match(tokenless.stderr, /start the server with --docs-only/);
+});

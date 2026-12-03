@@ -24,6 +24,9 @@ export interface TemplateTypesOptions {
 
 export interface TemplateTypesReader {
   types(ctx: ServerContext, templateId: string): Promise<TemplateTypesResponse>;
+  // The decoded packages of every DAR the spec's seed names, or null when one cannot be read: for
+  // the templates that implement a workflow's interfaces.
+  packages(ctx: ServerContext): Promise<DamlPackage[] | null>;
 }
 
 export async function defaultProtoDir(ctx: ServerContext): Promise<string> {
@@ -131,7 +134,19 @@ export function createTemplateTypes(options: TemplateTypesOptions = {}): Templat
     }
   }
 
-  return { types };
+  async function packages(ctx: ServerContext): Promise<DamlPackage[] | null> {
+    try {
+      const spec = await ctx.network.spec();
+      const reader = await readerFor(ctx);
+      const all: DamlPackage[] = [];
+      for (const path of spec.seed.dars.map(darFileOf)) all.push(...decoded(await read(resolve(ctx.paths.specDir, path), reader)));
+      return all;
+    } catch {
+      return null;
+    }
+  }
+
+  return { types, packages };
 }
 
 function decoded(contents: DarContents): DamlPackage[] {

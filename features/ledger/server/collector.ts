@@ -1,23 +1,15 @@
 // The update collector for one unit instance (PLAN.md sections 8.1 and 8.2).
 //
 // It reads pages of updates forward from the last offset it stored, as Sandtable's reader user,
-// which may read as any party. It stores headers only. When it reaches the node's ledger end it
+// which may read as any party. It stores headers only, each with its root actions (shared/roots.ts):
+// the choice and acting parties that started it. When it reaches the node's ledger end it
 // records the record time the node has reached on each synchronizer, then polls.
 //
 // `step` does one unit of work and returns how long to wait before the next, so tests drive it
 // without timers. The supervisor runs one loop per unit around it.
 
-import {
-  NodeError,
-  type Actor,
-  type LedgerApi,
-  type LedgerUpdate,
-  type NodeAccess,
-  type UnitSnapshot,
-  type UpdateFilter,
-  type UpdateHeader,
-  READER_USER,
-} from "@sandtable/model";
+import { NodeError, type Actor, type LedgerApi, type LedgerUpdate, type NodeAccess, type UnitSnapshot, type UpdateFilter, READER_USER } from "@sandtable/model";
+import { rootActions, type LedgerHeader } from "../shared/roots.ts";
 import type { UnitIndex } from "./store.ts";
 
 // The user with the right to read as any party, which the unit kinds create on every participant.
@@ -106,7 +98,7 @@ export interface CollectorHooks {
   changed(index: UnitIndex): void;
   // Called with the headers a collector that was already live stored: updates as they happen, not
   // history read while catching up. Before `changed` for the same page.
-  stored?(index: UnitIndex, headers: UpdateHeader[]): void;
+  stored?(index: UnitIndex, headers: LedgerHeader[]): void;
 }
 
 const READING_STATES = new Set(["catching-up", "live", "lagging", "pruned-gap"]);
@@ -301,14 +293,14 @@ export function describe(error: unknown): string {
 
 // The header kept for an update. Templates and witnesses are the union of what the header says and
 // what the events carry, so a header without them still filters by party.
-export function headerOf(unit: string, update: LedgerUpdate): UpdateHeader {
+export function headerOf(unit: string, update: LedgerUpdate): LedgerHeader {
   const templates = new Set(update.header.templates);
   const witnesses = new Set(update.header.witnesses);
   for (const event of update.events) {
     templates.add(event.templateId);
     for (const party of event.witnesses) witnesses.add(party);
   }
-  return { ...update.header, unit, templates: [...templates], witnesses: [...witnesses] };
+  return { ...update.header, unit, templates: [...templates], witnesses: [...witnesses], roots: rootActions(update.events) };
 }
 
 function maxOffset(updates: readonly LedgerUpdate[]): number | null {

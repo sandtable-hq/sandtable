@@ -471,6 +471,9 @@ export interface LiveFilter {
   template: string | null;
   // `automation=show`: network automation is listed too.
   showAutomation: boolean;
+  // `workflow=<app>/<id>` and `step=<id>`: only the updates of a workflow, or of one of its steps.
+  workflow: string | null;
+  step: string | null;
 }
 
 export const LIVE_PATH = "/live";
@@ -485,7 +488,15 @@ export function parseLiveFilter(search: string): LiveFilter {
     const value = params.get(name)?.trim();
     return value === undefined || value === "" ? null : value;
   };
-  return { unit: read("unit"), party: read("party"), template: read("template"), showAutomation: params.get("automation") === "show" };
+  const workflow = read("workflow");
+  return {
+    unit: read("unit"),
+    party: read("party"),
+    template: read("template"),
+    showAutomation: params.get("automation") === "show",
+    workflow,
+    step: workflow === null ? null : read("step"),
+  };
 }
 
 export function liveSearch(filter: LiveFilter): string {
@@ -494,6 +505,8 @@ export function liveSearch(filter: LiveFilter): string {
   if (filter.party !== null) params.set("party", filter.party);
   if (filter.template !== null) params.set("template", filter.template);
   if (filter.showAutomation) params.set("automation", "show");
+  if (filter.workflow !== null) params.set("workflow", filter.workflow);
+  if (filter.workflow !== null && filter.step !== null) params.set("step", filter.step);
   const text = params.toString();
   return text === "" ? "" : `?${text}`;
 }
@@ -517,7 +530,7 @@ export const ledgerKeys = {
   lineage: (unit: string, party: string | null, updateId: string): string => `ledger/updates-latest/${unit}/lineage/${party ?? "*"}/${updateId}`,
   templateTypes: (templateId: string): string => `ledger/types/${templateId}`,
   live: (filter: LiveFilter): string =>
-    `ledger/live/${filter.unit ?? "*"}/${filter.party ?? "*"}/${filter.template ?? "*"}${filter.showAutomation ? "/with-automation" : ""}`,
+    `ledger/live/${filter.unit ?? "*"}/${filter.party ?? "*"}/${filter.template ?? "*"}${filter.showAutomation ? "/with-automation" : ""}/${filter.workflow ?? "*"}/${filter.step ?? "*"}`,
   env: "ledger/env",
   parties: (unit: string): string => `ledger/parties/${unit}`,
   // One entry for the whole matrix: every row is asked again when the selection changes, because a

@@ -96,7 +96,20 @@ Two steps can take the same action. In a token registry, a transfer and a burn b
 
 `field` is a path through records. By default it is read from the choice's argument for an exercise, and from the contract created for a create; `"in": "contract"` reads the contract a choice is exercised on instead. `equals` gives one value and `oneOf` several, as the JSON Ledger API writes them: Text, Party, Int64, and Numeric as strings, Bool as `true` or `false`, and an Optional's None as `null`. Give every step that shares an action a condition, so each transaction fits one of them: the token example's transfer requires a receiver whose account id is `""`, and its burn one whose id is `cip-112/burn`.
 
-Sandtable checks how conditions are written. It does not match transactions to steps yet, so it does not read them yet either.
+A field the transaction does not have fails its condition. A condition that reads the contract a choice is exercised on uses the contract as Sandtable saw it created, and when Sandtable did not see it created, that condition does not count against the step.
+
+## Matching transactions
+
+Sandtable matches the network's transactions to steps, so the Ledger's [Live view](../ui/ledger.md#live) shows each transaction's step and can list one workflow's transactions. It matches each participant's updates on that participant's own view, oldest first:
+
+1. Each root action of a transaction, one that no other exercise in it caused, is compared with each step's action: a create of the step's template, or an exercise of its choice on its template or through its interface. Packages are compared by name, so every version of a package matches. The transactions in an outcome's `reachedBy` are compared the same way.
+2. The steps whose conditions the action does not meet are left out.
+3. When more than one step is left and the action exercises a contract that Sandtable saw a step create, only the steps whose `next` that step names are kept.
+4. When one step is left, that step is the match. When several are left, the transaction is **unplaced**: it is listed under each of them, and Sandtable does not guess.
+
+The actions that a matched root caused are matched to its step's legs in the same way. Each contract a matched transaction creates remembers the step, which is how the next steps of a run are placed.
+
+Sandtable matches when the Live view, an update's page, or `ledger recent` asks, starting where it last stopped. It reads from the node only the updates that touch a template a workflow names, or one that implements an interface a workflow names. When a read fails, that participant's matching stops there, and the updates after it are **unknown** until the next request tries again. Matching starts over from the oldest update Sandtable's index holds when a workflow spec changes and when the daemon restarts.
 
 ## Names
 

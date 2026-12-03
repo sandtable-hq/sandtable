@@ -3,6 +3,7 @@
 // WorkflowMatrix take. Pure, so it is tested without a browser.
 
 import { stepKind, type WorkflowCondition, type WorkflowDef, type WorkflowStep } from "@sandtable/model";
+import { matchableStep } from "@sandtable/workflow-match";
 import { splitDamlRef } from "./names.ts";
 
 export interface BoardRole {
@@ -137,6 +138,18 @@ export function parseWorkflowPath(rest: string, search: string): WorkflowLocatio
     .map((part) => decodeURIComponent(part));
   const step = new URLSearchParams(search).get("step");
   return { app: app ?? null, id: id ?? null, step: step === "" ? null : step };
+}
+
+/**
+ * The Ledger's Live view, which lives at /ledger/live, filtered to the transactions matched to a
+ * workflow, or to one step of it (phase W2). Null for a step no transaction is matched to: an outcome
+ * reached only by a deadline.
+ */
+export function transactionsHref(workflow: Pick<WorkflowDef, "app" | "id">, step?: WorkflowStep): string | null {
+  if (step !== undefined && !matchableStep(step)) return null;
+  const params = new URLSearchParams({ workflow: `${workflow.app}/${workflow.id}` });
+  if (step !== undefined) params.set("step", step.id);
+  return `/ledger/live?${params.toString()}`;
 }
 
 export function workflowPath(app: string, id: string, step?: string | null): string {

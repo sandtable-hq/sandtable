@@ -4,17 +4,8 @@
 // collector statuses on the `ledger/collectors` topic, and reports them into the daemon's collector
 // service.
 
-import type {
-  CollectorReport,
-  CollectorStatus,
-  EventPublisher,
-  NetworkService,
-  NetworkSnapshot,
-  NodeAccess,
-  UnitSnapshot,
-  UpdateHeader,
-} from "@sandtable/model";
-import { LEDGER_TOPICS, type LedgerCollectorStatus, type LiveBatch } from "../shared/index.ts";
+import type { CollectorReport, CollectorStatus, EventPublisher, NetworkService, NetworkSnapshot, NodeAccess, UnitSnapshot } from "@sandtable/model";
+import { LEDGER_TOPICS, type LedgerCollectorStatus, type LedgerHeader, type LiveBatch } from "../shared/index.ts";
 import { DEFAULT_COLLECTOR_OPTIONS, presenceOf, UnitCollector, type CollectorOptions } from "./collector.ts";
 import type { LedgerIndex, UnitIndex } from "./store.ts";
 
@@ -227,7 +218,7 @@ export class CollectorSupervisor {
   }
 
   // Keeps the newest MAX_LIVE_BATCH per unit instance until the next publish, and counts the rest.
-  private stored(index: UnitIndex, headers: readonly UpdateHeader[]): void {
+  private stored(index: UnitIndex, headers: readonly LedgerHeader[]): void {
     const key = `${index.unit}|${index.instanceId}`;
     const batch = this.pendingLive.get(key) ?? { unit: index.unit, instanceId: index.instanceId, headers: [], dropped: 0 };
     batch.headers.push(...headers);

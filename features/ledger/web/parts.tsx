@@ -1,7 +1,21 @@
 // Small pieces the ledger screens share. Logic lives in shared/.
 
 import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
-import { Badge, Button, Callout, cx, Id, KeyValue, Skeleton, StatusGlyph, SwitchField, VisuallyHidden, type IconName, type KeyValueItem } from "@sandtable/ui";
+import {
+  Badge,
+  Button,
+  Callout,
+  cx,
+  Icon,
+  Id,
+  KeyValue,
+  Skeleton,
+  StatusGlyph,
+  SwitchField,
+  VisuallyHidden,
+  type IconName,
+  type KeyValueItem,
+} from "@sandtable/ui";
 import type { AppFilter, QueryResult, UpdateKind } from "@sandtable/model";
 import {
   describeApps,
@@ -14,7 +28,11 @@ import {
   shortParty,
   templateSearch,
   unitLocation,
+  startedBy,
+  templateName,
   type LedgerCollectorStatus,
+  type RootAction,
+  type WorkflowLabel,
 } from "../shared/index.ts";
 import styles from "./LedgerScreen.module.css";
 
@@ -246,6 +264,53 @@ export function Parties({ ids, onSelect }: { ids: readonly string[]; onSelect?: 
   );
 }
 
+// What started an update (shared/roots.ts): each distinct choice of its root actions, or "create", at
+// most two, with every root action in the tooltip. Unknown when the header does not say.
+export function RootChoices({ roots, seenOn }: { roots: readonly RootAction[] | undefined | null; seenOn?: string | undefined }) {
+  if (roots === undefined || roots === null) return <span className={styles.muted}>unknown</span>;
+  if (roots.length === 0) return <span className={styles.muted}>none</span>;
+  const labels = [...new Set(roots.map((root) => root.choice ?? "create"))];
+  const shown = labels.slice(0, 2);
+  const title = [
+    ...roots.map((root) =>
+      root.choice === null
+        ? `create ${templateName(root.templateId)}`
+        : `${root.choice} on ${templateName(root.templateId)}${root.interfaceId === null ? "" : `, through ${templateName(root.interfaceId)}`}`,
+    ),
+    ...(seenOn === undefined ? [] : [`As ${seenOn} sees it`]),
+  ].join("\n");
+  return (
+    <span className={styles.choices} title={title}>
+      {shown.map((label) =>
+        label === "create" && roots.some((root) => root.choice === null) ? (
+          <span key={label} className={styles.muted}>
+            create
+          </span>
+        ) : (
+          <code key={label} className={styles.choice}>
+            {label}
+          </code>
+        ),
+      )}
+      {labels.length > shown.length ? <span className={styles.muted}>+{labels.length - shown.length}</span> : null}
+    </span>
+  );
+}
+
+// The parties that started an update: its root exercises' acting parties, and its root creates'
+// signatories, who authorized them.
+export function RootParties({ roots, onSelect }: { roots: readonly RootAction[] | undefined | null; onSelect?: ((party: string) => void) | undefined }) {
+  if (roots === undefined || roots === null) return <span className={styles.muted}>unknown</span>;
+  const parties = startedBy(roots);
+  const createsOnly = roots.length > 0 && roots.every((root) => root.choice === null);
+  return (
+    <span title={createsOnly ? "A create has no acting parties: these are its signatories, who authorized it." : undefined}>
+      <Parties ids={parties.slice(0, 3)} onSelect={onSelect} />
+      {parties.length > 3 ? <span className={styles.muted}> +{parties.length - 3}</span> : null}
+    </span>
+  );
+}
+
 // The apps an update belongs to (PLAN.md v6, phase A8): one app's title, or a mark that it is between
 // apps, naming them. Nothing for an update of no app.
 export function AppTags({ apps, filter }: { apps: readonly string[]; filter: Pick<AppFilter, "titleOf"> }) {
@@ -274,6 +339,54 @@ export function AppTags({ apps, filter }: { apps: readonly string[]; filter: Pic
     </span>
   );
 }
+
+// The workflow steps an update was matched to (milestone W, phase W2), each a link to the step on the
+// Workflows screen. Unplaced: the update fits several steps, which are all shown, dashed. Legs are
+// shown only when asked for.
+export function WorkflowTags({ labels, legs = false }: { labels: readonly WorkflowLabel[]; legs?: boolean }) {
+  const shown = labels.filter((label) => legs || label.leg === null);
+  if (shown.length === 0) return <span className={styles.muted}>none</span>;
+  const unplaced = shown.some((label) => label.unplaced);
+  return (
+    <span className={styles.workflowTags}>
+      {unplaced ? (
+        <span
+          className={styles.between}
+          title="Conditions and lineage could not tell these steps apart: Sandtable did not see the contract it exercises created, or the steps lack conditions that tell them apart."
+        >
+          <StatusGlyph shape="diamond" />
+          fits {shown.length}
+        </span>
+      ) : null}
+      {shown.map((label) => (
+        <Link
+          key={`${label.app}/${label.workflow}/${label.step}/${label.leg ?? ""}`}
+          className={cx(styles.workflowTag, label.unplaced && styles.workflowTagUnplaced)}
+          href={workflowStepHref(label)}
+          title={`${label.title}: ${label.stepTitle}${label.legTitle ? `, ${label.legTitle}` : ""}. ${label.unplaced ? "One of the steps it fits" : `Placed by ${HOW[label.how]}`}. Open it on the Workflows screen.`}
+        >
+          <Icon name="workflow" size={12} />
+          <span>{label.title}</span>
+          <span className={styles.workflowStep}>
+            {label.stepTitle}
+            {label.legTitle ? ` · ${label.legTitle}` : ""}
+          </span>
+        </Link>
+      ))}
+    </span>
+  );
+}
+
+// The step on the Workflows screen, which lives at /workflows.
+export function workflowStepHref(label: Pick<WorkflowLabel, "app" | "workflow" | "step">): string {
+  return `/workflows/${encodeURIComponent(label.app)}/${encodeURIComponent(label.workflow)}?${new URLSearchParams({ step: label.step }).toString()}`;
+}
+
+const HOW: Record<WorkflowLabel["how"], string> = {
+  action: "its action alone",
+  condition: "the step's conditions",
+  lineage: "lineage: the step that created the contract it exercises",
+};
 
 // Labeled facts, as the kit's key-value list.
 export function Facts({ items, layout = "columns" }: { items: [string, ReactNode][]; layout?: "columns" | "stacked" }) {

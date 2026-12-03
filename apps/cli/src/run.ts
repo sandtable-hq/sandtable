@@ -59,6 +59,9 @@ export interface CliIo {
   // Runs the daemon in the foreground with these arguments, and resolves with its exit code. Absent
   // where no process can be started, such as in tests that do not need one.
   runDaemon?: (args: string[]) => Promise<number>;
+  // Runs the MCP server on this process's standard input and output with these arguments, and
+  // resolves with its exit code. Absent where no process can be started.
+  runMcp?: (args: string[]) => Promise<number>;
   // How long `start` waits for the daemon it started to answer.
   daemonStartMs?: number;
   // start: what to say when the web UI the daemon serves is older than its sources, or null.
@@ -727,6 +730,12 @@ async function runLocal(command: LocalCommand, argv: string[], io: CliIo): Promi
     if (io.runDaemon === undefined) return reported(io, new CliError("this CLI cannot start the daemon here"));
     const index = argv.indexOf("daemon");
     return await io.runDaemon(argv.slice(index + 1));
+  }
+  // So does the MCP server. Nothing is printed on standard output, which is the MCP client's.
+  if (command.name === "mcp") {
+    if (io.runMcp === undefined) return reported(io, new CliError("this CLI cannot start the MCP server here"));
+    const index = argv.indexOf("mcp");
+    return await io.runMcp(argv.slice(index + 1));
   }
   try {
     const { words, flags } = parseArgv(argv, command.name === "docs" ? new Set([...BOOLEAN_FLAGS, "print"]) : BOOLEAN_FLAGS);

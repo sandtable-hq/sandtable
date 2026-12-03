@@ -12,6 +12,7 @@ import { createRoutes } from "./routes.ts";
 import { LedgerIndex, type IndexLimits } from "./store.ts";
 import { CollectorSupervisor, DEFAULT_SUPERVISOR_OPTIONS } from "./supervisor.ts";
 import { ContractTracer, type TraceOptions } from "./trace.ts";
+import type { WorkflowMatching } from "./workflows.ts";
 
 export interface LedgerModuleOptions {
   limits?: Partial<IndexLimits>;
@@ -21,6 +22,8 @@ export interface LedgerModuleOptions {
   types?: TemplateTypesOptions;
   publishMs?: number;
   now?: () => number;
+  /** How updates are matched to workflow steps. Defaults to the specs on disk and the nodes. */
+  workflows?: WorkflowMatching;
 }
 
 export interface LedgerServerModule extends ServerModule {
@@ -60,7 +63,10 @@ export function createLedgerModule(options: LedgerModuleOptions = {}): LedgerSer
   const lastSnapshot = () => active?.supervisor.snapshot ?? null;
   return {
     name: "ledger",
-    routes: [...createRoutes({ index, lastSnapshot, types, tracer }), createPrivacyRoute({ gatherer: privacy, lastSnapshot })],
+    routes: [
+      ...createRoutes({ index, lastSnapshot, types, tracer, ...(options.workflows ? { workflows: options.workflows } : {}) }),
+      createPrivacyRoute({ gatherer: privacy, lastSnapshot }),
+    ],
     collectors: [updates],
     index,
     privacy,

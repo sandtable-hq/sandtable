@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardOf, dvpWorkflow, matrixCell, matrixColumns, parseWorkflowPath, selectedStep, workflowPath } from "./index.ts";
+import { boardOf, dvpWorkflow, matrixCell, matrixColumns, parseWorkflowPath, selectedStep, transactionsHref, workflowPath } from "./index.ts";
 
 test("the board: roles in order with pinned parties, steps with what they do, and dashed ways out", () => {
   const board = boardOf(dvpWorkflow());
@@ -67,6 +67,16 @@ test("addresses: a workflow by app and id, the step in the details, and the firs
   assert.equal(workflowPath("dex", "dvp"), "/dex/dvp");
   assert.equal(selectedStep(dvpWorkflow(), "settle")?.id, "settle");
   assert.equal(selectedStep(dvpWorkflow(), "nowhere")?.id, "trade");
+});
+
+test("transactions: the Ledger's Live view filtered to a workflow, or to a step a transaction is matched to", () => {
+  const workflow = dvpWorkflow();
+  const step = (id: string) => workflow.steps.find((item) => item.id === id);
+  assert.equal(transactionsHref(workflow), "/ledger/live?workflow=dex%2Fdvp");
+  assert.equal(transactionsHref(workflow, step("settle")), "/ledger/live?workflow=dex%2Fdvp&step=settle");
+  const deadline = workflow.steps.find((item) => item.outcome !== undefined && !(item.reachedBy ?? []).some((reach) => reach.exercise));
+  assert.ok(deadline, "the sample has an outcome reached only by a deadline");
+  assert.equal(transactionsHref(workflow, deadline), null);
 });
 
 test("the picker: a card per workflow, grouped by app in the order given, with its counts and its file's problems", async () => {

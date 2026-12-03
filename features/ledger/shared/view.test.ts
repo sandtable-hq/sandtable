@@ -128,6 +128,7 @@ const exercised = (id: string, children: string[]): LedgerEvent => ({
   eventId: id,
   contractId: `c-${id}`,
   templateId: "1220pkg:Main:Offer",
+  interfaceId: null,
   choice: "Accept",
   consuming: true,
   actingParties: [BOB],
@@ -324,13 +325,21 @@ test("template and live filters live in the search string", () => {
     party: "alice",
     template: "Hello:Token",
     showAutomation: false,
+    workflow: null,
+    step: null,
   });
-  assert.deepEqual(parseLiveFilter(""), { unit: null, party: null, template: null, showAutomation: false });
-  assert.deepEqual(parseLiveFilter("?unit=&party=bob"), { unit: null, party: "bob", template: null, showAutomation: false });
-  const filter = { unit: "bank-a", party: null, template: "Hello:Token", showAutomation: true };
+  const none = { workflow: null, step: null };
+  assert.deepEqual(parseLiveFilter(""), { unit: null, party: null, template: null, showAutomation: false, ...none });
+  assert.deepEqual(parseLiveFilter("?unit=&party=bob"), { unit: null, party: "bob", template: null, showAutomation: false, ...none });
+  const filter = { unit: "bank-a", party: null, template: "Hello:Token", showAutomation: true, ...none };
   assert.equal(liveSearch(filter), "?unit=bank-a&template=Hello%3AToken&automation=show");
   assert.deepEqual(parseLiveFilter(liveSearch(filter)), filter);
-  assert.equal(liveSearch({ unit: null, party: null, template: null, showAutomation: false }), "");
+  assert.equal(liveSearch({ unit: null, party: null, template: null, showAutomation: false, ...none }), "");
+  // A workflow, and one of its steps; a step without its workflow means nothing.
+  const flow = { unit: null, party: null, template: null, showAutomation: false, workflow: "registry/transfer", step: "send" };
+  assert.equal(liveSearch(flow), "?workflow=registry%2Ftransfer&step=send");
+  assert.deepEqual(parseLiveFilter(liveSearch(flow)), flow);
+  assert.deepEqual(parseLiveFilter("?step=send"), { unit: null, party: null, template: null, showAutomation: false, ...none });
 });
 
 test("network automation: hidden from the whole validator's lists unless the address says automation=show", () => {
@@ -353,8 +362,9 @@ test("network automation: hidden from the whole validator's lists unless the add
   assert.notEqual(ledgerKeys.updates("bank-a", null, null, null, true), ledgerKeys.updates("bank-a", null, null, null));
   assert.ok(ledgerKeys.updates("bank-a", null, null, 7, true).startsWith(prefix));
   assert.notEqual(ledgerKeys.updates("bank-a", null, 40, null, true), ledgerKeys.updates("bank-a", null, 40, null));
-  const live = { unit: null, party: null, template: null, showAutomation: false };
+  const live = { unit: null, party: null, template: null, showAutomation: false, workflow: null, step: null };
   assert.notEqual(ledgerKeys.live(live), ledgerKeys.live({ ...live, showAutomation: true }));
+  assert.notEqual(ledgerKeys.live(live), ledgerKeys.live({ ...live, workflow: "registry/mint" }));
 });
 
 test("cache keys: the newest page of a unit's lists shares a prefix that older pages do not", () => {
@@ -434,6 +444,7 @@ test("a settlement on the DEX's validator that moves the registry's holdings is 
       eventId: "u1:0",
       contractId: "c0",
       templateId: "t",
+      interfaceId: null,
       choice: "Settle",
       consuming: true,
       actingParties: ["dex-operator::2"],

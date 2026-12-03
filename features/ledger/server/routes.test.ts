@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { API_ERROR_STATUS, NodeError, type RegisteredRoute, type RouteDef } from "@sandtable/model";
-import { ledgerRoutes, type ActiveContractsPage, type LedgerCollectorStatus, type LiveSnapshot, type UpdateLookup, type UpdatePage } from "../shared/index.ts";
+import {
+  ledgerRoutes,
+  type ActiveContractsPage,
+  type LedgerCollectorStatus,
+  type LiveSnapshot,
+  type UpdateLookup,
+  type UpdatePage,
+  type WorkflowLabel,
+} from "../shared/index.ts";
 import { DEFAULT_COLLECTOR_OPTIONS, UnitCollector } from "./collector.ts";
 import { RouteError } from "./errors.ts";
 import ledger, { createLedgerModule, type LedgerServerModule } from "./index.ts";
 import { ALICE, at, BOB, DSO, FakeContext, makeUpdate, SYNC, T0, unitSnapshot, type FakeLedger } from "./testing.ts";
+import type { WorkflowMatches, WorkflowMatching } from "./workflows.ts";
 
 function find(module: LedgerServerModule, def: RouteDef<unknown, unknown, unknown>): RegisteredRoute {
   const found = module.routes.find((r) => r.method === def.method && r.path === def.path);
@@ -54,8 +63,8 @@ async function collect(module: LedgerServerModule, ctx: FakeContext, unit: strin
   for (let i = 0; i < 50 && (await collector.step()) === 0; i += 1);
 }
 
-function network(): { module: LedgerServerModule; ctx: FakeContext; a: FakeLedger; b: FakeLedger; sv: FakeLedger } {
-  const module = createLedgerModule({ limits: { maxHeaders: 6 } });
+function network(workflows?: WorkflowMatching): { module: LedgerServerModule; ctx: FakeContext; a: FakeLedger; b: FakeLedger; sv: FakeLedger } {
+  const module = createLedgerModule({ limits: { maxHeaders: 6 }, ...(workflows ? { workflows } : {}) });
   const ctx = new FakeContext([
     unitSnapshot("global"),
     unitSnapshot("bank-a"),
@@ -127,6 +136,8 @@ test("updates: newest first from the index, then older history from the node", a
   assert.equal(newest.collector.state, "live");
   assert.equal(newest.collector.coverageStartOffset, 5);
   assert.equal(newest.headers[0]?.unit, "bank-a");
+  // What started each update: the root exercise and its acting party, kept in the index.
+  assert.deepEqual(newest.headers[0]?.roots, [{ choice: "Transfer", templateId: "pkg1:Main:Iou", interfaceId: null, parties: [ALICE] }]);
 
   const second = await call<UpdatePage>(module, ctx, ledgerRoutes.updates, { unit: "bank-a" }, { limit: 4, before: newest.nextBefore });
   assert.equal(second.source, "index");
@@ -144,6 +155,7 @@ test("updates: newest first from the index, then older history from the node", a
     [4, 3, 2],
   );
   assert.equal(third.nextBefore, 2);
+  assert.equal(third.headers[0]?.roots?.[0]?.choice, "Transfer", "read from the node, the same");
   assert.deepEqual(a.calls.slice(calls), [
     { method: "latestPrunedOffset", input: null },
     { method: "updatesPage", input: { afterOffset: 1, maxPageSize: 3, filter: { kind: "any-party" } } },
@@ -737,4 +749,97 @@ test("live with hideAutomation: an update is left out only when it is automation
   const shown = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, {});
   assert.equal(shown.automation, null);
   assert.equal(new Set(shown.headers.map((h) => h.updateId)).size, 6);
+});
+
+// A lender's loan workflow, matched on bank-a through offset 10 and on bank-b through offset 3, where a
+// read failed at offset 4. tx-2 is an offer on both units; tx-5 an accept on bank-a; tx-8 fits both
+// steps on bank-a.
+function loanMatching(): WorkflowMatching {
+  const label = (step: string, unplaced = false): WorkflowLabel => ({
+    app: "lender",
+    workflow: "loan",
+    title: "Loan",
+    step,
+    stepTitle: step === "offer" ? "Lender offers" : "Borrower accepts",
+    leg: null,
+    legTitle: null,
+    how: unplaced ? "action" : "lineage",
+    unplaced,
+  });
+  const steps: Record<string, WorkflowLabel[]> = { "tx-2": [label("offer")], "tx-5": [label("accept")], "tx-8": [label("offer", true), label("accept", true)] };
+  const coverage = [
+    { unit: "bank-a", through: 10, stopped: null },
+    { unit: "bank-b", through: 3, stopped: { offset: 4, reason: "connection refused" } },
+  ];
+  const matches: WorkflowMatches = {
+    workflows: [],
+    options: [
+      {
+        app: "lender",
+        workflow: "loan",
+        title: "Loan",
+        steps: [
+          { id: "offer", title: "Lender offers" },
+          { id: "accept", title: "Borrower accepts" },
+        ],
+      },
+    ],
+    problems: 1,
+    coverage,
+    labelsOf: (unit, updateId, offset) => {
+      const through = coverage.find((item) => item.unit === unit)?.through ?? null;
+      if (through === null || through < offset) return null;
+      return steps[updateId] ?? [];
+    },
+  };
+  return { advance: async () => matches };
+}
+
+test("live with a workflow: the updates matched to it or to one step of it, unplaced ones under each step, and each update's steps", async () => {
+  const { module, ctx } = network(loanMatching());
+  await collect(module, ctx, "bank-a");
+  await collect(module, ctx, "bank-b");
+  const all = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, {});
+  assert.deepEqual(Object.keys(all.workflows?.labels ?? {}).sort(), ["tx-2", "tx-5", "tx-8"]);
+  assert.equal(all.workflows?.problems, 1);
+  assert.equal(all.filter.workflow, null);
+
+  const loan = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { workflow: "lender/loan" });
+  assert.deepEqual(loan.filter.workflow, { app: "lender", workflow: "loan", step: null });
+  // tx-5 on bank-b is past where its matching stopped: its steps are unknown there, so it is left out.
+  // bank-a's index keeps its six newest updates, so tx-2 is listed from bank-b.
+  assert.deepEqual(loan.headers.map((h) => `${h.updateId}@${h.unit}`).sort(), ["tx-2@bank-b", "tx-5@bank-a", "tx-8@bank-a"]);
+  const accept = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { workflow: "lender/loan", step: "accept" });
+  assert.deepEqual([...new Set(accept.headers.map((h) => h.updateId))].sort(), ["tx-5", "tx-8"]);
+  assert.deepEqual(
+    accept.workflows?.labels["tx-8"]?.map((l) => [l.step, l.unplaced]),
+    [
+      ["offer", true],
+      ["accept", true],
+    ],
+  );
+
+  await rejects(call(module, ctx, ledgerRoutes.live, {}, { workflow: "lender/nope" }), "not-found", /The workflows are lender\/loan/);
+  await rejects(call(module, ctx, ledgerRoutes.live, {}, { workflow: "lender/loan", step: "repay" }), "not-found", /Those it has are offer, accept/);
+  assert.throws(() => find(module, ledgerRoutes.live).body?.parse({ workflow: "loan" }));
+});
+
+test("live without workflow specs: no workflows, and a workflow filter names what is missing", async () => {
+  const { module, ctx } = network({ advance: async () => null });
+  await collect(module, ctx, "bank-a");
+  const all = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, {});
+  assert.equal(all.workflows, null);
+  await rejects(call(module, ctx, ledgerRoutes.live, {}, { workflow: "lender/loan" }), "not-found", /No app lists a sound workflow spec lender\/loan\.$/);
+});
+
+test("lookup with workflow specs: each unit's steps, or why they are unknown there", async () => {
+  const { module, ctx } = network(loanMatching());
+  await collect(module, ctx, "bank-a");
+  await collect(module, ctx, "bank-b");
+  const lookup = await call<UpdateLookup>(module, ctx, ledgerRoutes.lookup, { updateId: "tx-5" }, {});
+  assert.deepEqual(
+    lookup.workflows?.labels["bank-a"]?.map((l) => l.step),
+    ["accept"],
+  );
+  assert.deepEqual(lookup.workflows?.unknown, { "bank-b": "Matching stopped at offset 4 on bank-b: connection refused" });
 });

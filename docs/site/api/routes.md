@@ -77,7 +77,7 @@ Declared in `features/ledger/shared`.
 | `GET /api/ledger/templates/:templateId/types` | Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them. | any | [sandtable ledger types](../cli/reference.md#sandtable-ledger-types) |
 | `POST /api/ledger/units/:unit/contracts/:contractId` | Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover. | any | [sandtable contract](../cli/reference.md#sandtable-contract) |
 | `POST /api/ledger/units/:unit/updates/:updateId/lineage` | Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others. | any | [sandtable lineage](../cli/reference.md#sandtable-lineage) |
-| `POST /api/ledger/live` | List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to. | any | [sandtable ledger recent](../cli/reference.md#sandtable-ledger-recent) |
+| `POST /api/ledger/live` | List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, app, or workflow, with the apps each update belongs to and, when the apps list workflow specs, the workflow steps each was matched to. | any | [sandtable ledger recent](../cli/reference.md#sandtable-ledger-recent) |
 
 ## Network
 

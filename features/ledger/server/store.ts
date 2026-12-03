@@ -6,7 +6,8 @@
 // the node returned with an offset above `coveredAfter` and at or below `readUpTo`. Eviction and a
 // pruned gap move `coveredAfter` forward, so the range never has a hole.
 
-import type { CollectorService, CollectorState, CollectorStatus, UpdateHeader } from "@sandtable/model";
+import type { CollectorService, CollectorState, CollectorStatus } from "@sandtable/model";
+import type { LedgerHeader } from "../shared/roots.ts";
 import type { LedgerCollectorStatus } from "../shared/index.ts";
 
 export interface IndexLimits {
@@ -21,7 +22,7 @@ export interface IndexLimits {
 export const DEFAULT_LIMITS: IndexLimits = { maxHeaders: 20_000, maxBytes: 16 * 1024 * 1024, maxDeparted: 8 };
 
 interface Entry {
-  header: UpdateHeader;
+  header: LedgerHeader;
   bytes: number;
 }
 
@@ -83,7 +84,7 @@ export class UnitIndex {
 
   // Stores headers. Returns how many were new. A header at an offset already held, or at or below
   // the start of coverage, is ignored: offsets increase strictly per participant.
-  store(headers: readonly UpdateHeader[]): number {
+  store(headers: readonly LedgerHeader[]): number {
     let added = 0;
     for (const header of headers) {
       if (this.coveredAfter !== null && header.offset <= this.coveredAfter) continue;
@@ -118,12 +119,12 @@ export class UnitIndex {
   // party witnessed. `more` says whether the index holds older matching headers than the last one
   // returned, above `after`. Headers `hide` picks are skipped and counted in `hidden`, up to the
   // last one returned, or to `after` when there is no more.
-  page(query: { before: number | null; after?: number | null; limit: number; party: string | null; hide?: (header: UpdateHeader) => boolean }): {
-    headers: UpdateHeader[];
+  page(query: { before: number | null; after?: number | null; limit: number; party: string | null; hide?: (header: LedgerHeader) => boolean }): {
+    headers: LedgerHeader[];
     more: boolean;
     hidden: number;
   } {
-    const headers: UpdateHeader[] = [];
+    const headers: LedgerHeader[] = [];
     const after = query.after ?? null;
     let hidden = 0;
     let i = query.before === null ? this.offsets.length - 1 : this.lastIndexBelow(query.before);
@@ -142,8 +143,8 @@ export class UnitIndex {
   }
 
   // The newest `limit` headers that match, newest first.
-  newest(match: (header: UpdateHeader) => boolean, limit: number): UpdateHeader[] {
-    const found: UpdateHeader[] = [];
+  newest(match: (header: LedgerHeader) => boolean, limit: number): LedgerHeader[] {
+    const found: LedgerHeader[] = [];
     for (let i = this.offsets.length - 1; i >= 0 && found.length < limit; i -= 1) {
       const header = (this.entries.get(this.offsets[i] as number) as Entry).header;
       if (match(header)) found.push(header);
@@ -152,8 +153,8 @@ export class UnitIndex {
   }
 
   // Headers that match, oldest first, with an offset above `after` and below `before` when given.
-  headersWhere(match: (header: UpdateHeader) => boolean, range: { after?: number | null; before?: number | null } = {}): UpdateHeader[] {
-    const found: UpdateHeader[] = [];
+  headersWhere(match: (header: LedgerHeader) => boolean, range: { after?: number | null; before?: number | null } = {}): LedgerHeader[] {
+    const found: LedgerHeader[] = [];
     for (const offset of this.offsets) {
       if (range.after !== undefined && range.after !== null && offset <= range.after) continue;
       if (range.before !== undefined && range.before !== null && offset >= range.before) break;
@@ -165,7 +166,7 @@ export class UnitIndex {
 
   // The oldest header the index holds on a synchronizer. It is the participant's first update there
   // only when coverage starts at the participant's beginning (`coveredAfter` is 0).
-  firstOn(synchronizerId: string): UpdateHeader | null {
+  firstOn(synchronizerId: string): LedgerHeader | null {
     for (const offset of this.offsets) {
       const header = (this.entries.get(offset) as Entry).header;
       if (header.synchronizerId === synchronizerId) return header;
@@ -174,7 +175,7 @@ export class UnitIndex {
   }
 
   // The header of an update id, when the index holds it.
-  findUpdate(updateId: string): UpdateHeader | null {
+  findUpdate(updateId: string): LedgerHeader | null {
     for (const entry of this.entries.values()) if (entry.header.updateId === updateId) return entry.header;
     return null;
   }
@@ -288,7 +289,7 @@ export class LedgerIndex implements CollectorService {
   }
 
   // The header of an update id from any instance's index, current ones first.
-  findUpdate(updateId: string): UpdateHeader | null {
+  findUpdate(updateId: string): LedgerHeader | null {
     for (const index of [...this.current.values(), ...[...this.departed].reverse()]) {
       const header = index.findUpdate(updateId);
       if (header) return header;
@@ -309,7 +310,7 @@ export class LedgerIndex implements CollectorService {
     return this.statuses();
   }
 
-  headers(query: { unit: string; beforeOffset?: number; limit: number; party?: string }): UpdateHeader[] {
+  headers(query: { unit: string; beforeOffset?: number; limit: number; party?: string }): LedgerHeader[] {
     const index = this.find(query.unit);
     if (!index) return [];
     return index.page({ before: query.beforeOffset ?? null, limit: query.limit, party: query.party ?? null }).headers;

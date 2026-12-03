@@ -50,7 +50,7 @@ export function networkPartiesOf(units: readonly { operatorParty: string | null 
 
 // Headers from several units, without the updates that are network automation on every unit whose
 // header is given, in the order given. `hidden` holds the update ids left out.
-export function withoutAutomation(headers: readonly UpdateHeader[], networkParties: ReadonlySet<string>): { headers: UpdateHeader[]; hidden: string[] } {
+export function withoutAutomation<H extends UpdateHeader>(headers: readonly H[], networkParties: ReadonlySet<string>): { headers: H[]; hidden: string[] } {
   const kept = new Set<string>();
   for (const header of headers) if (!isNetworkAutomation(header, networkParties)) kept.add(header.updateId);
   const hidden = new Set<string>();
