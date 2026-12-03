@@ -76,7 +76,7 @@ Declared in `features/ledger/shared`.
 | `GET /api/ledger/privacy/updates/:updateId` | Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant. | any | [sandtable privacy](../cli/reference.md#sandtable-privacy) |
 | `GET /api/ledger/templates/:templateId/types` | Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them. | any | [sandtable ledger types](../cli/reference.md#sandtable-ledger-types) |
 | `POST /api/ledger/units/:unit/contracts/:contractId` | Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover. | any | [sandtable contract](../cli/reference.md#sandtable-contract) |
-| `POST /api/ledger/units/:unit/updates/:updateId/workflow` | Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others. | any | [sandtable workflow](../cli/reference.md#sandtable-workflow) |
+| `POST /api/ledger/units/:unit/updates/:updateId/lineage` | Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others. | any | [sandtable lineage](../cli/reference.md#sandtable-lineage) |
 | `POST /api/ledger/live` | List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to. | any | [sandtable ledger recent](../cli/reference.md#sandtable-ledger-recent) |
 
 ## Network
@@ -143,6 +143,15 @@ Declared in `features/wallet/shared`.
 | `POST /api/wallet/requests/:id/reject` | Rejects a request that waits on the Wallet screen. A rejected transaction never runs, and its dApp hears `txChanged` failed with code 4001. For your session only. | none | none |
 | `POST /api/wallet/dapps/:id/settings` | Changes a connected dApp's settings. The body is `{ primary?, autoApprove? }`: `primary` is the party id of its new primary account, which the dApp hears as `accountsChanged`; `autoApprove: true` runs the transactions of its origin without asking, until Sandtable stops or it is turned off. For your session only. | none | none |
 | `POST /api/wallet/dapps/:id/disconnect` | Ends a dApp's connection to the wallet. Its event stream hears `statusChanged` not connected and closes, and its transactions that still wait end with code 4900. For your session only. | none | none |
+
+## Workflows
+
+Declared in `features/workflows/shared`.
+
+| Route | What it does | Agents | Command |
+| --- | --- | --- | --- |
+| `GET /api/workflows` | List the workflow specs the network's app specs list, with every problem in them: files that cannot be read, the rules of sandtable-workflow/v1, and template, interface, and choice names the network's DARs do not have, with the closest names they do have. | any | [sandtable workflows check](../cli/reference.md#sandtable-workflows-check) |
+| `GET /api/workflows/:app/:id` | Show one workflow spec as Sandtable read it: its roles, steps, legs, outcomes, and run keys, with the problems of its file. Write and fix the file itself; Sandtable reads it again on every call. | any | [sandtable workflows read](../cli/reference.md#sandtable-workflows-read) |
 
 ## Event topics
 

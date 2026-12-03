@@ -1,4 +1,4 @@
-// A contract's lifecycle, and the workflow around a transaction, read from the nodes (phase A3).
+// A contract's lifecycle, and the lineage of a transaction, read from the nodes (phase A3).
 //
 // The Ledger API this feature uses has no read by contract id, so a contract's events are found by
 // reading updates: Sandtable's index says which of a unit's updates touch the contract's template
@@ -15,7 +15,7 @@
 //
 // Whether a contract is active is read from the node's active contracts. A unit that hosts none of
 // its stakeholders saw it created as a witness only, and does not see what happens to it next: its
-// view ends there, and the workflow asks the other units.
+// view ends there, and the lineage view asks the other units.
 
 import type { ActiveContract, LedgerApi, LedgerCallOptions, LedgerEvent, ServerContext, UpdateFilter, UpdateHeader } from "@sandtable/model";
 import {
@@ -25,9 +25,9 @@ import {
   type ContractLifecycle,
   type ContractState,
   type SearchCoverage,
-  type Workflow,
-  type WorkflowContract,
-  type WorkflowStep,
+  type Lineage,
+  type LineageContract,
+  type LineageStep,
 } from "../shared/index.ts";
 import { describe, headerOf, presenceOf, READER } from "./collector.ts";
 import { RouteError, nodeFailure } from "./errors.ts";
@@ -157,9 +157,9 @@ export class ContractTracer {
     };
   }
 
-  // The workflow around a transaction on a unit.
-  async workflow(ctx: ServerContext, located: Located, updateId: string, party: string | null, signal?: AbortSignal): Promise<Workflow> {
-    requireNode(located, "the workflow");
+  // The lineage of a transaction on a unit.
+  async lineage(ctx: ServerContext, located: Located, updateId: string, party: string | null, signal?: AbortSignal): Promise<Lineage> {
+    requireNode(located, "the lineage");
     const call = this.callOptions(signal);
     const filter = filterFor(party);
     let update;
@@ -184,7 +184,7 @@ export class ContractTracer {
     }
 
     const others = (located.snapshot?.units ?? []).filter((unit) => isParticipantUnit(unit) && unit.id !== located.id && presenceOf(unit).kind === "active");
-    const contracts: WorkflowContract[] = [];
+    const contracts: LineageContract[] = [];
     for (const [contractId, { templateId, role }] of wanted) {
       const query: SearchQuery =
         role === "input"
@@ -386,9 +386,9 @@ function splitTemplateIdAsRef(template: string): { module: string; entity: strin
   return id === null ? null : { module: id.module, entity: id.entity };
 }
 
-// The transactions around the workflow's one, grouped by update id across units, oldest first.
-function steps(contracts: readonly WorkflowContract[], role: "input" | "output"): WorkflowStep[] {
-  const byId = new Map<string, WorkflowStep>();
+// The transactions around the one whose lineage it is, grouped by update id across units, oldest first.
+function steps(contracts: readonly LineageContract[], role: "input" | "output"): LineageStep[] {
+  const byId = new Map<string, LineageStep>();
   for (const contract of contracts) {
     if (contract.role !== role) continue;
     for (const entry of contract.events) {

@@ -1,7 +1,7 @@
 // Small pieces the ledger screens share. Logic lives in shared/.
 
 import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
-import { Badge, Button, Callout, cx, Id, KeyValue, Skeleton, SwitchField, VisuallyHidden, type IconName, type KeyValueItem } from "@sandtable/ui";
+import { Badge, Button, Callout, cx, Id, KeyValue, Skeleton, StatusGlyph, SwitchField, VisuallyHidden, type IconName, type KeyValueItem } from "@sandtable/ui";
 import type { AppFilter, QueryResult, UpdateKind } from "@sandtable/model";
 import {
   describeApps,
@@ -258,10 +258,20 @@ export function AppTags({ apps, filter }: { apps: readonly string[]; filter: Pic
       </Badge>
     );
   }
+  // Between apps: the mark, then a chip per app, which wrap inside a narrow column or cell.
   return (
-    <Badge tone="attention" size="sm" glyph="diamond" title={`It was seen on the validators of more than one app, or names their parties, so it is ${words}.`}>
-      {words}
-    </Badge>
+    <span className={styles.appTags} title={`It was seen on the validators of more than one app, or names their parties, so it is ${words}.`}>
+      <span className={styles.between}>
+        <StatusGlyph shape="diamond" />
+        between
+      </span>
+      {apps.map((app) => (
+        <Badge key={app} tone="neutral" size="sm">
+          {filter.titleOf(app)}
+        </Badge>
+      ))}
+      <VisuallyHidden>{words}</VisuallyHidden>
+    </span>
   );
 }
 

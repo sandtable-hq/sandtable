@@ -743,7 +743,7 @@
   overflow-wrap: anywhere;
 }
 
-/* ---- The workflow: before, this transaction, after ---- */
+/* ---- The lineage: before, this transaction, after ---- */
 
 .flow {
   display: grid;
@@ -833,4 +833,24 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--st-space-1) var(--st-space-4);
+}
+
+/* ---- Apps a transaction is between: a mark, then a chip per app, wrapping inside its cell ---- */
+
+.appTags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.between {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--st-tone-attention-fg);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
 }

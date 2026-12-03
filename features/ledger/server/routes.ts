@@ -37,7 +37,7 @@ import {
   UpdateLookupRequestSchema,
   UpdatePageRequestSchema,
   withoutAutomation,
-  WorkflowRequestSchema,
+  LineageRequestSchema,
   type LiveSnapshot,
   type ResolvedTemplateRef,
   type UnitUpdateResult,
@@ -251,10 +251,10 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
     return tracer.lifecycle(ctx, located, params.contractId, { party, template: body.template ?? null }, signal);
   });
 
-  const workflow = handler(ledgerRoutes.workflow, WorkflowRequestSchema, async ({ params, body, signal }, ctx) => {
+  const lineage = handler(ledgerRoutes.lineage, LineageRequestSchema, async ({ params, body, signal }, ctx) => {
     const located = await locate(ctx, index, params.unit);
     const party = await resolveParty(ctx, located.id, body.party);
-    return tracer.workflow(ctx, located, params.updateId, party, signal);
+    return tracer.lineage(ctx, located, params.updateId, party, signal);
   });
 
   const live = handler(ledgerRoutes.live, LiveRequestSchema, async ({ body }, ctx) => {
@@ -331,7 +331,7 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
     };
   });
 
-  return [collectors, updates, lookup, activeContracts, parties, templateTypes, contract, workflow, live];
+  return [collectors, updates, lookup, activeContracts, parties, templateTypes, contract, lineage, live];
 }
 
 // What the live view hid: the update ids left out that are newer than the oldest header listed, or

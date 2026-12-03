@@ -10,9 +10,10 @@ It is the M1 and M2 surface, reviewed and then frozen. A change to it is propose
 | --- | --- |
 | `names.ts` | Naming rules: network names, unit ids, party aliases, user ids, party hints, port blocks |
 | `spec.ts` | `NetworkSpec`, the network as Sandtable runs it: units and seed, what the files resolve to (spec-v2.ts). Its schema, types, `parseSpec`, and the rules that span fields. Seed DARs named by URL with their sha256, and where each DAR is read from: `darKeyOf`, `darFileOf`, `downloadsOf`. Its `apiVersion` stays `sandtable/v1`, but no file is read in this shape: the store refuses one |
-| `spec-v2.ts` | PLAN.md v6, phase A6: the network spec `sandtable.json` at `sandtable/v2` and the app spec `sandtable.app.json` at `sandtable-app/v1`. `parseNetworkFile`, `parseAppFile`, and `resolveNetwork`, which checks every file's rules and the rules across files (one synchronizer, unique names, each file seeding only on its own validators) and merges them into a `NetworkSpec` plus the apps, each an `AppDef`: each app's nodes in list order, then the network spec's own. `appOfUnit`, `appOfParty`, `appOfUser`. `networkFileOf` writes a v1 spec as v2. Problems name their file |
+| `spec-v2.ts` | PLAN.md v6, phase A6: the network spec `sandtable.json` at `sandtable/v2` and the app spec `sandtable.app.json` at `sandtable-app/v1`. `parseNetworkFile`, `parseAppFile`, and `resolveNetwork`, which checks every file's rules and the rules across files (one synchronizer, unique names, each file seeding only on its own validators) and merges them into a `NetworkSpec` plus the apps, each an `AppDef`: each app's nodes in list order, then the network spec's own. `appOfUnit`, `appOfParty`, `appOfUser`. `networkFileOf` writes a v1 spec as v2. An app spec lists its workflow specs in `workflows`, and the resolved network names them by path from `sandtable.json` (`ResolvedNetwork.workflows`). Problems name their file |
+| `workflow.ts` | Milestone W: the workflow spec at `sandtable-workflow/v1`, one workflow's roles, steps, legs, outcomes, run keys, and the conditions (`where`) that tell apart steps taking the same action. `parseWorkflowFile` checks a file's shape and its own rules (references between roles, steps, and legs; one action per step; a flow that starts, reaches every step, and can always end in an outcome); `resolveWorkflows` checks the rules across files against the resolved network (one id per workflow in an app, disclosed contracts served by apps of the network, pinned parties it seeds) and gives each a `WorkflowDef`. The names of templates, interfaces, and choices are checked against the DARs by the Workflows feature |
 | `revision.ts` | Canonical JSON and content hashes. A spec revision names exactly one spec |
-| `schema.ts` | JSON Schemas for editors, committed under `schema/`: the network spec, `sandtable-network-v2.json`, and the app spec, `sandtable-app-v1.json`. The spec's v1 shape, `NetworkSpec`, is what the files resolve to inside Sandtable; no file is read in it |
+| `schema.ts` | JSON Schemas for editors, committed under `schema/`: the network spec, `sandtable-network-v2.json`, the app spec, `sandtable-app-v1.json`, and the workflow spec, `sandtable-workflow-v1.json`. The spec's v1 shape, `NetworkSpec`, is what the files resolve to inside Sandtable; no file is read in it |
 | `lock.ts` | `sandtable.lock.json`: stack checksum, image digests, port blocks, and DAR checksums. A lock written under v5 may still hold its app gateways' ports under `apps`: they are read, and dropped when the lock is written next |
 | `stack.ts` | `stacks/<id>.json` and `stacks/<id>.qualification.json`. A manifest may pin the Admin API's `.proto` files inside one of the stack's images (`protos`) |
 | `state.ts` | `.sandtable/<network>/state.json` and the journal |
@@ -49,7 +50,7 @@ Who implements what:
 
 ```
 npm test                                  every test in the repository, these included
-npm run schema -w @sandtable/model regenerates the JSON Schemas under schema/ after spec.ts or spec-v2.ts changes
+npm run schema -w @sandtable/model regenerates the JSON Schemas under schema/ after spec.ts, spec-v2.ts, or workflow.ts changes
 ```
 
 A test fails when a committed JSON Schema is out of date.

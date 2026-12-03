@@ -310,7 +310,7 @@ export function presentResult(result: UnitUpdateResult, party: string | null): R
 //   /units/<unit>[/parties/<party>]                          updates, newest first; ?after=, ?before=
 //   /units/<unit>[/parties/<party>]/updates/<updateId>       one transaction's tree
 //   /units/<unit>[/parties/<party>]/updates/latest           the newest update after ?after=
-//   /units/<unit>[/parties/<party>]/updates/<id>/workflow    the transactions around it
+//   /units/<unit>[/parties/<party>]/updates/<id>/lineage    the transactions around it
 //   /units/<unit>[/parties/<party>]/contracts                active contracts; ?template=
 //   /units/<unit>[/parties/<party>]/contracts/<contractId>   one contract's lifecycle
 //   /live                                                    updates as they happen; ?unit=&party=&template=
@@ -329,12 +329,12 @@ export interface LedgerLocation {
   tab: LedgerTab;
   // An update's id, or LATEST.
   updateId: string | null;
-  // The workflow around the update, rather than its tree.
-  workflow: boolean;
+  // The lineage of the update, rather than its tree.
+  lineage: boolean;
   contractId: string | null;
 }
 
-export const OVERVIEW: LedgerLocation = { unit: null, party: null, tab: "updates", updateId: null, workflow: false, contractId: null };
+export const OVERVIEW: LedgerLocation = { unit: null, party: null, tab: "updates", updateId: null, lineage: false, contractId: null };
 
 // A location in a unit, with the parts not given left empty.
 export function unitLocation(unit: string, rest: Partial<Omit<LedgerLocation, "unit">> = {}): LedgerLocation {
@@ -385,7 +385,7 @@ export function parseLocation(rest: string): LedgerLocation | null {
   }
   if (tail[0] === "updates" && tail[1]) {
     if (tail.length === 2) return at({ updateId: tail[1] });
-    if (tail.length === 3 && tail[2] === "workflow" && tail[1] !== LATEST) return at({ updateId: tail[1], workflow: true });
+    if (tail.length === 3 && tail[2] === "lineage" && tail[1] !== LATEST) return at({ updateId: tail[1], lineage: true });
   }
   return null;
 }
@@ -395,7 +395,7 @@ export function locationPath(location: LedgerLocation): string {
   let path = `/units/${encodeURIComponent(location.unit)}`;
   if (location.party !== null) path += `/parties/${encodeURIComponent(location.party)}`;
   if (location.contractId !== null) return `${path}/contracts/${encodeURIComponent(location.contractId)}`;
-  if (location.updateId !== null) return `${path}/updates/${encodeURIComponent(location.updateId)}${location.workflow ? "/workflow" : ""}`;
+  if (location.updateId !== null) return `${path}/updates/${encodeURIComponent(location.updateId)}${location.lineage ? "/lineage" : ""}`;
   return location.tab === "contracts" ? `${path}/contracts` : path;
 }
 
@@ -500,7 +500,7 @@ export function liveSearch(filter: LiveFilter): string {
 
 // Cache keys. Everything that changes when a unit stores new updates is under the unit's
 // `latestPrefix`, so the collectors' events mark it stale and an open view reads it again: the
-// newest page of each list, `updates/latest`, a contract's lifecycle, and a workflow.
+// newest page of each list, `updates/latest`, a contract's lifecycle, and a lineage.
 export const ledgerKeys = {
   collectors: "ledger/collectors",
   latestPrefix: (unit: string): string => `ledger/updates-latest/${unit}/`,
@@ -514,7 +514,7 @@ export const ledgerKeys = {
     `ledger/acs/${unit}/${party ?? "*"}/${template ?? "*"}/${offset ?? "end"}/${pageToken ?? "first"}`,
   contract: (unit: string, party: string | null, contractId: string, template: string | null): string =>
     `ledger/updates-latest/${unit}/contract/${party ?? "*"}/${template ?? "*"}/${contractId}`,
-  workflow: (unit: string, party: string | null, updateId: string): string => `ledger/updates-latest/${unit}/workflow/${party ?? "*"}/${updateId}`,
+  lineage: (unit: string, party: string | null, updateId: string): string => `ledger/updates-latest/${unit}/lineage/${party ?? "*"}/${updateId}`,
   templateTypes: (templateId: string): string => `ledger/types/${templateId}`,
   live: (filter: LiveFilter): string =>
     `ledger/live/${filter.unit ?? "*"}/${filter.party ?? "*"}/${filter.template ?? "*"}${filter.showAutomation ? "/with-automation" : ""}`,

@@ -58,7 +58,7 @@ interface UpdateViewProps {
   note?: ReactNode;
 }
 
-// The privacy view of an update, and the workflow around it on a unit: real links, so a guide's
+// The privacy view of an update, and the lineage of it on a unit: real links, so a guide's
 // reader finds them and can open them in a tab of their own.
 // The traffic feature's page for the transaction, by its address: /traffic/transactions/<id>?unit=.
 function trafficHref(updateId: string, unit: string): string {
@@ -69,8 +69,8 @@ export function privacyHref(base: string, updateId: string): string {
   return `${base}${PRIVACY_PATH}${privacySearch([updateId])}`;
 }
 
-export function workflowHref(base: string, unit: string, party: string | null, updateId: string): string {
-  return ledgerHref(base, unitLocation(unit, { party, updateId, workflow: true }));
+export function lineageHref(base: string, unit: string, party: string | null, updateId: string): string {
+  return ledgerHref(base, unitLocation(unit, { party, updateId, lineage: true }));
 }
 
 export function UpdateView({ ctx, unit, party, updateId, onBack, onViewAs, onOpenOn, note }: UpdateViewProps) {
@@ -92,8 +92,8 @@ export function UpdateView({ ctx, unit, party, updateId, onBack, onViewAs, onOpe
               View as the whole validator
             </Button>
           ) : null}
-          <ButtonLink size="sm" variant="secondary" iconEnd="chevron-right" href={workflowHref(nav.base, unit, party, updateId)} onNavigate={nav.navigate}>
-            Workflow
+          <ButtonLink size="sm" variant="secondary" iconEnd="chevron-right" href={lineageHref(nav.base, unit, party, updateId)} onNavigate={nav.navigate}>
+            Lineage
           </ButtonLink>
           <ButtonLink size="sm" variant="secondary" icon="search" href={privacyHref(nav.base, updateId)} onNavigate={nav.navigate}>
             Privacy view

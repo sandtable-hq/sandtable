@@ -1,0 +1,31 @@
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--role-border);
+  border-radius: var(--st-radius-pill);
+  background: var(--role-soft);
+  color: var(--st-color-text);
+  font-size: var(--st-text-xs);
+  font-weight: var(--st-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--role);
+}
+
+.party {
+  color: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+  font-weight: var(--st-weight-regular);
+}

@@ -244,13 +244,13 @@ test("screen locations parse and print back", () => {
     [`/units/bank-a/parties/${encodeURIComponent(ALICE)}`, at({ party: ALICE })],
     [`/units/bank-a/parties/${encodeURIComponent(ALICE)}/contracts`, at({ party: ALICE, tab: "contracts" })],
     [`/units/bank-a/parties/${encodeURIComponent(ALICE)}/updates/u1`, at({ party: ALICE, updateId: "u1" })],
-    // Phase A3: aliases, latest, the workflow, and a contract's page.
+    // Phase A3: aliases, latest, the lineage, and a contract's page.
     ["/units/bank-a/parties/alice", at({ party: "alice" })],
     ["/units/bank-a/parties/alice/contracts", at({ party: "alice", tab: "contracts" })],
     ["/units/bank-a/updates/latest", at({ updateId: LATEST })],
     ["/units/bank-a/parties/alice/updates/latest", at({ party: "alice", updateId: LATEST })],
-    ["/units/bank-a/updates/u1/workflow", at({ updateId: "u1", workflow: true })],
-    ["/units/bank-a/parties/bob/updates/u1/workflow", at({ party: "bob", updateId: "u1", workflow: true })],
+    ["/units/bank-a/updates/u1/lineage", at({ updateId: "u1", lineage: true })],
+    ["/units/bank-a/parties/bob/updates/u1/lineage", at({ party: "bob", updateId: "u1", lineage: true })],
     ["/units/bank-a/contracts/00abcdef", at({ tab: "contracts", contractId: "00abcdef" })],
     ["/units/bank-a/parties/alice/contracts/00abcdef", at({ party: "alice", tab: "contracts", contractId: "00abcdef" })],
   ];
@@ -267,7 +267,7 @@ test("screen locations parse and print back", () => {
   assert.equal(viewOf(at({ tab: "contracts" }), null), "contracts");
   assert.equal(viewOf(at({ tab: "contracts", contractId: "00ab" }), null), "contracts");
   assert.equal(viewOf(at({ updateId: "u1" }), null), "updates");
-  assert.equal(viewOf(at({ updateId: "u1", workflow: true }), null), "updates");
+  assert.equal(viewOf(at({ updateId: "u1", lineage: true }), null), "updates");
   assert.equal(defaultUnit([status({ unit: "old", departed: true }), status({ unit: "bank-a" })]), "bank-a");
   assert.equal(defaultUnit([status({ unit: "old", departed: true })]), "old");
   assert.equal(defaultUnit(undefined), null);
@@ -278,7 +278,7 @@ test("screen locations parse and print back", () => {
     "/units/a/what",
     "/units/a/updates",
     "/units/%E0%A4%A",
-    "/units/a/updates/latest/workflow",
+    "/units/a/updates/latest/lineage",
     "/units/a/updates/u1/tree",
     "/units/a/contracts/c1/more",
   ])
@@ -365,14 +365,14 @@ test("cache keys: the newest page of a unit's lists shares a prefix that older p
   assert.ok(!ledgerKeys.updates("bank-ab", null, null).startsWith(prefix));
   assert.notEqual(ledgerKeys.contracts("bank-a", null, 4, null), ledgerKeys.contracts("bank-a", null, 4, "2"));
   assert.notEqual(ledgerKeys.contracts("bank-a", null, null, null, "A:B"), ledgerKeys.contracts("bank-a", null, null, null));
-  // What follows the newest updates: lists after an offset, latest, a contract, a workflow.
+  // What follows the newest updates: lists after an offset, latest, a contract, a lineage.
   assert.ok(ledgerKeys.updates("bank-a", null, null, 7).startsWith(prefix));
   assert.notEqual(ledgerKeys.updates("bank-a", null, null, 7), ledgerKeys.updates("bank-a", null, null));
   assert.ok(!ledgerKeys.updates("bank-a", null, 40, 7).startsWith(prefix));
   assert.ok(ledgerKeys.latest("bank-a", "alice", 7).startsWith(prefix));
   assert.notEqual(ledgerKeys.latest("bank-a", "alice", 7), ledgerKeys.latest("bank-a", "alice", null));
   assert.ok(ledgerKeys.contract("bank-a", null, "00ab", null).startsWith(prefix));
-  assert.ok(ledgerKeys.workflow("bank-a", null, "u1").startsWith(prefix));
+  assert.ok(ledgerKeys.lineage("bank-a", null, "u1").startsWith(prefix));
 });
 
 test("CLI commands name the feature's routes and declare every path parameter", () => {
@@ -396,7 +396,7 @@ test("CLI commands name the feature's routes and declare every path parameter", 
         command.name,
       );
   }
-  for (const wanted of ["updates", "tx", "acs", "contract", "workflow", "ledger types", "ledger recent"]) assert.ok(names.has(wanted), wanted);
+  for (const wanted of ["updates", "tx", "acs", "contract", "lineage", "ledger types", "ledger recent"]) assert.ok(names.has(wanted), wanted);
   // Every route has a command, so the CLI and the MCP server reach it.
   for (const route of routes)
     assert.ok(

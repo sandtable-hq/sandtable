@@ -1,7 +1,7 @@
 // Contracts' lifecycles and workflows, against the testkit's fake nodes. The fakes do not run Daml:
 // a created contract's signatories are the submission's act-as parties and its observers are the
 // known parties named in its arguments, and an exercise only archives (or not, for a non-consuming
-// choice). A workflow is built from what they do record: a submission with an exercise and a
+// choice). A lineage is built from what they do record: a submission with an exercise and a
 // create, the hello example's shape, and updates appended by hand where a test needs a unit that
 // witnesses a contract without hosting a stakeholder, or uses one it never saw created.
 //
@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { READER_USER, type Env, type LedgerEvent, type NetworkSnapshot, type NodeAccess, type ServerContext, type UnitSnapshot } from "@sandtable/model";
 import { FakeClock, FakeNodeAccess } from "@sandtable/testkit";
-import { ledgerRoutes, type ContractLifecycle, type Workflow } from "../shared/index.ts";
+import { ledgerRoutes, type ContractLifecycle, type Lineage } from "../shared/index.ts";
 import { DEFAULT_COLLECTOR_OPTIONS, UnitCollector } from "./collector.ts";
 import { RouteError } from "./errors.ts";
 import { createLedgerModule, type LedgerServerModule } from "./index.ts";
@@ -153,8 +153,8 @@ async function call<Response>(world: World, def: { method: string; path: string 
 
 const lifecycle = (world: World, unit: string, contractId: string, body: Record<string, unknown> = {}) =>
   call<ContractLifecycle>(world, ledgerRoutes.contract, { unit, contractId }, body);
-const workflow = (world: World, unit: string, updateId: string, body: Record<string, unknown> = {}) =>
-  call<Workflow>(world, ledgerRoutes.workflow, { unit, updateId }, body);
+const lineage = (world: World, unit: string, updateId: string, body: Record<string, unknown> = {}) =>
+  call<Lineage>(world, ledgerRoutes.lineage, { unit, updateId }, body);
 
 test("a contract's lifecycle: created, exercised, archived, each from the node", async () => {
   const world = await hello();
@@ -273,10 +273,10 @@ test("what the search did not cover is said, never taken as absent", async () =>
   assert.match(unindexed.coverage.gaps.join(" "), /not indexed bank-a's updates/);
 });
 
-test("the workflow around the offer: the token it used came from the issue; the offer it made was accepted", async () => {
+test("the lineage of the offer: the token it used came from the issue; the offer it made was accepted", async () => {
   const world = await hello();
   await collectAll(world);
-  const flow = await workflow(world, "bank-a", world.offer);
+  const flow = await lineage(world, "bank-a", world.offer);
   assert.equal(flow.update.header.updateId, world.offer);
   const roles = Object.fromEntries(flow.contracts.map((c) => [c.contractId, c.role]));
   assert.deepEqual(roles, { [world.token]: "input", [world.transferOffer]: "output" });
@@ -290,7 +290,7 @@ test("the workflow around the offer: the token it used came from the issue; the 
   );
 
   // bank-b sees only the offer's create: no input, and the accept after it.
-  const onB = await workflow(world, "bank-b", world.offer);
+  const onB = await lineage(world, "bank-b", world.offer);
   assert.deepEqual(
     onB.contracts.map((c) => c.role),
     ["output"],
@@ -301,7 +301,7 @@ test("the workflow around the offer: the token it used came from the issue; the 
   );
 
   // The accept's new token is not archived anywhere yet.
-  const accept = await workflow(world, "bank-b", world.accept);
+  const accept = await lineage(world, "bank-b", world.accept);
   assert.deepEqual(
     accept.before.map((step) => step.updateId),
     [world.offer],
@@ -311,7 +311,7 @@ test("the workflow around the offer: the token it used came from the issue; the 
   assert.match(out?.ends.join(" ") ?? "", /Not archived on bank-b up to offset \d+/);
 });
 
-test("where a unit's view ends, the workflow asks the other units", async () => {
+test("where a unit's view ends, the lineage view asks the other units", async () => {
   const world = await hello();
   // bob on bank-b uses the first token, which only bank-a saw created (as a disclosed contract would be).
   const used = world.nodes.appendUpdate({
@@ -335,7 +335,7 @@ test("where a unit's view ends, the workflow asks the other units", async () => 
     ],
   });
   await collectAll(world);
-  const flow = await workflow(world, "bank-b", used);
+  const flow = await lineage(world, "bank-b", used);
   const input = flow.contracts.find((c) => c.contractId === world.token);
   assert.ok(input);
   assert.match(input.ends.join(" "), /bank-b holds no transaction that created it/);
@@ -346,12 +346,12 @@ test("where a unit's view ends, the workflow asks the other units", async () => 
   );
 });
 
-test("a workflow of an update the unit does not hold is not found; a parked unit is not asked", async () => {
+test("a lineage of an update the unit does not hold is not found; a parked unit is not asked", async () => {
   const world = await hello();
   await collectAll(world);
-  await assert.rejects(workflow(world, "bank-c", world.offer), (error) => error instanceof RouteError && error.code === "not-found");
+  await assert.rejects(lineage(world, "bank-c", world.offer), (error) => error instanceof RouteError && error.code === "not-found");
   world.ctx.snapshot = networkSnapshot(
     ["global", "bank-a", "bank-b", "bank-c"].map((id) => unitSnapshot(id, id === "bank-c" ? { status: "stopped", intent: "stopped" } : {})),
   );
-  await assert.rejects(workflow(world, "bank-c", world.offer), (error) => error instanceof RouteError && error.code === "node-unreachable");
+  await assert.rejects(lineage(world, "bank-c", world.offer), (error) => error instanceof RouteError && error.code === "node-unreachable");
 });

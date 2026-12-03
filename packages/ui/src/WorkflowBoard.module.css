@@ -1,0 +1,295 @@
+.figure {
+  position: relative;
+  margin: 0;
+  border-radius: var(--st-radius-md);
+  background: radial-gradient(circle, var(--st-color-grid-dot) 1px, transparent 1.5px) 0 0 / 16px 16px;
+}
+
+/* The board pans and zooms inside its frame: what leaves the frame is cut, and a touch drags it instead of scrolling the page. */
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 620px;
+  overflow: hidden;
+  border-radius: var(--st-radius-md);
+  font-family: var(--st-font-sans);
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.svg:focus {
+  outline: none;
+}
+
+.svg:focus-visible {
+  outline: 2px solid var(--st-color-focus);
+  outline-offset: 2px;
+}
+
+.svg.dragging,
+.svg.dragging .step[role="button"] {
+  cursor: grabbing;
+}
+
+.controls {
+  position: absolute;
+  right: var(--st-space-2);
+  bottom: var(--st-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--st-color-border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-surface);
+  box-shadow: var(--st-shadow-sm);
+}
+
+.shadow {
+  flood-color: var(--st-color-shadow);
+  flood-opacity: calc(var(--st-shadow-node-opacity) * 0.8);
+}
+
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.iconFill {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* ---- Links ---- */
+
+.link {
+  transition: opacity var(--st-duration-fast) var(--st-ease);
+}
+
+.edge {
+  fill: none;
+  stroke: var(--st-color-border-control);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.arrow {
+  fill: var(--st-color-border-control);
+}
+
+.alternative .edge {
+  stroke-dasharray: 5 5;
+}
+
+.back .edge {
+  stroke-dasharray: 2 5;
+}
+
+.taken .edge {
+  stroke: var(--st-tone-ok-fg);
+  stroke-width: 2.5;
+}
+
+.taken .arrow {
+  fill: var(--st-tone-ok-fg);
+}
+
+.dim {
+  opacity: 0.35;
+}
+
+.startDot {
+  fill: var(--st-color-text-muted);
+}
+
+.startLabel {
+  fill: var(--st-color-text-muted);
+  font-size: 12px;
+  font-weight: var(--st-weight-medium);
+  text-anchor: middle;
+}
+
+/* ---- Steps ---- */
+
+.step {
+  outline: none;
+  transition: opacity var(--st-duration-fast) var(--st-ease);
+}
+
+.step[role="button"] {
+  cursor: pointer;
+}
+
+.card {
+  fill: var(--st-color-surface);
+  stroke: var(--st-color-border-strong);
+  stroke-width: 1;
+  transition:
+    stroke var(--st-duration-fast) var(--st-ease),
+    stroke-width var(--st-duration-fast) var(--st-ease);
+}
+
+.step[role="button"]:hover .card {
+  stroke: var(--st-color-border-control);
+}
+
+.bar {
+  fill: var(--role);
+}
+
+.kindBack {
+  fill: var(--role-soft);
+  stroke: var(--role-border);
+  stroke-width: 1;
+}
+
+.kindIcon {
+  color: var(--role);
+}
+
+.title {
+  fill: var(--st-color-text);
+  font-size: 14.5px;
+  font-weight: var(--st-weight-semibold);
+  letter-spacing: -0.01em;
+  dominant-baseline: central;
+}
+
+.action {
+  fill: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+  font-size: 12px;
+  dominant-baseline: central;
+}
+
+.rule {
+  stroke: var(--st-color-border);
+  stroke-width: 1;
+}
+
+.roleDot {
+  fill: var(--role);
+}
+
+.roleName {
+  fill: var(--st-color-text);
+  font-size: 12px;
+  font-weight: var(--st-weight-medium);
+  dominant-baseline: central;
+}
+
+.party {
+  fill: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+  font-weight: var(--st-weight-regular);
+}
+
+.facts {
+  color: var(--st-color-text-muted);
+}
+
+.fact {
+  fill: var(--st-color-text-muted);
+  font-size: 12px;
+  font-weight: var(--st-weight-medium);
+  font-variant-numeric: tabular-nums;
+  dominant-baseline: central;
+}
+
+/* ---- Outcomes: pills in the ok tone for success, the neutral tone otherwise ---- */
+
+.outcome .card {
+  fill: var(--bg);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.outcome[role="button"]:hover .card {
+  stroke: var(--fg);
+}
+
+.outcomeIcon {
+  color: var(--fg);
+}
+
+.outcomeTitle {
+  fill: var(--st-color-text);
+  font-size: 14px;
+  font-weight: var(--st-weight-semibold);
+  dominant-baseline: central;
+}
+
+/* ---- A run on the board ---- */
+
+/* A done step keeps its frame: the pill and the path say it is done, and the role's color stays the only color on the card. */
+.waiting .card {
+  stroke: var(--st-tone-busy-fg);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.unknownState .card {
+  stroke: var(--st-tone-unknown-border);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+
+.unreached {
+  opacity: 0.45;
+}
+
+.unreached .card {
+  stroke-dasharray: 5 4;
+}
+
+.pill rect {
+  fill: var(--bg);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.pill text {
+  fill: var(--fg);
+  font-size: 11px;
+  font-weight: var(--st-weight-semibold);
+  dominant-baseline: central;
+}
+
+.pillIcon {
+  color: var(--fg);
+}
+
+/* ---- Selection and focus ---- */
+
+.selection {
+  fill: var(--st-color-accent-soft);
+  stroke: var(--st-color-accent);
+  stroke-width: 2;
+  opacity: 0;
+  transition: opacity var(--st-duration-fast) var(--st-ease);
+}
+
+.selected .selection {
+  opacity: 1;
+}
+
+.selected.unreached {
+  opacity: 0.8;
+}
+
+.focus {
+  fill: none;
+  stroke: var(--st-color-focus);
+  stroke-width: 2;
+  opacity: 0;
+}
+
+.step:focus-visible .focus {
+  opacity: 1;
+}

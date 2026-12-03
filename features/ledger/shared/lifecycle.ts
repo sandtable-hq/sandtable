@@ -1,8 +1,8 @@
-// Presentation of a contract's lifecycle, the workflow around a transaction, and the live view.
+// Presentation of a contract's lifecycle, the lineage of a transaction, and the live view.
 // Pure: the server reads (server/trace.ts, server/routes.ts), the web screens draw.
 
 import type { UpdateHeader } from "@sandtable/model";
-import type { ContractState, LiveSnapshot, PrivacyRow, WorkflowStep } from "./routes.ts";
+import type { ContractState, LiveSnapshot, PrivacyRow, LineageStep } from "./routes.ts";
 import { templateMatches } from "./templates.ts";
 import { count, templateName, type Glyph, type Tone } from "./view.ts";
 
@@ -98,9 +98,9 @@ export function presentSight(sight: ContractSight): StatePresentation {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The workflow
+// The lineage
 
-export function describeStepEvent(event: WorkflowStep["events"][number]): string {
+export function describeStepEvent(event: LineageStep["events"][number]): string {
   const template = templateName(event.templateId);
   switch (event.kind) {
     case "created":

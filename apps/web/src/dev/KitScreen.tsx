@@ -50,6 +50,7 @@ import {
   type PlanViewStep,
   type Tone,
 } from "@sandtable/ui";
+import { KitWorkflows } from "./KitWorkflows.tsx";
 import styles from "./KitScreen.module.css";
 
 const NODES: NetworkViewNode[] = [
@@ -245,6 +246,7 @@ const SECTIONS = [
   ["overlays", "Overlays"],
   ["plans", "Plans"],
   ["network", "Network view"],
+  ["workflows", "Workflows"],
 ] as const;
 
 function Section({ id, title, lead, children }: { id: string; title: string; lead: ReactNode; children: ReactNode }) {
@@ -958,6 +960,14 @@ export function KitScreen(_props: ScreenProps) {
             <NetworkView label="Every status on one network" nodes={NODES} edges={EDGES} selectedId="v-running" onSelect={() => {}} />
           </div>
         </Card>
+      </Section>
+
+      <Section
+        id="workflows"
+        title="Workflows"
+        lead="A workflow as a board: a card per step in the color of the role that acts, outcomes as pills, and a run laid over it. The matrix says who acts in and sees each step."
+      >
+        <KitWorkflows />
       </Section>
     </div>
   );

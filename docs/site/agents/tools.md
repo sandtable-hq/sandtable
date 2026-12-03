@@ -376,9 +376,9 @@ Who may call it: any agent.
 | `party` | no | text | The contract as this party sees it. A party alias from the spec's seed, such as alice, or a party id. |
 | `template` | no | text | The contract's template, so only updates that touch it are read: Module:Template, #package-name:Module:Template, or a full template id. |
 
-### `ledger_workflow`
+### `ledger_lineage`
 
-Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others. The same as [`sandtable workflow`](../cli/reference.md#sandtable-workflow).
+Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others. The same as [`sandtable lineage`](../cli/reference.md#sandtable-lineage).
 
 Who may call it: any agent.
 
@@ -714,3 +714,26 @@ Who may call it: any agent.
 | Argument | Required | Type | Description |
 | --- | --- | --- | --- |
 | `app` | no | text | Only this app's accounts and their transactions. Requests that wait for approval and connected dApps are always listed. Several apps separated by commas. |
+
+## Workflows tools
+
+One for each command of the workflows feature. Each answers with the daemon's JSON.
+
+### `workflows_check`
+
+List the workflow specs the network's app specs list, with every problem in them: files that cannot be read, the rules of sandtable-workflow/v1, and template, interface, and choice names the network's DARs do not have, with the closest names they do have. The same as [`sandtable workflows check`](../cli/reference.md#sandtable-workflows-check).
+
+Who may call it: any agent.
+
+Takes no arguments.
+
+### `workflows_read`
+
+Show one workflow spec as Sandtable read it: its roles, steps, legs, outcomes, and run keys, with the problems of its file. Write and fix the file itself; Sandtable reads it again on every call. The same as [`sandtable workflows read`](../cli/reference.md#sandtable-workflows-read).
+
+Who may call it: any agent.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `app` | yes | text | The app whose spec lists the workflow, such as dex. |
+| `id` | yes | text | The workflow's id, such as dvp. |

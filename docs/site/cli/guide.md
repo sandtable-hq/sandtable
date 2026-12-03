@@ -44,7 +44,7 @@ The core's commands come with the CLI and print their output for people to read.
 | Your application | `env`, `token`: see [Connect your app](../apps/connect.md) |
 | Network changes | `add`, `park`, `resume`, `offline`, `online`, `remove`, `estimate` |
 | Deploy | `deploy dar`, `deploy dars`, `deploy packages`, `party add`, `party list`, `user add`, `user list`, `submit create`, `submit exercise`, `spec add`, `deploy watch`, `deploy watch start`, `deploy watch stop`, `deploy watch build`, `deploy watch bump`: see [Watch](../ui/deploy.md#watch) |
-| Ledger | `updates`, `tx`, `acs`, `contract`, `workflow`, `privacy`, `ledger collectors`, `ledger parties`, `ledger types`, `ledger recent` |
+| Ledger | `updates`, `tx`, `acs`, `contract`, `lineage`, `privacy`, `ledger collectors`, `ledger parties`, `ledger types`, `ledger recent` |
 | Permissions | `users`, `user create`, `grant`, `revoke`, `user delete`, `can`, `party access`, `user adopt` |
 | Topology | `parties`, `vetting`, `topology members`, `topology transactions`, `topology admin refresh` |
 | Wallet | `wallet`: see [Test with a wallet](../apps/wallet.md) |

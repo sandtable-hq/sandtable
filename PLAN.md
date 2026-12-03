@@ -2,7 +2,7 @@
 
 Named Sandtable on 2026-12-01. It was Canton Workbench until then.
 
-Status: v7, approved by the maintainer on 2026-12-02. Supersedes v6.
+Status: v7, approved by the maintainer on 2026-12-02. Supersedes v6. Milestone W, workflows, was approved by the maintainer on 2026-12-03 as the next milestone (section 18).
 
 **Reading the tags.** `[V]` means verified in this pass. Appendix A says how. `[M0]` means not verified yet: the M0 spike must prove it before anything depends on it. `[A0]` means not verified yet: an experiment of phase A0 must prove it before milestone A builds on it. Untagged statements are design decisions.
 
@@ -818,6 +818,88 @@ The daemon merges the files into one **resolved spec**: the v1 units and seed, p
 
 JSON Schemas for both are emitted to `packages/model/schema/`.
 
+#### From milestone W: workflow specs
+
+Approved by the maintainer on 2026-12-03, as W1's model change (`packages/model/src/workflow.ts`). W1 builds on it. A workflow spec is its own file, listed in the app spec it belongs to:
+
+```json
+{ "workflows": [{ "path": "./workflows/dvp.json" }] }
+```
+
+A path is relative to the app spec. An app spec named by URL names its workflow specs by URL, each with its sha256, as it does its DARs. The resolved network lists every app's workflow specs by path from `sandtable.json`.
+
+The file, `sandtable-workflow/v1`, as an agent writes it (two of its seven steps):
+
+```json
+{
+  "apiVersion": "sandtable-workflow/v1",
+  "id": "dvp",
+  "title": "Delivery versus payment",
+  "summary": "The venue settles a trade against two registries: the buyer's USD for the seller's bond, both or neither.",
+  "roles": [
+    { "id": "buyer", "title": "Buyer" },
+    { "id": "seller", "title": "Seller" },
+    { "id": "venue", "title": "Venue", "party": "dex-operator" },
+    { "id": "cash-registry", "title": "Cash registry" },
+    { "id": "bond-registry", "title": "Bond registry" }
+  ],
+  "runs": { "keys": [{ "interface": "#splice-api-token-allocation-v1:Splice.Api.Token.AllocationV1:Allocation", "field": "allocation.settlement.settlementRef.id" }] },
+  "steps": [
+    {
+      "id": "buyer-locks",
+      "title": "Buyer locks USD",
+      "summary": "The buyer allocates USD to the payment leg, and the cash registry locks the holdings.",
+      "actor": "buyer",
+      "exercise": {
+        "interface": "#splice-api-token-allocation-instruction-v1:Splice.Api.Token.AllocationInstructionV1:AllocationFactory",
+        "choice": "AllocationFactory_Allocate"
+      },
+      "disclosed": [{ "contract": "AllocationFactory", "from": "cash-registry" }],
+      "visibleTo": ["buyer", "venue", "cash-registry"],
+      "next": ["settle", "usd-released"]
+    },
+    {
+      "id": "usd-released",
+      "title": "USD released",
+      "summary": "The buyer withdrew the USD, or all three cancelled the allocation.",
+      "outcome": "other",
+      "reachedBy": [{ "actor": "buyer", "exercise": { "interface": "#splice-api-token-allocation-v1:Splice.Api.Token.AllocationV1:Allocation", "choice": "Allocation_Withdraw" } }]
+    }
+  ]
+}
+```
+
+- **Roles** are listed in the order they take their colors. A role names no party: each run binds it to the party that acted (decision 42). `party` pins a role to an alias the network seeds.
+- **A step** is one transaction (decision 38). It names its `actor`, one `create` (a template) or `exercise` (a choice on a template or through an interface), the roles expected to see it in `visibleTo`, and the steps that can come `next`. It may list what it takes in `disclosed`, with the app whose API serves each, and `inside`, the legs of its transaction, each with its own action, `visibleTo`, and `disclosed`.
+- **An outcome** is a step with `outcome`: `success` when the run did what the workflow is for, `other` when it ended another way. It has no action of its own. A step leads to it through `next`, and `reachedBy` says which transactions or which deadline reach it.
+- **Run keys** name a field whose value every transaction of one run shares, read from a template's arguments or an interface's view. Runs are grouped by workflow id first, then by these keys, then by lineage (decision 41).
+- **Names in full.** A template or interface is `#<package-name>:<Module>:<Entity>`, which stays the same across a package's versions. Ids are lowercase with hyphens, at most 40 characters. Titles are at most 24 characters for steps and roles, and summaries at most 280, so they fit on the board. The file holds no layout (decision 40).
+
+Rules, checked before the file is used, every problem at once with its file and path: roles, steps, and legs are declared before they are named, and step and leg ids are used once; a step has an actor, one action, `visibleTo`, and `next`, and an outcome has none of them; an exercise names a template or an interface, not both; the flow has a first step, reaches every step from it, and every step can still reach an outcome, so a loop needs a way out. Across files: one id per workflow in an app, `disclosed` names apps of the network, and a pinned `party` is an alias the network seeds. The names of templates, interfaces, and choices are checked against the DARs by the Workflows feature (W1), which reads them. A JSON Schema is emitted to `packages/model/schema/sandtable-workflow-v1.json`.
+
+##### For W2: step conditions
+
+Approved by the maintainer on 2026-12-03, as a model change of its own. W2 builds on it. A step's action alone does not always say which step a transaction is. In the token example's registry, a transfer and a burn both start with `TransferFactory_Transfer` and differ only in the receiver, and accepting, rejecting, and withdrawing are the same three choices in the transfer, the mint, and the burn. Lineage places every step after the first: an accept consumes the instruction the first step created. The first step needs something more, so a step or a leg may list conditions in `where`, all of which a transaction must meet:
+
+```json
+{
+  "id": "request",
+  "title": "Holder asks to burn",
+  "actor": "holder",
+  "exercise": {
+    "interface": "#splice-api-token-transfer-instruction-v2:Splice.Api.Token.TransferInstructionV2:TransferFactory",
+    "choice": "TransferFactory_Transfer"
+  },
+  "where": [{ "field": "transfer.receiver.id", "equals": "cip-112/burn" }]
+}
+```
+
+- `field` is a path through records, as a run key's is.
+- `in` says where it is read: `argument`, the choice's argument, which an exercise reads by default, or `contract`, the contract the choice is exercised on, or the one a create creates, which a create reads by default.
+- `equals` gives one value, or `oneOf` several, as the JSON Ledger API writes them: Text, Party, Int64, and Numeric as strings, Bool as a boolean, and an Optional's None as null.
+
+Rules: a condition has one of `equals` and `oneOf`; a create has no argument to read; an outcome has no conditions. Whether a field exists in the choice's argument or the contract, with a type its value can have, is checked against the DARs by the Workflows feature in W2, as names are. Until W2, `sandtable check` checks how conditions are written, and nothing reads them.
+
 ### 10.2 Lock
 
 `lock.ts`.
@@ -1004,6 +1086,8 @@ A feature has three entry points. `shared/` holds route types and has no Node or
 | Hosting a party | `TopologyManagerWriteService.Authorize` on the owner and on each host | `[V]` |
 | Decentralized namespaces | `VaultService.GenerateSigningKey`, `Authorize`, `ListDecentralizedNamespaceDefinition` | `[V]` |
 | External parties | Ledger API `GenerateExternalPartyTopology`, `AllocateExternalParty`, and interactive submission | `[V]` |
+| Workflow steps (W) | The index's update headers: workflow id and templates touched, and from W2 the interface of each exercised event (`interfaceId`). The update from the node decides a match | `[V]` |
+| Workflow runs (W) | The transaction's `workflowId`. A field of a contract's arguments, or of its interface view read through an `InterfaceFilter` with `include_interface_view` | `[V]` |
 
 ## 15. Reproducibility
 
@@ -1203,6 +1287,83 @@ Signed and notarized macOS app. `stack-bump` and its scheduled job. Qualificatio
 
 **Exit.** A new Splice release becomes a supported stack through one reviewed change opened by automation.
 
+### W. Workflows
+
+Approved by the maintainer on 2026-12-03, with decisions 38 to 44, as the next milestone.
+
+A Daml app is easiest to understand through its workflows: the steps of a trade or a settlement, who acts at each one, which contracts each step creates and consumes, which contracts come in disclosed and from which app, and who sees each part of each transaction. The Ledger screen shows what happened, one transaction or contract at a time, and the transactions around one. Milestone W adds what is meant to happen. A workflow spec describes the steps. Sandtable draws them as a board and matches the network's transactions to them, so a person can follow each run and see where it differs from the design.
+
+**Who writes the spec.** Agents write most workflow specs, and people read the board. The spec is made for a program to write and to check. It names every template, interface, and choice in full, gives each step a stable id, and holds no layout, because Sandtable lays out the board itself. The schema limits a step's title and summary to what fits on the board. The check reports every problem at once with its path and, for a name it cannot find, the closest names in the app's DARs.
+
+**The spec.** A workflow belongs to an app, in a file its app spec lists. A step is one transaction:
+
+```json
+{
+  "apiVersion": "sandtable-workflow/v1",
+  "id": "dvp",
+  "app": "dex",
+  "title": "Delivery versus payment",
+  "roles": ["buyer", "seller", "venue", "cash-registry", "bond-registry"],
+  "runs": {
+    "interface": "#splice-api-token-allocation-v1:Splice.Api.Token.AllocationV1:Allocation",
+    "field": "allocation.settlement.settlementRef.id"
+  },
+  "steps": [
+    {
+      "id": "buyer-locks",
+      "title": "Buyer locks USD",
+      "summary": "The buyer allocates USD to the payment leg. The cash registry locks the holdings until the venue settles or the allocation is released.",
+      "actor": "buyer",
+      "exercise": {
+        "interface": "#splice-api-token-allocation-instruction-v1:Splice.Api.Token.AllocationInstructionV1:AllocationFactory",
+        "choice": "AllocationFactory_Allocate"
+      },
+      "disclosed": [{ "contract": "AllocationFactory", "from": "cash-registry" }],
+      "visibleTo": ["buyer", "venue", "cash-registry"],
+      "next": ["settle", "buyer-released"]
+    }
+  ]
+}
+```
+
+A role names no party: each run binds it to the party that acted in it, so one spec, such as the token standard's DvP, serves any parties. A role whose party is always the same can pin it with `party`, an alias from the seed. A step has a `create` or an `exercise`. `from` names the app whose API serves a disclosed contract. `inside` lists the sub-actions of a step's transaction, each with its own exercise and `visibleTo`, which is where a settlement shows each registry seeing only its own leg. A step with `outcome` ends a run, and is reached by a transaction or by a deadline passing.
+
+**Checks.** Sandtable already reads a DAR's templates, choices, interfaces, and the fields that name signatories and observers. Against those, the check confirms that every name exists, that every choice belongs to the template or interface named, that `next` names steps of the workflow, and that every step can be reached. The DAR reader does not evaluate a choice's controllers, which are Daml expressions, so the spec says who acts, and a run shows who did.
+
+**Matching.** A transaction matches a step when one of its root events is the step's create or exercise. An exercised event names the interface it was exercised through `[V]`, so a spec written against the token standard's interfaces matches any registry's templates. The index already keeps each update's workflow id and the templates it touches (section 8.2), and W2 adds the interfaces. Candidates come from the index, and the match is decided on the update read from the node, as the transaction tree is. When two steps take the same action, lineage places every step after a run's first, and conditions on the first step, `where` (section 10.1), tell the rest apart. A transaction that still matches several steps is listed under each, marked as unplaced, never guessed.
+
+**Runs.** A matched transaction joins a run by the first of these that applies:
+
+1. Its workflow id. A command can carry one, and the transaction returns it to every app that receives it `[V]`. It groups a run only when every submitter sets the same id, which Sandtable's own submissions can do.
+2. A field the spec names, read from a contract the step creates or uses. Every token standard allocation carries its settlement's reference in `allocation.settlement.settlementRef.id` `[V]`.
+3. Contract lineage: the step consumed a contract that an earlier step of the run created, as the Lineage view follows it.
+
+A transaction that matches a step but no run is listed as unplaced. A read that fails leaves the run's state unknown.
+
+**The screen.** `features/workflows` lists the network's workflows by app. Each opens on a board that pans and zooms with what A7 built in `packages/ui`. A step's panel shows who acts, the choice, what the step creates and consumes, the disclosed contracts and the app that serves each, who is expected to see it, and the sub-actions of its transaction with their own witnesses. A matrix shows, for each role, which steps and sub-actions it acts in, sees, or does not see. The runs are listed with their state: ended in an outcome, waiting for a step, or unknown. A run picked from the list is drawn on the board, with links to the Ledger, Lineage, Privacy, and Traffic views of its transactions. The Ledger screen gains a filter by workflow and run, and a transaction tree names the workflow and step it matched.
+
+**Expected and observed privacy.** For each step of a run, Sandtable compares `visibleTo` with what the privacy view finds on each validator. It marks a role that saw a step the spec leaves out, and a role the spec lists that has no event of the step. The second case keeps the care of section 8.3: a party that only fetched a contract has no event, so the mark carries the same explanation the privacy view gives.
+
+**Disclosed contracts.** A registry's API returns a factory with the disclosed contracts and the choice context to use with it `[V]`, and the spec's `disclosed` says which app serves each one. A transaction read back has no field that marks a contract as disclosed `[V]`, which E25 confirms on a live run. The board shows `disclosed` as the spec states it. Driving a step from the board, with the disclosed contracts fetched from the app that serves them, is left for later.
+
+**For agents.** `workflows_check` reports problems with their paths and the closest names. `workflows_read` returns a workflow as the board shows it. `workflows_runs` returns each run's state and its differences from the spec. `workflows_draft` writes a draft spec from a transaction and the transactions around it, for an agent to name and correct. The spec's field reference is generated from its schema into the docs, so `docs_read` serves it. The CLI has the same commands.
+
+**Model change.** Reviewed on its own before W1, like A6's and B1's: the workflow spec `sandtable-workflow/v1` and its JSON Schema, a `workflows` list of paths in the app spec, and the resolved workflows in the resolved spec. Matching is a service in `packages/services`, used by the Workflows screen and the Ledger screen, because features never import each other.
+
+**Phases.**
+
+| Phase | Builds | Exit |
+| --- | --- | --- |
+| W0. Proof | Needs Docker, run by the maintainer, with the DvP sample (decision 44). E23: a command with a workflow id, read back on every participant that sees its transaction. E24: allocations made through the token standard's interfaces on each registry, with the interface id read back. E25: a factory choice exercised with the registry's disclosed contracts, to confirm that the transaction read back does not mark them. E26: the settlement's privacy view, to write down which registry sees which leg | Findings written |
+| W1. Spec and board | Built on 2026-12-03: `features/workflows`, `sandtable check` and `sandtable workflows check` and `read`, `workflows_check` and `workflows_read`, the Workflows screen, and the field reference. A spec listed by URL is reported, not downloaded, and run keys' field paths are not checked yet. The model change first. Workflow files loaded and checked against the DARs, the board, the step panel, and the matrix, from the spec alone. `workflows_check`, `workflows_read`, the CLI, and the field reference. The Ledger screen's Workflow view renamed Lineage (decision 43) | A DvP spec in the fixtures draws. Every check has a fixture test, and a wrong name is reported with its path and the closest names |
+| W2. Matching | The DvP sample first (decision 44). Transactions matched to steps, interfaces in the index headers, the workflow and step on a transaction tree, and the Ledger filter | On the sample, every transaction of a DvP names its step, and the filter keeps exactly those |
+| W3. Runs | Runs grouped by workflow id, field, and lineage, the runs list, a run drawn on the board, `workflows_runs`, and `workflows_draft` | A settled, a waiting, and a released run of the sample show with the right states, and a draft from the settled run lists its steps |
+| W4. Expected and observed privacy | The comparison on the board, in the matrix, and in `workflows_runs` | A spec that leaves out a role that saw a step is flagged on the run, and the flag goes once the spec lists the role |
+
+Each phase ends with docs that match the code, tests without Docker, and a qualification suite for its live part.
+
+**Exit.** A person opens a DEX's workflows, follows a DvP from the trade to its settlement across two registries, sees which party saw each leg, and finds the step of a run that differs from the design. An agent writes the spec from the docs and corrects it with `workflows_check` and `workflows_runs`.
+
 ### Later
 
 The isolated layout as an option per unit, for nodes to stop, limit, or crash alone. Spare participant slots, so that adding a validator restarts only the Splice host. Fault injection, snapshot and restore, add-on units, more than one SV, read-only attach to a remote validator, party replication for a party that already has contracts, hosted team mode.
@@ -1235,6 +1396,7 @@ A vertical adds its own adapter functions in its own files under `packages/canto
 - **Wave 5, v7.** Milestone B: B1's and B2's model changes reviewed first, then the topology writes in `packages/canton-client`, the seed steps in `units/validator`, and the Topology screen. Then M5's phases, T1 and T2 in parallel, T3 and T4 after. Then X.
 - **Wave 6.** I and J.
 - **Milestone A under v6.** A6's model change first, reviewed on its own. Then, in parallel: D loads, resolves, and watches the specs, writes the lock, and builds `sandtable start` and the removals; F builds the groups and the app filter in the shell; the connect, ledger, topology, permissions, deploy, and wallet verticals apply the filter; H rewrites the fixtures and qualification specs and writes `samples/hello`. A7's pan and zoom needs nothing first and can start at once.
+- **Milestone W, next.** W1 needs no network: its model change is reviewed on its own, and the board is built in `packages/ui` against fixtures alongside it. The DvP sample is written before W2, and W0 is run on it by the maintainer. The workflows vertical builds W1 to W4 in order. The matching service in `packages/services` arrives with W2, and the ledger vertical adds its filter and the label on the transaction tree.
 
 ### Rules for every agent
 
@@ -1280,6 +1442,8 @@ These are mirrored in `AGENTS.md`.
 | Generated forms and full template lists need a Daml-LF reader | Not in the first release. JSON arguments, with names typed or picked from templates already seen on the ledger, until M3 |
 | Scripts and watch mode need `dpm` and a JVM on the host | Optional. Checked in pre-flight. Everything else works without them |
 | Desktop app cannot find `docker` | GUI apps do not inherit the shell path. The driver searches known install locations. M6 |
+| A transaction placed in the wrong workflow step or run (W) | A transaction joins a run only by one of decision 41's rules, and each run says which rule grouped it. One that no rule places is listed as unplaced |
+| Workflow specs fall behind the app's DARs (W) | Checked on every load and every DAR upload, with the problems shown on the board and returned by `workflows_check` |
 
 ## 21. Decisions
 
@@ -1335,6 +1499,20 @@ Taken for v7 on 2026-12-02, approved by the maintainer. 34 is the maintainer's o
 36. Hosting and namespaces are declared in the spec and created with the network. Changing the hosts of a party that has contracts waits for party replication.
 37. Sandtable holds the keys of external parties itself, for local networks only.
 
+Taken for milestone W on 2026-12-03, approved by the maintainer:
+
+38. A step of a workflow is one transaction. The sub-actions of that transaction belong to the step, each with its own expected witnesses.
+39. Workflow specs live with the app and are listed in its app spec. Agents write them, and the board shows them without editing them.
+40. A workflow spec holds no layout. Sandtable lays out the board.
+41. A transaction joins a run by its workflow id, then by a field the spec names, then by contract lineage. One that matches no run is listed as unplaced.
+42. A workflow's roles name no party. Each run binds them to the parties that acted in it, and a role may pin a seed alias with `party`.
+43. The Ledger screen's view of the transactions around one transaction is renamed Lineage, with its route (`/ledger/units/<unit>/updates/<updateId>/lineage`), `sandtable lineage`, and `ledger_lineage`. "Workflow" means only a designed process.
+44. The spec, the checks, and the board are built first, against fixtures. A DvP sample, a DEX settling against two registries, is written before W2 needs live transactions.
+
+Taken for W2 on 2026-12-03, approved by the maintainer:
+
+45. A step or a leg may list conditions, `where`, on a field of its choice's argument or of its contract, each one value (`equals`) or several (`oneOf`). They tell apart steps that take the same action. Lineage places the steps after a run's first.
+
 ## 22. Questions for the maintainer
 
 Decided on 2026-11-30: Docker Desktop stays at 7.65 GiB, and shared processes are the default layout.
@@ -1353,6 +1531,12 @@ Still open, none blocking:
 
 10. **MainNet parameters (v7).** May the maintainer command that refreshes MainNet's traffic parameters call a public MainNet Scan, and which one? If none answers without an allowlist, the snapshot is entered by hand from a Scan the maintainer can reach.
 11. **Party replication (v7).** A new host for a party that already has contracts needs its contracts exported and imported. Plan it, or keep it refused?
+
+12. **Where milestone W goes.** Answered on 2026-12-03: it is the next milestone.
+13. **Two meanings of "workflow" (W).** Answered on 2026-12-03: the existing view is renamed Lineage (decision 43).
+14. **Roles and parties (W).** Answered on 2026-12-03: bound from each run, with an optional pinned alias (decision 42).
+15. **Ready-made specs (W).** Ship the token standard's flows, a transfer, a two-step transfer, and a DvP through allocations, as specs written against its interfaces, for any app spec to list?
+16. **A sample for W0 and the suites (W).** Answered on 2026-12-03: the board comes first, and the DvP sample is written before W2 (decision 44). Where it lives is still open: `samples/`, or the token example's repository.
 
 ## Appendix A: evidence log
 
@@ -1392,6 +1576,15 @@ For v7, on 2026-12-02:
 | Traffic formula and who pays | `digital-asset/canton` tag `v3.7.4`: `EventCostCalculator`, `GroupAddressResolver`, `TrafficConsumed`, `SequencerRateLimitManagerImpl`, `SubmissionRequestType`. `canton-network/splice` tag `0.10.3`: `SvAppConfig`, `DecentralizedSynchronizer.daml`, `AmuletRules.daml`, Scan's OpenAPI. The docs' synchronizer traffic page and Splice 0.5.11 release notes. The pinned protos for the traffic parameters and the sequencer's traffic inspection service | Section 4, F28 |
 | Traffic on a live network | The token example on a Sandtable network: the local Scan's `GET /v1/dso`, `paidTrafficCost` from each account's transactions, and the SV's sequencer's `GetTrafficSummaries` by record time | Section 4, F27 |
 | Hosting, thresholds, namespaces, external parties | docs.canton.network: party management, multi-hosting, external party onboarding, error codes, and the Canton 3.7.3 release notes. The pinned protos for `Authorize`, `GenerateSigningKey`, `ListDecentralizedNamespaceDefinition`, `PartyToParticipant`, and external party allocation | Section 4 |
+
+For milestone W, on 2026-12-03:
+
+| What | How | Outcome |
+| --- | --- | --- |
+| Workflow ids | docs.canton.network: the gRPC Ledger API reference's `Commands.workflow_id`; the Ledger API pages on command submission, which say the workflow id is returned with the resulting transaction to every application that receives it; and the JSON Ledger API reference for `POST /v2/updates/get-updates-page`, whose transaction carries `workflowId` | Milestone W, E23 |
+| The interface of an exercise | The JSON Ledger API reference for `POST /v2/updates/get-updates-page`: an exercised event's `interfaceId` names the interface that defines the choice, when the choice is inherited | Milestone W, E24 |
+| Disclosed contracts in a transaction read back | The same reference. Disclosure appears only in a filter's `created_event_blob` option, and no field of a transaction or event marks a contract as disclosed | Milestone W, E25 |
+| Token standard allocations | docs.canton.network: the CIP-56 reference for `AllocationFactory_Allocate`, `Allocation_ExecuteTransfer`, `Allocation_Cancel`, `Allocation_Withdraw`, and who controls an allocation; the `Splice.Api.Token.AllocationV1` reference for `AllocationView.allocation`, `AllocationSpecification.settlement`, `SettlementInfo.settlementRef`, and `Reference.id`; and the token standard deep dive, where a registry returns `factoryId`, `disclosedContracts`, and `choiceContextData` for a factory, and the factory's package is `splice-api-token-allocation-instruction-v1` | Milestone W |
 
 ## Appendix B: how the external review was handled
 

@@ -37,7 +37,12 @@ const light = block(":root {");
 const systemDark = block(':root:not([data-theme="light"]) {');
 const forcedDark = block(':root[data-theme="dark"] {');
 
-const themed = (name: string) => name.startsWith("--st-color-") || name.startsWith("--st-tone-") || name.startsWith("--st-shadow-") || name === "--st-backdrop";
+const themed = (name: string) =>
+  name.startsWith("--st-color-") ||
+  name.startsWith("--st-tone-") ||
+  name.startsWith("--st-role-") ||
+  name.startsWith("--st-shadow-") ||
+  name === "--st-backdrop";
 // An alias of another token, the same in both themes.
 const ALIASES = new Set(["--st-shadow-raised"]);
 
@@ -54,7 +59,7 @@ test("every light color has a dark value, and dark adds none", () => {
 test("color and tone tokens are plain six-digit hex", () => {
   for (const theme of [light, systemDark]) {
     for (const [name, value] of theme) {
-      if (!name.startsWith("--st-color-") && !name.startsWith("--st-tone-")) continue;
+      if (!name.startsWith("--st-color-") && !name.startsWith("--st-tone-") && !name.startsWith("--st-role-")) continue;
       assert.match(value, /^#[0-9a-f]{6}$/, `${name} is ${value}`);
     }
   }
@@ -75,6 +80,7 @@ const TEXT = 4.5;
 const GRAPHIC = 3;
 const SURFACES = ["bg", "surface", "surface-raised", "surface-sunken", "surface-hover"].map((s) => `--st-color-${s}`);
 const TONES = ["ok", "busy", "warn", "danger", "neutral", "attention", "unknown"];
+const ROLES = [1, 2, 3, 4, 5, 6];
 
 /** [foreground, background, minimum ratio] */
 function pairs(): Array<[string, string, number]> {
@@ -99,6 +105,12 @@ function pairs(): Array<[string, string, number]> {
   for (const s of ["--st-color-bg", "--st-color-surface", "--st-color-surface-raised"]) {
     list.push(["--st-color-focus", s, GRAPHIC]);
     list.push(["--st-color-border-control", s, GRAPHIC]);
+  }
+  // A role's color marks a dot, a bar, or a ring, and its name is written beside it in the text
+  // colors, on the canvas, a surface, or the role's own soft fill.
+  for (const role of ROLES) {
+    for (const s of ["--st-color-bg", "--st-color-surface", `--st-role-${role}-soft`]) list.push([`--st-role-${role}`, s, GRAPHIC]);
+    for (const text of ["text", "text-muted"]) list.push([`--st-color-${text}`, `--st-role-${role}-soft`, TEXT]);
   }
   return list;
 }

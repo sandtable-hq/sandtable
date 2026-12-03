@@ -97,7 +97,7 @@ Most MCP clients also ask you before an agent runs a tool that changes things.
 
 An agent with read access is offered only the tools that read. The [MCP tools reference](tools.md) lists every tool and its arguments.
 
-When the agent connects, the server also tells it what Sandtable is. It says that the network is declared in `sandtable.json` and its app specs, including a party hosted on several validators. It also explains that every change becomes a plan and how approvals work, and asks the agent to look up a file's format or a workflow with the documentation tools before guessing. Last, it says that the wallet's connections and transactions are yours to approve on the Wallet screen, and which access the agent's token has.
+When the agent connects, the server also tells it what Sandtable is. It says that the network is declared in `sandtable.json` and its app specs, including a party hosted on several validators. It also explains that every change becomes a plan and how approvals work, and asks the agent to look up a file's format or a workflow with the documentation tools before guessing, and to check a workflow spec it writes with `workflows_check`. Last, it says that the wallet's connections and transactions are yours to approve on the Wallet screen, and which access the agent's token has.
 
 ## When something goes wrong
 

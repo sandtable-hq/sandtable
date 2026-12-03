@@ -1,6 +1,6 @@
 # Ledger
 
-The Ledger screen shows what each validator's participant holds. You can read its updates, a party's view of them, transaction trees, active contracts with their fields, each contract's lifecycle, and the workflow around a transaction. You can also follow updates as they happen and see what every participant holds of a transaction. That lets you run a workflow and see how each validator and each party sees it.
+The Ledger screen shows what each validator's participant holds. You can read its updates, a party's view of them, transaction trees, active contracts with their fields, each contract's lifecycle, and the lineage of a transaction: the transactions before and after it. You can also follow updates as they happen and see what every participant holds of a transaction. That lets you run a workflow and see how each validator and each party sees it.
 
 It has five tabs: **Overview**, **Updates**, **Active contracts**, **Live**, and **Privacy**.
 
@@ -14,7 +14,7 @@ Every view has its own address, so you, a colleague, or your app's own tooling c
 | `/ledger/units/<unit>/parties/<party>` | The same, as one party sees them |
 | `/ledger/units/<unit>[/parties/<party>]/updates/<updateId>` | One transaction's tree |
 | `/ledger/units/<unit>[/parties/<party>]/updates/latest[?after=<offset>]` | The newest update after the offset, or a wait for it |
-| `/ledger/units/<unit>[/parties/<party>]/updates/<updateId>/workflow` | The transactions before and after one |
+| `/ledger/units/<unit>[/parties/<party>]/updates/<updateId>/lineage` | The transactions before and after one |
 | `/ledger/units/<unit>[/parties/<party>]/contracts[?template=<template>]` | Active contracts, of one template or all |
 | `/ledger/units/<unit>/contracts/<contractId>` | One contract's lifecycle |
 | `/ledger/live[?unit=<unit>&party=<party>&template=<template>&automation=show]` | Updates as they happen, across units |
@@ -55,7 +55,7 @@ The whole validator's list hides [network automation](#network-automation) unles
 
 With `?after=<offset>`, the list keeps only updates with a greater offset and says so above it ("Only bank-a's updates after offset N"), with how many have arrived. That way you can note the ledger end before you try something, and then see what it changed. Offsets are per unit, so the offset belongs to the unit in the path.
 
-Open an update to see its events as a tree. When the network has apps, **Apps** names the apps the update belongs to. Those are the app of the unit it is read on and the apps whose parties are its signatories, observers, acting parties, or witnesses, so a transaction between apps is marked as such even on one participant's view. The tree puts children under the exercise that caused them, and shows witnesses, arguments, choice arguments, and results, with arguments decoded as described under [Fields](#fields). **Ask every unit** asks every other participant for the same update id. The update id is the same on every participant, while each participant has its own offsets. **Workflow**, **Privacy view**, and **Traffic** are one click away, and **Traffic** shows what the transaction cost on the [Traffic](traffic.md) screen.
+Open an update to see its events as a tree. When the network has apps, **Apps** names the apps the update belongs to. Those are the app of the unit it is read on and the apps whose parties are its signatories, observers, acting parties, or witnesses, so a transaction between apps is marked as such even on one participant's view. The tree puts children under the exercise that caused them, and shows witnesses, arguments, choice arguments, and results, with arguments decoded as described under [Fields](#fields). **Ask every unit** asks every other participant for the same update id. The update id is the same on every participant, while each participant has its own offsets. **Lineage**, **Privacy view**, and **Traffic** are one click away, and **Traffic** shows what the transaction cost on the [Traffic](traffic.md) screen.
 
 ### The newest update
 
@@ -84,15 +84,15 @@ Otherwise, such as for a DAR uploaded outside the spec, the value is shown as th
 
 The Ledger API has no read by contract id that Sandtable uses. To find the contract's events, Sandtable reads from the node the updates its index says touch the contract's template. A link from a tree or a list carries the template (`?template=`) to narrow the search. Without the template, the active contracts are read first to find it. The page says what it searched. When the search could not cover something, such as history older than the index holds, a read that failed, or a collector that is not up to date, the page says so instead of calling the contract absent. When the unit holds nothing of the contract, the page links to the same contract id on the other units.
 
-## A workflow
+## Lineage
 
-`/ledger/units/<unit>/updates/<updateId>/workflow` shows the transactions around one:
+`/ledger/units/<unit>/updates/<updateId>/lineage` shows the transactions around one:
 
 - **Before** lists the transactions that created the contracts it used.
 - **This transaction** shows its events.
 - **After** lists the transactions that later used the contracts it created.
 
-Each transaction lists the units it was found on, with its offset on each. For each contract, the **Contracts** table says what was found and where the view ends. When this unit never saw a contract created, or hosts none of its stakeholders, the other units are asked, as the whole validator, and the page says so. **Privacy view of all** opens every transaction of the workflow in the privacy view.
+Each transaction lists the units it was found on, with its offset on each. For each contract, the **Contracts** table says what was found and where the view ends. When this unit never saw a contract created, or hosts none of its stakeholders, the other units are asked, as the whole validator, and the page says so. **Privacy view of all** opens every transaction of the lineage in the privacy view.
 
 ## Live
 
@@ -131,7 +131,7 @@ The privacy view has one cell per participant unit for each transaction, decided
 
 > **Note** "No events" means the participant holds no ledger events of the transaction for the parties it hosts, and something may still have reached it. A participant whose party only fetched a contract receives that part of the transaction, confirms it, and pays traffic for it, yet has no event to show.
 
-To open it, pick updates in an update list, across pages, and choose **Privacy view of … updates**. You can also use the **Privacy view** button of a transaction tree, a contract, or a workflow, or open its tab and add update ids by hand. It compares up to 12 transactions, and every cell can show how it was decided.
+To open it, pick updates in an update list, across pages, and choose **Privacy view of … updates**. You can also use the **Privacy view** button of a transaction tree, a contract, or a lineage, or open its tab and add update ids by hand. It compares up to 12 transactions, and every cell can show how it was decided.
 
 ## From the command line
 
@@ -146,7 +146,7 @@ The command line and agents list everything by default, and `--hideAutomation` o
 | An update | `sandtable tx <updateId> [--unit <unit>] [--party]` |
 | Active contracts | `sandtable acs <unit> [--party] [--template] [--offset] [--pageSize] [--pageToken]` |
 | A contract | `sandtable contract <unit> <contractId> [--party] [--template]` |
-| A workflow | `sandtable workflow <unit> <updateId> [--party]` |
+| Lineage | `sandtable lineage <unit> <updateId> [--party]` |
 | A template's types | `sandtable ledger types <templateId>` |
 | Live | `sandtable ledger recent [--unit] [--party] [--template] [--limit] [--app] [--hideAutomation]` |
 | Privacy | `sandtable privacy <updateId>` |

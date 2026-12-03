@@ -1,0 +1,21 @@
+{
+  "name": "@sandtable/feature-workflows",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Workflows: the designed steps of each app's workflows, from the workflow specs its app spec lists, drawn as a board, with who acts in and sees each step.",
+  "exports": {
+    "./shared": "./shared/index.ts",
+    "./server": "./server/index.ts",
+    "./web": "./web/index.tsx"
+  },
+  "dependencies": {
+    "@sandtable/dar": "0.0.0",
+    "@sandtable/model": "0.0.0",
+    "@sandtable/store": "0.0.0",
+    "@sandtable/ui": "0.0.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}

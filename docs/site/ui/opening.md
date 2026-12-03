@@ -20,7 +20,7 @@ The daemon serves the UI from `apps/web/dist`. Until you build it with `npm run 
 
 ## Around the screens
 
-- **The sidebar** lists the screens: Network, Ledger, Topology, Traffic, Permissions, Deploy, Connect, Wallet, and Agents. Below 900 pixels wide, it folds into a top bar with a menu.
+- **The sidebar** lists the screens: Network, Ledger, Workflows, Topology, Traffic, Permissions, Deploy, Connect, Wallet, and Agents. Below 900 pixels wide, it folds into a top bar with a menu.
 - **At its foot** are the network's name and layout, and whether live updates arrive: **Live**, **Connecting**, **Reconnecting**, **Offline**, or **Token rejected**. The foot also shows memory against what Docker has, and the theme, which can be the system's choice, light, or dark.
 - **Live updates.** The page keeps one event stream open to the daemon, so a change made anywhere, in another tab or from the CLI, shows up without a reload. After the stream reconnects, the page reads the network and the plans again in case it missed something.
 - **When a read fails**, a screen keeps the last data it had and says when that data is from and what failed. It never shows an empty network, or a zero it could not read.

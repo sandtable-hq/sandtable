@@ -1,0 +1,75 @@
+.stack {
+  display: grid;
+  gap: var(--st-space-4);
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+  padding: var(--st-space-3) 20px;
+  border-bottom: 1px solid var(--st-color-border);
+}
+
+.runLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+}
+
+.board {
+  padding: var(--st-space-3);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+  gap: var(--st-space-4);
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.code {
+  overflow-wrap: anywhere;
+}
+
+.code code {
+  font-size: var(--st-text-xs);
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.run {
+  display: grid;
+  gap: var(--st-space-3);
+  margin-top: var(--st-space-4);
+  padding-top: var(--st-space-4);
+  border-top: 1px solid var(--st-color-border);
+}

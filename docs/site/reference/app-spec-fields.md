@@ -12,10 +12,11 @@ The file is strict: a field that is not listed here is an error. Editors can che
 | --- | --- | --- | --- | --- |
 | `apiVersion` | `"sandtable-app/v1"` | yes |  | The file's format. Always `sandtable-app/v1`. |
 | `app` | string | yes |  | The app's id, unique among the network's apps. Sandtable shows the app under it. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
-| `title` | string | no |  | The app's name in Sandtable. Defaults to the id. Not empty. |
+| `title` | string | no |  | The app's name in Sandtable. Defaults to the id. Not empty, at most 80 characters. |
 | `synchronizer` | string | yes |  | The synchronizer the app targets, by the id the network spec gives it. It must be the network's: a network has one. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
 | `validators` | list, at least 1, see [`validators[]`](#validators) | yes |  | The validators that run the app. Each belongs to this app only, and an app has at least one. |
 | `seed` | object, see [`seed`](#seed) | no | `{}` | What the app seeds on its own validators: parties, users, and DARs. A DAR's path is relative to this file. In an app spec named by URL, DARs are named by URL. |
+| `workflows` | list, see [`workflows[]`](#workflows) | no | `[]` | The app's workflow specs (`sandtable-workflow/v1`), each the designed steps of one workflow, such as a delivery versus payment, which the Workflows screen draws. See [Workflow spec fields](workflow-spec-fields.md). |
 
 ## `validators[]`
 
@@ -88,3 +89,24 @@ A DAR fetched from a URL, for a spec published on its own. Sandtable downloads i
 | `url` | string | yes |  | Where to fetch the DAR: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]` for a server of your own. No user name or password. |
 | `sha256` | string | yes |  | The sha256 the DAR must have. A download with any other stops `sandtable start` and names both. Format: the file's sha256, as 64 lowercase hexadecimal digits. |
 | `on` | list of strings, at least 1 | yes |  | The validators to upload it to. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
+
+## `workflows[]`
+
+Each entry has one of these forms.
+
+### By `path`
+
+A workflow spec in the app's own folder.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `path` | string | yes |  | The workflow spec's file, relative to this file, with forward slashes, such as `./workflows/dvp.json`. It is never absolute, and the list names it once. |
+
+### By `url`
+
+A workflow spec published on its own, with the sha256 it must have. An app spec named by URL names its workflow specs this way. Sandtable does not download workflow specs yet, so it reports one listed by URL instead of reading it.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string | yes |  | Where to fetch the workflow spec: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]` for a server of your own. No user name or password. |
+| `sha256` | string | yes |  | The sha256 the workflow spec must have. Format: the file's sha256, as 64 lowercase hexadecimal digits. |

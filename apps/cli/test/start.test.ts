@@ -133,6 +133,74 @@ test("check: a v2 network, with an app spec by path and one by URL that it downl
   assert.match(clash.err, /registry\/sandtable.app.json validators.0.id: validator id "registry" is also declared in sandtable.json/);
 });
 
+test("check: an app's workflow specs, checked apart from the network, which is ready to start either way", async () => {
+  const h = await project();
+  const workflow = (next: string) => ({
+    apiVersion: "sandtable-workflow/v1",
+    id: "transfer",
+    title: "Transfer",
+    summary: "The sender sends, and it is done.",
+    roles: [{ id: "sender", title: "Sender" }],
+    steps: [
+      {
+        id: "send",
+        title: "Sender sends",
+        summary: "The sender creates the transfer.",
+        actor: "sender",
+        create: { template: "#token:Token:Transfer" },
+        visibleTo: ["sender"],
+        next: [next],
+      },
+      { id: "done", title: "Done", summary: "It is done.", outcome: "success" },
+    ],
+  });
+  await mkdir(join(h.dir, "registry", "workflows"), { recursive: true });
+  await writeFile(
+    join(h.dir, "registry", "sandtable.app.json"),
+    JSON.stringify({
+      apiVersion: "sandtable-app/v1",
+      app: "registry",
+      synchronizer: "global",
+      validators: [{ id: "registry" }],
+      workflows: [{ path: "./workflows/transfer.json" }],
+    }),
+  );
+  await writeFile(
+    join(h.dir, "sandtable.json"),
+    JSON.stringify({
+      apiVersion: "sandtable/v2",
+      name: "tokens",
+      stack: "splice-0.10.3",
+      synchronizer: { id: "global" },
+      apps: [{ path: "registry/sandtable.app.json" }],
+    }),
+  );
+  const run = async (): Promise<{ code: number; out: string; err: string }> => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runCli(["check", h.dir], {
+      cwd: "/",
+      out: (text) => out.push(text),
+      err: (text) => err.push(text),
+      fetch: () => Promise.reject(new Error("no daemon")),
+      features: [],
+      sleep: async () => undefined,
+    });
+    return { code, out: out.join("\n"), err: err.join("\n") };
+  };
+  await writeFile(join(h.dir, "registry", "workflows", "transfer.json"), JSON.stringify(workflow("done")));
+  const sound = await run();
+  assert.equal(sound.code, EXIT.ok, sound.err);
+  assert.match(sound.out, /Its workflow spec is sound/);
+
+  await writeFile(join(h.dir, "registry", "workflows", "transfer.json"), JSON.stringify(workflow("finish")));
+  const broken = await run();
+  assert.equal(broken.code, 1);
+  assert.match(broken.out, /is ready to start/);
+  assert.match(broken.err, /Its workflow specs have 1 problem. They change nothing on the network, which starts without them/);
+  assert.match(broken.err, /registry\/workflows\/transfer.json steps.0.next.0: no step has the id "finish"/);
+});
+
 test("check and start refuse a v1 spec and print the same network as v2, which checks", async () => {
   const h = await project();
   await writeFile(join(h.dir, "sandtable.json"), JSON.stringify(PROJECT));

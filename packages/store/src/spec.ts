@@ -24,6 +24,7 @@ import {
   type AppDef,
   type NetworkSpec,
   type Problem,
+  type WorkflowSource,
 } from "@sandtable/model";
 import { PUBLIC_FILE_MODE, readTextIfExists, toJsonText, writeFileAtomic } from "./files.ts";
 
@@ -48,6 +49,9 @@ export type SpecRead =
       spec: NetworkSpec;
       // The apps, each with what its spec declared.
       apps: AppDef[];
+      // The workflow specs the apps list, by path from sandtable.json. Not part of the revision: a
+      // workflow spec never changes the network. readWorkflows reads them.
+      workflows: WorkflowSource[];
       // The network spec's JSON as written.
       raw: unknown;
       // Every file read, the network spec first.
@@ -112,6 +116,7 @@ export async function checkFiles(files: readonly SpecFile[], dir: string | null)
     ok: true,
     spec: resolved.value.spec,
     apps: resolved.value.apps,
+    workflows: resolved.value.workflows,
     raw: network.raw,
     files: read,
     revision: await revisionOf({ apiVersion: NETWORK_API_VERSION, spec: resolved.value.spec, apps: resolved.value.apps }),

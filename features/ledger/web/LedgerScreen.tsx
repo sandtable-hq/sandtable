@@ -1,5 +1,5 @@
 // The ledger screen: the update list per validator with its collector's state, the view for one
-// party, transaction trees, active contracts by template, a contract's lifecycle, the workflow
+// party, transaction trees, active contracts by template, a contract's lifecycle, the lineage
 // around a transaction, the live view across units, and the privacy view. Paths below /ledger are
 // listed in shared/view.ts; <party> in any of them is an alias from the spec's seed or a party id.
 //
@@ -53,7 +53,7 @@ import { CollectorBadge, errorMessage, formatTime, LedgerNavProvider, Pending, R
 import { PrivacyView } from "./PrivacyView.tsx";
 import { UpdateList } from "./UpdateList.tsx";
 import { UpdateView } from "./UpdateView.tsx";
-import { WorkflowView } from "./WorkflowView.tsx";
+import { LineageView } from "./LineageView.tsx";
 import styles from "./LedgerScreen.module.css";
 
 const DESCRIPTION = "Updates and contracts per participant, and who sees each transaction.";
@@ -343,7 +343,7 @@ interface UnitViewProps {
 }
 
 function UnitView({ ctx, location, search, collectors, aliases, go, openPrivacy }: UnitViewProps) {
-  const { unit, party, tab, updateId, contractId, workflow } = location;
+  const { unit, party, tab, updateId, contractId, lineage } = location;
   const collector = collectorFor(collectors.data, unit);
   const parties = ctx.useQuery(ledgerKeys.parties(unit), (signal) => ctx.api.call(ledgerRoutes.parties, { params: { unit }, signal }), {
     enabled: collector === null || !collector.departed,
@@ -418,8 +418,8 @@ function UnitView({ ctx, location, search, collectors, aliases, go, openPrivacy 
           onViewAs={viewAs}
           onOpenOn={(other, id) => go(unitLocation(other, { party, updateId: id }))}
         />
-      ) : updateId !== null && workflow ? (
-        <WorkflowView ctx={ctx} unit={unit} party={party} updateId={updateId} />
+      ) : updateId !== null && lineage ? (
+        <LineageView ctx={ctx} unit={unit} party={party} updateId={updateId} />
       ) : updateId !== null ? (
         <UpdateView
           ctx={ctx}

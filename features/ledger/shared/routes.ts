@@ -96,8 +96,8 @@ export const ContractRequestSchema = z.preprocess(
 );
 export type ContractRequest = z.output<typeof ContractRequestSchema>;
 
-export const WorkflowRequestSchema = z.preprocess(orEmpty, z.strictObject({ party: party.optional() }));
-export type WorkflowRequest = z.output<typeof WorkflowRequestSchema>;
+export const LineageRequestSchema = z.preprocess(orEmpty, z.strictObject({ party: party.optional() }));
+export type LineageRequest = z.output<typeof LineageRequestSchema>;
 
 export const MAX_LIVE = 200;
 export const DEFAULT_LIVE = 50;
@@ -215,7 +215,7 @@ export type TemplateTypesResponse =
   | { status: "unknown"; templateId: string; reason: string };
 
 // ---------------------------------------------------------------------------------------------
-// A contract's lifecycle, as one unit's node returns it, and the workflow around a transaction.
+// A contract's lifecycle, as one unit's node returns it, and the lineage of a transaction.
 
 // One event on a contract, with the transaction it is in, as one unit's node returned it.
 export interface ContractEvent {
@@ -274,7 +274,7 @@ export interface ContractLifecycle {
 }
 
 // A contract the transaction used or created, and where else it appears.
-export interface WorkflowContract {
+export interface LineageContract {
   contractId: string;
   templateId: string;
   // "input": exercised or archived here, created earlier. "output": created here.
@@ -288,26 +288,26 @@ export interface WorkflowContract {
   ends: string[];
 }
 
-export interface WorkflowStep {
+export interface LineageStep {
   updateId: string;
   recordTime: string;
   // The units it was found on, with the offset there.
   seenOn: { unit: string; offset: number }[];
   // "before": created a contract this transaction used. "after": used a contract it created.
   relation: "before" | "after";
-  // The events on the workflow's contracts in that transaction.
+  // The events on the contracts of the lineage in that transaction.
   events: { contractId: string; templateId: string; kind: LedgerEvent["kind"]; choice: string | null; consuming: boolean }[];
 }
 
-export interface Workflow {
+export interface Lineage {
   unit: string;
   updateId: string;
   party: string | null;
   // The transaction itself, as this unit's node returns it.
   update: LedgerUpdate;
-  contracts: WorkflowContract[];
-  before: WorkflowStep[];
-  after: WorkflowStep[];
+  contracts: LineageContract[];
+  before: LineageStep[];
+  after: LineageStep[];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -404,7 +404,7 @@ export const ledgerRoutes = {
   contract: route<{ unit: string; contractId: string }, ContractRequest, ContractLifecycle>("POST", "/api/ledger/units/:unit/contracts/:contractId", "read"),
   // The transactions around one: those that created the contracts it used, and those that later
   // used the contracts it created.
-  workflow: route<{ unit: string; updateId: string }, WorkflowRequest, Workflow>("POST", "/api/ledger/units/:unit/updates/:updateId/workflow", "read"),
+  lineage: route<{ unit: string; updateId: string }, LineageRequest, Lineage>("POST", "/api/ledger/units/:unit/updates/:updateId/lineage", "read"),
   // The newest updates across units, filtered, for the live view. New ones arrive on the
   // ledger/updates topic.
   live: route<NoParams, LiveRequest, LiveSnapshot>("POST", "/api/ledger/live", "read"),

@@ -7,7 +7,7 @@ shared/   routes, request and response types, CLI commands, pure view logic, the
           aliases, the value decoder, and the lifecycle and live presentation
 server/   the ServerModule: update collectors, their index, the privacy view's evidence, template types from the
           spec's DARs, contract searches and workflows, and the /api/ledger routes
-web/      the WebModule: the Ledger nav item and its screen, with the privacy, contract, workflow, and live views
+web/      the WebModule: the Ledger nav item and its screen, with the privacy, contract, lineage, and live views
 ```
 
 ## How it reads the ledger
@@ -55,7 +55,7 @@ All under `/api/ledger`. Filtered reads are `POST` with a JSON body, because `Ro
 | `GET /api/ledger/privacy/updates/:updateId` | The privacy view's row for the update id: what the transaction is, and one cell per participant unit |
 | `GET /api/ledger/templates/:templateId/types` | A template's fields, signatories, observers, key, and choices, with every data type they reach, from the spec's DARs: `read`, `no-dar`, or `unknown` with the reason |
 | `POST /api/ledger/units/:unit/contracts/:contractId` `{ party?, template? }` | The contract's lifecycle: created event, uses, the archive, its state, and what the search covered |
-| `POST /api/ledger/units/:unit/updates/:updateId/workflow` `{ party? }` | The update, the contracts it used and created, and the transactions before and after, with the units each was seen on and where the view ends |
+| `POST /api/ledger/units/:unit/updates/:updateId/lineage` `{ party? }` | The update, the contracts it used and created, and the transactions before and after, with the units each was seen on and where the view ends |
 | `POST /api/ledger/live` `{ unit?, party?, template?, limit?, app?, hideAutomation? }` | The newest headers across units that match, newest first by record time, with the filter as resolved and the collectors' statuses |
 
 `updates` also takes `after`, and `active-contracts/page` takes `template`. `updates` and `live` take `hideAutomation` (below). Every `party` is a party id or an alias from the spec's seed, resolved with the connection contract (`ctx.network.env()`) on the unit the request names first, then on any unit; the response states the id. An alias that cannot be resolved is `not-found` with the aliases there are; an env that cannot be read is `internal`. Neither falls back to every party's view.
@@ -70,7 +70,7 @@ The event topic `ledger/collectors` carries the same list as `GET /api/ledger/co
 
 ## CLI
 
-`sandtable updates <unit> [--party] [--after] [--before] [--limit] [--hideAutomation]`, `sandtable tx <updateId> [--unit] [--party]`, `sandtable acs <unit> [--party] [--template] [--offset] [--pageSize] [--pageToken]`, `sandtable contract <unit> <contractId> [--party] [--template]`, `sandtable workflow <unit> <updateId> [--party]`, `sandtable ledger types <templateId>`, `sandtable ledger recent [--unit] [--party] [--template] [--limit] [--app] [--hideAutomation]`, `sandtable privacy <updateId>`, `sandtable ledger collectors [--app]`, and `sandtable ledger parties <unit>`.
+`sandtable updates <unit> [--party] [--after] [--before] [--limit] [--hideAutomation]`, `sandtable tx <updateId> [--unit] [--party]`, `sandtable acs <unit> [--party] [--template] [--offset] [--pageSize] [--pageToken]`, `sandtable contract <unit> <contractId> [--party] [--template]`, `sandtable lineage <unit> <updateId> [--party]`, `sandtable ledger types <templateId>`, `sandtable ledger recent [--unit] [--party] [--template] [--limit] [--app] [--hideAutomation]`, `sandtable privacy <updateId>`, `sandtable ledger collectors [--app]`, and `sandtable ledger parties <unit>`.
 
 ## Screen
 
@@ -81,12 +81,12 @@ Phase A3 adds:
 - `?after=<offset>` on update lists, with a "since offset N" line, and `updates/latest[?after=]`, which resolves to the newest update after the offset once, keeps it while the page is open, offers a newer one, and waits when there is none: the collectors' events mark its query stale.
 - `contracts?template=`, one column per field. Values are decoded by `shared/values.ts`: with the template's types, by type; without, as the node returned them, drawing only a known party id as a party and a contract id by its form, and saying which.
 - `contracts/<contractId>`: the lifecycle, the fields, and who sees it, from the privacy row of the creating transaction.
-- `updates/<updateId>/workflow`: the transactions before and after, and where the unit's view ends.
+- `updates/<updateId>/lineage`: the transactions before and after, and where the unit's view ends.
 - `/live?unit=&party=&template=`: the newest headers, then `ledger/updates` as it arrives, one row per update id across units.
 
 Without a party, the update list and the live view hide network automation, with a switch and the count of what was hidden; `?automation=show` turns it off and keeps that in the address. A party's view hides nothing.
 
-Everything that changes when a unit stores new updates (the newest pages, `latest`, a contract's lifecycle, a workflow) has a cache key under the unit's `latestPrefix`, so an open view reads it again.
+Everything that changes when a unit stores new updates (the newest pages, `latest`, a contract's lifecycle, a lineage) has a cache key under the unit's `latestPrefix`, so an open view reads it again.
 
 `/ledger/privacy?update=<id>&update=<id>` is the privacy view: one row per transaction, at most 12, and one column per participant unit. It is reached by picking updates in an update list (across pages) and choosing "Privacy view", from the "Privacy view" button of a transaction tree, or from its tab, where update ids are added by hand. A "sees" cell lists the events and the hosted parties that witnessed them, and links to the update on that unit. An "unknown" cell gives its reason. Every cell can show how it was decided. A legend of the four cells, and what "no events" does not mean, is always on the screen.
 
@@ -129,7 +129,7 @@ A unit that is not running is not asked. When no node that was asked returns the
 | `not-here` | The search covered everything with no gap and found no event: the unit's parties neither hold it nor saw it |
 | `unknown` | Anything else, with the reason |
 
-**A workflow** reads the update, takes the contracts it exercised or archived (inputs) and created (outputs), and searches for each input's creation before it and each output's uses after it, on the unit. Where the unit's view ends, the other running participant units are searched too, as the whole validator: an input whose creation the unit does not hold, and an output of which the unit hosts no stakeholder. Steps are grouped by update id, with every unit and offset each was found at.
+**A lineage** reads the update, takes the contracts it exercised or archived (inputs) and created (outputs), and searches for each input's creation before it and each output's uses after it, on the unit. Where the unit's view ends, the other running participant units are searched too, as the whole validator: an input whose creation the unit does not hold, and an output of which the unit hosts no stakeholder. Steps are grouped by update id, with every unit and offset each was found at.
 
 ## Tests
 

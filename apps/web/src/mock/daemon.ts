@@ -34,10 +34,15 @@ import type { FetchLike } from "../data/http.ts";
 import { matchPath } from "../router/match.ts";
 import { applyEffect, checkChanges, mergeChanges, planChanges, type PlannedChange, type StepEffects } from "./changes.ts";
 import { fingerprint, withMemory } from "./fixtures.ts";
+// The workflows feature's fixtures, for its screen: the mock has no workflow spec files to read.
+import { dvpWorkflow, tokenWorkflows } from "../../../../features/workflows/shared/fixtures.ts";
 import { mockLogLines } from "./logs.ts";
 import { initialScenario } from "./scenario.ts";
 
 export const MOCK_TOKEN = "mock-session-token";
+
+/** The workflows the mock's apps list: the token registry's, then the DEX's. */
+const MOCK_WORKFLOWS = [...tokenWorkflows("registry"), dvpWorkflow("dex")];
 
 /** Parties by alias and seeded users per unit, for the env the mock serves. */
 const MOCK_SEED: Readonly<Record<string, { parties: readonly string[]; users: readonly string[] }>> = {
@@ -401,6 +406,14 @@ export function createMockDaemon(options: MockDaemonOptions = {}): MockDaemon {
     if (is(coreRoutes.unitLogs)) return logs(param(coreRoutes.unitLogs));
     // The page holds the session token, so the mock's caller is always the person's session.
     if (is(coreRoutes.access)) return json({ kind: "session" });
+    // The one feature route the mock answers: the Workflows screen, which draws from files alone.
+    if (method === "GET" && path === "/api/workflows") return json({ workflows: MOCK_WORKFLOWS, problems: [], names: { checked: true, dars: 2 } });
+    const workflow = matchPath("/api/workflows/:app/:id", path);
+    if (method === "GET" && workflow !== null) {
+      const { app, id } = workflow.params;
+      const found = MOCK_WORKFLOWS.find((item) => item.app === app && item.id === id);
+      return found ? json({ workflow: found, problems: [], names: { checked: true, dars: 2 } }) : error("not-found", `No workflow ${app}/${id}.`);
+    }
     return error("not-found", `${method} ${path} is not a route of the mock daemon.`);
   }
 

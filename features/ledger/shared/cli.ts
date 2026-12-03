@@ -97,10 +97,10 @@ export const cliCommands: CliCommand[] = [
     ],
   },
   {
-    name: "workflow",
+    name: "lineage",
     summary:
       "Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others",
-    route: ledgerRoutes.workflow,
+    route: ledgerRoutes.lineage,
     arguments: [
       { name: "unit", description: "The unit, such as bank-a", required: true, in: "path" },
       { name: "updateId", description: "The transaction's update id", required: true, in: "path" },

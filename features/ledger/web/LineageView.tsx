@@ -1,4 +1,4 @@
-// The workflow around a transaction (`/units/<unit>/updates/<updateId>/workflow`): the transactions
+// The lineage of a transaction (`/units/<unit>/updates/<updateId>/lineage`): the transactions
 // that created the contracts it used, the transaction itself, and the transactions that later used
 // the contracts it created. Read from this unit's node first; where its view ends (it never saw a
 // contract created, or hosts no stakeholder of one it saw created), the other units are asked, and
@@ -17,23 +17,23 @@ import {
   shortId,
   templateName,
   unitLocation,
-  type WorkflowContract,
-  type WorkflowStep,
+  type LineageContract,
+  type LineageStep,
 } from "../shared/index.ts";
 import { ContractLink, formatTime, Link, partyLabel, Pending, RefreshNote, UpdateLink, useLedgerNav } from "./parts.tsx";
 import styles from "./LedgerScreen.module.css";
 
-interface WorkflowViewProps {
+interface LineageViewProps {
   ctx: WebContext;
   unit: string;
   party: string | null;
   updateId: string;
 }
 
-export function WorkflowView({ ctx, unit, party, updateId }: WorkflowViewProps) {
+export function LineageView({ ctx, unit, party, updateId }: LineageViewProps) {
   const nav = useLedgerNav();
-  const query = ctx.useQuery(ledgerKeys.workflow(unit, party, updateId), (signal) =>
-    ctx.api.call(ledgerRoutes.workflow, { params: { unit, updateId }, body: { party: party ?? undefined }, signal }),
+  const query = ctx.useQuery(ledgerKeys.lineage(unit, party, updateId), (signal) =>
+    ctx.api.call(ledgerRoutes.lineage, { params: { unit, updateId }, body: { party: party ?? undefined }, signal }),
   );
   const flow = query.data;
   const all = flow ? [...flow.before.map((s) => s.updateId), updateId, ...flow.after.map((s) => s.updateId)] : [updateId];
@@ -61,11 +61,11 @@ export function WorkflowView({ ctx, unit, party, updateId }: WorkflowViewProps) 
       </div>
       <RefreshNote query={query} />
       {!flow ? (
-        <Pending query={query} what="the workflow" lines={8} />
+        <Pending query={query} what="the lineage" lines={8} />
       ) : (
         <>
           <Card
-            title="Workflow"
+            title="Lineage"
             description={`The transactions around ${shortId(updateId, 14)}, as ${unit}'s node returns them${party === null ? "" : ` for ${partyLabel(nav, party)}`}. Where ${unit}'s view ends, Sandtable asked the other units as the whole validator.`}
           >
             <ol className={styles.flow} aria-label="Transactions, oldest first">
@@ -98,7 +98,7 @@ export function WorkflowView({ ctx, unit, party, updateId }: WorkflowViewProps) 
   );
 }
 
-function FlowSection({ title, empty, steps, current, party }: { title: string; empty: string; steps: WorkflowStep[]; current: string; party: string | null }) {
+function FlowSection({ title, empty, steps, current, party }: { title: string; empty: string; steps: LineageStep[]; current: string; party: string | null }) {
   return (
     <li className={styles.flowSection}>
       <h3 className={styles.flowHeading}>{title}</h3>
@@ -139,9 +139,9 @@ function FlowSection({ title, empty, steps, current, party }: { title: string; e
   );
 }
 
-function Contracts({ unit, contracts }: { unit: string; contracts: WorkflowContract[] }) {
+function Contracts({ unit, contracts }: { unit: string; contracts: LineageContract[] }) {
   const nav = useLedgerNav();
-  const columns: Column<WorkflowContract>[] = [
+  const columns: Column<LineageContract>[] = [
     {
       id: "contract",
       header: "Contract",
@@ -232,7 +232,7 @@ function Contracts({ unit, contracts }: { unit: string; contracts: WorkflowContr
           </Callout>
         </div>
       ) : (
-        <Table columns={columns} rows={contracts} rowKey={(c) => c.contractId} caption="Contracts of the workflow" hideCaption dense />
+        <Table columns={columns} rows={contracts} rowKey={(c) => c.contractId} caption="Contracts of the lineage" hideCaption dense />
       )}
     </Card>
   );

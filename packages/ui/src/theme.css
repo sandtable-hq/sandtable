@@ -146,6 +146,27 @@
   --st-tone-unknown-bg: #ffffff;
   --st-tone-unknown-border: #9aa3b3;
 
+  /* Roles: the identity of a party's role in a workflow, in a fixed order. Marks only: dots, bars,
+     rings. A role's name is always written next to its color, in the text colors. */
+  --st-role-1: #2a78d6;
+  --st-role-1-soft: #eaf2fb;
+  --st-role-1-border: #b4d0f1;
+  --st-role-2: #e0602c;
+  --st-role-2-soft: #fcefea;
+  --st-role-2-border: #f4c7b5;
+  --st-role-3: #13946a;
+  --st-role-3-soft: #e7f4f0;
+  --st-role-3-border: #acdacb;
+  --st-role-4: #b98000;
+  --st-role-4-soft: #f8f2e6;
+  --st-role-4-border: #e7d3a6;
+  --st-role-5: #d0567f;
+  --st-role-5-soft: #faeef2;
+  --st-role-5-border: #efc4d2;
+  --st-role-6: #1f8a1f;
+  --st-role-6-soft: #e9f3e9;
+  --st-role-6-border: #b1d6b1;
+
   /* Elevation: cards sit low, overlays sit high */
   --st-shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
   --st-shadow-sm: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 6px -2px rgb(16 24 40 / 0.06);
@@ -223,6 +244,25 @@
     --st-tone-unknown-bg: #161a23;
     --st-tone-unknown-border: #5e6878;
 
+    --st-role-1: #3987e5;
+    --st-role-1-soft: #1c2b42;
+    --st-role-1-border: #264b7a;
+    --st-role-2: #d95926;
+    --st-role-2-soft: #352423;
+    --st-role-2-border: #6e3624;
+    --st-role-3: #199e70;
+    --st-role-3-soft: #162f2f;
+    --st-role-3-border: #175546;
+    --st-role-4: #c98500;
+    --st-role-4-soft: #332b1d;
+    --st-role-4-border: #674a13;
+    --st-role-5: #d55181;
+    --st-role-5-soft: #352332;
+    --st-role-5-border: #6c334d;
+    --st-role-6: #0ca30c;
+    --st-role-6-soft: #14301f;
+    --st-role-6-border: #125819;
+
     --st-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
     --st-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px -2px rgb(0 0 0 / 0.3);
     --st-shadow-md: 0 8px 20px -4px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.03);
@@ -297,6 +337,25 @@
   --st-tone-unknown-fg: #a2abb9;
   --st-tone-unknown-bg: #161a23;
   --st-tone-unknown-border: #5e6878;
+
+  --st-role-1: #3987e5;
+  --st-role-1-soft: #1c2b42;
+  --st-role-1-border: #264b7a;
+  --st-role-2: #d95926;
+  --st-role-2-soft: #352423;
+  --st-role-2-border: #6e3624;
+  --st-role-3: #199e70;
+  --st-role-3-soft: #162f2f;
+  --st-role-3-border: #175546;
+  --st-role-4: #c98500;
+  --st-role-4-soft: #332b1d;
+  --st-role-4-border: #674a13;
+  --st-role-5: #d55181;
+  --st-role-5-soft: #352332;
+  --st-role-5-border: #6c334d;
+  --st-role-6: #0ca30c;
+  --st-role-6-soft: #14301f;
+  --st-role-6-border: #125819;
 
   --st-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
   --st-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 8px -2px rgb(0 0 0 / 0.3);

@@ -11,7 +11,9 @@
     "./memory": "./src/memory.ts",
     "./network-layout": "./src/network-layout.ts",
     "./icons": "./src/icons.ts",
-    "./format": "./src/format.ts"
+    "./format": "./src/format.ts",
+    "./flow-layout": "./src/flow-layout.ts",
+    "./roles": "./src/roles.ts"
   },
   "scripts": {
     "test": "node --test",

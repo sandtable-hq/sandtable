@@ -48,6 +48,7 @@ import {
   type SeedUser,
   type UnitSpec,
 } from "./spec.ts";
+import type { WorkflowSource } from "./workflow.ts";
 
 export const NETWORK_API_VERSION = "sandtable/v2";
 export const APP_API_VERSION = "sandtable-app/v1";
@@ -74,6 +75,20 @@ export const AppRefSchema = z.union([
     {
       error: (issue: { code?: string; keys?: string[] }) =>
         issue.code === "unrecognized_keys" && issue.keys?.includes("url") ? "an app spec is named by path or by url, not both" : undefined,
+    },
+  ),
+  DownloadSchema,
+]);
+
+// A workflow spec (sandtable-workflow/v1) in an app spec's list: a file relative to the app spec, or
+// a download checked against its sha256.
+export const WORKFLOW_PATH_RULE = "a path relative to the app spec, with forward slashes, such as ./workflows/dvp.json; never absolute";
+export const WorkflowRefSchema = z.union([
+  z.strictObject(
+    { path: z.string().refine(isRelativePath, { error: `use ${WORKFLOW_PATH_RULE}` }) },
+    {
+      error: (issue: { code?: string; keys?: string[] }) =>
+        issue.code === "unrecognized_keys" && issue.keys?.includes("url") ? "a workflow spec is named by path or by url, not both" : undefined,
     },
   ),
   DownloadSchema,
@@ -109,10 +124,13 @@ export const AppFileShape = z.strictObject({
   validators: z.array(ValidatorEntrySchema).min(1),
   // What the app seeds on its own validators.
   seed: SeedSpecSchema,
+  // The app's workflow specs, which the Workflows screen draws (milestone W).
+  workflows: z.array(WorkflowRefSchema).default([]),
 });
 
 export type AppRef = z.infer<typeof AppRefSchema>;
 export type ValidatorEntry = z.infer<typeof ValidatorEntrySchema>;
+export type WorkflowRef = z.infer<typeof WorkflowRefSchema>;
 // After parsing: defaults filled in.
 export type NetworkFile = z.infer<typeof NetworkFileShape>;
 export type AppFile = z.infer<typeof AppFileShape>;
@@ -202,6 +220,9 @@ export interface ResolvedNetwork {
   // the order the network spec lists the apps, then the network spec's own. It names no app.
   spec: NetworkSpec;
   apps: AppDef[];
+  // The workflow specs every app lists, in the order of the apps and of each app's list, with paths
+  // rebased onto sandtable.json's folder. resolveWorkflows reads them.
+  workflows: WorkflowSource[];
 }
 
 // One app spec as the loader read it, in the order of the network spec's `apps`. Null when it could
@@ -384,6 +405,32 @@ export function resolveNetwork(network: NetworkFile, loaded: readonly (LoadedApp
     });
   }
 
+  // Each app's workflow specs: listed once, and by URL in an app spec named by URL.
+  const workflows: WorkflowSource[] = [];
+  for (const file of files) {
+    const { app, ref: appRef } = file;
+    if (app === null || appRef === null) continue;
+    const listedHere = new Map<string, number>();
+    app.workflows.forEach((ref, index) => {
+      const at = `workflows.${index}`;
+      if ("url" in appRef && !("url" in ref)) {
+        problems.push({ file: file.name, path: `${at}.path`, message: "an app spec named by URL names its workflow specs by URL, each with its sha256" });
+        return;
+      }
+      const source: AppSource =
+        "url" in ref
+          ? { kind: "url", url: ref.url, sha256: ref.sha256 }
+          : { kind: "path", path: "url" in appRef ? ref.path : rebasePath(appRef.path, ref.path) };
+      const key = source.kind === "url" ? source.url : source.path;
+      const first = listedHere.get(key);
+      if (first !== undefined) problems.push({ file: file.name, path: at, message: `the same workflow spec is listed as workflows.${first} too` });
+      else {
+        listedHere.set(key, index);
+        workflows.push({ app: app.app, source });
+      }
+    });
+  }
+
   // Ports for every unit of every file.
   const { portBase } = network.runtime;
   const unitCount = 1 + files.reduce((sum, file) => sum + file.validators.length, 0);
@@ -436,7 +483,7 @@ export function resolveNetwork(network: NetworkFile, loaded: readonly (LoadedApp
           },
         ],
   );
-  return { ok: true, value: { spec, apps } };
+  return { ok: true, value: { spec, apps, workflows } };
 }
 
 interface SeedFile {

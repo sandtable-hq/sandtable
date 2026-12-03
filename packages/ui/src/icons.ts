@@ -34,6 +34,12 @@ const ICONS = {
     },
   ],
   permissions: [{ d: "M8 1.75l5 1.75v4c0 3.1-2.1 5.5-5 6.75c-2.9-1.25-5-3.65-5-6.75v-4zM5.75 8l1.5 1.5l3-3" }],
+  // Three steps joined by their paths: a workflow, the steps of a designed process.
+  workflow: [
+    {
+      d: "M2.25 3.75a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1zM9.25 3.75a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1zM5.75 10.75a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1zM6.75 4.5h2.5M4.5 6.25v2.5a1.25 1.25 0 0 0 1.25 1.25M11.5 6.25v2.5a1.25 1.25 0 0 1-1.25 1.25",
+    },
+  ],
   // An open book: a guide beside the screens.
   book: [{ d: "M8 4.25C6.5 3.05 4.5 2.5 2.25 2.75v9.5c2.25-.25 4.25.3 5.75 1.5c1.5-1.2 3.5-1.75 5.75-1.5v-9.5C11.5 2.5 9.5 3.05 8 4.25zM8 4.25v9.5" }],
   kit: [
@@ -87,6 +93,20 @@ const ICONS = {
   key: [{ d: "M5.5 7.5a3 3 0 1 1 0 6a3 3 0 1 1 0-6zM7.6 8.4L13.25 2.75M11 5l1.75 1.75M12.5 3.5l1.25 1.25" }],
   // Two arrows passing each other: something moved from one place to another, such as a reassignment.
   transfer: [{ d: "M2.75 5.25h10.5M10.5 2.5l2.75 2.75L10.5 8M13.25 10.75H2.75M5.5 8l-2.75 2.75L5.5 13.5" }],
+  // A bolt: a choice exercised on a contract.
+  bolt: [{ d: "M9.25 1.75L3.75 9h4l-1 5.25L12.25 7h-4z" }],
+  // A flag on its pole: where a workflow ends.
+  flag: [{ d: "M3.75 14.25V2.25M3.75 2.75h8.5l-2 3l2 3h-8.5" }],
+  // An open eye: who sees something.
+  eye: [{ d: "M1.75 8s2.25-4.25 6.25-4.25S14.25 8 14.25 8s-2.25 4.25-6.25 4.25S1.75 8 1.75 8zM8 6.25a1.75 1.75 0 1 1 0 3.5a1.75 1.75 0 1 1 0-3.5z" }],
+  // A contract with an arrow into it: a contract handed in with a command, disclosed by another app.
+  "contract-in": [
+    {
+      d: "M4.25 1.75h4.5l3 3v8a1.5 1.5 0 0 1-1.5 1.5h-6a1.5 1.5 0 0 1-1.5-1.5v-9.5a1.5 1.5 0 0 1 1.5-1.5zM8.75 1.75v3h3M1.75 9.5h6M5.75 7.25L8 9.5l-2.25 2.25",
+    },
+  ],
+  // A clock: waiting for someone.
+  clock: [{ d: "M8 1.75a6.25 6.25 0 1 1 0 12.5a6.25 6.25 0 1 1 0-12.5zM8 4.75V8l2.25 1.5" }],
   // Feedback
   alert: [
     { d: "M7.13 2.5a1 1 0 0 1 1.74 0l5.4 9.5a1 1 0 0 1-.87 1.5H2.6a1 1 0 0 1-.87-1.5zM8 6.25v3" },

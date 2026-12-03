@@ -1,0 +1,425 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "sandtable-workflow/v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 48
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 280
+    },
+    "roles": {
+      "minItems": 1,
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "party": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "runs": {
+      "type": "object",
+      "properties": {
+        "keys": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "template": {
+                "type": "string",
+                "pattern": "^#[A-Za-z0-9][A-Za-z0-9._-]*:[A-Z][A-Za-z0-9_']*(\\.[A-Z][A-Za-z0-9_']*)*:[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+              },
+              "interface": {
+                "type": "string",
+                "pattern": "^#[A-Za-z0-9][A-Za-z0-9._-]*:[A-Z][A-Za-z0-9_']*(\\.[A-Z][A-Za-z0-9_']*)*:[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+              },
+              "field": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+              }
+            },
+            "required": [
+              "field"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "keys"
+      ],
+      "additionalProperties": false
+    },
+    "steps": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 280
+          },
+          "actor": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "create": {
+            "type": "object",
+            "properties": {
+              "template": {
+                "type": "string",
+                "pattern": "^#[A-Za-z0-9][A-Za-z0-9._-]*:[A-Z][A-Za-z0-9_']*(\\.[A-Z][A-Za-z0-9_']*)*:[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+              }
+            },
+            "required": [
+              "template"
+            ],
+            "additionalProperties": false
+          },
+          "exercise": {
+            "type": "object",
+            "properties": {
+              "template": {
+                "type": "string",
+                "pattern": "^#[A-Za-z0-9][A-Za-z0-9._-]*:[A-Z][A-Za-z0-9_']*(\\.[A-Z][A-Za-z0-9_']*)*:[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+              },
+              "interface": {
+                "type": "string",
+                "pattern": "^#[A-Za-z0-9][A-Za-z0-9._-]*:[A-Z][A-Za-z0-9_']*(\\.[A-Z][A-Za-z0-9_']*)*:[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+              },
+              "choice": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_']*$"
+              }
+            },
+            "required": [
+              "choice"
+            ],
+            "additionalProperties": false
+          },
+          "visibleTo": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,39}$"
+            }
+          },
+          "disclosed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contract": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                }
+              },
+              "required": [
+                "contract",
+                "from"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "inside": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 24
+                },
+                "actor": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
+                "create": {
+                  "type": "object",
+                  "properties": {
+                    "template": {
+                      "type": "string",
+                      "pattern": "^#[A-Za-z0-9][A-Za-z0-9._-]*:[A-Z][A-Za-z0-9_']*(\\.[A-Z][A-Za-z0-9_']*)*:[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+                    }
+                  },
+                  "required": [
+                    "template"
+                  ],
+                  "additionalProperties": false
+                },
+                "exercise": {
+                  "type": "object",
+                  "properties": {
+                    "template": {
+                      "type": "string",
+                      "pattern": "^#[A-Za-z0-9][A-Za-z0-9._-]*:[A-Z][A-Za-z0-9_']*(\\.[A-Z][A-Za-z0-9_']*)*:[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+                    },
+                    "interface": {
+                      "type": "string",
+                      "pattern": "^#[A-Za-z0-9][A-Za-z0-9._-]*:[A-Z][A-Za-z0-9_']*(\\.[A-Z][A-Za-z0-9_']*)*:[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+                    },
+                    "choice": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_']*$"
+                    }
+                  },
+                  "required": [
+                    "choice"
+                  ],
+                  "additionalProperties": false
+                },
+                "visibleTo": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                  }
+                },
+                "disclosed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "contract": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 48
+                      },
+                      "from": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                      }
+                    },
+                    "required": [
+                      "contract",
+                      "from"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "where": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+                      },
+                      "in": {
+                        "type": "string",
+                        "enum": [
+                          "argument",
+                          "contract"
+                        ]
+                      },
+                      "equals": {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "oneOf": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "field"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "visibleTo"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "where": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+                },
+                "in": {
+                  "type": "string",
+                  "enum": [
+                    "argument",
+                    "contract"
+                  ]
+                },
+                "equals": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "oneOf": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "field"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,39}$"
+            }
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "success",
+              "other"
+            ]
+          },
+          "reachedBy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "actor": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
+                "exercise": {
+                  "type": "object",
+                  "properties": {
+                    "template": {
+                      "type": "string",
+                      "pattern": "^#[A-Za-z0-9][A-Za-z0-9._-]*:[A-Z][A-Za-z0-9_']*(\\.[A-Z][A-Za-z0-9_']*)*:[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+                    },
+                    "interface": {
+                      "type": "string",
+                      "pattern": "^#[A-Za-z0-9][A-Za-z0-9._-]*:[A-Z][A-Za-z0-9_']*(\\.[A-Z][A-Za-z0-9_']*)*:[A-Za-z_][A-Za-z0-9_']*(\\.[A-Za-z_][A-Za-z0-9_']*)*$"
+                    },
+                    "choice": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_']*$"
+                    }
+                  },
+                  "required": [
+                    "choice"
+                  ],
+                  "additionalProperties": false
+                },
+                "deadline": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "summary"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "apiVersion",
+    "id",
+    "title",
+    "summary",
+    "roles",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "$id": "https://sandtable.local/schema/sandtable-workflow-v1.json",
+  "title": "Sandtable workflow spec, sandtable-workflow/v1"
+}

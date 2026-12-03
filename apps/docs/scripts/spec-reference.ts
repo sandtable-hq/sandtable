@@ -1,11 +1,20 @@
-// The spec references: every field of sandtable.json, the network spec at sandtable/v2, and of an app
-// spec, sandtable.app.json, each from the JSON Schema the model emits from its zod schema
-// (packages/model schema.ts), with the words in NETWORK_FIELD_DESCRIPTIONS and
-// APP_FIELD_DESCRIPTIONS, and for the fields both have, such as a seed party's, in
-// SHARED_FIELD_DESCRIPTIONS. A field without a description, or a description no field takes, stops
-// the generator.
+// The spec references: every field of sandtable.json, the network spec at sandtable/v2, of an app
+// spec, sandtable.app.json, and of a workflow spec, each from the JSON Schema the model emits from
+// its zod schema (packages/model schema.ts), with the words in NETWORK_FIELD_DESCRIPTIONS,
+// APP_FIELD_DESCRIPTIONS, and WORKFLOW_FIELD_DESCRIPTIONS, and for the fields the first two share,
+// such as a seed party's, in SHARED_FIELD_DESCRIPTIONS. A field without a description, or a
+// description no field takes, stops the generator.
 
 import {
+  CHOICE_NAME,
+  CHOICE_NAME_RULE,
+  DAML_REF,
+  DAML_REF_RULE,
+  FIELD_PATH,
+  FIELD_PATH_RULE,
+  WORKFLOW_NAME,
+  WORKFLOW_NAME_RULE,
+  workflowFileJsonSchema,
   NETWORK_NAME,
   NETWORK_NAME_RULE,
   PARTY_ALIAS,
@@ -20,18 +29,22 @@ import {
   networkFileJsonSchema,
 } from "@sandtable/model";
 import { slugify } from "@sandtable/markdown";
-import { APP_FIELD_DESCRIPTIONS, NETWORK_FIELD_DESCRIPTIONS, SHARED_FIELD_DESCRIPTIONS } from "./descriptions.ts";
+import { APP_FIELD_DESCRIPTIONS, NETWORK_FIELD_DESCRIPTIONS, SHARED_FIELD_DESCRIPTIONS, WORKFLOW_FIELD_DESCRIPTIONS } from "./descriptions.ts";
 import type { Generator } from "./generators.ts";
 import { code, page, sentence, table, text } from "./write.ts";
 
 export const SPEC_REFERENCE_PATH = "docs/site/reference/spec-fields.md";
 export const APP_REFERENCE_PATH = "docs/site/reference/app-spec-fields.md";
+export const WORKFLOW_REFERENCE_PATH = "docs/site/reference/workflow-spec-fields.md";
 
 interface Schema {
-  type?: string;
+  // A list for a value of several scalar types, such as a condition's value.
+  type?: string | string[];
   const?: unknown;
   pattern?: string;
   minLength?: number;
+  maxLength?: number;
+  maxItems?: number;
   minItems?: number;
   minimum?: number;
   maximum?: number;
@@ -54,6 +67,10 @@ const RULES: ReadonlyMap<string, string> = new Map([
   [PARTY_ALIAS.source, PARTY_ALIAS_RULE],
   [USER_ID.source, USER_ID_RULE],
   [SHA256_HEX.source, SHA256_RULE],
+  [WORKFLOW_NAME.source, WORKFLOW_NAME_RULE],
+  [DAML_REF.source, DAML_REF_RULE],
+  [CHOICE_NAME.source, CHOICE_NAME_RULE],
+  [FIELD_PATH.source, FIELD_PATH_RULE],
 ]);
 
 interface Section {
@@ -103,6 +120,7 @@ class Walker {
   // The words in the Type column, and the section that details the field, if any.
   typeOf(path: string, schema: Schema): string {
     if (schema.const !== undefined) return code(JSON.stringify(schema.const));
+    if (Array.isArray(schema.type)) return listWords(schema.type);
     if (schema.oneOf !== undefined || schema.anyOf !== undefined) return `one of its forms, see [${code(path)}](${this.anchorOf(code(path))})`;
     switch (schema.type) {
       case "string":
@@ -124,7 +142,10 @@ class Walker {
       }
       case "array": {
         const items = schema.items ?? {};
-        const least = schema.minItems !== undefined && schema.minItems > 0 ? `, at least ${schema.minItems}` : "";
+        const least =
+          (schema.minItems !== undefined && schema.minItems > 0 ? `, at least ${schema.minItems}` : "") +
+          (schema.maxItems !== undefined ? `, at most ${schema.maxItems}` : "");
+        if (Array.isArray(items.type)) return `list of ${listWords(items.type)} values${least}`;
         if (items.type === "object" || items.oneOf !== undefined || items.anyOf !== undefined) {
           const title = code(`${path}[]`);
           return `list${least}, see [${title}](${this.anchorOf(title)})`;
@@ -143,6 +164,7 @@ class Walker {
       const rule = RULES.get(target.pattern);
       return rule === undefined ? `Format: matches ${code(target.pattern)}.` : `Format: ${text(sentence(rule))}`;
     }
+    if (target.type === "string" && target.minLength === 1 && target.maxLength !== undefined) return `Not empty, at most ${target.maxLength} characters.`;
     if (target.type === "string" && target.minLength === 1) return "Not empty.";
     return "";
   }
@@ -233,6 +255,11 @@ class Walker {
   }
 }
 
+// "string, number, boolean, or null".
+function listWords(types: readonly string[]): string {
+  return types.length < 2 ? (types[0] ?? "any") : `${types.slice(0, -1).join(", ")}, or ${types[types.length - 1]}`;
+}
+
 // The field only this form has, which names it; "path" for a form that is a string.
 function formName(variant: Schema, variants: readonly Schema[]): string {
   if (variant.type === "string") return "path";
@@ -288,12 +315,27 @@ export function appReferencePage(): string {
   ]);
 }
 
+export function workflowReferencePage(): string {
+  const walker = new Walker(WORKFLOW_FIELD_DESCRIPTIONS, "WORKFLOW_FIELD_DESCRIPTIONS");
+  walker.object("", workflowFileJsonSchema() as Schema, "Top level", 2, null);
+  for (const path of walker.stale())
+    walker.problems.push(`WORKFLOW_FIELD_DESCRIPTIONS describes ${path}, which is not a field of the file: remove it from apps/docs/scripts/descriptions.ts`);
+  if (walker.problems.length > 0) throw new Error([...new Set(walker.problems)].join("\n"));
+  return page([
+    "# Workflow spec fields",
+    `Every field of a workflow spec at ${code("sandtable-workflow/v1")}: one workflow's roles, its steps with who acts and who is expected to see each, its legs and outcomes, and the fields its runs share. An [app spec](app-spec-fields.md#workflows) lists it by path. This page is generated from the schema in ${code("packages/model/src/workflow.ts")}. [Workflow specs](../apps/workflows.md) explains how to write one, with an example, and the rules across fields that the schema alone does not express.`,
+    `The file is strict: a field that is not listed here is an error. Editors and agents can check it against ${code("packages/model/schema/sandtable-workflow-v1.json")}, and ${code("sandtable workflows check")} checks every spec a network lists, names included.`,
+    ...sectionsOf(walker),
+  ]);
+}
+
 export const specReference: Generator = {
   name: "spec-reference",
   async generate() {
     return [
       { path: SPEC_REFERENCE_PATH, content: specReferencePage() },
       { path: APP_REFERENCE_PATH, content: appReferencePage() },
+      { path: WORKFLOW_REFERENCE_PATH, content: workflowReferencePage() },
     ];
   },
 };

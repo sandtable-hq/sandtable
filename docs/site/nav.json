@@ -24,6 +24,7 @@
         "ui/topology",
         "ui/deploy",
         "ui/ledger",
+        "ui/workflows",
         "ui/traffic",
         "ui/permissions"
       ]
@@ -38,7 +39,7 @@
     },
     {
       "title": "Apps",
-      "pages": ["apps/connect", "apps/wallet"]
+      "pages": ["apps/connect", "apps/wallet", "apps/workflows"]
     },
     {
       "title": "Agents",
@@ -49,6 +50,7 @@
       "pages": [
         "reference/spec-fields",
         "reference/app-spec-fields",
+        "reference/workflow-spec-fields",
         "reference/limitations",
         "reference/security",
         "reference/troubleshooting"

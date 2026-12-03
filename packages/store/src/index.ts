@@ -5,6 +5,7 @@
 export * from "./files.ts";
 export * from "./paths.ts";
 export * from "./spec.ts";
+export * from "./workflows.ts";
 export * from "./documents.ts";
 export * from "./journal.ts";
 export * from "./guard.ts";

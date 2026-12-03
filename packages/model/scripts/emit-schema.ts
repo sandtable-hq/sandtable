@@ -1,5 +1,5 @@
-// Writes the JSON Schemas under schema/ from the zod schemas: the network spec and the app spec. A
-// test fails when a committed file is out of date, so run this after changing spec.ts or spec-v2.ts:
+// Writes the JSON Schemas under schema/ from the zod schemas: the network spec, the app spec, and the workflow spec. A
+// test fails when a committed file is out of date, so run this after changing spec.ts, spec-v2.ts, or workflow.ts:
 //
 //   npm run schema -w @sandtable/model
 

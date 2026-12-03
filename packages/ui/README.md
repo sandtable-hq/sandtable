@@ -11,7 +11,7 @@ import "@sandtable/ui/theme.css";
 import { Button, StatusBadge, PlanView, NetworkView } from "@sandtable/ui";
 ```
 
-The package exports its TypeScript sources. Vite compiles them in the app. Pure modules have their own entry points (`@sandtable/ui/plan`, `/status`, `/memory`, `/network-layout`, `/icons`, `/format`), so code that runs under Node can import them without JSX or CSS.
+The package exports its TypeScript sources. Vite compiles them in the app. Pure modules have their own entry points (`@sandtable/ui/plan`, `/status`, `/memory`, `/network-layout`, `/flow-layout`, `/roles`, `/icons`, `/format`), so code that runs under Node can import them without JSX or CSS.
 
 [DESIGN.md](DESIGN.md) is the design guide: the principles, what each token is for, which component to use when, how a page is built, and the checklist for restyling a feature screen. The gallery at `/kit` in the web app's dev server shows every component in every variant and state.
 
@@ -23,7 +23,7 @@ The vocabularies are the model's: `OBSERVED_STATUSES`, `UNIT_STATUSES`, `HOST_ST
 
 | Component | What it is |
 | --- | --- |
-| `Icon` | One of the kit's 37 line icons, drawn in-house on a 16px grid (`ICON_NAMES`, `isIconName`). Decorative unless given a `label` |
+| `Icon` | One of the kit's 46 line icons, drawn in-house on a 16px grid (`ICON_NAMES`, `isIconName`). Decorative unless given a `label` |
 | `Button`, `IconButton`, `ButtonLink`, `Spinner` | Native buttons, and a real link drawn as one. Variants `primary`, `secondary`, `ghost`, `warn` (soft amber) for disruptive actions, and `danger` (solid red) for destructive ones; sizes `sm`, `md`, `lg`; `icon` and `iconEnd` take an icon name or a node; `busy` shows a spinner and blocks clicks. `IconButton` needs a `label`, which is its accessible name and tooltip, and has an `xs` size for inside a chip |
 | `Badge`, `StatusBadge`, `ActivityBadge`, `StatusGlyph` | A soft pill in one tone, with an optional status shape or line icon. `StatusBadge` shows an observed status from PLAN.md section 7.3 with a shape, a word, and its meaning as the tooltip, so it never depends on color alone. Its `activity` prop adds an `ActivityBadge`, such as `restarting`, next to the status the unit keeps |
 | `PageHeader` | The top of a screen: the page's h1, a description, meta facts, actions, an optional badge, and tabs |
@@ -42,6 +42,9 @@ The vocabularies are the model's: `OBSERVED_STATUSES`, `UNIT_STATUSES`, `HOST_ST
 | `Statement` | What an action does, said before it runs, in a quiet well |
 | `PlanView` | A plan's steps on a rail, with their class (safe, disruptive, destructive), what each interrupts or loses, its state while running, why a step failed or is uncertain, the restart of the shared processes, and the memory estimate. `foldDone` folds runs of done steps into one line that opens in place |
 | `NetworkView` | SVG picture of the network on a dot grid: hubs in the middle, validators on rings, a line per link, and light nodes with a status ring, shape, and words. A departed node is drawn faded. A node's `label` may differ from its `id`, so a departed instance and the unit that replaced it can share a name. Nodes are buttons when `onSelect` is set. Pans and zooms with a pinch (or the wheel with Control), a drag, the keyboard, and its zoom buttons, and fits the network until someone moves the view. A plain wheel scrolls the page |
+| `WorkflowBoard` | SVG board of a workflow, laid out from left to right by `layoutFlow`: a card per step with a bar in the color of the role that acts, an icon for what it does (create or exercise), the action in monospace, and counts of its conditions, its legs, what comes in disclosed, and who is expected to see it; outcomes as pills, in the ok tone for success; links dashed for the ways out of the main path. Given a run, each step shows a state pill (done, waiting, unknown), steps not reached fade, the path taken turns green, and a difference from the spec is a danger pill. Pans and zooms like `NetworkView`, with the same hook |
+| `WorkflowMatrix` | Who sees what: a row per role, a column per step or sub-action, grouped under its step. A filled dot in the role's color where it acts, a ring where it sees, a dash where it does not, and a danger cell where a run differs from the spec. Column headers select a step |
+| `RoleBadge` | A workflow role: a dot in its color, its name, and the party that plays it |
 
 The kit has no data fetching and knows nothing about the control API. Screens pass it plain props.
 
@@ -55,6 +58,8 @@ Every status of the model has a presentation. `departed` is a struck ring: remov
 
 Colors come in tones: `ok`, `busy`, `warn`, `danger`, `neutral`, `attention`, and `unknown`. Each tone has a foreground, a soft background, and a border. `unknown` is drawn dashed, because a failed read must never look like an absent node.
 
+Roles have colors of their own, `--st-role-1` to `--st-role-6`, each with a soft fill and a border, for telling a workflow's roles apart. They are marks only, with the role's name always beside them, and never stand for a status.
+
 ## Tests
 
 The pure modules have `node:test` tests that run without a browser:
@@ -63,7 +68,7 @@ The pure modules have `node:test` tests that run without a browser:
 npm test -w packages/ui
 ```
 
-`status.ts` covers the presentation of every status and activity in the model, `plan.ts` the plan sentences (restart, consequences, memory, durations) and the folding of done steps, `memory.ts` the memory figures, `network-layout.ts` the node positions, `view-box.ts` the network view's pan and zoom (zoom at a point, pan, limits, fit, wheel deltas, keys), `format.ts` the middle truncation of ids, and the icon set its own shape. `theme.test.ts` reads `theme.css`: the two dark blocks must be equal, every light color needs a dark value, and text, tones, buttons, focus, and control outlines must meet WCAG AA contrast in both themes. `npx tsc -p packages/ui` type-checks the components on their own. The root `npm run typecheck` checks the pure modules and tests.
+`status.ts` covers the presentation of every status and activity in the model, `plan.ts` the plan sentences (restart, consequences, memory, durations) and the folding of done steps, `memory.ts` the memory figures, `network-layout.ts` the node positions, `view-box.ts` the pan and zoom that `use-viewport.tsx` drives for both pictures (zoom at a point, pan, limits, fit, wheel deltas, keys), `flow-layout.ts` the workflow board's columns, order, and loops, `roles.ts` the role colors, `format.ts` the middle truncation of ids, and the icon set its own shape. `theme.test.ts` reads `theme.css`: the two dark blocks must be equal, every light color needs a dark value, and text, tones, buttons, focus, control outlines, and role colors must meet WCAG AA contrast in both themes. `npx tsc -p packages/ui` type-checks the components on their own. The root `npm run typecheck` checks the pure modules and tests.
 
 ## Not done yet
 

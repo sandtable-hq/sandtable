@@ -3,7 +3,15 @@
 // command whose summary describes it), and when a description names something that no longer exists.
 // Write each for a person using Sandtable: what it does or means, in one or two sentences.
 
-import { APP_API_VERSION, DEFAULT_PORT_BASE, EPHEMERAL_PORT_START, MIN_PORT_BASE, NETWORK_API_VERSION, PORT_BLOCK_SIZE } from "@sandtable/model";
+import {
+  APP_API_VERSION,
+  DEFAULT_PORT_BASE,
+  EPHEMERAL_PORT_START,
+  MIN_PORT_BASE,
+  NETWORK_API_VERSION,
+  PORT_BLOCK_SIZE,
+  WORKFLOW_API_VERSION,
+} from "@sandtable/model";
 
 // Keyed by "<METHOD> <path>". Routes that one feature command calls take that command's summary
 // unless they are listed here.
@@ -172,4 +180,86 @@ export const APP_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "validators[].id":
     "The validator's id, unique across the network spec and every app spec. It names the validator's participant, databases, and party hint, so it cannot be a name upstream uses for its own nodes",
   seed: "What the app seeds on its own validators: parties, users, and DARs. A DAR's path is relative to this file. In an app spec named by URL, DARs are named by URL",
+  workflows:
+    "The app's workflow specs (`sandtable-workflow/v1`), each the designed steps of one workflow, such as a delivery versus payment, which the Workflows screen draws. See [Workflow spec fields](workflow-spec-fields.md)",
+  "workflows[path]": "A workflow spec in the app's own folder",
+  "workflows[path].path":
+    "The workflow spec's file, relative to this file, with forward slashes, such as `./workflows/dvp.json`. It is never absolute, and the list names it once",
+  "workflows[url]":
+    "A workflow spec published on its own, with the sha256 it must have. An app spec named by URL names its workflow specs this way. Sandtable does not download workflow specs yet, so it reports one listed by URL instead of reading it",
+  "workflows[url].url":
+    "Where to fetch the workflow spec: an https URL, or an http URL on `127.0.0.1`, `localhost`, or `[::1]` for a server of your own. No user name or password",
+  "workflows[url].sha256": "The sha256 the workflow spec must have",
+};
+
+// A workflow spec at sandtable-workflow/v1 (milestone W). Most are written by agents, so each field
+// says exactly what it holds and how it is checked.
+const exercise = (at: string, what: string): Record<string, string> => ({
+  [at]: `${what}: a choice, on a template's contract or through an interface. Name exactly one of \`template\` and \`interface\``,
+  [`${at}.template`]: "The template whose contract the choice is exercised on, by package name. Checked against the network's DARs",
+  [`${at}.interface`]:
+    "The interface the choice is exercised through, by package name. A step named by interface matches any template that implements it, such as every registry's allocation. Checked against the network's DARs",
+  [`${at}.choice`]: "The choice's name, as the DAR declares it on that template or interface",
+});
+const conditions = (at: string, what: string): Record<string, string> => ({
+  [at]: `Conditions a transaction meets to be ${what}, all of them. They tell apart steps that take the same action, such as a burn and a transfer that both exercise TransferFactory_Transfer and differ only in the receiver. Sandtable checks how they are written; it does not match transactions to steps yet`,
+  [`${at}[].field`]: "The field, through records, such as transfer.receiver.id",
+  [`${at}[].in`]:
+    "Where the field is read: `argument`, the choice's argument, which an exercise reads by default; or `contract`, the contract the choice is exercised on, or the one a create creates, which a create reads by default",
+  [`${at}[].equals`]:
+    "The value the field must have, as the JSON Ledger API writes it: Text, Party, Int64, and Numeric as strings, Bool as true or false, and an Optional's None as null. Give this or oneOf",
+  [`${at}[].oneOf`]: "Values the field may have, any one of them, written as for equals",
+});
+const disclosed = (at: string): Record<string, string> => ({
+  [at]: "Contracts the command takes in disclosed, which the acting party could not read itself, each with the app whose API hands it out",
+  [`${at}[].contract`]: "What the contract is, in a few words, such as AllocationFactory",
+  [`${at}[].from`]: "The app whose API serves it, by the id its app spec gives it, such as cash-registry. It must be an app of the network",
+});
+
+export const WORKFLOW_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  apiVersion: `The file's format. Always \`${WORKFLOW_API_VERSION}\``,
+  id: "The workflow's id, unique among the workflows its app lists. The Workflows screen's address names it",
+  title: "The workflow's name, as the Workflows screen shows it",
+  summary: "What the workflow is for, in one or two sentences, shown under its title",
+  roles:
+    "The roles parties play, such as the buyer and the seller, in the order they take their colors on the board. A role names no party: each run binds it to the party that acted",
+  "roles[].id": "The role's id, which steps name as their actor and in visibleTo",
+  "roles[].title": "The role's name on the board, such as Buyer",
+  "roles[].party": "Pins the role to one party, by an alias the network seeds, for a role that is always the same party, such as a venue's operator",
+  runs: "How Sandtable groups transactions into runs of this workflow, after each transaction's workflow id and before contract lineage",
+  "runs.keys": "Fields whose value every transaction of one run shares, such as a settlement's reference",
+  "runs.keys[].template": "The template whose arguments hold the field, by package name. Name exactly one of `template` and `interface`",
+  "runs.keys[].interface": "The interface whose view holds the field, by package name",
+  "runs.keys[].field": "The field, through records, such as allocation.settlement.settlementRef.id",
+  steps:
+    "The steps, each one transaction, and the outcomes where runs end. A run starts at a step that no step names in next; every step must be reachable from one, and every step must still be able to reach an outcome",
+  "steps[].id": "The step's id, unique among the workflow's steps and legs. Other steps name it in next",
+  "steps[].title": "The step's name on its card, such as Buyer locks USD",
+  "steps[].summary": "What the step does and why, in one or two sentences, shown when it is selected",
+  "steps[].actor": "The role that submits the step's transaction. Every step that is not an outcome has one",
+  "steps[].create": "What the step creates. A step has a create or an exercise, and only one",
+  "steps[].create.template": "The template of the contract it creates, by package name. Checked against the network's DARs",
+  ...exercise("steps[].exercise", "What the step exercises"),
+  "steps[].visibleTo":
+    "The roles expected to see the step: its stakeholders and witnesses, the actor included. Every step that is not an outcome has them, and the matrix shows them",
+  ...disclosed("steps[].disclosed"),
+  "steps[].inside": "The sub-actions of the step's transaction, such as the two legs of a settlement, each with its own witnesses",
+  "steps[].inside[].id": "The leg's id, unique among the workflow's steps and legs",
+  "steps[].inside[].title": "The leg's name, such as USD leg",
+  "steps[].inside[].actor": "The role that acts in the leg. Defaults to the step's actor",
+  "steps[].inside[].create": "What the leg creates. A leg has a create or an exercise, and only one",
+  "steps[].inside[].create.template": "The template of the contract it creates, by package name",
+  ...exercise("steps[].inside[].exercise", "What the leg exercises"),
+  "steps[].inside[].visibleTo": "The roles expected to see this leg, which may be fewer than see the whole step",
+  ...disclosed("steps[].inside[].disclosed"),
+  ...conditions("steps[].inside[].where", "this leg"),
+  ...conditions("steps[].where", "this step"),
+  "steps[].next": "The steps that can come after this one, by id. Every step that is not an outcome names at least one",
+  "steps[].outcome":
+    "Makes the step an outcome, where a run ends: `success` when the run did what the workflow is for, `other` when it ended another way, such as a release. An outcome has no actor, action, visibleTo, or next",
+  "steps[].reachedBy": "For an outcome: the transactions or the deadline that reach it, shown in its details",
+  "steps[].reachedBy[].actor": "The role that submits the transaction",
+  ...exercise("steps[].reachedBy[].exercise", "The choice that reaches the outcome"),
+  "steps[].reachedBy[].deadline":
+    "A deadline that reaches the outcome when it passes, in a few words, such as settleBefore passes. Give it instead of an actor and an exercise",
 };

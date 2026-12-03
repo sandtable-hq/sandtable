@@ -597,15 +597,15 @@ Calls `POST /api/ledger/units/:unit/contracts/:contractId`.
 | `party` | no | text | body | The contract as this party sees it. A party alias from the spec's seed, such as alice, or a party id. |
 | `template` | no | text | body | The contract's template, so only updates that touch it are read: Module:Template, #package-name:Module:Template, or a full template id. |
 
-### `sandtable workflow`
+### `sandtable lineage`
 
 Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others.
 
 ```sh
-sandtable workflow <unit> <updateId> [party]
+sandtable lineage <unit> <updateId> [party]
 ```
 
-Calls `POST /api/ledger/units/:unit/updates/:updateId/workflow`.
+Calls `POST /api/ledger/units/:unit/updates/:updateId/lineage`.
 
 | Argument | Required | Read as | Sent in | Description |
 | --- | --- | --- | --- | --- |
@@ -1044,6 +1044,35 @@ Calls `GET /api/wallet`.
 | --- | --- | --- | --- | --- |
 | `app` | no | text | query string | Only this app's accounts and their transactions. Requests that wait for approval and connected dApps are always listed. Several apps separated by commas. |
 
+## Workflows commands
+
+From the workflows feature, in `features/workflows/shared`. Each prints the daemon's answer as JSON.
+
+### `sandtable workflows check`
+
+List the workflow specs the network's app specs list, with every problem in them: files that cannot be read, the rules of sandtable-workflow/v1, and template, interface, and choice names the network's DARs do not have, with the closest names they do have.
+
+```sh
+sandtable workflows check
+```
+
+Takes no arguments. Calls `GET /api/workflows`.
+
+### `sandtable workflows read`
+
+Show one workflow spec as Sandtable read it: its roles, steps, legs, outcomes, and run keys, with the problems of its file. Write and fix the file itself; Sandtable reads it again on every call.
+
+```sh
+sandtable workflows read <app> <id>
+```
+
+Calls `GET /api/workflows/:app/:id`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `app` | yes | text | path | The app whose spec lists the workflow, such as dex. |
+| `id` | yes | text | path | The workflow's id, such as dvp. |
+
 ## What `sandtable help` prints
 
 ```text
@@ -1097,7 +1126,7 @@ Commands from the ledger feature
   ledger collectors [app]                                                   Show each unit's update collector: its state, how far it has read, and the record time reached per synchronizer
   privacy <updateId>                                                        Ask every participant's node about one update id: sees (with events and parties), no events, not linked then, or unknown with the reason. No events means no ledger events for the parties hosted there, not that nothing of the transaction reached that participant
   contract <unit> <contractId> [party] [template]                           Show one contract's lifecycle on a unit, read from its node: the transaction that created it with its arguments, signatories, and observers, every exercise, the one that archived it, and whether it is active. Says what the search did not cover
-  workflow <unit> <updateId> [party]                                        Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others
+  lineage <unit> <updateId> [party]                                         Show the transactions around one: those that created the contracts it used, and those that later used the contracts it created, on this unit and, where its view ends, on the others
   ledger types <templateId>                                                 Show a template's fields and choices with their types, read from the DARs the spec's seed names. Contracts of a template no such DAR holds are shown as the node returns them
   ledger recent [unit] [party] [template] [limit] [app] [--hideAutomation]  List the newest updates across units, one entry per unit that holds each, filtered by unit, party, template, or app, with the apps each update belongs to
   ledger parties <unit>                                                     List the parties a unit's participant knows, with the aliases from the spec
@@ -1136,6 +1165,10 @@ Commands from the traffic feature
 
 Commands from the wallet feature
   wallet [app]  Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it listens, the accounts (each seed user with a primary party), the dApps connected to it, the requests that wait for your approval on the Wallet screen, and the last transactions with their update ids or errors
+
+Commands from the workflows feature
+  workflows check            List the workflow specs the network's app specs list, with every problem in them: files that cannot be read, the rules of sandtable-workflow/v1, and template, interface, and choice names the network's DARs do not have, with the closest names they do have
+  workflows read <app> <id>  Show one workflow spec as Sandtable read it: its roles, steps, legs, outcomes, and run keys, with the problems of its file. Write and fix the file itself; Sandtable reads it again on every call
 
 Flags
   --root <dir>             the project directory with sandtable.json (default: the current directory)

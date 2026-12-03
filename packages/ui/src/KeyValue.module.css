@@ -43,8 +43,10 @@
   gap: var(--st-space-4) var(--st-space-5);
 }
 
+/* A fact keeps its value right under its label, even when a neighbor in the row is taller. */
 .stacked .item {
   display: grid;
+  align-content: start;
   gap: 2px;
   min-width: 0;
 }

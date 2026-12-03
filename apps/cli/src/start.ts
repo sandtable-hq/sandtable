@@ -34,7 +34,7 @@ import {
   type Problem,
 } from "@sandtable/model";
 import { ensureAppSpecs, ensureDownloads, homePaths } from "@sandtable/home";
-import { SPEC_FILE, networkPaths, readDaemonInfo, readSpec, readTextIfExists, type DaemonInfo } from "@sandtable/store";
+import { SPEC_FILE, networkPaths, readDaemonInfo, readSpec, readTextIfExists, readWorkflows, type DaemonInfo } from "@sandtable/store";
 import { CliError, connect, type DaemonClient, type FetchLike } from "./client.ts";
 
 // A daemon `start` started, running as a child process.
@@ -122,6 +122,10 @@ export interface CheckResult {
   problems: Problem[];
   // For a valid v1 spec, which is refused: the same network as a v2 sandtable.json, to copy.
   v2Form: string | null;
+  // The workflow specs the apps list, and their problems. Apart from the network's problems: a
+  // workflow spec never changes the network, so a broken one stops nothing from starting.
+  workflows: number;
+  workflowProblems: Problem[];
 }
 
 // Where files named by URL are cached, and how they are fetched. Absent: a spec that names a file by
@@ -174,16 +178,25 @@ async function appSpecProblems(specPath: string, root: string, io: DownloadIo): 
 // since its paths mean nothing before. With apps, DARs come from several files, so their problems
 // name the DAR, not a place in one file.
 export async function checkProject(root: string, specPath: string, downloads: DownloadIo = {}): Promise<CheckResult> {
+  const none = { workflows: 0, workflowProblems: [] };
   const apps = await appSpecProblems(specPath, root, downloads);
-  if (apps.length > 0) return { spec: null, apps: [], problems: apps, v2Form: null };
+  if (apps.length > 0) return { spec: null, apps: [], problems: apps, v2Form: null, ...none };
   const read = await readSpec(specPath);
-  if (!read.ok) return { spec: null, apps: [], problems: read.problems, v2Form: v2FormOf(read.raw) };
+  if (!read.ok) return { spec: null, apps: [], problems: read.problems, v2Form: v2FormOf(read.raw), ...none };
   // With apps, the merged seed's DARs come from several files: a place in it is in none of them.
   const composed = read.apps.length > 0;
   const placed = (problems: Problem[]): Problem[] => (composed ? problems.map((problem) => ({ path: "", message: problem.message })) : problems);
   const fetched = await downloadProblems(read.spec, root, downloads);
-  if (fetched.length > 0) return { spec: read.spec, apps: read.apps, problems: placed(fetched), v2Form: null };
-  return { spec: read.spec, apps: read.apps, problems: placed(await fileProblems(read.spec, root)), v2Form: null };
+  if (fetched.length > 0) return { spec: read.spec, apps: read.apps, problems: placed(fetched), v2Form: null, ...none };
+  const workflows = await readWorkflows(dirname(specPath), read);
+  return {
+    spec: read.spec,
+    apps: read.apps,
+    problems: placed(await fileProblems(read.spec, root)),
+    v2Form: null,
+    workflows: read.workflows.length,
+    workflowProblems: workflows.ok ? [] : workflows.problems,
+  };
 }
 
 // A valid v1 spec as a v2 sandtable.json, or null for anything else.
@@ -239,7 +252,18 @@ export async function runCheck(io: LocalIo & { fetch?: FetchLike }, folder: stri
     return 1;
   }
   io.out(`${spec} is ready to start: ${result.spec === null ? "" : summaryOf(result.spec, result.apps)}. Every file it names is there.`);
+  if (result.workflowProblems.length > 0) {
+    io.err(workflowProblemsLine(result));
+    for (const line of problemLines(basename(spec), result.workflowProblems)) io.err(line);
+    return 1;
+  }
+  if (result.workflows > 0) io.out(`Its ${result.workflows === 1 ? "workflow spec is" : `${result.workflows} workflow specs are`} sound.`);
   return 0;
+}
+
+function workflowProblemsLine(result: CheckResult): string {
+  const count = result.workflowProblems.length;
+  return `Its workflow specs have ${count} problem${count === 1 ? "" : "s"}. They change nothing on the network, which starts without them, but the Workflows screen shows only the sound ones:`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -311,6 +335,10 @@ export async function runStart(io: StartIo, given: string | undefined, bringUp: 
     return 1;
   }
   const network = checked.spec.name;
+  if (checked.workflowProblems.length > 0) {
+    io.err(workflowProblemsLine(checked));
+    for (const line of problemLines(basename(spec), checked.workflowProblems)) io.err(line);
+  }
 
   // A daemon that already runs for this network is used as it is, and keeps running afterwards.
   let child: DaemonProcess | null = null;
