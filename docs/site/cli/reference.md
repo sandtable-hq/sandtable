@@ -56,6 +56,22 @@ sandtable check [folder]
 | --- | --- | --- |
 | `folder` | no | The project's folder, or its spec file (default: the current directory). |
 
+### `sandtable docs`
+
+Open Sandtable's documentation in the browser: the copy that comes with this Sandtable, so it describes the version you run. It needs no network connection.
+
+```sh
+sandtable docs [page]
+```
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `page` | no | A page, such as start/install or ui/traffic (default: the overview). |
+
+| Flag | Description |
+| --- | --- |
+| `--print` | Print the documentation's address instead of opening it. |
+
 ## Core commands
 
 These commands come with the CLI. `up`, `down`, `approve`, and `plan` print what a plan interrupts or loses before anything is approved.
@@ -212,7 +228,7 @@ From the agents feature, in `features/agents/shared`. Each prints the daemon's a
 
 ### `sandtable agents`
 
-List the agents that may use Sandtable through MCP, with their access and when each was last let in.
+List the agents that may use Sandtable through MCP, with their access and when each was last used.
 
 ```sh
 sandtable agents
@@ -961,6 +977,55 @@ sandtable topology admin refresh
 
 Takes no arguments. Calls `POST /api/topology/admin/refresh`.
 
+## Traffic commands
+
+From the traffic feature, in `features/traffic/shared`. Each prints the daemon's answer as JSON.
+
+### `sandtable traffic prices`
+
+Show MainNet's traffic fees and prices from Sandtable's dated snapshot: the free allowance, the price per MB in USD and Canton Coin, the minimum top-up, and when and where they were read.
+
+```sh
+sandtable traffic prices
+```
+
+Takes no arguments. Calls `GET /api/traffic/prices`.
+
+### `sandtable traffic params`
+
+Show the synchronizer's traffic parameters: the free allowance and its window, the scaling factor, the base event cost, and whether confirmation responses are free.
+
+```sh
+sandtable traffic params
+```
+
+Takes no arguments. Calls `GET /api/traffic/parameters`.
+
+### `sandtable traffic tx`
+
+Show what a transaction cost: each envelope as the sequencer charged it, the views on it and the participants it went to, and the size that gives each cost.
+
+```sh
+sandtable traffic tx <updateId> [unit]
+```
+
+Calls `POST /api/traffic/transactions/:updateId`.
+
+| Argument | Required | Read as | Sent in | Description |
+| --- | --- | --- | --- | --- |
+| `updateId` | yes | text | path | The transaction's update id. |
+| `unit` | no | text | body | The unit to read the update from. Without it, every participant unit is asked. |
+
+### `sandtable traffic members`
+
+Show every member's traffic on the synchronizer now, the samples the daemon took since it started, and for each participant what it spent between samples beyond its transactions.
+
+```sh
+sandtable traffic members
+```
+
+Takes no arguments. Calls `GET /api/traffic/members`.
+
 ## Wallet commands
 
 From the wallet feature, in `features/wallet/shared`. Each prints the daemon's answer as JSON.
@@ -984,10 +1049,11 @@ Calls `GET /api/wallet`.
 ```text
 Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 
-Starting Sandtable, with no daemon to call first
+Without a daemon to call first
   start [folder]  Start Sandtable for a project folder on this machine: check its spec, and with a sandtable/v2 spec every app spec it lists, put the app specs and DARs it names by URL in place, each checked against its sha256, start Sandtable for the folder and stay in the foreground, print its address, and bring the network up as up does, asking before it approves (or take --yes). Ctrl-C stops Sandtable and says what of the network keeps running
   daemon          Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. start starts one for you; this is for running one by itself
   check [folder]  Check a project without a daemon: the spec is valid, and with a sandtable/v2 spec every app spec it lists and the rules across them, every DAR it names exists (an app spec or DAR named by URL is downloaded and checked against its sha256 first), and every DAR has the sha256 its entry gives. Prints every problem with its file and path
+  docs [page]     Open Sandtable's documentation in the browser: the copy that comes with this Sandtable, so it describes the version you run. It needs no network connection
 
 Commands
   status [app]                         Show hosts and units, with their observed status
@@ -1003,7 +1069,7 @@ Commands
   down                                 Stop every unit, keeping their data. Prints what is interrupted, then approves
 
 Commands from the agents feature
-  agents                      List the agents that may use Sandtable through MCP, with their access and when each was last let in
+  agents                      List the agents that may use Sandtable through MCP, with their access and when each was last used
   agents add <name> [access]  Give an agent its own token. Prints the token once, with the command that connects Claude Code and the JSON other MCP clients take
   agents revoke <name>        Revoke an agent's token. It loses access at once, and its MCP server stops working until it is added again
 
@@ -1061,6 +1127,12 @@ Commands from the topology feature
   topology members [synchronizer]                                List each synchronizer's sequencers, mediators, and participants from the Admin API, with the nodes that list each one. A node that could not be read is listed as unknown, never as missing.
   topology transactions [store] [mapping] [unit] [text] [limit]  List topology transactions per store, newest first, from the Admin API of the SV and every validator, with the nodes that hold each one.
   topology admin refresh                                         Read members and topology transactions from every node's Admin API again, instead of from the cache of the last few seconds.
+
+Commands from the traffic feature
+  traffic prices                Show MainNet's traffic fees and prices from Sandtable's dated snapshot: the free allowance, the price per MB in USD and Canton Coin, the minimum top-up, and when and where they were read
+  traffic params                Show the synchronizer's traffic parameters: the free allowance and its window, the scaling factor, the base event cost, and whether confirmation responses are free
+  traffic tx <updateId> [unit]  Show what a transaction cost: each envelope as the sequencer charged it, the views on it and the participants it went to, and the size that gives each cost
+  traffic members               Show every member's traffic on the synchronizer now, the samples the daemon took since it started, and for each participant what it spent between samples beyond its transactions
 
 Commands from the wallet feature
   wallet [app]  Show Sandtable's CIP-103 wallet: the endpoint URL to give a dApp and whether it listens, the accounts (each seed user with a primary party), the dApps connected to it, the requests that wait for your approval on the Wallet screen, and the last transactions with their update ids or errors

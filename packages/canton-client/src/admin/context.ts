@@ -6,7 +6,7 @@ import { grpcAddressOf, type EndpointsOf } from "../endpoints.ts";
 import { object, type WireObject } from "../wire.ts";
 import { grpcError } from "./errors.ts";
 import type { AdminService } from "./protos.ts";
-import { unary, type GrpcTransport } from "./transport.ts";
+import { serverStream, unary, type GrpcTransport } from "./transport.ts";
 import type { ServiceError } from "@grpc/grpc-js";
 
 export interface AdminContext {
@@ -52,4 +52,36 @@ export async function adminCall<T>(ctx: AdminContext, service: AdminService, met
     throw grpcError(outcome.error, what, address);
   }
   return options.decode(object(outcome.response, what), what);
+}
+
+export interface AdminStreamOptions<T> {
+  // Reads one decoded message. Null skips it.
+  decode(message: WireObject, where: string): T | null;
+  // True for a message after which nothing more is read.
+  last?(message: WireObject): boolean;
+  limit: number;
+  idleMs: number;
+  timeoutMs?: number;
+}
+
+// A server stream read for what the node has now (transport.ts, serverStream), each message decoded,
+// or its error mapped to a NodeError.
+export async function adminStream<T>(ctx: AdminContext, service: AdminService, method: string, request: object, options: AdminStreamOptions<T>): Promise<T[]> {
+  const address = ctx.address();
+  const what = `${method} on ${ctx.unit}'s ${ctx.endpoint}`;
+  const outcome = await serverStream(ctx.transport, {
+    address,
+    service,
+    method,
+    request,
+    limit: options.limit,
+    idleMs: options.idleMs,
+    ...(options.last === undefined ? {} : { last: (message: unknown) => options.last?.(object(message, what)) === true }),
+    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+  });
+  if (!outcome.ok) throw grpcError(outcome.error, what, address);
+  return outcome.responses.flatMap((message) => {
+    const value = options.decode(object(message, what), what);
+    return value === null ? [] : [value];
+  });
 }

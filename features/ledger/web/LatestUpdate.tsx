@@ -53,7 +53,7 @@ export function LatestUpdate({ ctx, unit, party, after, onBack, onViewAs, onOpen
             title={`No update${whose}${since} yet`}
             description={
               following
-                ? "This page opens it as soon as Sandtable's collector reads one: run the step that makes it, and keep this page open."
+                ? "Run the step that makes it and keep this page open. The page opens the update as soon as Sandtable's collector reads it."
                 : "Sandtable's collector of this unit is not up to date, so one may exist that it has not read yet. This page opens it once the collector reads it."
             }
             actions={
@@ -72,9 +72,9 @@ export function LatestUpdate({ ctx, unit, party, after, onBack, onViewAs, onOpen
     <div className={styles.stackTight}>
       <p className={styles.sinceLine} role="status">
         <span>
-          The newest update on {unit}
+          This page found the newest update on {unit}
           {whose}
-          {since}, as this page found it: offset <span className={styles.mono}>{current.offset}</span>.
+          {since} at offset <span className={styles.mono}>{current.offset}</span>.
         </span>
       </p>
       {newer ? (

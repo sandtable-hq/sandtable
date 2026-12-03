@@ -11,6 +11,12 @@
 // party. So the step first lists the participant's parties and takes one with the hint, which is
 // what a step interrupted between the allocation and saving state finds when it runs again.
 //
+// Sandtable's admin user gets CanActAs for each party on the validator that allocates it, as the
+// Deploy screen's allocation does, so the command form can submit as a seed party. ParticipantAdmin
+// alone cannot submit as a party ("Give the user rights to each party", the JSON Ledger API tutorial
+// on docs.canton.network; the hosting suite's first run got 403 without it). A party allocated now
+// gets it in the same call; one found already allocated gets it granted when it lacks it.
+//
 // A DAR's path stays as the spec writes it, relative to the spec's folder, in its seed key, and a DAR
 // named by URL is keyed by its URL (model darKeyOf). The step reads the file, or the checked copy of
 // the download (model darFileOf), resolved against `ctx.specDir`, and refuses one whose sha256 differs
@@ -158,6 +164,7 @@ export function seedPartiesStep(id: string): StepDef {
       const unit = unitState(ctx, id);
       const ledger = ctx.nodes.ledger(id, { userId: ADMIN_USER });
       let listed: { party: string; local: boolean }[] | null = null;
+      let adminRights: LedgerRight[] | null = null;
       const failures: string[] = [];
       for (const entry of partiesOn(ctx.spec, id)) {
         const key = partyKey(entry.alias);
@@ -169,11 +176,18 @@ export function seedPartiesStep(id: string): StepDef {
           let party = listed.find((item) => item.local && item.party.startsWith(`${hint}::`))?.party;
           if (party === undefined) {
             const synchronizerId = await synchronizerFor(ledger, entry);
-            party = await ledger.allocateParty({ hint, ...(synchronizerId === undefined ? {} : { synchronizerId }) });
+            party = await ledger.allocateParty({ hint, grantActAsTo: ADMIN_USER, ...(synchronizerId === undefined ? {} : { synchronizerId }) });
             listed.push({ party, local: true });
             ctx.log(`allocated ${entry.alias} on ${id}: ${party}`);
           } else {
             ctx.log(`${entry.alias} is already on ${id}: ${party}`);
+            adminRights ??= await ledger.rights(ADMIN_USER);
+            const found = party;
+            if (!adminRights.some((right) => right.kind === "actAsAnyParty" || (right.kind === "actAs" && right.party === found))) {
+              await ledger.grantRights(ADMIN_USER, [{ kind: "actAs", party }]);
+              adminRights.push({ kind: "actAs", party });
+              ctx.log(`granted ${ADMIN_USER} act-as ${entry.alias} on ${id}`);
+            }
           }
           unit.parties[entry.alias] = party;
           record(unit, key, fingerprint, null);

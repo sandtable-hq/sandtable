@@ -1,8 +1,9 @@
 // `sandtable <command>`: a thin client over the control API. Every command is a CliCommand; the core's
 // have runners that print for people, the features' are called through their routes generically.
 
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   ENV_FORMATS,
   EnvNameClash,
@@ -65,6 +66,11 @@ export interface CliIo {
   // The Sandtable home (packages/home sandtableHome), where DARs named by URL are cached. Absent: a
   // spec that names one cannot be checked or started.
   home?: string;
+  // docs: the built documentation site's index.html (packages/install docsDist), and how to open an
+  // address in the person's browser, which resolves false when it could not. Absent: docs prints the
+  // address instead.
+  docsIndex?: string;
+  openUrl?: (url: string) => Promise<boolean>;
 }
 
 // Exit codes: 0 done, 1 failed, 2 usage, 3 waiting for an approval this command did not give.
@@ -139,7 +145,7 @@ export function helpText(table: CommandTable): string {
     const width = Math.max(...usages.map((usage) => usage.length));
     return items.map((item, index) => `  ${(usages[index] ?? "").padEnd(width)}  ${item.command.summary}`);
   };
-  const lines = ["Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]", "", "Starting Sandtable, with no daemon to call first"];
+  const lines = ["Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]", "", "Without a daemon to call first"];
   lines.push(...rows(LOCAL_COMMANDS.map((command) => ({ command }))));
   lines.push("", "Commands");
   lines.push(...rows(table.commands.filter((item) => item.feature === null)));
@@ -688,7 +694,33 @@ function reported(io: CliIo, error: unknown): number {
   throw error;
 }
 
-// `start` and `check`: they find their project from the folder they are given, not from --root.
+// docs: the documentation that comes with this Sandtable, opened as a file in the browser, or its
+// address printed. A page is a path such as start/install, the site's route after "#/".
+async function runDocs(io: CliIo, page: string | undefined, print: boolean): Promise<number> {
+  if (page !== undefined && !/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(page)) throw new CliError(`a page is a path such as start/install, not ${page}`, EXIT.usage);
+  if (io.docsIndex === undefined) throw new CliError("this CLI does not know where its documentation is");
+  try {
+    await access(io.docsIndex);
+  } catch {
+    throw new CliError(
+      `the documentation is not built: ${io.docsIndex} is missing. In a checkout, build it with npm run build -w apps/docs, or serve it with npm run docs`,
+    );
+  }
+  const url = `${pathToFileURL(io.docsIndex).href}${page === undefined ? "" : `#/${page}`}`;
+  if (print || io.openUrl === undefined) {
+    io.out(url);
+    return EXIT.ok;
+  }
+  if (await io.openUrl(url)) {
+    io.out(`Opened the documentation: ${url}`);
+    return EXIT.ok;
+  }
+  io.out(`Could not open a browser. Open this address: ${url}`);
+  return EXIT.ok;
+}
+
+// `start`, `check`, and `docs`: they need no --root. start and check find their project from the
+// folder they are given.
 async function runLocal(command: LocalCommand, argv: string[], io: CliIo): Promise<number> {
   // The daemon reads its own flags: they pass through untouched.
   if (command.name === "daemon") {
@@ -697,11 +729,12 @@ async function runLocal(command: LocalCommand, argv: string[], io: CliIo): Promi
     return await io.runDaemon(argv.slice(index + 1));
   }
   try {
-    const { words, flags } = parseArgv(argv);
+    const { words, flags } = parseArgv(argv, command.name === "docs" ? new Set([...BOOLEAN_FLAGS, "print"]) : BOOLEAN_FLAGS);
     const given = words.slice(1);
     if (given.length > command.arguments.length)
       throw new CliError(`too many arguments for "${command.name}": ${given.slice(command.arguments.length).join(" ")}`, EXIT.usage);
     if (command.name === "check") return await runCheck(io, given[0]);
+    if (command.name === "docs") return await runDocs(io, given[0], flags["print"] === true);
     const up = CORE_RUNNERS["up"];
     const upCommand = buildTable([]).commands.find((item) => item.command.name === "up")?.command;
     if (up === undefined || upCommand === undefined) throw new CliError("this CLI has no up command");

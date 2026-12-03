@@ -8,7 +8,8 @@ import type { ScreenProps, WebModule } from "@sandtable/model";
 const deployModule: WebModule<ComponentType<ScreenProps>> = {
   // The same name as DEPLOY_FEATURE in shared/routes.ts, written out to keep this file light.
   name: "deploy",
-  nav: { label: "Deploy", path: "/deploy", order: 20, section: "main" },
+  // Below Permissions (50), above Connect (52).
+  nav: { label: "Deploy", path: "/deploy", order: 51, section: "main" },
   screen: () => import("./DeployScreen.tsx").then((m) => m.DeployScreen),
 };
 

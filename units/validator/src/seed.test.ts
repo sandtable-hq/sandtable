@@ -108,6 +108,53 @@ test("parties are allocated with the alias as hint and recorded; running again c
   assert.equal(nodes.callLog().length, calls, "a rerun asks nothing of the node");
 });
 
+test("Sandtable's admin user can act as every seed party on its validator, so the command form can submit", async () => {
+  const nodes = world();
+  const spec = specWith({ parties: [{ alias: "alice", on: "bank-a" }] });
+  const state = stateOf();
+  await run(seedPartiesStep("bank-a"), contextOf(spec, state, nodes));
+  const alice = state.units["bank-a"]!.parties["alice"]!;
+  const admin = nodes.ledger("bank-a", { userId: "ledger-api-user" });
+  assert.deepEqual(
+    (await admin.rights("ledger-api-user")).filter((right) => right.kind === "actAs"),
+    [{ kind: "actAs", party: alice }],
+  );
+  // The fake checks rights as the node does: the admin right alone does not let it submit.
+  const update = await admin.submit({
+    actAs: [alice],
+    readAs: [],
+    synchronizerId: null,
+    commandId: "c1",
+    commands: [{ kind: "create", templateId: "pkg:Main:Asset", arguments: { owner: alice } }],
+  });
+  assert.equal(update.header.kind, "transaction");
+});
+
+test("a party found already allocated gets the admin user's act-as right when it lacks it, once", async () => {
+  const nodes = world();
+  const earlier = nodes.allocate("bank-a", "alice");
+  const state = stateOf();
+  const admin = nodes.ledger("bank-a", { userId: "ledger-api-user" });
+  await assert.rejects(
+    admin.submit({
+      actAs: [earlier],
+      readAs: [],
+      synchronizerId: null,
+      commandId: "c0",
+      commands: [{ kind: "create", templateId: "pkg:Main:Asset", arguments: { owner: earlier } }],
+    }),
+    /cannot act as/,
+  );
+  await run(seedPartiesStep("bank-a"), contextOf(specWith({ parties: [{ alias: "alice", on: "bank-a" }] }), state, nodes));
+  assert.deepEqual(
+    (await admin.rights("ledger-api-user")).filter((right) => right.kind === "actAs"),
+    [{ kind: "actAs", party: earlier }],
+  );
+  // The entry changes, so the step runs again: the right is there, and nothing is granted twice.
+  await run(seedPartiesStep("bank-a"), contextOf(specWith({ parties: [{ alias: "alice", on: "bank-a", permission: "submission" }] }), state, nodes));
+  assert.equal(nodes.callLog().filter((call) => call.endsWith("grantRights")).length, 1);
+});
+
 test("a party allocated before a crash is found by its hint, never allocated twice", async () => {
   const nodes = world();
   const earlier = nodes.allocate("bank-a", "alice");

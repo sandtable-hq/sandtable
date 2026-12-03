@@ -253,7 +253,7 @@ function UnitUsersCard({ ctx, base, unit, onGrant, onRevoke, onAdopt, onDelete, 
 }
 
 function RightChips({ user, chips, onRevoke }: { user: UserView; chips: Chip[]; onRevoke: (chip: Chip) => void }) {
-  if (chips.length === 0) return <span className={styles.muted}>no rights: every request is refused</span>;
+  if (chips.length === 0) return <span className={styles.muted}>no rights, so every request is refused</span>;
   return (
     <span className={styles.chips}>
       {chips.map((chip) => (
@@ -312,7 +312,7 @@ function GrantDialog({ ctx, target, onClose }: { ctx: WebContext; target: GrantT
       open
       onClose={busy ? () => {} : onClose}
       title={`Grant a right to ${target.user.id}`}
-      description={`On ${target.user.unit}. Granting adds access and interrupts nothing.`}
+      description={`On ${target.user.unit}. Granting adds access without interrupting anything.`}
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>
@@ -586,7 +586,7 @@ function AdoptDialog({ ctx, target, onClose }: { ctx: WebContext; target: UserVi
       open={target !== null}
       onClose={busy ? () => {} : onClose}
       title={target === null ? "Add to spec" : `Add the user "${target.id}" to the spec`}
-      description="Writes the user, and the parties its rights name, into the spec's seed. Nothing on the network changes."
+      description="Writes the user, and the parties its rights name, into the spec's seed, without changing the network."
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>
@@ -683,7 +683,7 @@ function CreateUserDialog({ ctx, open, units, onClose }: { ctx: WebContext; open
         </div>
         <TextField
           label="Rights"
-          hint={`Comma-separated, such as actAs:alice, readAs:bob, readAsAnyParty, participantAdmin. Parties by alias or id.${aliases.length > 0 ? ` Aliases on ${current.unit}: ${aliases.join(", ")}.` : ""}`}
+          hint={`Comma-separated, such as actAs:alice, readAs:bob, readAsAnyParty, participantAdmin. Name parties by alias or id.${aliases.length > 0 ? ` Aliases on ${current.unit}: ${aliases.join(", ")}.` : ""}`}
           value={form.rights}
           onChange={set("rights")}
           error={problems.rights ?? (form.rights !== "" ? checked.problems.rights : undefined)}

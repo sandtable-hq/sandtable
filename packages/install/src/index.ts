@@ -4,14 +4,15 @@
 //
 //   a checkout    the repository, where Node runs the TypeScript sources
 //   the package   the npm package tools/package builds, which holds the same runtime modules at the
-//                 same paths, compiled to JavaScript, next to the built web app, stacks/, presets/,
-//                 and samples/. Node strips types only outside node_modules, so an
+//                 same paths, compiled to JavaScript, next to the built web app, the built docs
+//                 site, stacks/, presets/, and samples/. Node strips types only outside node_modules, so an
 //                 installed package must hold JavaScript
 //
 // Which one runs is told by this module's own file: index.ts in a checkout, index.js in the package.
 // Everything that finds a file of Sandtable's own, rather than of a project, asks here: the features
 // to discover, the daemon `start` starts, the MCP server the Agents screen hands out, the web app the
-// daemon serves, the stack manifests, the presets, the samples, and the version.
+// daemon serves, the docs `sandtable docs` opens, the stack manifests, the presets, the samples, and
+// the version.
 
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
@@ -29,6 +30,12 @@ export interface Install {
   // The built web app the daemon serves. In a checkout it exists once `npm run build -w apps/web`
   // has run; the package always holds it.
   webDist: string;
+  // The built documentation site, plain files that open from file://. In a checkout it exists once
+  // `npm run build -w apps/docs` has run; the package always holds it.
+  docsDist: string;
+  // The documentation's Markdown pages and nav.json, which the MCP server's docs tools read. Both
+  // trees hold them.
+  docsPages: string;
   // stacks/<id>.json, the stack manifests.
   stacks: string;
   // Ready-made specs.
@@ -57,6 +64,8 @@ export function installAt(file: string): Install {
     moduleExtension: extension,
     features: join(root, "features"),
     webDist: join(root, "apps", "web", "dist"),
+    docsDist: join(root, "apps", "docs", "dist"),
+    docsPages: join(root, "docs", "site"),
     stacks: join(root, "stacks"),
     presets: join(root, "presets"),
     samples: join(root, "samples"),

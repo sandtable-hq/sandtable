@@ -112,7 +112,7 @@ export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
       {stream !== "open" ? (
         <Callout tone="unknown" title={`The event stream is ${stream}`}>
           <p className={styles.reason}>
-            New updates do not arrive here until it is open again. What is shown is what had arrived, and anything newer is unknown.
+            New updates arrive here once it is open again. Until then, the list shows what had arrived, and anything newer is unknown.
           </p>
         </Callout>
       ) : null}
@@ -127,7 +127,7 @@ export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
           }
         >
           <p className={styles.reason}>
-            {dropped.map(([unit, n]) => `${n} on ${unit}`).join(", ")} arrived faster than they are sent one by one. Read again to see the newest {LIMIT}.
+            {dropped.map(([unit, n]) => `${n} on ${unit}`).join(", ")} arrived too fast to send one by one. Read again to see the newest {LIMIT}.
           </p>
         </Callout>
       ) : null}
@@ -151,8 +151,8 @@ export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
           footer={
             <p className={styles.footerText}>
               Newest first by record time, at most {LIMIT}
-              {appFilter.selected.length > 0 ? `, of which those of ${appFilter.selected.map(appFilter.titleOf).join(" and ")}` : ""}. One row per update id;
-              offsets are per unit.
+              {appFilter.selected.length > 0 ? `, showing those of ${appFilter.selected.map(appFilter.titleOf).join(" and ")}` : ""}. Each row is one update id,
+              and offsets are per unit.
             </p>
           }
         >
@@ -169,7 +169,7 @@ export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
                 compact
                 icon="ledger"
                 title="Nothing yet"
-                description="No update Sandtable has indexed matches. New ones appear here as the collectors read them."
+                description="No update in Sandtable's index matches. New ones appear here as the collectors read them."
               />
             }
           />

@@ -24,6 +24,7 @@
         "ui/topology",
         "ui/deploy",
         "ui/ledger",
+        "ui/traffic",
         "ui/permissions"
       ]
     },

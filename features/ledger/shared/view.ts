@@ -25,7 +25,7 @@ export interface CollectorPresentation {
 }
 
 const COLLECTOR_PRESENTATION: Record<CollectorState, CollectorPresentation> = {
-  idle: { label: "idle", tone: "neutral", glyph: "ring", meaning: "Not reading yet: the unit is not running.", data: "stale" },
+  idle: { label: "idle", tone: "neutral", glyph: "ring", meaning: "Not reading yet because the unit is not running.", data: "stale" },
   connecting: { label: "connecting", tone: "busy", glyph: "spinner", meaning: "Connecting to the node.", data: "stale" },
   "catching-up": {
     label: "catching up",
@@ -42,7 +42,13 @@ const COLLECTOR_PRESENTATION: Record<CollectorState, CollectorPresentation> = {
     meaning: "Up to date with the node, but the node is behind the rest of the network on a synchronizer.",
     data: "behind",
   },
-  paused: { label: "paused", tone: "neutral", glyph: "square", meaning: "Not reading: the unit is stopped. The list is as of the last read.", data: "stale" },
+  paused: {
+    label: "paused",
+    tone: "neutral",
+    glyph: "square",
+    meaning: "Not reading because the unit is stopped. The list is as of the last read.",
+    data: "stale",
+  },
   offline: {
     label: "offline",
     tone: "unknown",

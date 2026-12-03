@@ -254,7 +254,8 @@ export function ArgumentsEditor({
       ) : (
         <>
           {misfit.length > 0 ? (
-            <Callout tone="warn" title="The JSON arguments did not fit the form, so it starts empty" role="status">
+            <Callout tone="warn" title="The JSON arguments did not fit the form" role="status">
+              <p className={styles.note}>The form starts empty instead.</p>
               <p className={styles.note}>{misfit.map((problem) => `${problem.path === "" ? "" : `${problem.path}: `}${problem.message}`).join("; ")}</p>
             </Callout>
           ) : null}

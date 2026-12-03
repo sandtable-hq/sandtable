@@ -316,7 +316,7 @@ export function decodeArguments(payload: unknown, types: TemplateTypesResponse |
   const notes: string[] = [];
   const lookup = lookupIn(types.dataTypes);
   const fields = recordFields(types.fields, payload, lookup, notes, EMPTY, 0);
-  if (fields === null) return untyped(payload, isParty, `The node's value is not a record, as the DAR's type ${types.module}:${types.name} is.`);
+  if (fields === null) return untyped(payload, isParty, `The DAR's type ${types.module}:${types.name} is a record, but the node's value is not.`);
   return { value: { kind: "record", type: `${types.module}:${types.name}`, fields }, typed: true, notes };
 }
 
@@ -335,7 +335,8 @@ export function decodeChoiceValue(
 ): Decoded {
   const found = findChoice(types, choice);
   if (types?.status !== "read") return untyped(value, isParty, whyUntyped(types));
-  if (found === null) return untyped(value, isParty, `The DAR's template ${types.module}:${types.name} has no choice ${choice}: it may be an interface's.`);
+  if (found === null)
+    return untyped(value, isParty, `The DAR's template ${types.module}:${types.name} has no choice ${choice}, so it may belong to an interface.`);
   const notes: string[] = [];
   return { value: showTyped(found[part], value, lookupIn(types.dataTypes), notes), typed: true, notes };
 }

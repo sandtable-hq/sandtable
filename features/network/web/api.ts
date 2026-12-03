@@ -105,13 +105,13 @@ export function describeFailure(error: unknown): CallFailure {
 export function failureTitle(failure: CallFailure, action: string): string {
   switch (failure.code) {
     case "stale-revision":
-      return `The spec changed since this view was loaded, so ${action} was not asked for. Look at the network again and retry.`;
+      return `The spec changed since this view was loaded, so ${action} did not go through. Check the network and try again.`;
     case "busy":
-      return `Another operation holds the network, so ${action} was not asked for. Retry when it is done.`;
+      return `Another operation holds the network, so ${action} did not go through. Try again when it is done.`;
     case "invalid-spec":
-      return `The daemon refused ${action}: it would make the spec invalid.`;
+      return `The daemon refused ${action}, because it would make the spec invalid.`;
     case "unreachable":
-      return `The daemon could not be reached, so ${action} was not asked for.`;
+      return `The daemon could not be reached, so ${action} did not go through.`;
     default:
       return `The daemon refused ${action}.`;
   }

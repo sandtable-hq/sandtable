@@ -14,8 +14,7 @@ The built site is plain files: routes live in the URL's hash, asset paths are re
 
 | Path | Holds |
 | --- | --- |
-| `src/site.ts`, `src/links.ts` | The site from `nav.json` and the pages, links between pages, hash routes, and the checks the tests run |
-| `src/search.ts` | The search index over titles, headings, and text, and its ranking |
+| `packages/doc-pages` | The site from `nav.json` and the pages, links between pages, hash routes, the checks the tests run, and search. Shared with the MCP server's documentation tools |
 | `src/components/` | The layout, the page, "On this page", and the search dialog, on the UI kit's tokens and components. A page's text is the kit's `Markdown`, with the site's own classes, heading anchors, and links |
 | `src/content.ts` | The pages and `nav.json`, bundled at build time with `import.meta.glob` |
 | `scripts/generators.ts` | The list of generators. Each returns whole pages for `docs/site` |

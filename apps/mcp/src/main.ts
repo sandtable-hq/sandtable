@@ -14,6 +14,7 @@ import { buildTable, discoverCliCommands } from "@sandtable/cli";
 import { install, versionOf } from "@sandtable/install";
 import { AGENT_TOKEN_ENV, NETWORK_NAME } from "@sandtable/model";
 import { agentClient } from "./daemon.ts";
+import { docsTools, loadDocs } from "./docs.ts";
 import { createSandtableServer } from "./server.ts";
 import { serveStdio } from "./stdio.ts";
 import { buildTools } from "./tools.ts";
@@ -48,7 +49,11 @@ const root = spec !== undefined ? dirname(spec) : resolve(values.root ?? process
 const features = await discoverCliCommands(install.features, install.moduleExtension);
 // The same checks the CLI makes, so a clash is found here too.
 buildTable(features);
-const tools = buildTools(features);
+// The documentation of this same tree, read the first time an agent asks.
+const tools = buildTools(
+  features,
+  docsTools(() => loadDocs(install.docsPages)),
+);
 const version = await versionOf(install);
 const server = createSandtableServer({ client: agentClient({ root, network: values.network, spec }, token), tools, version });
 

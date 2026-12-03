@@ -253,13 +253,13 @@ export function AppTags({ apps, filter }: { apps: readonly string[]; filter: Pic
   if (words === null) return <span className={styles.muted}>none</span>;
   if (apps.length === 1) {
     return (
-      <Badge tone="neutral" size="sm" title={`It belongs to ${words}: seen on its validators, or naming its parties.`}>
+      <Badge tone="neutral" size="sm" title={`It belongs to ${words} because it was seen on that app's validators or names its parties.`}>
         {words}
       </Badge>
     );
   }
   return (
-    <Badge tone="attention" size="sm" glyph="diamond" title={`Seen on the validators of, or naming the parties of, more than one app: ${words}.`}>
+    <Badge tone="attention" size="sm" glyph="diamond" title={`It was seen on the validators of more than one app, or names their parties, so it is ${words}.`}>
       {words}
     </Badge>
   );

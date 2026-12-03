@@ -64,7 +64,7 @@ export function TopologyScreen({ ctx, route }: ScreenProps) {
     <div className={styles.screen}>
       <PageHeader
         title="Topology"
-        description="Party hosting, package vetting, and synchronizer topology. Nothing here changes a node."
+        description="Party hosting, package vetting, and synchronizer topology. Everything here is read-only."
         meta={
           <KeyValue
             layout="inline"
@@ -72,7 +72,7 @@ export function TopologyScreen({ ctx, route }: ScreenProps) {
               ...(admin
                 ? [
                     { label: "Read from", value: "the Admin API of each participant, and of the SV's sequencer and mediator" },
-                    { label: "Auth", value: "none: the Admin API is reached on this machine only" },
+                    { label: "Auth", value: "none, since the Admin API is only reachable from this machine" },
                   ]
                 : [
                     { label: "Read from", value: "each participant's Ledger API" },

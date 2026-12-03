@@ -97,7 +97,7 @@ test("splice-validator-lifecycle: create and exercise forms for its templates", 
   const onboarding = findTarget(creatable, "#splice-validator-lifecycle:Splice.ValidatorOnboarding:ValidatorOnboarding");
   assert.ok(onboarding);
   assert.deepEqual(onboarding.signatories, { readable: true, fields: ["sv"] });
-  assert.equal(signatoriesText(onboarding), "Signatories come from the field sv: act as that party");
+  assert.equal(signatoriesText(onboarding), "Signatories come from the field sv. Act as that party");
   assert.deepEqual(onboarding.choices.map(choiceLabel), ["Archive", "ValidatorOnboarding_Match", "ValidatorOnboarding_Expire"]);
   // The ledger reports created contracts by package id: that finds the same target.
   assert.equal(findTarget(creatable, `${types.package.packageId}:Splice.ValidatorOnboarding:ValidatorOnboarding`), onboarding);

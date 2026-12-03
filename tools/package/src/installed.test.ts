@@ -1,20 +1,21 @@
 // End to end: the package built and packed from this repository, installed from its tarball into a
 // temporary folder with npm, as someone without a checkout gets it, and run from there: `sandtable
-// help`, `sandtable check` on a copy of the hello sample it holds, and `sandtable-mcp` through
-// an MCP initialize and tools/list over stdio. Node does not strip types inside node_modules, so a .ts
+// help`, `sandtable check` on a copy of the hello sample it holds, `sandtable docs --print`, and
+// `sandtable-mcp` through an MCP initialize, tools/list, and its docs tools over stdio. Node does not strip types inside node_modules, so a .ts
 // file loaded from the package would fail; type stripping is also turned off for every process, so
 // one loaded from anywhere else would too. No Docker.
 //
-// It builds the web app with Vite and installs the package's dependencies with npm, from npm's cache
+// It builds the web app and the docs site with Vite and installs the package's dependencies with npm, from npm's cache
 // when it has them (--prefer-offline) and from the registry otherwise: a few seconds with a warm cache.
 // SANDTABLE_SKIP_PACKAGE_TEST=1 skips it, for a machine without either.
 
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { buildPackage, type BuildResult } from "./build.ts";
 import { PACKAGE_NAME } from "./manifest.ts";
@@ -94,7 +95,15 @@ test("the installed sandtable checks a copy of the hello sample it holds", { ski
   assert.match(checked.out, /is ready to start: 1 app \(hello\), an SV and 2 validators, 3 parties, 3 users, 1 DAR/);
 });
 
-test("the installed sandtable-mcp answers an MCP initialize and tools/list over stdio", { skip }, async () => {
+test("the installed sandtable prints the address of the docs it holds, which Vite built", { skip }, async () => {
+  const docs = await command("sandtable", ["docs", "--print"]);
+  assert.equal(docs.code, 0, docs.err);
+  const index = fileURLToPath(docs.out.trim());
+  assert.equal(index, join(await realpath(join(project, "node_modules", PACKAGE_NAME)), "apps", "docs", "dist", "index.html"));
+  assert.match(await readFile(index, "utf8"), /<script defer src="\.\/assets\//);
+});
+
+test("the installed sandtable-mcp answers an MCP initialize, tools/list, and its docs tools over stdio", { skip }, async () => {
   const root = join(temp, "hello");
   const child = spawn(join(project, "node_modules", ".bin", "sandtable-mcp"), ["--root", root], {
     cwd: project,
@@ -110,6 +119,14 @@ test("the installed sandtable-mcp answers an MCP initialize and tools/list over 
     { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } } },
     { jsonrpc: "2.0", method: "notifications/initialized" },
     { jsonrpc: "2.0", id: 2, method: "tools/list" },
+    // The docs tools read the package's docs/site, with no daemon.
+    {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "docs_read", arguments: { page: "concepts/seed", section: "a-party-on-several-validators" } },
+    },
+    { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "docs_search", arguments: { query: "alsoOn" } } },
   ];
   for (const message of messages) child.stdin.write(`${JSON.stringify(message)}\n`);
   child.stdin.end();
@@ -125,5 +142,9 @@ test("the installed sandtable-mcp answers an MCP initialize and tools/list over 
   assert.deepEqual(answers.get(1)?.["serverInfo"], { name: "sandtable", title: "Sandtable", version: built.version });
   const tools = (answers.get(2)?.["tools"] as { name: string }[] | undefined)?.map((tool) => tool.name) ?? [];
   // The core's tools, and the features' from the package's features/<name>/shared/index.js.
-  for (const name of ["network_status", "ledger_tx", "permissions_users", "deploy_dar"]) assert.ok(tools.includes(name), `${name} in ${tools.join(", ")}`);
+  for (const name of ["network_status", "docs_search", "docs_read", "ledger_tx", "permissions_users", "deploy_dar"])
+    assert.ok(tools.includes(name), `${name} in ${tools.join(", ")}`);
+  const text = (id: number): string => ((answers.get(id)?.["content"] as { text: string }[] | undefined) ?? [])[0]?.text ?? "";
+  assert.match(text(3), /^Page concepts\/seed: Seed, section a-party-on-several-validators\.\n\n## A party on several validators/);
+  assert.match(text(4), /page: concepts\/seed, section: a-party-on-several-validators/);
 });

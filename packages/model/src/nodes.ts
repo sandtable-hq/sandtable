@@ -128,7 +128,18 @@ export interface ScanApi {
 // The Admin API (M3), appended here so the surface above stays as it was reviewed. Its types are in
 // admin.ts.
 
-import type { AdminNodeStatus, HostingProposal, SynchronizerConnection, TopologyQuery, TopologyStoreRef, TopologyTransaction, TrafficState } from "./admin.ts";
+import type {
+  AdminNodeStatus,
+  HostingProposal,
+  MediatorVerdict,
+  MemberTraffic,
+  SynchronizerConnection,
+  TopologyQuery,
+  TopologyStoreRef,
+  TopologyTransaction,
+  TrafficState,
+  TrafficSummary,
+} from "./admin.ts";
 
 // The Admin API. gRPC, published on loopback only, and without auth in every layout (PLAN.md
 // section 6.6), so its calls carry no actor. A failure is a NodeError like any other: "unreachable"
@@ -163,10 +174,26 @@ export interface SynchronizerNodeAdminApi {
   topology: TopologyReadApi;
 }
 
+// Traffic reads (milestone M5, phase T1).
+export interface SequencerAdminApi extends SynchronizerNodeAdminApi {
+  // The traffic summaries of the events sequenced at these times, oldest first. The sequencer refuses
+  // the whole call for a time at which it sequenced nothing, or one in the future.
+  trafficSummaries(sequencingTimes: readonly string[]): Promise<TrafficSummary[]>;
+  // The traffic of the named members, or of every member when none is named, at the latest time the
+  // sequencer can state it safely.
+  membersTraffic(members?: readonly string[]): Promise<MemberTraffic[]>;
+}
+
+export interface MediatorAdminApi extends SynchronizerNodeAdminApi {
+  // Verdicts with a record time after `after`, oldest first, at most `limit`. Null: from the
+  // mediator's oldest. The call returns what the mediator has now; it does not wait for more.
+  verdicts(query: { after: string | null; limit: number }): Promise<MediatorVerdict[]>;
+}
+
 // The endpoints are found by the names in ENDPOINT_NAMES: admin-api, sequencer-admin-api, and
 // mediator-admin-api. Only the sv unit publishes the last two.
 export interface AdminApi {
   participant: ParticipantAdminApi;
-  sequencer: SynchronizerNodeAdminApi;
-  mediator: SynchronizerNodeAdminApi;
+  sequencer: SequencerAdminApi;
+  mediator: MediatorAdminApi;
 }

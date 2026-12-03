@@ -47,7 +47,7 @@ function Members({ members, synchronizer, onSynchronizer }: { members: TopologyM
               <li key={reader.id}>{readSentence(reader.label, reader.read)}</li>
             ))}
           </ul>
-          <p>Whether they list each member is unknown, not missing.</p>
+          <p>On these nodes, each member shows as unknown rather than missing.</p>
         </Callout>
       ) : null}
       {members.failures.length > 0 ? (
@@ -166,7 +166,7 @@ function Synchronizer({ entry, label, actions }: { entry: SynchronizerMembers; l
           Synchronizer <Id value={entry.synchronizerId} what="the synchronizer id" head={16} tail={6} />
         </span>
       }
-      description={`From the topology state in effect on ${entry.readers.map(label).join(", ")}. A member some of them do not list yet is still propagating.`}
+      description={`Read from the topology state in effect on ${entry.readers.map(label).join(", ")}. A member that some of them do not list yet is still propagating.`}
       flush
       actions={actions}
     >

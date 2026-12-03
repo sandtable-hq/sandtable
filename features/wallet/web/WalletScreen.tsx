@@ -94,7 +94,7 @@ export function WalletScreen({ ctx, route }: ScreenProps) {
     <div className={styles.screen}>
       <PageHeader
         title="Wallet"
-        description="An optional CIP-103 wallet for the dApps you test on this network. It acts as the parties your spec seeds, and runs nothing until you approve it here."
+        description="An optional CIP-103 wallet for the dApps you test on this network. It acts as the parties your spec seeds and runs only what you approve here."
         badge={badge === null ? undefined : <Badge tone={badge.tone}>{badge.label}</Badge>}
         meta={
           data?.endpoint.url == null ? undefined : (
@@ -184,7 +184,7 @@ function ConnectDapp({ status, onWaiting }: { status: WalletStatus; onWaiting: (
               layout="inline"
               items={[
                 { label: "Network id", value: status.networkId, mono: true },
-                { label: "Lets in", value: "pages on this machine's loopback addresses, such as your dev servers" },
+                { label: "Accepts", value: "pages on this machine's loopback addresses, such as your dev servers" },
               ]}
             />
           </li>
@@ -502,7 +502,7 @@ function TransactionsCard({ ctx, status, now, filter }: { ctx: WebContext; statu
   return (
     <Card
       title="Recent transactions"
-      description={`The last 100 the dApps sent, newest first, until Sandtable stops${filter.selected.length === 0 ? "" : `: those of ${filter.selected.map(filter.titleOf).join(" and ")}`}.`}
+      description={`The last 100 the dApps sent, newest first, until Sandtable stops${filter.selected.length === 0 ? "" : `, showing those of ${filter.selected.map(filter.titleOf).join(" and ")}`}.`}
       flush
     >
       <Table
@@ -573,18 +573,18 @@ function HowItWorks() {
       <ul className={styles.points}>
         <li>
           It is a remote wallet under CIP-103, the Canton dApp Standard, on its own port on 127.0.0.1. A dApp built on the dApp SDK adds it with the snippet
-          above; any other CIP-103 client uses the URL.
+          above, and any other CIP-103 client uses the URL.
         </li>
         <li>
-          Connecting, and every transaction, wait here for you. The dApp opens a small window of the wallet's that says so, and it closes once you decide. Only
-          you approve: agents cannot.
+          Connection requests and transactions wait here for you. The dApp opens a small wallet window that says so, which closes once you decide. Only you can
+          approve them. Agents cannot.
         </li>
         <li>
-          A transaction runs as the account's user on its validator, with a token Sandtable keeps to itself. The dApp never holds a ledger token. Reads through
-          the wallet (ledgerApi) are reads only.
+          A transaction runs as the account's user on its validator, with a token Sandtable keeps to itself. The dApp never holds a ledger token. Calls through
+          the wallet's ledgerApi can only read.
         </li>
         <li className={styles.muted}>
-          It cannot sign messages, and it holds no external parties: every account is a party hosted on your local validators. Connections end when Sandtable
+          It cannot sign messages. Every account is a party hosted on your local validators, so it holds no external parties. Connections end when Sandtable
           stops.
         </li>
       </ul>

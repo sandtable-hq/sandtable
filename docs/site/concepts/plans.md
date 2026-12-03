@@ -1,6 +1,6 @@
 # Plans and approvals
 
-Every change to a network, from any source, becomes a plan: an ordered list of steps, each with a class that says what it costs. Safe steps run as soon as the plan is made. A step that interrupts nodes or deletes data waits until you approve it, and says what it interrupts or loses first.
+Every change to a network, from any source, becomes a plan, which is an ordered list of steps. Each step has a class that says what it costs. Safe steps run as soon as the plan is made. A step that interrupts nodes or deletes data says beforehand what it interrupts or loses, and it waits until you approve it.
 
 ## Step classes
 
@@ -15,8 +15,8 @@ What a change costs depends on the layout, so the layout classifies it. In the [
 ## Where plans come from
 
 - **The UI and the CLI.** Adding a validator, parking, bringing back, or removing one writes the change into `sandtable.json` and returns the plan for the new revision. `sandtable up` and `down` change every unit's run intent.
-- **A hand edit.** Editing `sandtable.json` does nothing until you ask: `sandtable plan`, or the Network screen's offer to plan from the spec. The daemon does not watch the file.
-- **Sandtable itself.** When a shared process crashes while the network should run, Sandtable restarts it with a plan you can see, a bounded number of times.
+- **A hand edit.** Editing `sandtable.json` does nothing until you ask for a plan, either with `sandtable plan` or through the Network screen's offer to plan from the spec. The daemon does not watch the file.
+- **Sandtable itself.** When a shared process crashes while the network should be running, Sandtable restarts it, a bounded number of times, with a plan you can see.
 
 One plan applies every change that has not run yet. If a plan is waiting when you ask for another change, the new plan replaces it and carries both, so the shared processes restart once.
 
@@ -33,14 +33,14 @@ An approval names exact steps of a plan, by their ids, for the exact [spec revis
 
 - **A plan made for an older revision cannot be approved.** If `sandtable.json` changed after the plan was made, make a new plan.
 - **A plan that deletes data is approved as a whole.** The approval must name every waiting step up to and including the last one that deletes, so a removal can never stop half done at a step nobody approved.
-- **The UI asks for more for a destructive plan.** The approval dialog lists the steps and the revision, and a plan with a destructive step needs a box ticked first.
-- **The CLI asks you to name destructive steps.** `sandtable approve <plan>` without step ids approves only the disruptive steps that wait. A plan with steps that delete data, or with uncertain steps, is approved by naming them, or with `--approve-destructive`. The CLI prints the command that does it.
+- **The UI asks for more for a destructive plan.** The approval dialog lists the steps and the revision, and for a plan with a destructive step you have to tick a box before you approve.
+- **The CLI asks you to name destructive steps.** `sandtable approve <plan>` without step ids approves only the disruptive steps that wait. To approve a plan with steps that delete data, or with uncertain steps, name those steps or pass `--approve-destructive`. The CLI prints the command that does this for you.
 
 Every approval is written to the journal with the step, the unit instance, and the revision.
 
 ## Running
 
-Each step is probe, act, probe: it first asks the system whether its effect is already there, then acts, then checks. That is what makes a plan safe to resume after a crash: Sandtable asks the system again instead of trusting what it wrote down.
+Each step follows the pattern probe, act, probe. It first asks the system whether its effect is already there, then acts, and then checks. Because Sandtable asks the system again instead of trusting what it wrote down, a plan is safe to resume after a crash.
 
 | Plan state | Means |
 | --- | --- |
@@ -54,26 +54,26 @@ A step is `pending`, `awaiting-approval`, `running`, `done`, `failed`, `uncertai
 
 ## Uncertain steps
 
-A step that was interrupted, and whose effect cannot be probed, ends `uncertain`. Sandtable never runs it again by itself. You decide:
+A step that was interrupted, and whose effect cannot be probed, ends as `uncertain`. Sandtable never runs such a step again by itself, so you decide what happens to it:
 
 - **rerun**: run it again.
-- **mark-done**: you checked that its effect is there; record it as done and go on.
+- **mark-done**: you have checked that its effect is there, so record it as done and go on.
 - **reset**: forget what state recorded about the step's unit and its seed entries, and cancel the plan, so the next plan applies the unit's seed from the start.
 
-From the command line: `sandtable decide <plan> <step> rerun|mark-done|reset`.
+From the command line, run `sandtable decide <plan> <step> rerun|mark-done|reset`.
 
 ## Cancelling
 
 Cancelling stops a plan after the step that is running.
 
-- A restart of the shared processes that has started is not aborted, because Compose stopped halfway leaves them half recreated. The plan stops once the restart finishes.
-- A removal that has started deleting is carried to completion. It cannot be cancelled.
-- The plan's changes stay in `sandtable.json`, except a removal: cancelling one puts the validator back in the spec, if the spec has not changed since.
+- A restart of the shared processes that has started is not aborted, because stopping Compose halfway leaves the processes half recreated. The plan stops once the restart finishes.
+- A removal that has started deleting is carried to completion and cannot be cancelled.
+- The plan's changes stay in `sandtable.json`, except for a removal. Cancelling a removal puts the validator back in the spec, if the spec has not changed since.
 
 Stopping the network goes ahead of whatever is waiting.
 
 ## What Sandtable guarantees
 
-For every spec revision, Sandtable either brings the network to match it, or stops with every unfinished step visible as pending, failed, uncertain, or awaiting approval. It starts no destructive step without a recorded approval for that step and revision, and it finishes every destructive step it has started. After a crash it resumes from its journal and from what the system says.
+For every spec revision, Sandtable either brings the network to match it, or stops with every unfinished step visible as pending, failed, uncertain, or awaiting approval. It starts a destructive step only when it has a recorded approval for that step and revision, and it finishes every destructive step it has started. After a crash, it resumes from its journal and from what the system says.
 
-It does not guarantee that the spec and the network always match. Operations take time, and they can fail.
+It does not guarantee that the spec and the network always match, because operations take time and can fail.

@@ -97,7 +97,7 @@ test("revoking a right that another right still covers says nothing stops workin
   });
   const preview = await revoke({ user: "alice-app", on: "bank-a", rights: "readAs:alice" }, h.ctx);
   assert.deepEqual(preview.stopsWorking, []);
-  assert.equal(preview.statement[0], "Nothing stops working: other rights the user keeps allow the same.");
+  assert.equal(preview.statement[0], "Nothing stops working, because the user's other rights allow the same.");
   assert.ok(preview.statement.includes('alice-app can still read the ledger as alice through "act as alice".'));
 });
 

@@ -101,8 +101,8 @@ export function PlanPanel({ plan, plans, specRevision, calls, onClose }: PlanPan
         ) : null}
         {progress.uncertain.length > 0 ? (
           <Callout tone="attention" title="A step is uncertain">
-            {progress.uncertain.map((s) => s.title).join(", ")} was interrupted where it cannot be checked. It is never run again by itself: run it again, mark
-            it done, or reset the unit.
+            {progress.uncertain.map((s) => s.title).join(", ")} was interrupted at a point that cannot be checked. It never runs again on its own, so run it
+            again, mark it done, or reset the unit.
           </Callout>
         ) : null}
 
@@ -160,7 +160,6 @@ function CancelDialog({ open, plan, busy, onKeep, onConfirm }: { open: boolean; 
       open={open}
       onClose={busy ? () => {} : onKeep}
       title={`Cancel “${plan.title}”?`}
-      description="What cancelling stops, and what it leaves as it is."
       tone="warn"
       footer={
         <>
@@ -244,7 +243,7 @@ function ApproveDialog({ open, plan, busy, onCancel, onConfirm }: { open: boolea
         </Statement>
         {destructive ? (
           <CheckboxField
-            label="I understand that what the destructive steps list is deleted, and cannot be brought back."
+            label="I understand that the destructive steps delete what they list, and it cannot be brought back."
             checked={understood}
             onChange={(event) => setUnderstood(event.currentTarget.checked)}
           />

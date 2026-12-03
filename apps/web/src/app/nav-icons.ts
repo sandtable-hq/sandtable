@@ -12,6 +12,7 @@ const BY_NAME: Readonly<Record<string, IconName>> = {
   deploy: "deploy",
   ledger: "ledger",
   topology: "topology",
+  traffic: "traffic",
   permissions: "permissions",
   agents: "key",
   "ui-kit": "kit",

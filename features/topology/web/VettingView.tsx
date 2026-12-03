@@ -82,11 +82,11 @@ function Matrix({ matrix, search, filter }: { matrix: VettingMatrix; search: Sea
           title={`${matrix.source ?? "The source"} and ${matrix.check ?? "the check"} disagree about ${disagreeing.length === 1 ? "one participant" : `${disagreeing.length} participants`}`}
           role="status"
         >
-          The cells they disagree on are unknown. A topology change is usually still reaching one of them; read again in a moment.
+          The cells they disagree on show as unknown. Usually a topology change is still reaching one of them, so read again in a moment.
         </Callout>
       ) : null}
       {stores.length > 0 ? (
-        <Callout tone="unknown" glyph="question" title="Where packages were uploaded is not known for every unit" role="status">
+        <Callout tone="unknown" glyph="question" title="Uploads are unknown for some units" role="status">
           <ul>
             {stores.map((problem) => (
               <li key={problem.unit}>{problem.sentence}</li>
@@ -125,7 +125,7 @@ function Matrix({ matrix, search, filter }: { matrix: VettingMatrix; search: Sea
                 <Badge tone="unknown" glyph="question" size="sm">
                   unknown
                 </Badge>
-                not settled by what was read: hover for why
+                not settled by what was read (hover for why)
               </li>
             </ul>
           </div>

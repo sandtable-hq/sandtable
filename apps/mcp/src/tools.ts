@@ -48,7 +48,7 @@ export class ArgumentError extends Error {
   }
 }
 
-const READ: ToolAnnotations = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
+export const READ: ToolAnnotations = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 const CHANGE: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const RISKY: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 
@@ -68,7 +68,7 @@ function parse<T>(schema: z.ZodType<T>, args: Record<string, unknown>): T {
   );
 }
 
-function coreTool<T extends Record<string, unknown>>(
+export function coreTool<T extends Record<string, unknown>>(
   definition: { name: string; title: string; description: string; access: RouteAccess; annotations: ToolAnnotations; input: z.ZodType<T> },
   run: (args: T, client: AgentClient) => Promise<ToolAnswer>,
 ): Tool {
@@ -509,10 +509,15 @@ export function commandTool(feature: string, command: CliCommand): Tool {
   };
 }
 
-// The core's tools, then each feature's, minus those only the person's own session may call.
-// Two tools with one name stop the server from starting, as two commands with one name stop the CLI.
-export function buildTools(features: readonly { feature: string; commands: readonly CliCommand[] }[]): Tool[] {
+// The core's tools, then `more` (the documentation's, docs.ts), then each feature's, minus those only
+// the person's own session may call. Two tools with one name stop the server from starting, as two
+// commands with one name stop the CLI.
+export function buildTools(features: readonly { feature: string; commands: readonly CliCommand[] }[], more: readonly Tool[] = []): Tool[] {
   const tools = [...CORE_TOOLS];
+  for (const tool of more) {
+    if (tools.some((known) => known.description.name === tool.description.name)) throw new Error(`two tools are named ${tool.description.name}`);
+    tools.push(tool);
+  }
   const names = new Set(tools.map((tool) => tool.description.name));
   for (const { feature, commands } of features) {
     for (const command of commands) {

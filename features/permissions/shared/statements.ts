@@ -84,7 +84,7 @@ export function revokeStatement(
     if (inSpec(effect.right)) statement.push(`The spec's seed declares "${label}" for ${user}. A network made from the spec has it again.`);
   }
   if (effects.some((effect) => effect.held) && stopsWorking.length === 0)
-    statement.unshift("Nothing stops working: other rights the user keeps allow the same.");
+    statement.unshift("Nothing stops working, because the user's other rights allow the same.");
   return { stopsWorking, statement: [...stopsWorking, ...statement] };
 }
 
@@ -97,7 +97,7 @@ export function deleteStatement(
   options: { name?: PartyName; primaryParty?: string | null; inSpec?: boolean } = {},
 ): { stopsWorking: string[]; statement: string[] } {
   const name = options.name ?? asIs;
-  const stopsWorking = [`Every request made with ${user}'s token on ${unit} will be refused: the node will no longer know the user.`];
+  const stopsWorking = [`Every request made with ${user}'s token on ${unit} will be refused, because the node will no longer know the user.`];
   for (const effect of revokeEffects(rights, rights)) {
     for (const ability of effect.lost) {
       const line = describeLoss(user, ability, unit, name);
@@ -114,7 +114,7 @@ export function deleteStatement(
     statement.push(`Its primary party, ${name(options.primaryParty)}, is no longer set for it. The party itself stays.`);
   if (options.inSpec === true)
     statement.push(
-      `The spec's seed declares ${user} on ${unit}. A network made from the spec has it again, but this network does not create it again by itself: its seed records the user as applied.`,
+      `The spec's seed declares ${user} on ${unit}. A network made from the spec has it again. This network does not create it again by itself, because its seed records the user as applied.`,
     );
   statement.push("Nothing is written into the spec.");
   return { stopsWorking, statement };

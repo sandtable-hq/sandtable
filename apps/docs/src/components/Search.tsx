@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "@sandtable/ui";
-import { pageHref } from "../links.ts";
-import { search, type SearchEntry } from "../search.ts";
+import { pageHref, search, type SearchEntry } from "@sandtable/doc-pages";
 import styles from "./Search.module.css";
 
 interface SearchDialogProps {

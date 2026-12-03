@@ -14,7 +14,7 @@ test("deleting without confirm deletes nothing and says what would stop working"
   assert.equal(preview.existed, true);
   assert.deepEqual(preview.rights, [{ kind: "actAs", party: h.parties.alice }]);
   assert.deepEqual(preview.stopsWorking, [
-    "Every request made with alice-app's token on bank-a will be refused: the node will no longer know the user.",
+    "Every request made with alice-app's token on bank-a will be refused, because the node will no longer know the user.",
     "Commands alice-app submits as alice on bank-a will be refused.",
     "Reads as alice with alice-app's token on bank-a will be refused.",
     "alice-app can no longer execute prepared transactions as alice on bank-a.",

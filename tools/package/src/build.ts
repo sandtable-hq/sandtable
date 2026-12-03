@@ -5,7 +5,8 @@
 // The package is the repository's runtime tree compiled in place: every runtime module at its own
 // path, as .js (modules.ts), so the daemon, the CLI, and the MCP server still discover features by
 // folder, and packages/install finds everything else by the same relative paths. Next to them: the
-// web app built by Vite, the stack manifests, the presets, and the samples.
+// web app and the documentation site, each built by Vite, the documentation's Markdown, the stack
+// manifests, the presets, and the samples.
 // `npm pack` turns the folder into the tarball.
 
 import { execFile } from "node:child_process";
@@ -26,8 +27,10 @@ export interface BuildOptions {
   root: string;
   // The folder the package is written into, as package/, and packed into, as <name>-<version>.tgz.
   out: string;
-  // A built web app to take as it is, instead of building one with Vite. For tests.
+  // A built web app, and a built documentation site, to take as they are, instead of building them
+  // with Vite. For tests.
   webDist?: string | undefined;
+  docsDist?: string | undefined;
   // Pack the folder with npm pack. Default true.
   pack?: boolean;
   // The package's name. Default PACKAGE_NAME.
@@ -162,21 +165,29 @@ async function copyJson(from: string, to: string): Promise<void> {
     if (entry.isFile() && entry.name.endsWith(".json")) await copyFile(join(from, entry.name), join(to, entry.name));
 }
 
-// Builds the web app with Vite into `dist`. Source maps are left out of the package, and so is the
+// The documentation's pages, as Markdown, at the same path as in the repository.
+const DOCS_PAGES = join("docs", "site");
+
+// The apps the package ships built: the web app the daemon serves, and the documentation site that
+// `sandtable docs` opens, which renders docs/site.
+const BROWSER_APPS = { web: "the web app", docs: "the documentation site" } as const;
+type BrowserApp = keyof typeof BROWSER_APPS;
+
+// Builds apps/<app> with Vite into `dist`. Source maps are left out of the package, and so is the
 // comment that points at them.
-async function buildWeb(root: string, dist: string, log: (line: string) => void): Promise<void> {
-  const web = join(root, "apps", "web");
-  // The web app's own Vite, by the command its package.json names.
-  const manifest = createRequire(join(web, "package.json")).resolve("vite/package.json");
+async function buildApp(root: string, app: BrowserApp, dist: string, log: (line: string) => void): Promise<void> {
+  const folder = join(root, "apps", app);
+  // The app's own Vite, by the command its package.json names.
+  const manifest = createRequire(join(folder, "package.json")).resolve("vite/package.json");
   const bin = (await readJson(manifest))["bin"] as Record<string, string> | undefined;
   if (bin?.["vite"] === undefined) throw new PackageError(`${manifest} names no vite command`);
   const vite = join(dirname(manifest), bin["vite"]);
-  log("Building the web app with Vite ...");
+  log(`Building ${BROWSER_APPS[app]} with Vite ...`);
   try {
-    await run(process.execPath, [vite, "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "warn"], { cwd: web, maxBuffer: 16 * 1024 * 1024 });
+    await run(process.execPath, [vite, "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "warn"], { cwd: folder, maxBuffer: 16 * 1024 * 1024 });
   } catch (error) {
     const failed = error as { stderr?: string; message: string };
-    throw new PackageError(`the web app did not build: ${failed.stderr?.trim() || failed.message}`);
+    throw new PackageError(`${BROWSER_APPS[app]} did not build: ${failed.stderr?.trim() || failed.message}`);
   }
 }
 
@@ -274,6 +285,7 @@ export async function buildPackage(options: BuildOptions): Promise<BuildResult> 
       graph,
       dependencies,
       webDist: options.webDist,
+      docsDist: options.docsDist,
       log,
     });
     await clearPackageDir(dir, name);
@@ -300,6 +312,7 @@ interface WriteInput {
   graph: ModuleGraph;
   dependencies: Record<string, string>;
   webDist: string | undefined;
+  docsDist: string | undefined;
   log: (line: string) => void;
 }
 
@@ -313,11 +326,16 @@ async function writePackage(dir: string, input: WriteInput): Promise<string[]> {
   }
   for (const path of Object.values(PACKAGE_BINS)) await chmod(join(dir, path), 0o755);
 
-  const dist = join(dir, "apps", "web", "dist");
-  if (input.webDist !== undefined) await copyTree(resolve(input.webDist), dist);
-  else await buildWeb(root, dist, input.log);
-  await dropSourceMaps(dist);
+  for (const app of Object.keys(BROWSER_APPS) as BrowserApp[]) {
+    const dist = join(dir, "apps", app, "dist");
+    const given = app === "web" ? input.webDist : input.docsDist;
+    if (given !== undefined) await copyTree(resolve(given), dist);
+    else await buildApp(root, app, dist, input.log);
+    await dropSourceMaps(dist);
+  }
 
+  // The documentation's Markdown and nav.json, which the MCP server's docs tools read.
+  await copyTree(join(root, DOCS_PAGES), join(dir, DOCS_PAGES));
   await copyJson(join(root, "stacks"), join(dir, "stacks"));
   await copyJson(join(root, "presets"), join(dir, "presets"));
   for (const sample of SAMPLES) await copyTree(join(root, "samples", sample), join(dir, "samples", sample));

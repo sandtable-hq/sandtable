@@ -35,7 +35,7 @@ export function watchHeadline(status: WatchStatus): { badge: BadgeView; text: st
       badge: busy ? { tone: "busy", glyph: "spinner", word: "Building" } : { tone: "ok", glyph: "dot", word: "On" },
       text:
         watched.length === 0
-          ? "Watch mode is on, and nothing can be watched any more. Turn it off and on again."
+          ? "Watch mode is on, but nothing can be watched any more. Turn it off and on again."
           : `Watching ${where}. When a source changes, Sandtable builds it with dpm and uploads the DAR to ${to}.`,
     };
   }
@@ -43,7 +43,7 @@ export function watchHeadline(status: WatchStatus): { badge: BadgeView; text: st
     return { badge: { tone: "neutral", glyph: "ring", word: "Off" }, text: "Watch mode is off, and no seed DAR has a Daml project it can find." };
   return {
     badge: { tone: "neutral", glyph: "ring", word: "Off" },
-    text: `Watch mode is off. Turned on, it builds ${where} with dpm whenever a source changes, and uploads the DAR to ${to}.`,
+    text: `Watch mode is off. When on, it builds ${where} with dpm whenever a source changes and uploads the DAR to ${to}.`,
   };
 }
 
@@ -52,7 +52,7 @@ export function describeWatchStart(status: WatchStatus): string {
   const dpm = status.dpm.found ? `dpm (${status.dpm.path})` : "dpm";
   const dars = status.dars.filter((dar) => dar.project !== null);
   const files = joinNames(dars.map((dar) => dar.dar));
-  return `After every change to the Daml sources, runs ${dpm} on this machine, writes ${files || "the seed DAR"}, and uploads and vets it on ${joinNames(watchedValidators(status)) || "the validators the spec names"}. Uploading adds packages and interrupts nothing; the spec is not changed. A failed build uploads nothing. Watch mode stays on until you turn it off or Sandtable stops.`;
+  return `After every change to the Daml sources, runs ${dpm} on this machine, writes ${files || "the seed DAR"}, and uploads and vets it on ${joinNames(watchedValidators(status)) || "the validators the spec names"}. Uploading adds packages and interrupts nothing. The spec is not changed. A failed build uploads nothing. Watch mode stays on until you turn it off or Sandtable stops.`;
 }
 
 export function activityView(dar: WatchedDar, on: boolean): BadgeView {
@@ -137,7 +137,7 @@ export function unitResultView(unit: WatchUnitResult): { badge: BadgeView; detai
   if (unit.refusal === "not-upgrade")
     return { badge: { tone: "danger", glyph: "cross", word: "refused" }, detail: `Not a valid upgrade of the version it has${code}.`, said };
   const word = unit.reason === "rejected" ? "refused" : "failed";
-  const retry = unit.mayHaveUploaded ? " The node may have taken it; the next build uploads it again, which is safe." : "";
+  const retry = unit.mayHaveUploaded ? " The node may have taken it. The next build uploads it again, which is safe." : "";
   return { badge: { tone: "danger", glyph: "cross", word }, detail: `${said}.${retry}`, said: null };
 }
 
@@ -164,6 +164,6 @@ export function bumpApplies(offer: WatchBumpOffer | null, dar: WatchedDar | unde
 export function describeBump(offer: WatchBumpOffer, on: boolean): string {
   const then = on
     ? "Watch mode sees daml.yaml change, builds the package with the new version, and uploads it."
-    : "Watch mode is off: turn it on, or build with dpm yourself, to upload the new version.";
+    : "Watch mode is off. Turn it on, or build with dpm yourself, to upload the new version.";
   return `Writes version ${offer.to} in place of ${offer.from} in ${offer.file}. Nothing else in the file changes, and the DAR keeps its file name, so the spec stays as it is. ${then}`;
 }

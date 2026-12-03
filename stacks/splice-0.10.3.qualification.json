@@ -2,15 +2,26 @@
   "stack": "splice-0.10.3",
   "results": {
     "hosting": {
-      "passed": false,
-      "at": "2026-12-02T19:49:51.650Z",
+      "passed": true,
+      "at": "2026-12-02T22:46:43.447Z",
       "tools": {
         "node": "22.18.0",
         "docker": "29.7.2",
         "compose": "5.3.1",
         "sandtable": "0.0.0"
       },
-      "report": ".sandtable/qualification/reports/hosting-2026-12-02T19-40-46-900Z.json"
+      "report": ".sandtable/qualification/reports/hosting-2026-12-02T22-43-01-559Z.json"
+    },
+    "traffic": {
+      "passed": true,
+      "at": "2026-12-02T22:39:01.009Z",
+      "tools": {
+        "node": "22.18.0",
+        "docker": "29.7.2",
+        "compose": "5.3.1",
+        "sandtable": "0.0.0"
+      },
+      "report": ".sandtable/qualification/reports/traffic-2026-12-02T22-34-39-824Z.json"
     }
   }
 }

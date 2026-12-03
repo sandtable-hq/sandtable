@@ -240,7 +240,7 @@ function UploadDialog({ ctx, open, validators, onClose, onUploaded }: UploadDial
       open={open}
       onClose={busy ? () => {} : onClose}
       title="Upload a DAR"
-      description="To the validators you choose, vetting its packages unless you say otherwise. Nothing is interrupted."
+      description="Sends it to the validators you choose and vets its packages, unless you turn vetting off. Nothing is interrupted."
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>

@@ -143,7 +143,7 @@ test("Docker's own free disk, read in a throwaway container, wins over the host'
 test("warnings: the run would cross the disk floor, busy ports, too little memory left, missing tools", async () => {
   const tight = await check(fakeMachine({ hostFreeBytes: 6 * GIB, imagesPresent: { [CANTON]: 1, "postgres:99.1": 1 } }));
   assert.equal(level(tight.checks, "disk"), "warn");
-  assert.match(message(tight.checks, "disk"), /the run adds about 8\.0 GiB, which would leave less than 2\.0 GiB: it stops before a step when that happens/);
+  assert.match(message(tight.checks, "disk"), /the run adds about 9\.0 GiB, which would leave less than 2\.0 GiB: it stops before a step when that happens/);
 
   const ports = await check(fakeMachine(), { busy: [NETWORKS.life.portBase + 75] });
   assert.equal(level(ports.checks, "ports"), "warn");

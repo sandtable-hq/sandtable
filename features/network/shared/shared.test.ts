@@ -43,7 +43,7 @@ test("the estimate report says what the network needs against what Docker has", 
     { ...report, message: undefined },
     { validators: 6, runningValidators: 3, estimateMiB: 6000, dockerMiB: 7834, usedMiB: 4785, verdict: "fits", message: undefined },
   );
-  assert.equal(report.message, "The SV and 6 validators need about 5.9 GiB, of 7.7 GiB Docker has.");
+  assert.equal(report.message, "The SV and 6 validators need about 5.9 GiB of the 7.7 GiB Docker has.");
   const unknown = estimateReport({ ...network, memory: null }, 1);
   assert.equal(unknown.verdict, "unknown");
   assert.equal(unknown.dockerMiB, null);
@@ -64,9 +64,9 @@ test("new ids follow the model's naming rules and do not clash with the network"
     check.problems.map((p) => p.id),
     ["Bank-D", "bank-a", "sv", "banka", "bank-c", "x".repeat(21)],
   );
-  assert.match(check.problems[0]!.message, /not a valid id: a unit id is 1 to 20 lowercase letters/);
+  assert.match(check.problems[0]!.message, /not a valid id\. A unit id is 1 to 20 lowercase letters/);
   assert.equal(check.problems[1]!.message, "A unit named bank-a exists already.");
-  assert.match(check.problems[2]!.message, /name upstream gives its own nodes/);
+  assert.match(check.problems[2]!.message, /Upstream uses the name sv for its own nodes/);
   assert.equal(check.problems[3]!.message, "banka and bank-a differ only by hyphens, which gives them the same party hint, st-banka-1.");
   assert.equal(check.problems[4]!.message, "bank-c is listed twice.");
 });
@@ -124,7 +124,7 @@ test("each action states what it interrupts, and removal what it loses and what 
     remove.loses,
     "the two databases of bank-a, the participant's and the validator app's, with all its ledger data and keys; its onboarding secret; and its port block 20100–20199",
   );
-  assert.match(remove.keeps ?? "", /license, topology transactions, and party hostings remain on the synchronizer/);
+  assert.match(remove.keeps ?? "", /license, topology transactions, and party hostings stay on the synchronizer/);
   assert.match(remove.keeps ?? "", /Adding bank-a again creates a new identity/);
   assert.equal(actionLines("remove", { id: "bank-a", portBase: 20100 }).length, 4);
   assert.match(actionEffect("park", { id: "issuer" }).keeps ?? "", /same identity/);
@@ -141,7 +141,7 @@ test("taking a validator offline is safe and restarts nothing, and says what it 
   assert.match(offline.interrupts, /^bank-a stops seeing and confirming transactions, and its apps get errors, until it is brought online\./);
   assert.match(offline.interrupts, /No other node is interrupted\./);
   assert.match(offline.keeps ?? "", /^Nothing is lost/);
-  assert.match(offline.keeps ?? "", /not known yet \(PLAN\.md section 6\.7\)/, "the open question is said");
+  assert.match(offline.keeps ?? "", /not known yet whether its validator app connects it again by itself/, "the open question is said");
   const online = actionEffect("online", { id: "bank-a" });
   assert.deepEqual([online.stepClass, online.restarts, online.loses], ["safe", false, null]);
   assert.match(online.interrupts, /^Nothing\./);
@@ -220,7 +220,7 @@ test("validators the spec adds already, in a change that has not run, are taken"
   assert.deepEqual(
     check.problems.map((p) => p.message),
     [
-      "The spec adds bank-c already, in a change that has not run yet.",
+      "The spec already adds bank-c, in a change that has not run yet.",
       "bankc and bank-c differ only by hyphens, which gives them the same party hint, st-bankc-1.",
     ],
   );

@@ -251,5 +251,5 @@ export function signatoriesText(target: CommandTarget): string | null {
   if (parties === null) return null;
   if (!parties.readable) return `Signatories could not be read from the DAR: ${parties.reason}`;
   if (parties.fields.length === 0) return "The DAR shows no field the signatories come from";
-  return `Signatories come from ${parties.fields.length === 1 ? "the field" : "the fields"} ${parties.fields.join(", ")}: act as ${parties.fields.length === 1 ? "that party" : "those parties"}`;
+  return `Signatories come from ${parties.fields.length === 1 ? "the field" : "the fields"} ${parties.fields.join(", ")}. Act as ${parties.fields.length === 1 ? "that party" : "those parties"}`;
 }

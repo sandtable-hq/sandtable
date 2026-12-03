@@ -222,8 +222,8 @@ export function refusalOf(code: string | null, message: string): WatchRefusal | 
 // which validators refused.
 export function refusalText(refusal: WatchRefusal, bump: WatchBumpOffer | null): string {
   if (refusal === "same-version") {
-    const fix = bump === null ? "give it a new version in daml.yaml" : `for example ${bump.to} in ${bump.file}`;
-    return `A participant never replaces a package of the same name and version, so a changed package needs a new version: ${fix}. Sandtable never changes the version by itself.`;
+    const fix = bump === null ? " in daml.yaml" : `, for example ${bump.to} in ${bump.file}`;
+    return `A participant keeps the package it has for a given name and version, so a changed package needs a new version${fix}. Sandtable changes the version only when you ask.`;
   }
   return "A new version of a package must keep the templates and choices of the versions already there compatible. Change the model so it does, or give the package a new name.";
 }

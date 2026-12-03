@@ -4,7 +4,7 @@ import { isIconName } from "@sandtable/ui/icons";
 import { FALLBACK_NAV_ICON, navIcon } from "./nav-icons.ts";
 
 test("every feature module gets its own icon", () => {
-  for (const name of ["network", "deploy", "ledger", "topology", "permissions"]) {
+  for (const name of ["network", "deploy", "ledger", "topology", "traffic", "permissions"]) {
     const icon = navIcon({ name, nav: { path: `/${name}` } });
     assert.equal(icon, name);
     assert.ok(isIconName(icon));
@@ -19,6 +19,6 @@ test("a module is matched by its path when its name is unknown", () => {
 });
 
 test("an unknown module gets the neutral icon, and object keys are not icons", () => {
-  assert.equal(navIcon({ name: "traffic", nav: { path: "/traffic" } }), FALLBACK_NAV_ICON);
+  assert.equal(navIcon({ name: "metrics", nav: { path: "/metrics" } }), FALLBACK_NAV_ICON);
   assert.equal(navIcon({ name: "constructor", nav: { path: "/toString" } }), FALLBACK_NAV_ICON);
 });

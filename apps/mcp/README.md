@@ -11,9 +11,10 @@ Get a token, and the exact setup for your MCP client, from the Agents screen or 
 ## Tools
 
 - **Core tools**, written in `src/tools.ts`: `network_status`, `network_env` (the connection contract as JSON, or with `format` the dotenv file or shell lines `sandtable env` writes), `mint_token` (a Ledger API token for a user on a unit, from `POST /api/tokens`, whose access is change: a token carries the user's rights), `list_plans`, `get_plan`, `unit_logs`, `change_network`, `plan_from_spec`, `approve_plan`, `decide_step`, `cancel_plan`.
+- **Documentation tools**, in `src/docs.ts`: `docs_search` and `docs_read`, over the `docs/site` pages of the tree the server runs from (`install.docsPages`: the checkout's, or the package's copy). `docs_read` without a page lists every page; with a page it answers the page's Markdown, or one section by its anchor, with links to other pages written as `page#section`. `docs_search` answers the sections that hold every word, and when none does, those with the most of the question's telling words; generated reference pages count half, so their long listings do not crowd out the page about a thing. They read files only, so they answer with no daemon running. Search and the site model come from `packages/doc-pages`, which the docs site uses too.
 - **Feature tools**, one per CLI command a feature declares in its `shared/` folder, named `<feature>_<command>` (`deploy dar` is `deploy_dar`, `add` of the network feature is `network_add`). Their arguments are read the way the CLI reads them. A new feature command becomes a tool with no change here. Where a command's text names a flag that is one of its arguments, such as "Without --unit", the tool's text names the argument instead ("Without unit"), since that is what the agent passes.
 
-The handshake's instructions (`INSTRUCTIONS` in `src/server.ts`) tell the agent what Sandtable is, where the network is declared, how plans and approvals work, that the wallet's approvals are the person's, and the access its token has.
+The handshake's instructions (`INSTRUCTIONS` in `src/server.ts`) tell the agent what Sandtable is, where the network is declared, how plans and approvals work, to look things up with the documentation tools before guessing, that the wallet's approvals are the person's, and the access its token has.
 
 `tools/list` offers the tools the agent's access allows (it asks the daemon through `GET /api/access`). Routes for the person's own session are never tools.
 
@@ -32,4 +33,4 @@ Only JSON-RPC messages go to stdout. Diagnostics go to stderr. The server exits 
 
 ## Tests
 
-`test/protocol.test.ts` and `test/tools.test.ts` run in memory. `test/e2e.test.ts` starts a real daemon on the services' fakes with the agents feature, adds agents through its API, and starts this server exactly as the setup it hands out says. No Docker.
+`test/protocol.test.ts`, `test/tools.test.ts`, and `test/docs.test.ts` run in memory; the last also reads every page of the real documentation whole and by each section. `test/e2e.test.ts` starts a real daemon on the services' fakes with the agents feature, adds agents through its API, and starts this server exactly as the setup it hands out says. No Docker.

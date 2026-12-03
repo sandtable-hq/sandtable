@@ -75,10 +75,34 @@ export async function applyChanges(client: ControlClient, changes: NetworkChange
   return waitForPlan(client, plan.id, timeoutMs);
 }
 
-// Brings the network to the spec on disk: a plan from the spec, approved, run to the end.
+// Brings the network to the spec on disk: a plan from the spec, approved, run to the end. A plan from
+// the spec keeps the run intents, so a network that an earlier run's close stopped, every unit of
+// it, would stay stopped: it is started first, through an approved plan. A unit a suite stopped on
+// purpose in a network that runs stays stopped. Returns the last plan; bringUpPlans returns each.
 export async function bringUp(client: ControlClient, timeoutMs: number): Promise<Plan> {
+  const plans = await bringUpPlans(client, timeoutMs);
+  return plans[plans.length - 1] as Plan;
+}
+
+// The plans bringUp ran, in order: the one that started a stopped network, when it had to, and the
+// one from the spec. Starting applies the spec's changes too, so a step a suite looks for, such as a
+// seed step, may be in either. Stops after a plan that did not finish.
+export async function bringUpPlans(client: ControlClient, timeoutMs: number): Promise<Plan[]> {
+  const plans: Plan[] = [];
+  const network = await client.call(coreRoutes.network);
+  const units = network.units.filter((unit) => unit.inSpec);
+  if (units.length > 0 && units.every((unit) => unit.intent === "stopped")) {
+    const started = await applyChanges(
+      client,
+      units.map((unit) => ({ op: "set-intent", id: unit.id, intent: "running" })),
+      timeoutMs,
+    );
+    plans.push(started);
+    if (started.state !== "done") return plans;
+  }
   const plan = await approveWaiting(client, await client.call(coreRoutes.planFromSpec));
-  return waitForPlan(client, plan.id, timeoutMs);
+  plans.push(await waitForPlan(client, plan.id, timeoutMs));
+  return plans;
 }
 
 // Stops every unit, keeping its data: the `down` verb through the API.

@@ -111,7 +111,7 @@ export function privacyEvents(events: readonly LedgerEvent[]): PrivacyEvent[] {
 // fetched a contract receives part of the transaction, confirms it, and pays for that, yet has no
 // event to return (PLAN.md section 8.3).
 export const NO_EVENTS_EXPLANATION =
-  '"No events" means the participant holds no ledger events of this transaction for the parties it hosts. It does not mean that nothing of the transaction reached it. A participant whose party only fetched a contract in the transaction receives that part, confirms it, and pays traffic for it, yet has no event to show.';
+  '"No events" means the participant holds no ledger events of this transaction for the parties it hosts. Part of the transaction may still have reached it. A participant whose party only fetched a contract in the transaction receives that part, confirms it, and pays traffic for it, yet has no event to show.';
 
 export interface CellPresentation {
   label: string;
@@ -136,7 +136,7 @@ export function presentCell(cell: VisibilityCell): CellPresentation {
         label: "no events",
         tone: "neutral",
         glyph: "ring",
-        text: "No ledger events for the parties hosted here. This does not mean nothing of the transaction reached this participant.",
+        text: "No ledger events for the parties hosted here. Part of the transaction may still have reached this participant.",
       };
     case "not-linked-then":
       return {
@@ -161,7 +161,7 @@ export const CELL_LEGEND: readonly { kind: VisibilityCell["kind"]; label: string
   {
     kind: "not-linked-then",
     label: "not linked then",
-    meaning: "The transaction is older than the participant's first update on the synchronizer: it connected later.",
+    meaning: "The transaction is older than the participant's first update on the synchronizer, so the participant connected later.",
   },
   {
     kind: "unknown",

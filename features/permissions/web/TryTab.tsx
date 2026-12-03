@@ -74,7 +74,7 @@ export function TryTab({ ctx, route, users }: { ctx: WebContext; route: ScreenRo
               error={problems.user}
               list={`${ids}-users`}
               placeholder="alice-app"
-              hint="Any user id. One the validator does not have is refused by the node"
+              hint="Any user id. The node refuses one the validator does not have"
             />
             <datalist id={`${ids}-users`}>
               {(selected?.status === "ok" ? selected.users : []).map((user) => (
@@ -109,7 +109,7 @@ export function TryTab({ ctx, route, users }: { ctx: WebContext; route: ScreenRo
             ) : null}
             <CheckboxField
               label="Prove it with the user's own token"
-              hint="Reads the ledger once as this user. Changes nothing"
+              hint="Makes one read-only request to the ledger as this user"
               checked={current.prove}
               onChange={(event) => set("prove", event.target.checked)}
             />
@@ -148,7 +148,7 @@ export function TryTab({ ctx, route, users }: { ctx: WebContext; route: ScreenRo
           // The daemon could not ask: the answer is unknown, never allowed or denied.
           <Callout
             tone="unknown"
-            title="Unknown: the question could not be asked"
+            title="The question could not be asked"
             role="alert"
             actions={
               <Button size="sm" icon="refresh" onClick={() => void ask()}>
@@ -232,8 +232,8 @@ function ProofSection({ response }: { response: CheckResponse }) {
               {shown.detail !== null ? <code className={styles.code}>{shown.detail}</code> : null}
               {shown.mismatch ? (
                 <Callout tone="warn" title="The node answered differently from what the rights say">
-                  The rights may have changed a moment ago and the node may still use the ones it read before: ask again in a few seconds. If it stays,
-                  Sandtable's reading of what the rights include is wrong for this case.
+                  The rights may have changed a moment ago, and the node may still be using the ones it read before. Ask again in a few seconds. If the
+                  difference stays, Sandtable has misread what the rights include for this case.
                 </Callout>
               ) : null}
             </li>
@@ -249,7 +249,7 @@ function ProofSection({ response }: { response: CheckResponse }) {
             ? `The node refused ${response.user}.`
             : proof.outcome === "allowed"
               ? `The node let ${response.user} through.`
-              : "The node could not be asked, so this is not known."}
+              : "The node could not be asked, so the outcome is unknown."}
           {proof.agrees === true ? " That matches its rights." : ""}
         </span>
       </p>

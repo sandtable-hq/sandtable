@@ -50,7 +50,7 @@ export function AgentsScreen({ ctx }: ScreenProps) {
         }
       />
       {list.data?.problem != null ? (
-        <Callout tone="danger" title="No agent is let in">
+        <Callout tone="danger" title="All agents are locked out">
           {list.data.problem}
         </Callout>
       ) : null}
@@ -91,7 +91,7 @@ function AgentsCard({ list, onConnect, onRevoke }: { list: AgentList | undefined
     { id: "added", header: "Added", width: "9rem", dropWhenNarrow: true, cell: (agent) => <time dateTime={agent.createdAt}>{ago(agent.createdAt, now)}</time> },
     {
       id: "used",
-      header: "Last let in",
+      header: "Last used",
       width: "11rem",
       dropWhenNarrow: true,
       cell: (agent) =>
@@ -163,8 +163,7 @@ function HowItWorks() {
         </li>
         <li>Agents never see your session token, and never add or revoke agents. Revoking a token disconnects its agent at once.</li>
         <li className={styles.muted}>
-          Tokens keep a well-behaved agent to what you allowed. Any program running as you can read Sandtable's files, so they are no wall against your own
-          programs.
+          Tokens keep a well-behaved agent to what you allowed. Any program running as you can read Sandtable's files, so tokens do not stop your own programs.
         </li>
       </ul>
     </Card>
@@ -226,7 +225,7 @@ function ConnectDialog({ ctx, open, taken, onClose }: { ctx: WebContext; open: b
         onClose={close}
         size="lg"
         title={`Connect ${added.agent.name}`}
-        description={`${ACCESS_TEXT[added.agent.access].label} access. Copy the setup now: the token is not shown again.`}
+        description={`${ACCESS_TEXT[added.agent.access].label} access. Copy the setup now, because the token is not shown again.`}
         footer={
           <Button variant="primary" onClick={close}>
             Done
@@ -251,7 +250,7 @@ function ConnectDialog({ ctx, open, taken, onClose }: { ctx: WebContext; open: b
               />
               <p className={styles.lead}>
                 {client === "claude-code"
-                  ? "Run this in a terminal, in the folder you use Claude Code from. Claude Code keeps it in your own settings, not in the repository."
+                  ? "Run this in a terminal, in the folder you use Claude Code from. Claude Code keeps it in your own settings, outside the repository."
                   : "Add this to your client's MCP settings, such as ~/.cursor/mcp.json for Cursor or claude_desktop_config.json for Claude Desktop. Keep it out of files you commit."}
               </p>
               <div className={styles.code}>

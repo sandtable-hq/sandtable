@@ -13,6 +13,7 @@ import type {
   UnitKindName,
   UnitSnapshot,
 } from "@sandtable/model";
+import { TOPOLOGY_MAPPING_KINDS } from "@sandtable/model";
 import { FakeAdmin, FakeClock } from "@sandtable/testkit";
 import {
   describeMapping,
@@ -200,7 +201,7 @@ test("every running node is read; a parked unit is not asked", async () => {
   );
   assert.ok(!w.admin.callLog().some((call) => call.startsWith("bank-c")));
   // Every store of every node, every mapping kind, whole history.
-  assert.equal(w.admin.calls.filter((call) => call.method.startsWith("transactions")).length, (5 + 5) * 7);
+  assert.equal(w.admin.calls.filter((call) => call.method.startsWith("transactions")).length, (5 + 5) * TOPOLOGY_MAPPING_KINDS.length);
   assert.deepEqual(
     timeline.stores.map((store) => [store.key, store.readers]),
     [

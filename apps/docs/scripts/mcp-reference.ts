@@ -4,7 +4,7 @@
 
 import { join } from "node:path";
 import { discoverCliCommands } from "@sandtable/cli";
-import { CORE_TOOLS, buildTools, toolNameOf, type Tool } from "@sandtable/mcp";
+import { CORE_TOOLS, buildTools, docsTools, toolNameOf, type Tool } from "@sandtable/mcp";
 import { routeAccess } from "@sandtable/model";
 import { commandAnchor } from "./cli-reference.ts";
 import type { Generator, GeneratorContext } from "./generators.ts";
@@ -116,6 +116,10 @@ export async function mcpReferencePage(ctx: GeneratorContext): Promise<string> {
     "## Core tools",
     `These come with the MCP server. The ones that change the network answer with a plan. ${code("approve_plan")} states what steps interrupt or lose, and approves only when called again with the code it gave.`,
     ...CORE_TOOLS.map((tool) => toolSection(tool, null)),
+    "## Documentation tools",
+    `These read Sandtable's documentation, the pages of the version the server runs from, so an agent can look up how a file is written or how a workflow goes. They ask no daemon, so they answer before a network exists.`,
+    // Only the descriptions are needed: nothing is read.
+    ...docsTools(() => Promise.reject(new Error("not read here"))).map((tool) => toolSection(tool, null)),
     ...sections,
   ]);
 }

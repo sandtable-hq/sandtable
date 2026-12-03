@@ -1,16 +1,16 @@
 # Using the CLI
 
-`sandtable` is a thin client of the daemon. It finds the daemon for your project, calls its HTTP API, and prints the answer. It never changes a network by itself, so everything it does, the UI can do too, and the other way round.
+`sandtable` is a thin client of the daemon. It finds the daemon for your project, calls its HTTP API, and prints the answer. It changes a network only through the daemon, so the UI can do everything the CLI does, and the other way round.
 
 ```sh
 sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 ```
 
-From a checkout of the repository, `sandtable` is the alias for `apps/cli/src/main.ts` that [Install](../start/install.md#the-sandtable-command) sets up. The npm package, once installed, gives the same command and behaves the same. `sandtable help` lists every command. The [command reference](reference.md) has each one with its arguments.
+A release's npm package installs the `sandtable` command, and in a checkout of the repository it is the alias for `apps/cli/src/main.ts` that [Install](../start/install.md#the-sandtable-command) sets up. Both behave the same. `sandtable help` lists every command, and the [command reference](reference.md) describes each one with its arguments.
 
 ## Start Sandtable for a project
 
-Three commands need no daemon to call first. `start` and `check` take a project's folder, or its spec file, as their argument, not `--root`:
+Three commands work without a running daemon to call. `start` and `check` take a project's folder, or its spec file, as their argument instead of `--root`:
 
 ```sh
 sandtable check my-net    # checks the spec and the DARs it names, without starting anything
@@ -18,24 +18,24 @@ sandtable start my-net    # starts Sandtable for the folder and brings the netwo
 sandtable daemon --root my-net   # runs the daemon by itself, with the daemon's own flags
 ```
 
-- **`check [folder]`** checks that the spec is valid, that every DAR it names exists, and that each DAR has the sha256 its entry gives. A DAR named by URL is downloaded and checked first. It prints every problem with its path, and exits 1 when there is one.
-- **`start [folder]`** runs the same checks, then starts the daemon for the folder as a child process and stays in the foreground. It prints Sandtable's address, with its token, as soon as the daemon answers, then brings the network up as `up` does: it prints the plan with what it interrupts or loses, asks `Approve and run these steps? [y/N]`, and follows the plan. `--yes` approves without asking, and `--approve-destructive` also approves steps that delete data, and uncertain steps. When the plan is done, or you decline it, Sandtable keeps running until you press Ctrl-C. Ctrl-C stops Sandtable, not the network: `start` then says which units keep running. To stop them too, run `sandtable down --root <folder>` in another terminal first.
+- **`check [folder]`** checks that the spec is valid, that every DAR it names exists, and that each DAR has the sha256 its entry gives. A DAR named by URL is downloaded and checked first. The command prints every problem with its path and exits 1 when there is one.
+- **`start [folder]`** runs the same checks, then starts the daemon for the folder as a child process and stays in the foreground. As soon as the daemon answers, it prints Sandtable's address with its token. It then brings the network up as `up` does, which means it prints the plan with what it interrupts or loses, asks `Approve and run these steps? [y/N]`, and follows the plan. `--yes` approves without asking, and `--approve-destructive` also approves steps that delete data and uncertain steps. When the plan is done, or you decline it, Sandtable keeps running until you press Ctrl-C. Ctrl-C stops Sandtable but not the network, and `start` then says which units keep running. To stop them too, first run `sandtable down --root <folder>` in another terminal.
 - **`daemon`** runs the daemon by itself, in the foreground, for `up` and the other commands to call.
 
-If a daemon already runs for the network, `start` uses it as it is, and leaves it running when it ends. Without a folder, `start` and `check` use the current directory. See [Your first network](../start/first-network.md) for a walk through `start`.
+If a daemon is already running for the network, `start` uses it as it is and leaves it running when `start` ends. Without a folder, `start` and `check` use the current directory. See [Your first network](../start/first-network.md) for a walk through `start`.
 
-The repository's `samples/hello` is a project to try it on: `sandtable start samples/hello` from the repository's root.
+The repository's `samples/hello` is a project to try it on. Run `sandtable start samples/hello` from the repository's root.
 
 ## Finding the daemon
 
-- `--root <dir>` names the project directory, whose `sandtable.json` is the spec. Without it, the current directory.
-- `--spec <file>` names the spec file when it is not called `sandtable.json`. Its folder is the project directory.
+- `--root <dir>` names the project directory, whose `sandtable.json` is the spec. Without it, the CLI uses the current directory.
+- `--spec <file>` names the spec file when it is not called `sandtable.json`, and the file's folder is the project directory.
 
-The CLI reads the network's name from the spec, then the daemon's port and token from `.sandtable/<network>/daemon.json`, which the daemon writes when it starts, readable by you only, and removes when it stops. When no daemon runs, the CLI says how to start one.
+The CLI reads the network's name from the spec, then the daemon's port and token from `.sandtable/<network>/daemon.json`. The daemon writes that file when it starts, readable by you only, and removes it when it stops. When no daemon is running, the CLI says how to start one.
 
 ## Commands
 
-The core's commands come with the CLI and print for people. Each feature adds its own, and those print the daemon's answer as JSON.
+The core's commands come with the CLI and print their output for people to read. Each feature adds its own commands, which print the daemon's answer as JSON.
 
 | Group | Commands |
 | --- | --- |
@@ -59,7 +59,7 @@ sandtable deploy dar ./app.dar bank-a,bank-b
 sandtable deploy dar ./app.dar --on bank-a,bank-b
 ```
 
-Each argument is read by its kind, which the command reference lists:
+The CLI reads each argument according to its kind, which the command reference lists:
 
 | Kind | Read as |
 | --- | --- |
@@ -79,27 +79,27 @@ sandtable submit create --on bank-a --actAs alice --templateId '#app:Main:Iou' -
 
 Commands that change the network make a plan, and the plan's disruptive and destructive steps wait for an approval.
 
-- **`add`, `park`, `resume`, `remove`** write the change into `sandtable.json` and print the plan. Nothing that interrupts runs until you approve it.
-- **`plan`** makes a plan from `sandtable.json` as it is on disk, after you edit it by hand. Safe steps start; it prints the command that approves the rest.
-- **`approve <plan> [steps...]`** prints what the steps interrupt or lose, then approves them for the plan's spec revision. Without step ids it approves the disruptive steps that wait. A plan with steps that delete data, or with uncertain steps, is approved only by naming them, or with `--approve-destructive`; otherwise it prints the command that names them. `--wait` follows the plan until it finishes.
-- **`up`** sets every unit's intent to running, prints the plan and what it interrupts or loses, asks before approving, and follows the plan. `down` does the same to stop every unit, keeping their data.
+- **`add`, `park`, `resume`, `remove`** write the change into `sandtable.json` and print the plan. A step that interrupts something runs only after you approve it.
+- **`plan`** makes a plan from `sandtable.json` as it is on disk, after you edit it by hand. Safe steps start, and `plan` prints the command that approves the rest.
+- **`approve <plan> [steps...]`** prints what the steps interrupt or lose, then approves them for the plan's spec revision. Without step ids, it approves the disruptive steps that are waiting. Steps that delete data, and uncertain steps, are approved only when you name them or pass `--approve-destructive`, and otherwise `approve` prints the command that names them. `--wait` follows the plan until it finishes.
+- **`up`** sets every unit's intent to running, prints the plan and what it interrupts or loses, asks before approving, and follows the plan. `down` does the same to stop every unit and keeps their data.
 
-While it follows a plan, the CLI prints each step as it starts and ends. A step that runs for a while gets a line every 15 seconds, and whenever what it waits for changes, so you can see it move:
+While it follows a plan, the CLI prints each step as it starts and ends. A step that runs for a while gets a line every 15 seconds and another whenever what it waits for changes, so you can see it progress:
 
 ```text
   running    apply-1/shared:restart-hosts, 1m 30s so far: starting the shared processes. Compose starts Splice once Canton reports healthy (the nodes are usually back after about 1m 50s)
   running    global:wait-ready, 20s so far: waiting for Scan, the SV's validator app
 ```
 
-Long steps have deadlines, from one to fifteen minutes, after which they fail and say why, so a plan never waits forever. If a plan fails while you are still reading it, the command says so and names the step that failed, instead of approving it.
-- **`offline <id>`** without `--confirm` prints what going offline interrupts and changes nothing. With it, the plan runs at once, since every step is safe.
+Long steps have deadlines of one to fifteen minutes. A step that passes its deadline fails and says why, so a plan never waits forever. If a plan fails while you are still reading it, the command says so and names the step that failed instead of approving it.
+- **`offline <id>`** without `--confirm` prints what going offline interrupts and changes nothing. With `--confirm`, the plan runs at once, since every step is safe.
 - **`revoke`** and **`user delete`** without `--confirm` say what would stop working and change nothing.
 - **`decide <plan> <step> rerun|mark-done|reset`** settles a step that ended uncertain. See [Plans and approvals](../concepts/plans.md#uncertain-steps).
 - **`cancel [plan]`** cancels a plan, by default the one that is not finished.
 
 ## Values for your application
 
-`env` prints what an application needs to reach the network: each unit's endpoints, party ids by alias, seeded users, and admin token, and each app's validators, parties, and users. `--app` keeps one app's part, or several apps' separated by commas. `token` prints a token for one ledger user.
+`env` prints what an application needs to reach the network. For each unit, it gives the endpoints, party ids by alias, seeded users, and admin token, and for each app, the validators, parties, and users. `--app` keeps one app's part, or the parts of several apps separated by commas, and `token` prints a token for one ledger user.
 
 ```sh
 sandtable env --root my-net                                       # the connection contract, as JSON
@@ -110,9 +110,9 @@ sandtable env --app registry --format dotenv --out registry/.env  # one app's va
 TOKEN=$(sandtable token alice-app --on bank-a --root my-net)
 ```
 
-A template is any file with placeholders such as `{{ units.bank-a.endpoints.json-api }}` or `{{ token bank-a alice-app }}`. [Connect your app](../apps/connect.md) lists them, with the variable names and how tokens work.
+A template is any file with placeholders such as `{{ units.bank-a.endpoints.json-api }}` or `{{ token bank-a alice-app }}`. [Connect your app](../apps/connect.md) lists the placeholders, along with the variable names, and explains how tokens work.
 
-`status --app registry` shows the hosts and only that app's validators. The commands that list things take `--app` too, and keep what the [app filter](../ui/opening.md#filtering-by-app) keeps on their screen: `ledger recent` and `ledger collectors`, `users` and `party access`, `parties` and `vetting`, `deploy dars`, `party list`, and `user list`, and `wallet`. An app the network does not have is an error that lists its apps.
+`status --app registry` shows the hosts and only that app's validators. The commands that list things take `--app` too and keep what the [app filter](../ui/opening.md#filtering-by-app) keeps on their screen. Those commands are `ledger recent` and `ledger collectors`, `users` and `party access`, `parties` and `vetting`, `deploy dars`, `party list`, and `user list`, and `wallet`. Naming an app the network does not have is an error, and the error lists the network's apps.
 
 ## Flags
 
@@ -143,4 +143,4 @@ if [ $? -eq 3 ]; then echo "a step that deletes data waits to be approved by nam
 
 ## Errors
 
-When the daemon refuses a request, the CLI prints `error <code>: <message>`, and each problem with its path when the daemon lists them. The codes are in [Routes and events](../api/routes.md#error-codes).
+When the daemon refuses a request, the CLI prints `error <code>: <message>`. If the daemon lists problems, the CLI also prints each one with its path. [Routes and events](../api/routes.md#error-codes) lists the codes.

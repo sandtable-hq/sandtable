@@ -113,7 +113,7 @@ test("record times compare exactly, past milliseconds and across offsets", () =>
 });
 
 test("cells are presented with careful wording for no events", () => {
-  assert.match(presentCell({ kind: "no-events" }).text, /does not mean nothing of the transaction reached/);
+  assert.match(presentCell({ kind: "no-events" }).text, /Part of the transaction may still have reached/);
   assert.equal(presentCell({ kind: "unknown", reason: "offline" }).tone, "unknown");
   assert.match(presentCell({ kind: "sees", parties: [ALICE], events: 1 }).text, /^1 event, for alice/);
 });
@@ -152,7 +152,7 @@ test("every cell kind has a label, a tone, a glyph, and a line in the legend", (
     cells.map((cell) => cell.kind),
   );
   // The explanation on the screen names the fetch-only case and what "no events" does not claim.
-  assert.match(NO_EVENTS_EXPLANATION, /does not mean that nothing of the transaction reached it/);
+  assert.match(NO_EVENTS_EXPLANATION, /Part of the transaction may still have reached it/);
   assert.match(NO_EVENTS_EXPLANATION, /only fetched a contract/);
 });
 

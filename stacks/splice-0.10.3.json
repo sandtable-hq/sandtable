@@ -699,5 +699,15 @@
         "sha256": "2d3f94fc430d42074efbcbe79182d7204469547c65726e5c04cbaf2524628cc9"
       }
     }
+  },
+  "trafficFormula": {
+    "repository": "digital-asset/canton",
+    "tag": "v3.7.4",
+    "files": {
+      "community/base/src/main/scala/com/digitalasset/canton/sequencing/traffic/EventCostCalculator.scala": {
+        "sha256": "09864c796c4a9b9724bc29a53b45001a55c1d99b62331db8fa4bdc901cb19c50",
+        "lines": "85-155"
+      }
+    }
   }
 }

@@ -6,7 +6,7 @@
 // docs/site/nav.json, and run `npm run docs:generate`.
 
 import { resolve } from "node:path";
-import { GENERATED_MARKER } from "../src/site.ts";
+import { GENERATED_MARKER } from "@sandtable/doc-pages";
 import { cliReference } from "./cli-reference.ts";
 import { httpReference } from "./http-reference.ts";
 import { mcpReference } from "./mcp-reference.ts";

@@ -173,7 +173,7 @@ test("the party view filters by text and host, and sums up who has access and wh
   assert.deepEqual(filterParties([alice, bob], { text: "ALI", unit: "" }), [alice]);
   assert.deepEqual(filterParties([alice, bob], { text: "", unit: "bank-b" }), [bob]);
   assert.deepEqual(filterParties([alice, bob], { text: "1220bbbb", unit: "" }), [bob]);
-  assert.equal(accessSummary(alice), "1 user can act, 2 users can read; unknown on bank-b");
+  assert.equal(accessSummary(alice), "1 user can act and 2 users can read. Access on bank-b is unknown");
   const [app] = alice.units[0]?.status === "ok" ? alice.units[0].users : [];
   assert.deepEqual(app && accessPhrases(app).map((entry) => entry.what), ["act", "read"]);
   // The party's table: one row per user, the first naming the validator; an unknown validator is

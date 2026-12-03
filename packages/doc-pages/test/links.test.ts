@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { pageHref, pageIdOf, parseHash, resolveLink } from "./links.ts";
+import { pageHref, pageIdOf, parseHash, resolveLink } from "../src/links.ts";
 
 describe("resolveLink", () => {
   it("resolves a page relative to the page it is on", () => {

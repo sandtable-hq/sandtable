@@ -10,7 +10,7 @@ protos/       unmodified Admin API and Daml-LF .proto files that tests load
 dars/         unmodified DARs from the stack's images, for packages/dar and the deploy forms
 ```
 
-`protos/` holds 16 files copied without change from the verified proto cache: the four services the client calls (`TopologyManagerReadService`, `SynchronizerConnectivityService`, `ParticipantStatusService`, `TrafficControlService`) and every file they import, except the `google/protobuf` ones that the proto loader carries itself. `protos/archive/` holds `daml_lf.proto` and `daml_lf2.proto`, the Daml-LF archive format that `packages/dar` loads. `packages/runtime/src/protos.test.ts` checks each file against `stacks/splice-0.10.3.json`.
+`protos/` holds 22 files copied without change from the verified proto cache: the services the client calls (`TopologyManagerReadService`, `TopologyManagerWriteService`, `SynchronizerConnectivityService`, `ParticipantStatusService`, `TrafficControlService`, and the sequencer's `SequencerTrafficInspectionService` and `SequencerAdministrationService` and the mediator's `MediatorInspectionService`) and every file they import, except the `google/protobuf` ones that the proto loader carries itself. `protos/archive/` holds `daml_lf.proto` and `daml_lf2.proto`, the Daml-LF archive format that `packages/dar` loads. `packages/runtime/src/protos.test.ts` checks each file against `stacks/splice-0.10.3.json`.
 
 `dars/` holds two DARs from the stack's images, with their checksums in `dars/README.md`.
 

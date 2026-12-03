@@ -213,10 +213,7 @@ function FilterBar({ filter, onClear, onDrop }: { filter: AppFilter; onClear: ()
     <div className={`${styles.banner} ${styles.filterBar}`} role="status" aria-label="App filter">
       <Icon name="filter" className={styles.filterIcon} />
       {filter.selected.length > 0 ? (
-        <p>
-          Showing only {listedTitles(filter.selected.map(filter.titleOf))}: {filter.selected.length === 1 ? "its" : "their"} validators, parties, users, and
-          DARs, and the transactions they are in.
-        </p>
+        <p>Showing only the validators, parties, users, and DARs of {listedTitles(filter.selected.map(filter.titleOf))}, and the transactions they are in.</p>
       ) : null}
       {filter.unknown.map((id) => (
         <p key={id} className={styles.filterUnknown}>

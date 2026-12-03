@@ -2,7 +2,7 @@
 
 A local development environment for Canton Network applications. Like the sand table planners lay out to play a scenario through before the real thing, it gives you a local network to connect your own apps to: you describe the network in one file, start it with one command on real Splice and Canton images, connect your app's UI, backend, and scripts to it, add and remove nodes while it runs, and inspect topology, ledger projections, and permissions from a UI.
 
-Status: M1 and M2 are built, and M3 but for seed scripts, on fakes and recorded output: the daemon, the CLI, the web UI, the shared layout, seed, deploy with forms from DAR types, the ledger and privacy views, topology from the Ledger and Admin APIs, permissions, taking a validator offline, the Connect screen and `sandtable env`, a CIP-103 wallet for the dApps you test, `sandtable start`, and agent access through MCP. App specs, apps on the network view, and filtering every screen by app are planned. Qualification against a live network is next. `npm run demo` shows every screen without Docker. See [What is built](docs/site/start/status.md).
+Releases are private: each one is an npm package attached to a [GitHub release](https://github.com/sandtable-hq/sandtable/releases) of this repository. [Install](docs/site/start/install.md) shows how to install one, and [the overview](docs/site/start/overview.md) what Sandtable does. `npm run demo` shows every screen without Docker.
 
 ## Start here
 
@@ -21,7 +21,7 @@ sandtable start samples/hello                     # the hello sample: an SV, two
 
 `start` checks the folder's `sandtable.json` and the DARs it names, starts Sandtable for the folder in the foreground, prints the address of Sandtable's UI, and brings the network up once you approve the plan (`--yes` approves without asking). Connect your app from the UI's Connect screen, or with `sandtable env`. Ctrl-C stops Sandtable; the network's containers keep running until you run `sandtable down` while Sandtable runs. For a network of your own, write or copy a `sandtable.json` into a folder and run `sandtable start <folder>`.
 
-The npm package, `@ericnordelo/sandtable`, is built from this repository with `npm run package`, which writes `release/ericnordelo-sandtable-<version>.tgz`. It is not published yet. Installed, its commands are `sandtable` and `sandtable-mcp`. `sandtable` on npm is an unrelated package, so do not run `npx sandtable` outside a checkout of this repository: `npx @ericnordelo/sandtable` is this one.
+The npm package, `@sandtable-hq/sandtable`, is built from this repository with `npm run package`, which writes `release/sandtable-hq-sandtable-<version>.tgz`, and a release attaches it to a GitHub release (see [Release a version](docs/site/contributing/repository.md#release-a-version)). Installed, its commands are `sandtable` and `sandtable-mcp`. `sandtable` on npm is an unrelated package, so do not run `npx sandtable` outside a checkout of this repository: `npx @sandtable-hq/sandtable` is this one.
 
 ## Run it step by step
 

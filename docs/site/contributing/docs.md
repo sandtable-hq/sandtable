@@ -1,6 +1,6 @@
 # Keeping the docs current
 
-These pages are Sandtable's user documentation. They live in the repository next to the code, and change with it: every change that adds or changes something a user can see, such as a command, a route, a screen, a spec field, a flag, or a tool, updates the matching page in the same change.
+These pages are Sandtable's user documentation. They live in the repository next to the code and change with it. Every change that adds or changes something a user can see, such as a command, a route, a screen, a spec field, a flag, or a tool, updates the matching page in the same change.
 
 ## Where the pages are
 
@@ -16,7 +16,7 @@ packages/markdown/      the Markdown parser the site shares with the UI kit
 
 - **A page's title** is its first `#` heading.
 - **`nav.json`** lists every page by its path without `.md`, such as `concepts/plans`. A page that is not in `nav.json`, or an entry without a page, fails the tests.
-- **Links between pages** are relative paths to their files, with an anchor when they point at a heading: `[approving](../concepts/plans.md#approving)`. They work on GitHub too. An anchor is the heading in lowercase, without punctuation, with hyphens for spaces. A link to a page or heading that does not exist fails the tests.
+- **Links between pages** are relative paths to their files, with an anchor when they point at a heading, such as `[approving](../concepts/plans.md#approving)`, and they work on GitHub too. An anchor is the heading in lowercase, without punctuation, with hyphens for spaces. A link to a page or heading that does not exist fails the tests.
 
 ## Read and build the site
 
@@ -34,15 +34,15 @@ The site renders its own subset of Markdown, written for these pages, with the p
 - Headings from `#` to `####`. Headings from `##` down get an anchor and appear in "On this page".
 - Paragraphs, `**bold**`, `*italic*`, `` `code` ``, and `[links](page.md)`.
 - Ordered and unordered lists, nested by indentation, with code blocks inside items.
-- Fenced code blocks with a language, such as `sh`, `json`, or `text`. Each has a copy button. A shell block copies its commands without their comments.
+- Fenced code blocks with a language, such as `sh`, `json`, or `text`. Each has a copy button, and a shell block copies its commands without their comments.
 - Pipe tables.
-- Callouts: a quote that starts with **Note**, **Tip**, **Warning**, or **Danger**:
+- Callouts, which are quotes that start with **Note**, **Tip**, **Warning**, or **Danger**:
 
   ```text
   > **Warning** Removing a validator deletes its databases.
   ```
 
-HTML is never rendered: a tag shows as text. An HTML comment is dropped, so a page can carry a note for its editors.
+The site never renders HTML, so a tag shows as text. It drops HTML comments, which lets a page carry a note for its editors.
 
 ## Pages generated from the code
 
@@ -63,7 +63,7 @@ npm run docs:generate
 
 `npm test` fails when a generated page differs from what its generator writes now, and says to run it.
 
-Some words the code does not carry: a route that no single feature command describes, every event topic, every error code, and every spec field need a description in `apps/docs/scripts/descriptions.ts`. The generator stops and names what is missing, and what is described but no longer exists.
+The code does not carry every description the generated pages need. A route that no single feature command describes, every event topic, every error code, and every spec field need a description in `apps/docs/scripts/descriptions.ts`. When one is missing, the generator stops and names it, and it also names anything that is described but no longer exists.
 
 To add a generated page, write a module in `apps/docs/scripts` that exports a `Generator`, add it to `GENERATORS` in `scripts/generators.ts`, add its page to `nav.json`, and run `npm run docs:generate`.
 

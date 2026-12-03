@@ -3,9 +3,7 @@ import { Article } from "./components/Article.tsx";
 import { Layout } from "./components/Layout.tsx";
 import { NotFound } from "./components/NotFound.tsx";
 import { SearchDialog } from "./components/Search.tsx";
-import { pageHref, parseHash } from "./links.ts";
-import { buildIndex } from "./search.ts";
-import type { Site } from "./site.ts";
+import { buildIndex, pageHref, parseHash, type Site } from "@sandtable/doc-pages";
 import { applyThemePreference, loadThemePreference, saveThemePreference, type ThemePreference } from "./theme.ts";
 
 function subscribeToHash(listener: () => void): () => void {

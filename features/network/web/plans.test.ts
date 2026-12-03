@@ -118,16 +118,19 @@ test("the restart clock compares the time so far with the expected time, and nev
   assert.equal(describeRestartClock(35_400, 90), "Restarting for 35 seconds, about 90 expected.");
   assert.equal(describeRestartClock(1000, 90), "Restarting for 1 second, about 90 expected.");
   assert.equal(describeRestartClock(5000, 90, true), "Restarting for at least 5 seconds, about 90 expected.");
-  assert.match(describeRestartClock(120_000, 90), /^Restarting for 120 seconds, about 90 expected\. Slower than expected: the daemon waits until its deadline/);
+  assert.match(
+    describeRestartClock(120_000, 90),
+    /^Restarting for 120 seconds, about 90 expected\. Slower than expected\. The daemon waits until its deadline/,
+  );
 });
 
 test("cancelling says what stops, what finishes anyway, and that the spec keeps the change", () => {
   const waiting = cancelLines(add);
-  assert.equal(waiting[0], "Nothing of this plan has run, and nothing runs now.");
+  assert.equal(waiting[0], "None of this plan has run, and nothing will run.");
   assert.match(waiting.at(-1) ?? "", /The change stays in sandtable\.json/);
   const midRestart = cancelLines(withStates(add, "running", { s1: "done", s5: "running" }));
   assert.ok(midRestart.includes("Steps that have not started are cancelled."));
-  assert.ok(midRestart.some((l) => /A destructive step that has started is carried to completion/.test(l)));
+  assert.ok(midRestart.some((l) => /A destructive step that has started runs to completion/.test(l)));
   assert.ok(midRestart.some((l) => /Cancelling does not undo that/.test(l)));
   const early = cancelLines(withStates(add, "running", { s1: "running" }));
   assert.ok(!early.some((l) => /Cancelling does not undo that/.test(l)), "before the restart there is nothing to undo");

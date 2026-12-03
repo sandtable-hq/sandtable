@@ -20,7 +20,7 @@ test("times read as people say them", () => {
 
 test("revoking says what it takes away", () => {
   assert.deepEqual(revokeConsequences("bot"), [
-    "bot loses access at once: its next call is refused.",
+    "bot loses access at once, and its next call is refused.",
     "Its MCP setup stops working until you connect it again, with a new token.",
   ]);
 });

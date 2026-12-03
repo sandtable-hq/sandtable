@@ -25,7 +25,7 @@ const PRESENTATION: Record<ObservedStatus, StatusPresentation> = {
     label: "absent",
     tone: "neutral",
     glyph: "ring",
-    meaning: "In the spec, nothing created yet.",
+    meaning: "In the spec, but nothing is created yet.",
     busy: false,
   },
   creating: {
@@ -53,28 +53,28 @@ const PRESENTATION: Record<ObservedStatus, StatusPresentation> = {
     label: "running",
     tone: "ok",
     glyph: "dot",
-    meaning: "Containers up and node probes pass.",
+    meaning: "Containers are up and node probes pass.",
     busy: false,
   },
   degraded: {
     label: "degraded",
     tone: "warn",
     glyph: "half",
-    meaning: "Containers up, a probe fails.",
+    meaning: "Containers are up, but a probe fails.",
     busy: false,
   },
   stopped: {
     label: "stopped",
     tone: "neutral",
     glyph: "square",
-    meaning: "Not running, and intent is stopped.",
+    meaning: "Not running, as its intent says.",
     busy: false,
   },
   interrupted: {
     label: "interrupted",
     tone: "danger",
     glyph: "triangle",
-    meaning: "Not running, but intent is running: a crash, an out-of-memory kill, or a Docker restart.",
+    meaning: "Not running, though its intent is running. A crash, an out-of-memory kill, or a Docker restart causes this.",
     busy: false,
   },
   failed: {
@@ -95,7 +95,7 @@ const PRESENTATION: Record<ObservedStatus, StatusPresentation> = {
     label: "stray",
     tone: "attention",
     glyph: "diamond",
-    meaning: "Running, but intent is stopped. Something other than Sandtable started it.",
+    meaning: "Running, though its intent is stopped. Something other than Sandtable started it.",
     busy: false,
   },
   departed: {
@@ -109,7 +109,7 @@ const PRESENTATION: Record<ObservedStatus, StatusPresentation> = {
     label: "unknown",
     tone: "unknown",
     glyph: "question",
-    meaning: "Cannot be determined right now: Docker or the node could not be reached.",
+    meaning: "Cannot be determined right now, because Docker or the node could not be reached.",
     busy: false,
   },
 };
@@ -143,7 +143,8 @@ const ACTIVITY_PRESENTATION: Record<UnitActivity, ActivityPresentation> = {
     label: "restarting",
     tone: "busy",
     glyph: "spinner",
-    meaning: "The shared processes it runs in are restarting for a plan. It is away for a minute or two. The status next to it is the one it had before.",
+    meaning:
+      "The shared processes it runs in are restarting for a plan, so it is away for a minute or two. The status next to it is the one it had before the restart.",
   },
 };
 

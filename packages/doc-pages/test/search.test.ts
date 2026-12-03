@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildIndex, search, terms } from "./search.ts";
-import { buildSite } from "./site.ts";
+import { buildIndex, search, terms } from "../src/search.ts";
+import { buildSite } from "../src/site.ts";
 
 const { site } = buildSite(
   { sections: [{ title: "Concepts", pages: ["concepts/plans", "concepts/seed"] }] },

@@ -48,7 +48,7 @@ export function AppPanel({ app, network, onSelectUnit, onClose, onShowOnly, onCo
               : []),
             {
               label: "Read from",
-              value: app.source.kind === "url" ? "A download, checked against its sha256. Sandtable never writes it" : "A file on this machine",
+              value: app.source.kind === "url" ? "A download, checked against its sha256. Sandtable only reads it" : "A file on this machine",
             },
           ]}
         />
@@ -87,7 +87,7 @@ export function AppPanel({ app, network, onSelectUnit, onClose, onShowOnly, onCo
               variant="ghost"
               icon="filter"
               onClick={onShowOnly}
-              title="Every screen shows this app's validators, parties, users, DARs, and transactions only"
+              title="Limits every screen to this app's validators, parties, users, DARs, and transactions"
             >
               Show only this app
             </Button>

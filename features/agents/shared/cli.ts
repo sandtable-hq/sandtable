@@ -6,7 +6,7 @@ import { agentRoutes } from "./routes.ts";
 export const cliCommands: CliCommand[] = [
   {
     name: "agents",
-    summary: "List the agents that may use Sandtable through MCP, with their access and when each was last let in",
+    summary: "List the agents that may use Sandtable through MCP, with their access and when each was last used",
     route: agentRoutes.list,
     arguments: [],
   },

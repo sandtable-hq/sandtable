@@ -106,7 +106,7 @@ test("tool versions are read, and unknown when they cannot be", async () => {
   assert.equal(versions.docker, "29.7.2");
   assert.equal(versions.compose, "unknown");
   assert.equal(versions.node, process.versions.node);
-  assert.equal(versions.sandtable, "0.0.0");
+  assert.equal(versions.sandtable, (JSON.parse(await readFile(join(repo, "package.json"), "utf8")) as { version: string }).version);
 });
 
 test("suites read their context from the environment", () => {

@@ -209,7 +209,7 @@ export function ContractsBrowser({ ctx, unit, party, template, onTemplate, onVie
                 <TextField
                   className={styles.barField}
                   label="Read at offset"
-                  hint="Empty: the ledger end"
+                  hint="Leave empty to read at the ledger end"
                   inputMode="numeric"
                   value={offsetText}
                   error={offsetError}
@@ -292,7 +292,7 @@ export function ContractsBrowser({ ctx, unit, party, template, onTemplate, onVie
                   templateSearch(chosen.contract.templateId),
                 )}
               >
-                Open its lifecycle: created, used, archived, and who sees it
+                Open its lifecycle
               </Link>
             </div>
           </Card>

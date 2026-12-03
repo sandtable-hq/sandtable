@@ -45,6 +45,7 @@ export const NETWORKS = {
   perm: { name: "qual-perm", portBase: 33000, validators: 1, blocks: 2, suite: "permissions", spec: qual("permissions", "sandtable.json") },
   privacy: { name: "qual-privacy", portBase: 32000, validators: 4, blocks: 5, suite: "privacy", spec: qual("privacy", "sandtable.json") },
   hosting: { name: "qual-hosting", portBase: 38000, validators: 3, blocks: 4, suite: "hosting", spec: qual("hosting", "sandtable.json") },
+  traffic: { name: "qual-traffic", portBase: 37000, validators: 2, blocks: 3, suite: "traffic", spec: qual("traffic", "sandtable.json") },
   // The network suite's own network, held open by the runner: it adds validators it leaves behind,
   // so it runs where nothing else rewrites the spec.
   net: { name: "qual-net", portBase: 34000, validators: 3, blocks: 4, suite: "network", spec: qual("network", "sandtable.json") },
@@ -396,6 +397,20 @@ export function buildSteps(input: CatalogInput): Step[] {
       downloads: [],
       env: [],
       needs: [],
+      disruptive: null,
+    }),
+    suiteStep({
+      id: "traffic",
+      title: "Traffic, exact for the local network",
+      proves:
+        "A transaction's envelopes add up to what its submitter paid, every view is on one envelope and each view envelope's cost has a size, a multi-hosted party's view goes to both hosts, and what a validator spends beyond its transactions is never negative",
+      files: ["e2e/traffic/traffic.qual.ts"],
+      minutes: 15,
+      network: NETWORKS.traffic,
+      host: null,
+      downloads: [],
+      env: [],
+      needs: ["the hello sample's DAR, committed in samples/hello/daml"],
       disruptive: null,
     }),
     suiteStep({

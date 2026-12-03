@@ -1,4 +1,5 @@
-// The experiments of phase A0 and of milestone B's phase B0 (PLAN.md section 18), as `npm run a0`
+// The experiments of phase A0, of milestone B's phase B0, and of milestone M5's phase T1 (PLAN.md
+// section 18), as `npm run a0`
 // lists, estimates, and runs them.
 // E15, the JSON Ledger API behind v5's app gateway, answered on the first run (F21 in
 // docs/spike-findings.md) and was removed with the gateway in PLAN.md v6.
@@ -135,6 +136,17 @@ export const EXPERIMENTS: readonly Experiment[] = [
     file: "e22-namespace.qual.ts",
     asks: "Whether participants' own namespaces define a decentralized namespace, and a party in it that confirms with two of three hosts",
     // Not run yet: a definition and two hosting changes waited on, and four submissions.
+    minutes: 3,
+    extraMemoryMB: 0,
+    downloads: [],
+    env: [],
+  },
+  {
+    id: "E23",
+    title: "A transaction's envelopes, views, and recipients, and members' traffic (milestone M5)",
+    file: "e23-traffic.qual.ts",
+    asks: "Which envelopes carry views, what the others are, whether they add up to the paid cost, and how members' traffic moves",
+    // Not run yet: one hosting change waited on, three submissions, and the sequencer and mediator read.
     minutes: 3,
     extraMemoryMB: 0,
     downloads: [],

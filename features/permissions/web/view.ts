@@ -94,7 +94,7 @@ export function rightChips(user: UserView, name: PartyName): Chip[] {
       title:
         entry.right === null
           ? "The spec declares it, and its party is not on this validator yet"
-          : "The spec declares it and the node does not report it: not applied yet, or revoked since",
+          : "The spec declares it, but the node does not report it. Either it is not applied yet, or it was revoked since",
       tone: "attention",
       right: entry.right,
       inSpec: true,
@@ -179,7 +179,7 @@ export function describeCreation(form: CreateUserForm, rights: readonly RightReq
   const user = form.id.trim() === "" ? "the user" : form.id.trim();
   const unit = form.unit === "" ? "the validator" : form.unit;
   if (rights.length === 0)
-    return `Creates ${user} on ${unit} with no rights: every read and submission it makes will be refused. Nothing is written into the spec.`;
+    return `Creates ${user} on ${unit} with no rights, so every read and submission it makes will be refused. Nothing is written into the spec.`;
   return `Creates ${user} on ${unit}, able to ${rights.map((right) => describeAbility(right, name)).join("; ")}. If it exists, only the rights it lacks are granted. Nothing is written into the spec.`;
 }
 
@@ -277,9 +277,8 @@ export function accessSummary(party: PartyAccess): string {
   const reading = new Set(ok.flatMap((unit) => unit.users.filter((user) => user.readAs.length > 0).map((user) => `${unit.unit}/${user.user}`)));
   const count = (n: number, what: string) => `${n} ${n === 1 ? "user" : "users"} can ${what}`;
   const unknown = party.units.filter((unit) => unit.status === "unknown").map((unit) => unit.unit);
-  const parts = [`${count(acting.size, "act")}, ${count(reading.size, "read")}`];
-  if (unknown.length > 0) parts.push(`unknown on ${unknown.join(", ")}`);
-  return parts.join("; ");
+  const summary = `${count(acting.size, "act")} and ${count(reading.size, "read")}`;
+  return unknown.length > 0 ? `${summary}. Access on ${unknown.join(", ")} is unknown` : summary;
 }
 
 // How one user may use a party, as short phrases: "act (holds it)", "read (included, assumed)".

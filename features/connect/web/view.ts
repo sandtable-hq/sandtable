@@ -48,7 +48,7 @@ export function kindLabel(kind: EnvUnit["kind"]): string {
 export function parseEnv(value: unknown): Env {
   const parsed = EnvSchema.safeParse(value);
   if (parsed.success) return parsed.data;
-  const error = new Error("The daemon's env is not version 1 of the connection contract: the daemon and this page come from different versions.");
+  const error = new Error("The daemon's env is not version 1 of the connection contract, because the daemon and this page come from different versions.");
   error.name = "BadResponse";
   throw error;
 }

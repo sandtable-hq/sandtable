@@ -1,0 +1,14 @@
+{
+  "name": "@sandtable/traffic-snapshot",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads a public Splice network's traffic fees and prices from one of its Scans and writes stacks/networks/<network>.json for review. Node built-ins only.",
+  "scripts": {
+    "snapshot": "node src/main.ts"
+  },
+  "dependencies": {
+    "@sandtable/canton-client": "0.0.0",
+    "@sandtable/model": "0.0.0"
+  }
+}

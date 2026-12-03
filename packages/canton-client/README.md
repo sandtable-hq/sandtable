@@ -87,7 +87,7 @@ src/
     protos.ts          loading the services from a folder of .proto files, once, on first use. It
                        loads TopologyManagerWriteService too, which experiments E21 and E22 call
                        through e2e/experiments/admin-wire.ts until milestone B's adapters arrive
-    transport.ts       one unary gRPC call: channel pool, deadline, cancellation
+    transport.ts       one unary gRPC call, or a server stream read for what the node has now: channel pool, deadline, cancellation
     errors.ts          a gRPC error to a NodeError reason, with Canton's error id as the code
     decode.ts          checked readers for decoded messages: oneofs, enums, timestamps, bytes
     context.ts         AdminContext: one node's Admin API endpoint
@@ -96,6 +96,8 @@ src/
     connectivity.ts    SynchronizerConnectivityService: registered and connected synchronizers, disconnect, reconnect
     status.ts          ParticipantStatusService: status and version
     traffic.ts         TrafficControlService: the participant's traffic state per synchronizer
+    sequencer.ts       the SV's sequencer: each event's envelope costs (GetTrafficSummaries) and every member's traffic
+    mediator.ts        the SV's mediator: its verdicts, with each view's hash and informees, read from a stream
     test-server.ts     for tests: an in-process gRPC server over the proto fixtures
   testdata/            recorded and synthesized HTTP exchanges, see testdata/README.md
 scripts/

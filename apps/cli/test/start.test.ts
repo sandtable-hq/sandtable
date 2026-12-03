@@ -217,7 +217,7 @@ test("start: a failure once the daemon has started stops it again; a broken spec
 
 test("start and check are listed first in help, and no feature may take their names", () => {
   const help = helpText(buildTable([]));
-  assert.match(help, /Starting Sandtable, with no daemon to call first\n {2}start \[folder\] +Start Sandtable for a project folder/);
+  assert.match(help, /Without a daemon to call first\n {2}start \[folder\] +Start Sandtable for a project folder/);
   assert.match(help, / {2}check \[folder\] +Check a project without a daemon/);
   assert.doesNotMatch(help, /\bopen\b|\bexamples\b|--into/);
   assert.throws(

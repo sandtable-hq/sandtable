@@ -66,7 +66,7 @@ export function WorkflowView({ ctx, unit, party, updateId }: WorkflowViewProps) 
         <>
           <Card
             title="Workflow"
-            description={`The transactions around ${shortId(updateId, 14)}, as ${unit}'s node returns them${party === null ? "" : ` for ${partyLabel(nav, party)}`}. Where ${unit}'s view ends, the other units were asked, as the whole validator.`}
+            description={`The transactions around ${shortId(updateId, 14)}, as ${unit}'s node returns them${party === null ? "" : ` for ${partyLabel(nav, party)}`}. Where ${unit}'s view ends, Sandtable asked the other units as the whole validator.`}
           >
             <ol className={styles.flow} aria-label="Transactions, oldest first">
               <FlowSection title="Before" empty="No contract it used came from a transaction found here." steps={flow.before} current={unit} party={party} />
@@ -180,7 +180,7 @@ function Contracts({ unit, contracts }: { unit: string; contracts: WorkflowContr
       verticalAlign: "top",
       cell: (c) =>
         c.events.length === 0 ? (
-          <span className={styles.muted}>{c.role === "input" ? "its creation: not found" : "no later use"}</span>
+          <span className={styles.muted}>{c.role === "input" ? "creation not found" : "no later use"}</span>
         ) : (
           <span className={styles.cellStack}>
             {c.events.map((entry) => (

@@ -14,6 +14,7 @@ import {
   ADMIN_USER,
   type ComposeProject,
   type ContainerStats,
+  type LedgerUpdate,
   type NetworkState,
   type NodeAccess,
   type RuntimeDriver,
@@ -23,7 +24,7 @@ import {
   type TopologyStoreRef,
   type TopologyTransaction,
 } from "@sandtable/model";
-import { FakeAdmin, FakeNodeAccess, FakeRuntimeDriver, fakeHex, linkFakes, type AdminNodeName } from "@sandtable/testkit";
+import { adminTime, FakeAdmin, FakeNodeAccess, FakeRuntimeDriver, fakeHex, linkFakes, type AdminNodeName } from "@sandtable/testkit";
 
 export interface WorldOptions {
   network: string;
@@ -68,8 +69,9 @@ export interface DemoWorld {
   log(host: "canton" | "splice" | "postgres", level: LogLevel, text: string, logger?: string): void;
   // Brings every node's topology stores up to date with the Ledger API.
   syncTopology(): Promise<void>;
-  // Adds what a confirmation request cost to the unit's traffic state.
-  paidTraffic(unit: string, bytes: number): void;
+  // What a confirmation request cost: added to the unit's traffic, and given to the SV's sequencer
+  // and mediator as the summary and verdict the Traffic screen reads.
+  charged(unit: string, update: LedgerUpdate): void;
   // Forgets recorded calls, which the fakes keep for assertions and would otherwise grow forever.
   trimCalls(): void;
 }
@@ -316,7 +318,7 @@ export function createWorld(options: WorldOptions): DemoWorld {
     up,
     log,
     syncTopology: async () => topology.sync(await up()),
-    paidTraffic: (unit, bytes) => topology.paid(unit, bytes),
+    charged: (unit, update) => topology.charged(unit, update),
     trimCalls: () => {
       nodes.calls.splice(0);
       admin.calls.splice(0);
@@ -366,6 +368,10 @@ class TopologySync {
   // Node key to its authorized store's mapping keys, serials, and contents.
   readonly #authorized = new Map<string, Map<string, { serial: number; json: string }>>();
   readonly #traffic = new Map<string, number>();
+  // Confirmation requests not yet given to the SV's sequencer and mediator.
+  readonly #charges: { unit: string; update: LedgerUpdate }[] = [];
+  // Each unit's free allowance: what was left, when, and how much it had spent by then.
+  readonly #allowance = new Map<string, { base: number; at: number; spent: number }>();
   #vetting = new Map<string, string[]>();
   #syncing: Promise<void> | null = null;
 
@@ -378,6 +384,53 @@ class TopologySync {
 
   paid(unit: string, bytes: number): void {
     this.#traffic.set(unit, (this.#traffic.get(unit) ?? 0) + bytes);
+  }
+
+  charged(unit: string, update: LedgerUpdate): void {
+    this.paid(unit, update.header.paidTrafficCost ?? 0);
+    this.#charges.push({ unit, update });
+  }
+
+  // The fake ledger's charge, split as experiment E23 saw a real one (spike F32): one envelope per
+  // view, sized by the synchronizer's formula for the participants that host its informees, a
+  // 146-byte one, and the informee message for the rest. The numbers are made up; their sum is the
+  // charge, and the view's cost is one a real size gives.
+  #charge(unit: string, update: LedgerUpdate): void {
+    const paid = update.header.paidTrafficCost;
+    if (paid === null) return;
+    const nodes = this.#nodes;
+    const informees = [
+      ...new Set(update.events.flatMap((event) => [...event.witnesses, ...(event.kind === "created" ? [...event.signatories, ...event.observers] : [])])),
+    ];
+    const hosts = new Set(nodes.units().filter((candidate) => nodes.partiesOn(candidate).some((party) => informees.includes(party))));
+    const recipients = Math.max(1, hosts.size);
+    const factor = 4;
+    const size = Math.floor((paid * 0.55 * 10000) / (10000 + recipients * factor));
+    const view = size + Math.floor((size * recipients * factor) / 10000);
+    const hash = fakeHex(`view:${update.header.updateId}`, 64);
+    const envelopes =
+      paid - view - 146 > 0
+        ? [
+            { cost: paid - view - 146, viewHashes: [] },
+            { cost: 146, viewHashes: [] },
+            { cost: view, viewHashes: [hash] },
+          ]
+        : [{ cost: paid, viewHashes: [hash] }];
+    const sv = nodes.svUnit;
+    const at = update.header.recordTime;
+    this.#admin.addTrafficSummary(sv, { sequencingTime: at, totalCost: paid, envelopes });
+    const acting = update.events.flatMap((event) => (event.kind === "exercised" ? event.actingParties : event.kind === "created" ? event.signatories : []));
+    this.#admin.addVerdict(sv, {
+      updateId: update.header.updateId,
+      recordTime: at,
+      finalizationTime: at,
+      result: "accepted",
+      submittingParticipant: nodes.participantIdOf(unit),
+      submittingParties: [...new Set(acting)].slice(0, 1),
+      mediatorGroup: 0,
+      views: [{ id: 0, hash, informees, confirmingParties: [], subViews: [] }],
+      rootViews: [0],
+    });
   }
 
   // One sync at a time; a call while one runs waits for it.
@@ -433,6 +486,19 @@ class TopologySync {
     const sequenced: TopologyMappingContent[] = [
       { kind: "sequencer-state", synchronizerId, threshold: 1, active: [member(sequencer)], observers: [] },
       { kind: "mediator-state", synchronizerId, group: 0, threshold: 1, active: [member(mediator)], observers: [] },
+      // Splice's defaults, which a local network runs (spike F27, F32).
+      {
+        kind: "synchronizer-parameters",
+        synchronizerId,
+        traffic: {
+          maxBaseTrafficAmount: 400_000,
+          baseAccumulationSeconds: 1200,
+          readVsWriteScalingFactor: 4,
+          baseEventCost: 0,
+          freeConfirmationResponses: true,
+          enforceRateLimiting: true,
+        },
+      },
     ];
     for (const ref of refs) {
       const id = uid(ref);
@@ -463,6 +529,8 @@ class TopologySync {
       sequenced.push(...contents);
     }
 
+    for (const charge of this.#charges.splice(0)) this.#charge(charge.unit, charge.update);
+
     const now = Date.now();
     for (const content of sequenced) {
       const transaction = this.#next(this.#sequenced, content, this.#store);
@@ -487,6 +555,26 @@ class TopologySync {
       for (const content of own.get(nodeKey(ref)) ?? []) {
         const transaction = this.#next(authorized, content, { kind: "authorized" });
         if (transaction !== null) this.#admin.record(ref.unit, ref.node, transaction);
+      }
+      // Every member's traffic as the SV's sequencer states it: the free allowance refilled at
+      // Splice's default rate, 400,000 bytes per 20 minutes, less what the unit spent since, the SV's
+      // members unlimited (spike F32).
+      if (ref.node !== "sequencer") {
+        const key = nodeKey(ref);
+        const spent = ref.node === "participant" ? (this.#traffic.get(ref.unit) ?? 0) : 0;
+        const was = this.#allowance.get(key) ?? { base: 400_000, at: now, spent: 0 };
+        const refill = Math.floor((400_000 * (now - was.at)) / 1_200_000);
+        const base = Math.max(0, Math.min(400_000, was.base + refill) - (spent - was.spent));
+        this.#allowance.set(key, { base, at: now, spent });
+        this.#admin.setMemberTraffic(sv, {
+          member: member(ref),
+          extraTrafficPurchased: ref.unit === sv ? Number.MAX_SAFE_INTEGER : 0,
+          extraTrafficConsumed: 0,
+          baseTrafficRemainder: base,
+          lastConsumedCost: 0,
+          at: adminTime(new Date(now)),
+          serial: null,
+        });
       }
       if (ref.node === "participant") {
         const consumed = this.#traffic.get(ref.unit) ?? 0;

@@ -1,6 +1,6 @@
 # Run intent and status
 
-Two things describe a unit at any moment: its run intent, which is what you asked for, and its observed status, which is what Sandtable sees. The intent lives in state, not in the spec, and survives restarts of the daemon, of Docker, and of your machine.
+At any moment, a unit has a run intent, which is what you asked for, and an observed status, which is what Sandtable sees. The intent lives in state rather than in the spec, and it survives restarts of the daemon, of Docker, and of your machine.
 
 ## Run intents
 
@@ -21,23 +21,23 @@ How you change them:
 | Take a validator offline | **Take offline** | `sandtable offline <id> --confirm` | Safe: no restart. The validator stops seeing and confirming transactions until it is online again |
 | Bring it online | **Bring online** | `sandtable online <id>` | Safe: interrupts nothing |
 
-Taking a validator offline runs at once, because every step of its plan is safe. So the UI says what it interrupts before you confirm, and the CLI does nothing without `--confirm`: without it, it prints what going offline interrupts.
+Taking a validator offline runs at once, because every step of its plan is safe. For that reason the UI says what it interrupts before you confirm, and the CLI acts only when you pass `--confirm`. Without the flag, the CLI prints what going offline interrupts.
 
-The SV cannot be parked or taken offline: every validator connects to its synchronizer.
+The SV cannot be parked or taken offline, because every validator connects to its synchronizer.
 
 ### Offline across restarts
 
-An offline validator stays offline across restarts of the daemon and of the shared processes: any plan that starts or restarts them disconnects it again afterwards. Bringing it online connects its participant first, and records the intent as running only then, so a synchronizer that does not answer leaves it offline, with the action still offered.
+An offline validator stays offline across restarts of the daemon and of the shared processes, because any plan that starts or restarts them disconnects it again afterwards. Bringing it online connects its participant first and records the intent as running only after that. So if the synchronizer does not answer, the validator stays offline and the action is still offered.
 
-Whether a validator's app connects its participant again by itself has not been observed on a live network yet. If it does, the validator reads `running` or `degraded` with the words "should be offline", and **Take offline again** is offered.
+Whether a validator's app connects its participant again by itself has not been observed on a live network yet. If it does, the validator reads `running` or `degraded` with the words "should be offline", and Sandtable offers **Take offline again**.
 
 ## Observed status
 
-Status is derived from Docker and from the nodes each time it is asked for. It is never stored as truth.
+Sandtable derives status from Docker and from the nodes each time it is asked for, and never stores it as truth.
 
 | Status | Means |
 | --- | --- |
-| `absent` | In the spec, nothing created yet |
+| `absent` | In the spec, but nothing is created yet |
 | `creating`, `joining`, `removing` | An operation is creating, onboarding, or removing it |
 | `running` | Up, and its probes pass |
 | `degraded` | Up, and a probe fails. The status detail says which |
@@ -49,14 +49,14 @@ Status is derived from Docker and from the nodes each time it is asked for. It i
 | `departed` | Removed. Its license and party hostings remain on the synchronizer |
 | `unknown` | Docker or the node could not be read |
 
-Units share processes in the shared layout, so `interrupted` and `stray` describe the hosts: a unit whose hosts are interrupted reads `stopped`, with a detail that says its hosts are not running though it should run.
+Units share processes in the shared layout, so `interrupted` and `stray` describe the hosts. A unit whose hosts are interrupted reads `stopped`, with a detail saying that its hosts are not running although the unit should be running.
 
 While the shared processes restart for a plan, a unit keeps its status and shows the activity `restarting` next to it, for the minute or two it is away.
 
-> **Note** Unknown is not absent. A read that fails is shown as unknown, never as missing, empty, or zero. This holds for every screen, command, and route of Sandtable.
+> **Note** Sandtable keeps unknown and absent apart. A read that fails is shown as unknown, and never as missing, empty, or zero, on every screen, command, and route of Sandtable.
 
 ## After a Docker or machine restart
 
-Nothing starts by itself: every container has the restart policy `"no"`. Hosts that should run show as `interrupted`. Run `sandtable up`, or plan from the Network screen, to start the network again.
+Every container has the restart policy `"no"`, so nothing starts by itself. Hosts that should be running show as `interrupted`. To start the network again, run `sandtable up` or plan from the Network screen.
 
-A host that crashed while the network should run, rather than one stopped from outside, is restarted by Sandtable with a plan you can see, a bounded number of times.
+If a host crashed while the network should be running, rather than being stopped from outside, Sandtable restarts it, a bounded number of times, with a plan you can see.

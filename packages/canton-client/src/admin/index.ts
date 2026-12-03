@@ -1,5 +1,5 @@
 // AdminApi, assembled from the service files in this folder: the unit's participant, and the sv
-// unit's sequencer and mediator. Each node is found by its endpoint name on every call, so a unit
+// unit's sequencer and mediator, with their traffic reads. Each node is found by its endpoint name on every call, so a unit
 // that does not publish one fails with NodeError "unreachable", code NO_ENDPOINT, when that node is
 // asked, not when the AdminApi is built.
 
@@ -7,6 +7,8 @@ import { ENDPOINT_NAMES, type AdminApi } from "@sandtable/model";
 import type { EndpointsOf } from "../endpoints.ts";
 import { disconnect, reconnect, synchronizers } from "./connectivity.ts";
 import { adminContext } from "./context.ts";
+import { verdicts } from "./mediator.ts";
+import { membersTraffic, trafficSummaries } from "./sequencer.ts";
 import { participantStatus } from "./status.ts";
 import { topologyReadApi } from "./topology.ts";
 import { proposeHosting } from "./topology-write.ts";
@@ -28,7 +30,14 @@ export function adminApi(input: { unit: string; endpoints: EndpointsOf; transpor
       traffic: (synchronizerId) => trafficState(participant, synchronizerId),
       proposeHosting: (proposal) => proposeHosting(participant, proposal),
     },
-    sequencer: { topology: topologyReadApi(sequencer) },
-    mediator: { topology: topologyReadApi(mediator) },
+    sequencer: {
+      topology: topologyReadApi(sequencer),
+      trafficSummaries: (times) => trafficSummaries(sequencer, times),
+      membersTraffic: (members) => membersTraffic(sequencer, members),
+    },
+    mediator: {
+      topology: topologyReadApi(mediator),
+      verdicts: (query) => verdicts(mediator, query),
+    },
   };
 }

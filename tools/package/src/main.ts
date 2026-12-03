@@ -23,8 +23,10 @@ try {
   });
   if (result.tarball !== null) {
     console.log("");
-    console.log(`Try it without publishing: npm install ${result.tarball.path}`);
-    console.log(`Publish it: npm publish ${result.tarball.path}`);
+    console.log(`Try it: npm install -g --prefix <an empty folder> ${result.tarball.path}`);
+    console.log(
+      `Release it: gh release create v${result.version} ${result.tarball.path} --repo sandtable-hq/sandtable --notes-file docs/releases/${result.version}.md`,
+    );
   }
 } catch (error) {
   console.error(error instanceof PackageError ? error.message : error);

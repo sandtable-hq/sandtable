@@ -132,7 +132,7 @@ export function QueryState<T>({
     <>
       {query.status === "error" ? (
         <Callout tone="warn" title={`Showing what was read at ${time(query.updatedAt)}`} role="status">
-          The daemon could not be asked again: {message(query.error)}
+          Reading again failed: {message(query.error)}
         </Callout>
       ) : null}
       {children(query.data)}

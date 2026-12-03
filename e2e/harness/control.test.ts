@@ -11,6 +11,7 @@ import { EventLog, FakeClock, buildNetworkSnapshot, buildSpec, buildUnitSnapshot
 import {
   applyChanges,
   bringUp,
+  bringUpPlans,
   change,
   duplicateProblems,
   identities,
@@ -62,6 +63,28 @@ test("bring up, change, approve, and wait: the steps the suites take", async (t)
   assert.ok(after.units.filter((unit) => unit.inSpec).every((unit) => unit.intent === "stopped"));
   assert.equal(await stopAll(client, 5000), null);
   assert.throws(() => unitOf(after, "nope"), /no unit nope/);
+});
+
+test("bring up starts a network an earlier run's close stopped, and leaves a unit parked on purpose", async (t) => {
+  const { client } = await fixture(t);
+  assert.equal((await bringUp(client, 5000)).state, "done");
+  assert.equal((await stopAll(client, 5000))?.state, "done");
+  // The next run: every unit is stopped, so bringing up starts them all, in a plan of its own first.
+  const plans = await bringUpPlans(client, 5000);
+  assert.equal(plans.length, 2);
+  assert.ok(plans.every((plan) => plan.state === "done"));
+  const started = await client.call(coreRoutes.network);
+  assert.deepEqual(
+    started.units.filter((unit) => unit.inSpec).map((unit) => [unit.id, unit.intent]),
+    [
+      ["global", "running"],
+      ["bank-a", "running"],
+    ],
+  );
+  // A suite parks bank-a in a network that runs: bringing up keeps it parked, in one plan.
+  assert.equal((await applyChanges(client, [{ op: "set-intent", id: "bank-a", intent: "stopped" }], 5000)).state, "done");
+  assert.equal((await bringUpPlans(client, 5000)).length, 1);
+  assert.equal(unitOf(await client.call(coreRoutes.network), "bank-a").intent, "stopped");
 });
 
 test("duplicates and restarts are counted from snapshots", () => {

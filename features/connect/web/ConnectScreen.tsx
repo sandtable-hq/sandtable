@@ -87,7 +87,7 @@ function save(file: Download): void {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-const KEEP_OUT = "It holds admin tokens: keep it out of git.";
+const KEEP_OUT = "It holds admin tokens, so keep it out of git.";
 
 export function ConnectScreen({ ctx, route }: ScreenProps) {
   const env = ctx.useQuery(CORE_QUERY_KEYS.env, async (signal) => parseEnv(await ctx.api.call(coreRoutes.env, { signal })));
@@ -97,7 +97,7 @@ export function ConnectScreen({ ctx, route }: ScreenProps) {
   const files = data === undefined ? null : downloads(data, selected);
   const groups = data === undefined ? [] : unitGroups(data, selected);
   const units = groups.flatMap((group) => group.units);
-  const whose = selected.length === 0 ? "Every unit's" : `The ${selected.map(filter.titleOf).join(" and ")} part:`;
+  const apps = selected.map(filter.titleOf).join(" and ");
   const { shown, missing } = resolveSelection(parseSelection(route.rest), groups);
   const go = (selection: ConnectSelection) => ctx.navigate(`${route.base}${selectionPath(selection)}`);
   const shownUnit = shown?.kind === "unit" ? (units.find((unit) => unit.id === shown.id) ?? null) : null;
@@ -108,7 +108,7 @@ export function ConnectScreen({ ctx, route }: ScreenProps) {
     <div className={styles.screen}>
       <PageHeader
         title="Connect"
-        description="What your application needs to reach this network: pick the validator it talks to for its addresses, party ids, users, and a token. Every address is on 127.0.0.1."
+        description="Pick the validator your application talks to for the addresses, party ids, users, and token it needs. Every address is on 127.0.0.1."
         meta={
           data === undefined ? undefined : (
             <KeyValue
@@ -125,7 +125,11 @@ export function ConnectScreen({ ctx, route }: ScreenProps) {
           <>
             <Button
               disabled={files === null || !("text" in files.dotenv)}
-              title={files !== null && "problem" in files.dotenv ? files.dotenv.problem : `${whose} values as SANDTABLE_* variables. ${KEEP_OUT}`}
+              title={
+                files !== null && "problem" in files.dotenv
+                  ? files.dotenv.problem
+                  : `${selected.length === 0 ? "Every unit's values" : `The values for ${apps}`} as SANDTABLE_* variables. ${KEEP_OUT}`
+              }
               onClick={() => {
                 if (files !== null && "text" in files.dotenv) save(files.dotenv);
               }}
@@ -134,7 +138,7 @@ export function ConnectScreen({ ctx, route }: ScreenProps) {
             </Button>
             <Button
               disabled={files === null}
-              title={`${selected.length === 0 ? "The" : `${whose} the`} connection contract as JSON. ${KEEP_OUT}`}
+              title={`${selected.length === 0 ? "The connection contract" : `The part of the connection contract for ${apps},`} as JSON. ${KEEP_OUT}`}
               onClick={() => files !== null && save(files.json)}
             >
               Download env.json
@@ -188,7 +192,7 @@ export function ConnectScreen({ ctx, route }: ScreenProps) {
           <EmptyState
             icon="plug"
             title="Nothing to connect to yet"
-            description="The network has not been created. Bring it up from the Network screen or with sandtable up: each unit appears here once it exists."
+            description="The network has not been created. Bring it up from the Network screen or with sandtable up, and each unit appears here once it exists."
             actions={
               <ButtonLink href="/network" size="sm" onNavigate={(to) => ctx.navigate(to)}>
                 Open the Network screen
@@ -251,7 +255,7 @@ function Navigator({
               group.kind === "app" ? group.app.title : group.kind === "no-app" ? (grouped ? "Validators of no app" : "Validators") : "Super validator";
             return (
               <optgroup key={group.kind === "app" ? `app-${group.app.id}` : group.kind} label={title}>
-                {group.kind === "app" ? <option value={`app:${group.app.id}`}>{`${group.app.title}: the app`}</option> : null}
+                {group.kind === "app" ? <option value={`app:${group.app.id}`}>{`All of ${group.app.title}`}</option> : null}
                 {group.units.map((unit) => (
                   <option key={unit.id} value={`unit:${unit.id}`}>
                     {unit.id}
@@ -392,7 +396,7 @@ function UnitDetail({
           <section className={styles.section} aria-label={`${ledger.length > 0 ? "Ledger API" : "Endpoints"} of ${unit.id}`}>
             <h3 className={styles.heading}>{ledger.length > 0 ? "Ledger API" : "Endpoints"}</h3>
             {main.length === 0 ? (
-              <p className={styles.muted}>None yet: a unit publishes its endpoints once it is created.</p>
+              <p className={styles.muted}>None yet. A unit publishes its endpoints once it is created.</p>
             ) : (
               <ul className={styles.rows}>
                 {main.map((value) => (
@@ -404,7 +408,7 @@ function UnitDetail({
           <section className={styles.section} aria-label={`Parties on ${unit.id}`}>
             <h3 className={styles.heading}>Parties</h3>
             {parties.length === 0 ? (
-              <p className={styles.muted}>None by alias: the spec's seed hosts no party here.</p>
+              <p className={styles.muted}>None by alias, because the spec's seed hosts no party here.</p>
             ) : (
               <ul className={styles.rows}>
                 {parties.map((party) => (
@@ -457,7 +461,7 @@ function AppDetail({ app, env, onSelectUnit }: { app: PublicEnvApp; env: Env; on
       title={app.title}
       description={
         <>
-          App <code className={styles.unitTitle}>{app.id}</code>: what its app spec declares, in <code>env.json</code>'s <code>apps</code>, the{" "}
+          What the app spec of <code className={styles.unitTitle}>{app.id}</code> declares. It is in <code>env.json</code>'s <code>apps</code>, the{" "}
           <code>{envVariableName("APP", app.id)}_</code> variables, and templates.
         </>
       }
@@ -483,7 +487,7 @@ function AppDetail({ app, env, onSelectUnit }: { app: PublicEnvApp; env: Env; on
         <section className={styles.section} aria-label={`Parties of ${app.title}`}>
           <h3 className={styles.heading}>Parties</h3>
           {parties.length === 0 ? (
-            <p className={styles.muted}>None allocated by alias: the app spec declares none, or they are not allocated yet.</p>
+            <p className={styles.muted}>None allocated by alias. Either the app spec declares none, or they are not allocated yet.</p>
           ) : (
             <ul className={styles.rows}>
               {parties.map((party) => (
@@ -586,7 +590,7 @@ function UseIt({ ctx, env, unit }: { ctx: WebContext; env: Env; unit: EnvUnit })
               <CopyButton text={token.token} what={`the token for ${token.user}`} />
             </div>
             <p className={styles.small}>
-              For <strong>{token.user}</strong> on {token.unit}. It carries that user's rights; the node refuses it if the user does not exist there.
+              For <strong>{token.user}</strong> on {token.unit}. It carries that user's rights, and the node refuses it if the user does not exist there.
             </p>
           </div>
         ) : null}
@@ -634,10 +638,10 @@ function FromYourProject({ app, unit }: { app: string | null; unit: EnvUnit | nu
             The daemon also keeps <code>.sandtable/&lt;network&gt;/env.json</code> current, readable by you only, so a tool can read it without asking.
           </li>
           <li>
-            Tokens are HS256 JWTs signed with upstream's public secret <code>unsafe</code>. They tell users apart and keep nobody out: never point this network
-            at anything of real value.
+            Tokens are HS256 JWTs signed with upstream's public secret <code>unsafe</code>. They tell users apart but keep nobody out, so never point this
+            network at anything of real value.
           </li>
-          <li>A browser UI should not hold a token. Let your dev server add it as it forwards the UI's ledger calls.</li>
+          <li>Keep the token out of a browser UI, and let your dev server add it as it forwards the UI's ledger calls.</li>
         </ul>
       </div>
     </Card>

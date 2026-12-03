@@ -156,6 +156,13 @@ export const LOCAL_COMMANDS: LocalCommand[] = [
       "Check a project without a daemon: the spec is valid, and with a sandtable/v2 spec every app spec it lists and the rules across them, every DAR it names exists (an app spec or DAR named by URL is downloaded and checked against its sha256 first), and every DAR has the sha256 its entry gives. Prints every problem with its file and path",
     arguments: [{ name: "folder", description: "The project's folder, or its spec file (default: the current directory)", required: false }],
   },
+  {
+    name: "docs",
+    summary:
+      "Open Sandtable's documentation in the browser: the copy that comes with this Sandtable, so it describes the version you run. It needs no network connection",
+    arguments: [{ name: "page", description: "A page, such as start/install or ui/traffic (default: the overview)", required: false }],
+    flags: [{ name: "print", description: "Print the documentation's address instead of opening it" }],
+  },
 ];
 
 function isCommand(value: unknown): value is CliCommand {

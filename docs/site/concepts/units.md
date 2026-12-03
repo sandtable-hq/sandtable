@@ -1,6 +1,6 @@
 # Units
 
-A unit is one node of the network as the spec names it. Two kinds are built: `sv` and `validator`. A unit kind says what a node needs, such as configuration, databases, and ports. The [layout](shared-layout.md) decides which processes run it.
+A unit is one node of the network as the spec names it. Sandtable has two unit kinds, `sv` and `validator`. A unit kind says what a node needs, such as configuration, databases, and ports, and the [layout](shared-layout.md) decides which processes run it.
 
 ## The SV
 
@@ -14,17 +14,17 @@ Every validator connects to the SV's synchronizer, so the SV cannot be parked, t
 
 ## Validators
 
-A `validator` unit is one participant and one Splice validator app, with two databases. Each is a real validator: its own participant id, its own validator app with wallet and traffic settings, token-checked Ledger API access, and a connection to the global synchronizer. Sandtable generates about 25 lines of configuration for each one, modeled on upstream's own validator roles.
+A `validator` unit is one participant and one Splice validator app, with two databases. Each one is a real validator, with its own participant id, its own validator app with wallet and traffic settings, token-checked Ledger API access, and a connection to the global synchronizer. Sandtable generates about 25 lines of configuration for each one, modeled on upstream's own validator roles.
 
 When a validator joins, the SV issues it an onboarding secret, and the validator onboards with it. Sandtable keeps the secret in state and never changes it, because a changed value would make Compose recreate the container.
 
-Its party hint, which names its operator party, comes from its id: `bank-a` gets `st-banka-1`. Upstream requires the form `<organization>-<function>-<number>`, and one invalid hint stops the whole shared Splice process, which is why the spec checks validator ids.
+A validator's party hint, which names its operator party, comes from its id, so `bank-a` gets `st-banka-1`. Upstream requires the form `<organization>-<function>-<number>`. One invalid hint stops the whole shared Splice process, which is why the spec checks validator ids.
 
-Every participant also gets two users Sandtable needs: `ledger-api-user`, upstream's admin user, which signs every admin call Sandtable makes, and `st-reader`, which reads as any party for the views of a whole validator. The user named after the validator, such as `bank-a`, is its validator app's wallet user.
+Every participant also gets two users that Sandtable needs. The first is `ledger-api-user`, upstream's admin user, which signs every admin call Sandtable makes. The second is `st-reader`, which reads as any party for the views of a whole validator. The user named after the validator, such as `bank-a`, is its validator app's wallet user.
 
 ## Ports
 
-Each unit gets a block of 100 host ports, starting at `runtime.portBase`, and the lock records which block each unit has, so endpoints are the same on every machine. The SV has block 0. Every port is published on 127.0.0.1 only.
+Each unit gets a block of 100 host ports, starting at `runtime.portBase`. The lock records which block each unit has, so endpoints are the same on every machine. The SV has block 0, and every port is published on 127.0.0.1 only.
 
 | Offset | Endpoint | Units | Auth |
 | --- | --- | --- | --- |
@@ -45,14 +45,14 @@ With the default port base, the SV's JSON Ledger API is at `http://127.0.0.1:200
 
 ## Auth
 
-Every Ledger API request needs a token for a user, signed with upstream LocalNet's settings. The secret is upstream's public one, `unsafe`, so tokens separate users from each other; they do not keep anyone out. The Admin API of every node has no auth at all, and listens on 127.0.0.1 only. See [Security](../reference/security.md).
+Every Ledger API request needs a token for a user, signed with upstream LocalNet's settings. The signing secret is upstream's public one, `unsafe`, so tokens separate users from each other but do not keep anyone out. The Admin API of every node has no auth at all and listens on 127.0.0.1 only. See [Security](../reference/security.md).
 
 ## Departed units
 
-Removing a validator deletes its databases, onboarding secret, and port block. Its license, topology transactions, and party hostings stay on the synchronizer, because a synchronizer does not forget. Sandtable keeps listing it as a departed instance, so you can still read what the synchronizer says about it.
+Removing a validator deletes its databases, onboarding secret, and port block. Its license, topology transactions, and party hostings stay on the synchronizer, because a synchronizer keeps everything it has recorded. Sandtable keeps listing it as a departed instance, so you can still read what the synchronizer says about it.
 
 Adding a validator with the same id again creates a new instance with new keys, and the SV then lists two licenses for that name.
 
 ## Kinds the spec accepts
 
-A network has one synchronizer, its SV's, so the spec accepts only `sv` and `validator` units. See [Limitations](../reference/limitations.md).
+A network has one synchronizer, which belongs to its SV, so the spec accepts only `sv` and `validator` units. See [Limitations](../reference/limitations.md).

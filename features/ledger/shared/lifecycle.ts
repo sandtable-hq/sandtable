@@ -18,13 +18,13 @@ export function presentContractState(state: ContractState, unit: string): StateP
     case "active":
       return { label: "active", tone: "ok", glyph: "dot", text: `Active on ${unit} at offset ${state.atOffset}, read from the node's active contracts.` };
     case "archived":
-      return { label: "archived", tone: "neutral", glyph: "square", text: "Archived: the transaction below consumed it." };
+      return { label: "archived", tone: "neutral", glyph: "square", text: "Archived by the transaction below, which consumed it." };
     case "not-here":
       return {
         label: "not on this unit",
         tone: "neutral",
         glyph: "ring",
-        text: `None of ${unit}'s updates${state.template === null ? "" : ` that touch ${templateName(state.template)}`} up to offset ${state.upTo} has an event on this contract: its parties neither hold it nor saw it. Look for it on the unit that hosts its stakeholders.`,
+        text: `None of ${unit}'s updates${state.template === null ? "" : ` that touch ${templateName(state.template)}`} up to offset ${state.upTo} has an event on this contract, so its parties neither hold it nor saw it. Look for it on the unit that hosts its stakeholders.`,
       };
     case "not-a-stakeholder":
       return {

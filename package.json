@@ -1,6 +1,6 @@
 {
   "name": "sandtable",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -24,6 +24,7 @@
     "qualify": "node --disable-warning=ExperimentalWarning e2e/harness/main.ts",
     "a0": "node --disable-warning=ExperimentalWarning e2e/a0/main.ts",
     "demo": "node --disable-warning=ExperimentalWarning apps/daemon/testing/demo.ts",
+    "traffic:snapshot": "node --disable-warning=ExperimentalWarning tools/traffic-snapshot/src/main.ts",
     "docs": "npm run dev -w apps/docs",
     "docs:generate": "node --disable-warning=ExperimentalWarning apps/docs/scripts/generate.ts",
     "package": "node --disable-warning=ExperimentalWarning tools/package/src/main.ts",

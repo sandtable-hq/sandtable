@@ -39,9 +39,9 @@ test("a refusal says why, and what to do", () => {
   const bump = { file: "./daml/daml.yaml", from: "0.1.0", to: "0.1.1" };
   assert.equal(
     refusalText("same-version", bump),
-    "A participant never replaces a package of the same name and version, so a changed package needs a new version: for example 0.1.1 in ./daml/daml.yaml. Sandtable never changes the version by itself.",
+    "A participant keeps the package it has for a given name and version, so a changed package needs a new version, for example 0.1.1 in ./daml/daml.yaml. Sandtable changes the version only when you ask.",
   );
-  assert.match(refusalText("same-version", null), /needs a new version: give it a new version in daml\.yaml\./);
+  assert.match(refusalText("same-version", null), /needs a new version in daml\.yaml\./);
   assert.match(refusalText("not-upgrade", null), /must keep the templates and choices .* compatible/);
 });
 

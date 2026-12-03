@@ -15,6 +15,8 @@ Everything that finds a file of Sandtable's own, rather than of a project, asks 
 | `install.features` | `features/`, which the daemon, the CLI, and the MCP server discover by folder. `featureEntry(install, name, "server" \| "shared")` is a feature's `index.ts` or `index.js` |
 | `install.daemonMain`, `cliMain`, `mcpMain` | The entry modules: the daemon `sandtable start` and `sandtable daemon` start as a child process, and the MCP server the Agents screen's setup starts |
 | `install.webDist` | The web UI the daemon serves. In a checkout it exists once `npm run build -w apps/web` has run; the package always holds it |
+| `install.docsDist` | The docs site `sandtable docs` opens. In a checkout it exists once `npm run build -w apps/docs` has run; the package always holds it |
+| `install.docsPages` | The docs' Markdown and `nav.json`, `docs/site`, which the MCP server's documentation tools read. Both trees hold them |
 | `install.stacks`, `presets`, `samples` | The stack manifests, the ready-made specs, and the samples that ship with Sandtable |
 | `SAMPLES` | The samples by their folder in `samples/`: `hello` |
 | `daemonCommand(root)` | The command that starts the daemon for a project, by the daemon's full path, quoted for the shell. The CLI and the MCP server print it when no daemon runs |

@@ -6,3 +6,4 @@ export { createNodeAccess, DEFAULT_ADMIN_IDLE_MS, DEFAULT_LONG_TIMEOUT_MS, DEFAU
 export type { AdminProtoSource } from "./admin/protos.ts";
 export { LOCALNET_AUDIENCE, LOCALNET_SECRET, signToken, type TokenOptions } from "./tokens.ts";
 export type { FetchFn } from "./transport.ts";
+export { readDsoTraffic, readScanTraffic, scanApiBase, type ScanTraffic } from "./splice/scan-dso.ts";

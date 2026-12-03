@@ -16,6 +16,12 @@ Supported stacks follow what MainNet, TestNet, and DevNet currently run. New man
 
 The schemas are defined in `packages/model` (`src/stack.ts`). Owned by workstream A.
 
+## Public networks' traffic snapshots
+
+`networks/<network>.json`, such as `networks/mainnet.json`, is a dated snapshot of a public Splice network's traffic fees and prices (`TrafficSnapshotSchema` in `packages/model/src/stack.ts`; PLAN.md section 17, milestone M5, phase T2): the fees in effect from AmuletRules' schedule, the latest mining round's coin price and traffic price, the number of SVs, when and where they were read, and what the network does not publish, marked as assumed. The Traffic screen prices local bytes with it.
+
+`npm run traffic:snapshot -- --scan <url>` refreshes it from one of the network's Scans, and `--dso <url>` from a page that republishes a Scan's DSO info, such as MainNet's at `https://docs.global.canton.network.sync.global/dso`, since MainNet's Scans answer only allowlisted addresses. It prints what changed, for review (`tools/traffic-snapshot`). It can also be written by hand, with `source` naming where the numbers come from. `tools/traffic-snapshot` tests that every file here parses and is named after its network.
+
 ## Admin API protos
 
 The `.proto` files ship inside the `canton` image at `/app/protobuf`, not in the upstream repository (spike, F19). `protos.files` pins each of the 152 `.proto` files there by sha256; the other files in that folder (`buf.yaml`, a README, one Scala file) are not pinned and not kept. `packages/runtime` copies them out of the local image into `.sandtable/cache/protos/<stack id>/` and verifies them before the Admin API client loads them. They are pinned by file rather than by the image digest because the lock pins the image, and a file checksum also catches a local image that is not the pinned one.

@@ -5,7 +5,7 @@ import type { QueryResult, WebContext } from "@sandtable/model";
 import { Button, Callout, Card, Dialog, EmptyState, SelectField, Statement, Table, TextField, useToast, type Column } from "@sandtable/ui";
 import { deployRoutes } from "../shared/routes.ts";
 import type { AllocatePartyResponse, PartyListResponse, PartyRow, UnitParties } from "../shared/types.ts";
-import { aliasProblem, allocationRequest, describeAllocation, type UnitChoice } from "../shared/view.ts";
+import { aliasProblem, allocationRequest, describeAllocation, joinNames, type UnitChoice } from "../shared/view.ts";
 import { AdoptDialog, LoadingCards, PartyId, QUERY_KEYS, SpecMark, StaleCallout, UnknownCallout, errorMessage, type AdoptTarget } from "./common.tsx";
 import styles from "./Deploy.module.css";
 
@@ -60,8 +60,8 @@ function UnitPartiesCard({ unit, onAdopt, onAllocate }: { unit: UnitParties; onA
     <Card title={`Parties on ${unit.unit}`} flush>
       {unit.missing.length > 0 ? (
         <div className={styles.cardNote}>
-          <Callout tone="warn" title={`In the spec, not on ${unit.unit} yet: ${unit.missing.join(", ")}`}>
-            Apply allocates them.
+          <Callout tone="warn" title={`${joinNames(unit.missing)} ${unit.missing.length === 1 ? "is" : "are"} in the spec but not on ${unit.unit} yet`}>
+            Applying the spec allocates {unit.missing.length === 1 ? "it" : "them"}.
           </Callout>
         </div>
       ) : null}

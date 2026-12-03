@@ -98,7 +98,7 @@ export function DeployScreen({ ctx, route }: ScreenProps) {
       />
       {network.status === "error" && network.data === undefined ? (
         <Callout tone="unknown" title="The validators are unknown" role="status">
-          {errorMessage(network.error)}. The lists below still ask each validator.
+          {errorMessage(network.error)}. The lists below still read from each validator.
         </Callout>
       ) : null}
       {tab === "/dars" ? <DarsTab ctx={ctx} validators={validators} dars={dars} uploading={creating} onUpload={setCreating} /> : null}

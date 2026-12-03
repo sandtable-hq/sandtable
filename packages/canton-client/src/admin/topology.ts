@@ -23,12 +23,14 @@ import {
   type TopologyReadApi,
   type TopologyStoreRef,
   type TopologyTransaction,
+  type TrafficParameters,
 } from "@sandtable/model";
 import { protocolError } from "../errors.ts";
 import { adminCall, type AdminContext } from "./context.ts";
 import {
   boolean,
   bytes,
+  durationSeconds,
   enumName,
   enumNames,
   enumWord,
@@ -53,7 +55,7 @@ interface Listing {
   filterField: string;
   // Reads the mapping message of one result. `version` is the proto version of the item, such as
   // "v30", for the lists whose results carry one member per version.
-  read(item: WireObject, where: string, version: string): { key: string; content: TopologyMappingContent };
+  read(item: WireObject, where: string, version: string, store: TopologyStoreRef): { key: string; content: TopologyMappingContent };
 }
 
 // Results of most lists carry the mapping in `item`. Some wrap it in a oneof named `item` with one
@@ -122,6 +124,18 @@ function packagesOf(item: WireObject, where: string): { packageId: string; valid
     };
   });
   return [...unbounded, ...bounded];
+}
+
+// protocol/v30/traffic_control_parameters.proto. `base_event_cost` is a proto3 optional: absent is 0.
+function trafficParametersOf(traffic: WireObject, where: string): TrafficParameters {
+  return {
+    maxBaseTrafficAmount: integer(traffic, "maxBaseTrafficAmount", where),
+    baseAccumulationSeconds: durationSeconds(traffic, "maxBaseTrafficAccumulationDuration", where) ?? 0,
+    readVsWriteScalingFactor: integer(traffic, "readVsWriteScalingFactor", where),
+    baseEventCost: traffic.baseEventCost === undefined || traffic.baseEventCost === null ? 0 : integer(traffic, "baseEventCost", where),
+    freeConfirmationResponses: boolean(traffic, "freeConfirmationResponses", where, false),
+    enforceRateLimiting: boolean(traffic, "enforceRateLimiting", where, false),
+  };
 }
 
 const LISTINGS: Record<TopologyMappingKind, Listing> = {
@@ -195,6 +209,19 @@ const LISTINGS: Record<TopologyMappingKind, Listing> = {
           active: strings(item, "active", where),
           observers: strings(item, "observers", where),
         },
+      };
+    },
+  },
+  "synchronizer-parameters": {
+    method: "ListSynchronizerParametersState",
+    filterField: "filterSynchronizerId",
+    // The item is the parameters alone, so the synchronizer is the store's.
+    read(item, where, _version, store) {
+      const synchronizerId = store.kind === "synchronizer" ? store.synchronizerId : "";
+      const traffic = message(item, "trafficControl", where);
+      return {
+        key: synchronizerId,
+        content: { kind: "synchronizer-parameters", synchronizerId, traffic: traffic === null ? null : trafficParametersOf(traffic, where) },
       };
     },
   },
@@ -299,10 +326,11 @@ export function transactions(ctx: AdminContext, query: TopologyQuery): Promise<T
         const result = object(value, where);
         const context = requiredMessage(result, "context", where);
         const { item, version } = itemOf(result, where);
-        const { key, content } = listing.read(item, where, version);
-        const store = message(context, "store", where);
+        const wireStore = message(context, "store", where);
+        const store = wireStore === null ? query.store : storeFromWire(wireStore, where);
+        const { key, content } = listing.read(item, where, version, store);
         return {
-          store: store === null ? query.store : storeFromWire(store, where),
+          store,
           mapping: query.mapping,
           key,
           serial: integer(context, "serial", where),

@@ -145,7 +145,7 @@ test("an agent connects with the setup it was given, sees the tools its access a
   const third = await converse(operator, [call(1, "approve_plan", { plan: planId })]);
   assert.match(textOf(third.answers.get(1)), /Nothing is approved yet|Nothing in plan/);
 
-  // The daemon recorded when each agent was last let in.
+  // The daemon recorded when each agent was last used.
   const listed = await session<{ agents: { name: string; lastUsedAt: string | null }[] }>(url, "GET", "/api/agents");
   assert.ok(listed.agents.every((agent) => agent.lastUsedAt !== null));
 

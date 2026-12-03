@@ -72,6 +72,7 @@ export const TOPIC_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "permissions/users": "After a user is created, its rights change, or it is deleted: the unit and the user id",
   "topology/snapshot": "Party hosting and package vetting, when a read finds something different from the read before it",
   "topology/admin": "Members and topology transactions from the Admin API, when a read finds something different from the read before it",
+  "traffic/members": "No data: the daemon took a new sample of every member's traffic, so a screen reads `GET /api/traffic/members` again",
   "wallet/status":
     "The wallet, the same as `GET /api/wallet`, each time it changes: its endpoint starts or fails, a request arrives or is decided, a dApp connects or disconnects, a transaction runs, or the accounts change. Never a token",
 };

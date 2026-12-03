@@ -113,7 +113,7 @@ export function intentWord(unit: UnitSnapshot, layout: LayoutName): { word: stri
   if (unit.intent === "running") return { word: "running", meaning: "The spec wants it running." };
   if (unit.intent === "offline") return { word: "offline", meaning: "The spec wants it running, disconnected from its synchronizers." };
   if (layout === "shared" && unit.kind === "validator")
-    return { word: "parked", meaning: "The spec wants it stopped: left out of the shared processes, with its databases kept." };
+    return { word: "parked", meaning: "The spec wants it stopped. It is left out of the shared processes, and its databases are kept." };
   return { word: "stopped", meaning: "The spec wants it stopped." };
 }
 
@@ -299,7 +299,7 @@ export interface UnitAction {
 export function unitActions(unit: UnitSnapshot, plans: readonly Plan[]): UnitAction[] {
   if (unit.kind !== "validator" || !unit.inSpec || unit.status === "departed") return [];
   const running = activePlan(plans);
-  const busy = running ? `Plan “${running.title}” is running. Ask again when it is done.` : null;
+  const busy = running ? `Plan “${running.title}” is running. Try again when it is done.` : null;
   const removing = plans.find((p) => (p.state === "awaiting-approval" || p.state === "running") && p.removes.includes(unit.id));
   const inRemoval = removing ? `Plan “${removing.title}” removes ${unit.id}.` : null;
   const created = unit.instanceId !== null;

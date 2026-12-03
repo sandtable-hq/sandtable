@@ -23,6 +23,8 @@ const ICONS = {
     },
   ],
   topology: [{ d: "M8 1.75l6 3.25l-6 3.25l-6-3.25zM2 8.25l6 3.25l6-3.25M2 11.25l6 3.25l6-3.25" }],
+  // A gauge: what a member has spent of its traffic.
+  traffic: [{ d: "M2.25 11.5a5.75 5.75 0 0 1 11.5 0M8 11.5l2.75-3.75M2.25 13.75h11.5" }],
   // A plug with its cord: connecting an application to the network.
   plug: [{ d: "M6 1.75v3M10 1.75v3M3.75 4.75h8.5v2a4.25 4.25 0 0 1-8.5 0zM8 11v3.25" }],
   // A window with its title bar and content: an app's own UI.

@@ -81,8 +81,8 @@ export function describeApproval(plan: Plan): string {
 /** Why the plan cannot be approved right now, or null when it can. */
 export function approvalBlocked(plan: Plan, specRevision: string, plans: readonly Plan[]): string | null {
   if (plan.state !== "awaiting-approval") return null;
-  if (plan.specRevision !== specRevision) return "The spec changed since this plan was made, so an approval of it is refused. Make a new plan from the spec.";
-  if (approvalSteps(plan).length === 0) return "No step of this plan waits for approval.";
+  if (plan.specRevision !== specRevision) return "The spec changed since this plan was made, so it can no longer be approved. Make a new plan from the spec.";
+  if (approvalSteps(plan).length === 0) return "No step in this plan is waiting for approval.";
   const running = activePlan(plans);
   if (running) return `Plan “${running.title}” is running. Approve this one when it is done.`;
   return null;
@@ -130,7 +130,7 @@ export function planProgress(plan: Plan): PlanProgress {
 export function describeRestartClock(elapsedMs: number, expectedSeconds: number, joinedLate = false): string {
   const elapsed = Math.max(0, Math.round(elapsedMs / 1000));
   const base = `Restarting for ${joinedLate ? "at least " : ""}${elapsed} ${elapsed === 1 ? "second" : "seconds"}, about ${expectedSeconds} expected.`;
-  return elapsed > expectedSeconds ? `${base} Slower than expected: the daemon waits until its deadline, then rolls back if the nodes are not ready.` : base;
+  return elapsed > expectedSeconds ? `${base} Slower than expected. The daemon waits until its deadline, then rolls back if the nodes are not ready.` : base;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -140,10 +140,10 @@ export function describeRestartClock(elapsedMs: number, expectedSeconds: number,
 export function cancelLines(plan: Plan): string[] {
   const lines: string[] = [];
   if (plan.state === "awaiting-approval") {
-    lines.push("Nothing of this plan has run, and nothing runs now.");
+    lines.push("None of this plan has run, and nothing will run.");
   } else if (plan.state === "running") {
     lines.push("Steps that have not started are cancelled.");
-    lines.push("The step that runs now finishes, or the daemon stops it at a safe point. A destructive step that has started is carried to completion.");
+    lines.push("The running step finishes, or the daemon stops it at a safe point. A destructive step that has started runs to completion.");
     if (plan.restart) {
       const restart = plan.steps.find((s) => s.id === plan.restart?.stepId);
       if (restart?.state === "done" || restart?.state === "running") {
@@ -151,6 +151,6 @@ export function cancelLines(plan: Plan): string[] {
       }
     }
   }
-  lines.push("The change stays in sandtable.json, so the spec differs from what runs until a new plan is made from it or the change is undone.");
+  lines.push("The change stays in sandtable.json, so the spec differs from what runs until you make a new plan from it or undo the change.");
   return lines;
 }

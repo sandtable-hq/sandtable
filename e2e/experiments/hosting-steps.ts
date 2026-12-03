@@ -1,4 +1,4 @@
-// What experiments E21 and E22 (PLAN.md milestone B, phase B0) do on the qual-a0 network: allocate
+// What experiments E21, E22, and E23 (PLAN.md milestones B and M5) do on the qual-a0 network: allocate
 // a party, propose a topology mapping on chosen participants and see when it takes effect, act as a
 // party, and see which participants hold an update. The network's three participants are the SV's
 // and the two validators', bank-a and bank-b, so a party can have three hosts.
@@ -40,7 +40,7 @@ export interface HostingContext {
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-export async function openHosting(experiment: "E21" | "E22"): Promise<HostingContext> {
+export async function openHosting(experiment: "E21" | "E22" | "E23"): Promise<HostingContext> {
   const net = await openA0Network(experiment);
   const wire = await adminWire((unit) => net.unit(unit).endpoints);
   const uid: Record<string, string> = {};

@@ -28,7 +28,12 @@ before(async () => {
   await writeFile(join(web, "index.html"), '<!doctype html><script type="module" src="/assets/app.js"></script>');
   await writeFile(join(web, "assets", "app.js"), 'console.log("ui");\n//# sourceMappingURL=app.js.map\n');
   await writeFile(join(web, "assets", "app.js.map"), "{}");
-  built = await buildPackage({ root: REPO, out: join(temp, "out"), webDist: web });
+  const docs = join(temp, "docs");
+  await mkdir(join(docs, "assets"), { recursive: true });
+  await writeFile(join(docs, "index.html"), '<!doctype html><script defer src="./assets/site.js"></script>');
+  await writeFile(join(docs, "assets", "site.js"), 'console.log("docs");\n//# sourceMappingURL=site.js.map\n');
+  await writeFile(join(docs, "assets", "site.js.map"), "{}");
+  built = await buildPackage({ root: REPO, out: join(temp, "out"), webDist: web, docsDist: docs });
   // The package's dependencies, as an installation would put them next to it.
   await symlink(join(REPO, "node_modules"), join(temp, "node_modules"), "dir");
 });
@@ -44,7 +49,7 @@ async function sourceExists(path: string): Promise<boolean> {
   );
 }
 
-test("the package holds the runtime modules as JavaScript, the web app, the stacks, the presets, the template, and hello", async () => {
+test("the package holds the runtime modules as JavaScript, the web app, the docs site, the stacks, the presets, and hello", async () => {
   const files = new Set(built.files);
   for (const path of [
     ...Object.values(PACKAGE_BINS),
@@ -54,6 +59,11 @@ test("the package holds the runtime modules as JavaScript, the web app, the stac
     "packages/install/src/index.js",
     "apps/web/dist/index.html",
     "apps/web/dist/assets/app.js",
+    "apps/docs/dist/index.html",
+    "apps/docs/dist/assets/site.js",
+    "docs/site/nav.json",
+    "docs/site/concepts/spec.md",
+    "docs/site/reference/spec-fields.md",
     "stacks/splice-0.10.3.json",
     "presets/minimal.json",
     "presets/ten-validators.json",
@@ -65,17 +75,20 @@ test("the package holds the runtime modules as JavaScript, the web app, the stac
     for (const area of ["server", "shared"])
       assert.equal(files.has(`features/${feature}/${area}/index.js`), await sourceExists(`features/${feature}/${area}/index.ts`), `${feature}/${area}`);
   assert.equal((await readFile(join(built.dir, "apps/web/dist/assets/app.js"), "utf8")).includes("sourceMappingURL"), false);
+  assert.equal((await readFile(join(built.dir, "apps/docs/dist/assets/site.js"), "utf8")).includes("sourceMappingURL"), false);
+  assert.equal(files.has("apps/docs/dist/assets/site.js.map"), false);
 });
 
-test("the package leaves out TypeScript, tests, the testkit, fixtures, the web app's sources, docs, and tools", () => {
+test("the package leaves out TypeScript, tests, the testkit, fixtures, the apps' sources, the repository's own docs, and tools", () => {
   const unwanted = [
     /\.(?:[cm]?ts|tsx|map)$/,
     /(?:^|\/)(?:test|tests|testing)\//,
     /\.(?:test|spec|qual)\.js$/,
     /^packages\/testkit\//,
     /^features\/[^/]+\/web\//,
-    /^apps\/(?:web\/(?!dist\/)|docs\/|desktop\/)/,
-    /^(?:docs|e2e|fixtures|tools)\//,
+    /^apps\/(?:web\/(?!dist\/)|docs\/(?!dist\/)|desktop\/)/,
+    /^docs\/(?!site\/)/,
+    /^(?:e2e|fixtures|tools)\//,
     /(?:^|\/)\.[^/]+/,
   ];
   // A sample is shipped whole, its Daml tests included: they are the sample's, not Sandtable's.
@@ -108,13 +121,14 @@ test("its package.json: the name, the repository's version and engines, two comm
 });
 
 test("the tarball is named as npm pack names it, and the README uses only commands the CLI has", async () => {
-  assert.equal(tarballName("@ericnordelo/sandtable", "0.1.0"), "ericnordelo-sandtable-0.1.0.tgz");
+  assert.equal(tarballName("@sandtable-hq/sandtable", "0.1.0"), "sandtable-hq-sandtable-0.1.0.tgz");
   assert.equal(tarballName("sandtable", "0.1.0"), "sandtable-0.1.0.tgz");
   const readme = await readFile(join(built.dir, "README.md"), "utf8");
-  assert.match(readme, new RegExp(`npm install -g ${PACKAGE_NAME.replace("/", "\\/")}`));
+  // A release's file, not the npm registry: the package is attached to GitHub releases.
+  assert.ok(readme.includes(`npm install -g ./${tarballName(PACKAGE_NAME, "<version>")}`));
   for (const removed of [" open ", " new "])
     assert.ok(!readme.includes(`sandtable${removed}`) && !readme.includes(`${PACKAGE_NAME}${removed}`), removed.trim());
-  for (const command of ["help", "check", "start", "down"]) assert.ok(readme.includes(`sandtable ${command}`), command);
+  for (const command of ["help", "docs", "check", "start", "down"]) assert.ok(readme.includes(`sandtable ${command}`), command);
 });
 
 test("the tarball holds what the folder holds, and every import inside it resolves", async () => {
@@ -173,6 +187,9 @@ test("compiled, it runs with type stripping off: help, and check on a copy of th
   const checked = await node([cli, "check", "hello"], cwd, env);
   assert.equal(checked.code, 0, checked.err);
   assert.match(checked.out, /is ready to start: 1 app \(hello\), an SV and 2 validators/);
+  const docs = await node([cli, "docs", "start/install", "--print"], cwd, env);
+  assert.equal(docs.code, 0, docs.err);
+  assert.equal(docs.out.trim(), `${pathToFileURL(join(await realpath(built.dir), "apps", "docs", "dist", "index.html")).href}#/start/install`);
 });
 
 test("compiled, it knows it is the package: the daemon start starts and the MCP server the Agents screen hands out are the package's", async () => {
@@ -192,6 +209,7 @@ test("compiled, it knows it is the package: the daemon start starts and the MCP 
   assert.equal(said.install["moduleExtension"], ".js");
   assert.equal(said.install["daemonMain"], join(dir, "apps", "daemon", "src", "main.js"));
   assert.equal(said.install["webDist"], join(dir, "apps", "web", "dist"));
+  assert.equal(said.install["docsDist"], join(dir, "apps", "docs", "dist"));
   assert.equal(said.version, built.version);
   assert.equal(said.entry, join(dir, "apps", "mcp", "src", "main.js"));
   assert.deepEqual(said.launch.args, ["--disable-warning=ExperimentalWarning", said.entry, "--root", "/p", "--network", "n"]);
@@ -202,7 +220,7 @@ test("a build refuses to write over a folder it did not make, and over the repos
   await mkdir(join(out, "package"), { recursive: true });
   await writeFile(join(out, "package", "notes.txt"), "mine");
   await assert.rejects(
-    buildPackage({ root: REPO, out, webDist: join(temp, "web"), pack: false }),
+    buildPackage({ root: REPO, out, webDist: join(temp, "web"), docsDist: join(temp, "docs"), pack: false }),
     new RegExp(`holds something other than a build of ${PACKAGE_NAME}`),
   );
   assert.equal(await readFile(join(out, "package", "notes.txt"), "utf8"), "mine");

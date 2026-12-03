@@ -1,6 +1,6 @@
 // Checks a built package before it is packed: it holds JavaScript only, no test code, and every import
 // of its Node modules resolves inside it, to a Node built-in, or to one of its dependencies. The
-// browser files it holds, the built web app, are not Node modules and are not
+// browser files it holds, the built web app and documentation site, are not Node modules and are not
 // followed.
 
 import { readdir, readFile } from "node:fs/promises";
@@ -24,9 +24,10 @@ export async function listPackageFiles(dir: string): Promise<string[]> {
   return files.sort();
 }
 
-// Browser files: the built web app. Samples hold specs and DARs, no module.
+// Browser files: the built web app and documentation site. Samples hold specs and DARs, and docs/site
+// the documentation's Markdown: no module.
 function isBrowserFile(path: string): boolean {
-  return path.startsWith("apps/web/dist/") || path.startsWith("samples/");
+  return path.startsWith("apps/web/dist/") || path.startsWith("apps/docs/dist/") || path.startsWith("samples/") || path.startsWith("docs/site/");
 }
 
 export async function verifyPackage(dir: string, dependencies: ReadonlySet<string>): Promise<{ files: string[]; problems: string[] }> {
@@ -61,6 +62,8 @@ export async function verifyPackage(dir: string, dependencies: ReadonlySet<strin
     "apps/daemon/src/main.js",
     "packages/install/src/index.js",
     "apps/web/dist/index.html",
+    "apps/docs/dist/index.html",
+    "docs/site/nav.json",
     ...SAMPLES.map((name) => `samples/${name}/sandtable.json`),
   ];
   for (const path of needed) if (!present.has(path)) problems.push(`${path} is missing`);

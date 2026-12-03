@@ -58,7 +58,7 @@ function build(overrides: Partial<WatchBuild> = {}): WatchBuild {
 test("the headline says whether watch mode is on, what it watches, and where builds go", () => {
   assert.deepEqual(watchHeadline(status()), {
     badge: { tone: "neutral", glyph: "ring", word: "Off" },
-    text: "Watch mode is off. Turned on, it builds the Daml project in ./daml with dpm whenever a source changes, and uploads the DAR to bank-a and bank-b.",
+    text: "Watch mode is off. When on, it builds the Daml project in ./daml with dpm whenever a source changes and uploads the DAR to bank-a and bank-b.",
   });
   assert.deepEqual(watchHeadline(status({ on: true })), {
     badge: { tone: "ok", glyph: "dot", word: "On" },
@@ -72,7 +72,7 @@ test("the headline says whether watch mode is on, what it watches, and where bui
 test("turning it on says what will run, on which machine, and what it changes", () => {
   assert.equal(
     describeWatchStart(status()),
-    "After every change to the Daml sources, runs dpm (/Users/me/.dpm/bin/dpm) on this machine, writes ./daml/sandtable-hello-0.1.0.dar, and uploads and vets it on bank-a and bank-b. Uploading adds packages and interrupts nothing; the spec is not changed. A failed build uploads nothing. Watch mode stays on until you turn it off or Sandtable stops.",
+    "After every change to the Daml sources, runs dpm (/Users/me/.dpm/bin/dpm) on this machine, writes ./daml/sandtable-hello-0.1.0.dar, and uploads and vets it on bank-a and bank-b. Uploading adds packages and interrupts nothing. The spec is not changed. A failed build uploads nothing. Watch mode stays on until you turn it off or Sandtable stops.",
   );
 });
 
@@ -140,7 +140,7 @@ test("each validator's answer is a few words, and a refusal is explained once fo
   assert.deepEqual(refusalsOf(build({ units: [refusal("bank-a"), refusal("bank-b")], bump })), [
     {
       refusal: "same-version",
-      text: "A participant never replaces a package of the same name and version, so a changed package needs a new version: for example 0.1.1 in ./daml/daml.yaml. Sandtable never changes the version by itself.",
+      text: "A participant keeps the package it has for a given name and version, so a changed package needs a new version, for example 0.1.1 in ./daml/daml.yaml. Sandtable changes the version only when you ask.",
     },
   ]);
   assert.deepEqual(refusalsOf(build()), []);

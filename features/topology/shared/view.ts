@@ -82,7 +82,8 @@ export function hostingBadges(row: PartyRow): HostingBadge[] {
   const hosts = row.hostedOn.map((unit): HostingBadge => ({ label: unit, state: "hosts", title: `${unit}'s participant hosts this party.` }));
   const count = row.unknownOn.length;
   if (count === 0) return hosts;
-  if (hosts.length === 0 && count <= 3) return row.unknownOn.map((unit) => ({ label: `${unit}?`, state: "unknown", title: `Unknown: ${unit} was not read.` }));
+  if (hosts.length === 0 && count <= 3)
+    return row.unknownOn.map((unit) => ({ label: `${unit}?`, state: "unknown", title: `Unknown, because ${unit} was not read.` }));
   return [...hosts, { label: hosts.length > 0 ? `+${count} unknown` : `unknown on ${count} units`, state: "unknown", title: unknownSentence(row.unknownOn) }];
 }
 
@@ -274,8 +275,8 @@ export function sourceSentence(matrix: VettingMatrix): string {
   const failed = matrix.attempts.filter((attempt) => attempt.read.state !== "ok").map((attempt) => readSentence(attempt.unit, attempt.read));
   const tail = failed.length > 0 ? ` ${failed.join(" ")}` : "";
   if (matrix.source === null) {
-    if (matrix.attempts.length === 0) return "No unit could be read, so no vetting is known: every cell is unknown.";
-    return `No participant answered, so no vetting is known: every cell is unknown.${tail}`;
+    if (matrix.attempts.length === 0) return "No unit could be read, so no vetting is known and every cell is unknown.";
+    return `No participant answered, so no vetting is known and every cell is unknown.${tail}`;
   }
   if (matrix.check === null) return `Read from ${matrix.source}. No second participant answered, so it is not cross-checked.${tail}`;
   return `Read from ${matrix.source} and checked against ${matrix.check}.${tail}`;

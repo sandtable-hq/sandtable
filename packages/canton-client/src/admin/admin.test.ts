@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { Metadata, status } from "@grpc/grpc-js";
 import { NodeError, type Endpoint, type NodeAccess, type TopologyTransaction } from "@sandtable/model";
 import { createNodeAccess } from "../access.ts";
-import { microsToIso } from "./decode.ts";
+import { microsToIso, timestampToWire } from "./decode.ts";
 import { errorInfoReason } from "./errors.ts";
 import { channelPool } from "./transport.ts";
 import { protoFixtureDir, startAdminServer, statusDetails, ts, type AdminTestServer, type Handlers } from "./test-server.ts";
@@ -23,6 +23,34 @@ const MED = "mediator::1220e1aeb19d572de5facd4f944bfc7daf63fc3b700b97db53f6cb824
 const KEY = Buffer.from("made-up public key bytes");
 const KEY_DIGEST = createHash("sha256").update(KEY).digest("hex");
 const HASH = Buffer.from("1220c0ffee", "hex");
+const VIEW_0 = Buffer.from("1220a0a0", "hex");
+const VIEW_1 = Buffer.from("1220a1a1", "hex");
+const CAROL = "carol::1220cc11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff00112233";
+const VERDICT_1 = {
+  submittingParties: [ALICE],
+  submittingParticipantUid: BANK_A,
+  verdict: "VERDICT_RESULT_REJECTED",
+  finalizationTime: ts("2026-12-02T10:00:01.400000Z"),
+  recordTime: ts("2026-12-02T10:00:01.123456Z"),
+  mediatorGroup: 0,
+  updateId: "1220beef01",
+};
+const VERDICT_2 = {
+  submittingParties: [ALICE],
+  submittingParticipantUid: BANK_A,
+  verdict: "VERDICT_RESULT_ACCEPTED",
+  finalizationTime: ts("2026-12-02T10:00:02.600000Z"),
+  recordTime: ts("2026-12-02T10:00:02.250000Z"),
+  mediatorGroup: 0,
+  transactionViews: {
+    views: {
+      1: { informees: [CAROL], confirmingParties: [], subViews: [], viewHash: VIEW_1 },
+      0: { informees: [ALICE, CAROL], confirmingParties: [{ parties: [ALICE], threshold: 1 }], subViews: [1], viewHash: VIEW_0 },
+    },
+    rootViews: [0],
+  },
+  updateId: "1220beef02",
+};
 
 function context(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -108,6 +136,28 @@ const handlers: Handlers = {
         },
       ],
     }),
+    ListSynchronizerParametersState: () => ({
+      results: [
+        {
+          context: context({ store: { synchronizer: { physicalId: `${SYNC}::34-0` } }, validFrom: ts("2026-11-30T11:00:00Z") }),
+          item: { maxRequestSize: 10485760 },
+        },
+        {
+          context: context({ store: { synchronizer: { physicalId: `${SYNC}::34-0` } }, serial: 2 }),
+          item: {
+            maxRequestSize: 10485760,
+            trafficControl: {
+              maxBaseTrafficAmount: "400000",
+              maxBaseTrafficAccumulationDuration: { seconds: "1200", nanos: 0 },
+              readVsWriteScalingFactor: 4,
+              setBalanceRequestSubmissionWindowSize: { seconds: "300", nanos: 0 },
+              enforceRateLimiting: true,
+              freeConfirmationResponses: true,
+            },
+          },
+        },
+      ],
+    }),
     ListMediatorSynchronizerState: () => ({
       results: [{ context: context(), item: { synchronizerId: SYNC, group: 0, threshold: 1, active: [MED], observers: [] } }],
     }),
@@ -171,6 +221,69 @@ const handlers: Handlers = {
         timestamp: "1764504000123456",
       },
     }),
+  },
+  // F27's transaction "alice sends 25 to carol": four envelopes, two of them views, 6,790 in all.
+  // The sequencer answers out of order, to show the client sorts.
+  sequencerTraffic: {
+    GetTrafficSummaries: () => ({
+      summary: [
+        {
+          sequencingTime: ts("2026-12-02T10:00:02.250000Z"),
+          totalTrafficCost: "6790",
+          envelopes: [
+            { envelopeTrafficCost: "1446", viewHashes: [] },
+            { envelopeTrafficCost: "146", viewHashes: [] },
+            { envelopeTrafficCost: "3014", viewHashes: [VIEW_0] },
+            { envelopeTrafficCost: "2184", viewHashes: [VIEW_1] },
+          ],
+        },
+        { sequencingTime: ts("2026-12-02T10:00:01.123456Z"), totalTrafficCost: "146", envelopes: [{ envelopeTrafficCost: "146", viewHashes: [] }] },
+      ],
+    }),
+  },
+  sequencerAdmin: {
+    TrafficControlState: () => ({
+      trafficStates: {
+        [`PAR::${BANK_A}`]: {
+          extraTrafficPurchased: "0",
+          extraTrafficConsumed: "0",
+          baseTrafficRemainder: "393210",
+          lastConsumedCost: "6790",
+          timestamp: "1764669602250000",
+        },
+        [`MED::${MED}`]: {
+          extraTrafficPurchased: "0",
+          extraTrafficConsumed: "0",
+          baseTrafficRemainder: "400000",
+          lastConsumedCost: "0",
+          timestamp: "1764669602250000",
+          serial: 3,
+        },
+        // Unlimited, as Splice gives the SV's participant: a count past what a number holds exactly.
+        [`PAR::${SV}`]: {
+          extraTrafficPurchased: "9223372036854775807",
+          extraTrafficConsumed: "1200",
+          baseTrafficRemainder: "400000",
+          lastConsumedCost: "0",
+          timestamp: "1764669602250000",
+        },
+      },
+    }),
+  },
+  // Without a start time: two verdicts, then the stream's end marker. With one: the later verdict,
+  // and the stream stays open, as a live one does.
+  mediatorInspection: {
+    Verdicts: (request) =>
+      request.mostRecentlyReceivedRecordTime === null || request.mostRecentlyReceivedRecordTime === undefined
+        ? {
+            stream: [
+              { verdict: VERDICT_1 },
+              { verdict: VERDICT_2 },
+              { complete: { passedLsuTime: { upgradeTime: ts("2026-12-02T11:00:00Z"), successorPhysicalSynchronizerId: `${SYNC}::34-1` } } },
+              { verdict: VERDICT_2 },
+            ],
+          }
+        : { stream: [{ verdict: VERDICT_2 }], open: true },
   },
 };
 
@@ -654,4 +767,143 @@ test("a channel is shared by concurrent calls and closed once idle", async () =>
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.notEqual(pool.acquire("127.0.0.1:1"), one, "a new channel after the idle one closed");
   pool.close();
+});
+
+// ---------------------------------------------------------------------------------------------
+// Traffic (milestone M5, phase T1)
+
+test("synchronizer parameters: the traffic ones, the synchronizer from the store, base event cost 0 when unset", async () => {
+  const topology = admin().sequencer.topology;
+  const store = { kind: "synchronizer", synchronizerId: SYNC, physical: false } as const;
+  const rows = await topology.transactions({ store, mapping: "synchronizer-parameters", filter: SYNC });
+  assert.equal(lastRequest("ListSynchronizerParametersState").filterSynchronizerId, SYNC);
+  assert.deepEqual(
+    rows.map((row) => [row.key, row.content]),
+    [
+      [`${SYNC}::34-0`, { kind: "synchronizer-parameters", synchronizerId: `${SYNC}::34-0`, traffic: null }],
+      [
+        `${SYNC}::34-0`,
+        {
+          kind: "synchronizer-parameters",
+          synchronizerId: `${SYNC}::34-0`,
+          traffic: {
+            maxBaseTrafficAmount: 400000,
+            baseAccumulationSeconds: 1200,
+            readVsWriteScalingFactor: 4,
+            baseEventCost: 0,
+            freeConfirmationResponses: true,
+            enforceRateLimiting: true,
+          },
+        },
+      ],
+    ],
+  );
+});
+
+test("traffic summaries: times sent to the microsecond, envelopes with their costs and view hashes, oldest first", async () => {
+  const summaries = await admin().sequencer.trafficSummaries(["2026-12-02T10:00:02.250000Z", "2026-12-02T10:00:01.123456Z"]);
+  const request = server.calls.filter((call) => call.service === "sequencerTraffic").at(-1)?.request;
+  assert.deepEqual(request?.sequencingTimestamps, [ts("2026-12-02T10:00:02.250000Z"), ts("2026-12-02T10:00:01.123456Z")]);
+  assert.deepEqual(summaries, [
+    { sequencingTime: "2026-12-02T10:00:01.123456Z", totalCost: 146, envelopes: [{ cost: 146, viewHashes: [] }] },
+    {
+      sequencingTime: "2026-12-02T10:00:02.250000Z",
+      totalCost: 6790,
+      envelopes: [
+        { cost: 1446, viewHashes: [] },
+        { cost: 146, viewHashes: [] },
+        { cost: 3014, viewHashes: ["1220a0a0"] },
+        { cost: 2184, viewHashes: ["1220a1a1"] },
+      ],
+    },
+  ]);
+  const before = server.calls.length;
+  assert.deepEqual(await admin().sequencer.trafficSummaries([]), []);
+  assert.equal(server.calls.length, before, "no times, no call");
+});
+
+test("members' traffic: every member at the latest safe time, keyed by member id, a serial after a top-up, unlimited as the largest exact count", async () => {
+  const members = await admin().sequencer.membersTraffic();
+  const request = server.calls.filter((call) => call.service === "sequencerAdmin").at(-1)?.request;
+  assert.deepEqual(request?.members, []);
+  assert.equal(request?.relativeTimestamp, "RELATIVE_TIMESTAMP_LATEST_SAFE_UNSPECIFIED");
+  assert.deepEqual(members, [
+    {
+      member: `MED::${MED}`,
+      extraTrafficPurchased: 0,
+      extraTrafficConsumed: 0,
+      baseTrafficRemainder: 400000,
+      lastConsumedCost: 0,
+      at: "2025-12-02T10:00:02.250000Z",
+      serial: 3,
+    },
+    {
+      member: `PAR::${BANK_A}`,
+      extraTrafficPurchased: 0,
+      extraTrafficConsumed: 0,
+      baseTrafficRemainder: 393210,
+      lastConsumedCost: 6790,
+      at: "2025-12-02T10:00:02.250000Z",
+      serial: null,
+    },
+    {
+      member: `PAR::${SV}`,
+      extraTrafficPurchased: Number.MAX_SAFE_INTEGER,
+      extraTrafficConsumed: 1200,
+      baseTrafficRemainder: 400000,
+      lastConsumedCost: 0,
+      at: "2025-12-02T10:00:02.250000Z",
+      serial: null,
+    },
+  ]);
+});
+
+test("verdicts: read until the stream's end marker, with views by id and their hashes in hex", async () => {
+  const verdicts = await admin().mediator.verdicts({ after: null, limit: 10 });
+  assert.deepEqual(
+    verdicts.map((verdict) => [verdict.updateId, verdict.result, verdict.recordTime]),
+    [
+      ["1220beef01", "rejected", "2026-12-02T10:00:01.123456Z"],
+      ["1220beef02", "accepted", "2026-12-02T10:00:02.250000Z"],
+    ],
+  );
+  assert.deepEqual(verdicts[0]?.views, []);
+  assert.deepEqual(verdicts[1], {
+    updateId: "1220beef02",
+    recordTime: "2026-12-02T10:00:02.250000Z",
+    finalizationTime: "2026-12-02T10:00:02.600000Z",
+    result: "accepted",
+    submittingParticipant: BANK_A,
+    submittingParties: [ALICE],
+    mediatorGroup: 0,
+    views: [
+      { id: 0, hash: "1220a0a0", informees: [ALICE, CAROL], confirmingParties: [{ parties: [ALICE], threshold: 1 }], subViews: [1] },
+      { id: 1, hash: "1220a1a1", informees: [CAROL], confirmingParties: [], subViews: [] },
+    ],
+    rootViews: [0],
+  });
+  // At the limit, nothing more is read.
+  assert.deepEqual(
+    (await admin().mediator.verdicts({ after: null, limit: 1 })).map((verdict) => verdict.updateId),
+    ["1220beef01"],
+  );
+});
+
+test("verdicts after a time: the time sent to the microsecond, and an open stream read until it is quiet", async () => {
+  const started = Date.now();
+  const verdicts = await admin().mediator.verdicts({ after: "2026-12-02T10:00:01.123456Z", limit: 10 });
+  assert.deepEqual(
+    verdicts.map((verdict) => verdict.updateId),
+    ["1220beef02"],
+  );
+  assert.ok(Date.now() - started < 2000 + 1000, "returned once the stream was quiet, before the call's deadline");
+  const request = server.calls.filter((call) => call.method === "Verdicts").at(-1)?.request;
+  assert.deepEqual(request?.mostRecentlyReceivedRecordTime, ts("2026-12-02T10:00:01.123456Z"));
+});
+
+test("a time a request sends keeps every digit of its fraction", () => {
+  assert.deepEqual(timestampToWire("2026-12-02T10:00:01.123456Z"), { seconds: "1796205601", nanos: 123456000 });
+  assert.deepEqual(timestampToWire("2026-12-02T10:00:01Z"), { seconds: "1796205601", nanos: 0 });
+  assert.deepEqual(timestampToWire("2026-12-02T10:00:01.000000001Z"), { seconds: "1796205601", nanos: 1 });
+  assert.throws(() => timestampToWire("2026-12-02 10:00:01"), /not an RFC 3339 time/);
 });

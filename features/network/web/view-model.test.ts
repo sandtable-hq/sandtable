@@ -150,7 +150,7 @@ test("parked is a shared-layout word, and units out of the spec say so", () => {
   assert.equal(intentWord(issuer, "shared").word, "parked");
   assert.equal(intentWord(issuer, "isolated").word, "stopped");
   assert.equal(intentWord({ ...issuer, intent: "offline" }, "shared").word, "offline");
-  assert.match(intentWord(issuer, "shared").meaning, /databases kept/);
+  assert.match(intentWord(issuer, "shared").meaning, /databases are kept/);
   assert.equal(unitDetail({ ...issuer, inSpec: false }, "shared"), "not in spec");
   assert.equal(portRange(issuer), "20300–20399");
   assert.equal(portRange({ portBase: null }), "none yet");
@@ -254,7 +254,7 @@ test("each action's dialog asks for its change, and offline and online say they 
 
 test("while a plan runs, or one removes the unit, its actions say why they wait", () => {
   const running: Plan = { ...plan, state: "running" };
-  const waits = "Plan “Add validator bank-c” is running. Ask again when it is done.";
+  const waits = "Plan “Add validator bank-c” is running. Try again when it is done.";
   assert.deepEqual(
     unitActions(unit("bank-a"), [running]).map((a) => a.blocked),
     [waits, waits, waits],

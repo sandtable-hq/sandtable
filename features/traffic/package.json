@@ -1,0 +1,24 @@
+{
+  "name": "@sandtable/feature-traffic",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Traffic on the local network: the synchronizer's traffic parameters, each transaction's envelopes as the sequencer charged them, each member's traffic over time, and the formula the sequencer charges by.",
+  "exports": {
+    "./shared": "./shared/index.ts",
+    "./server": "./server/index.ts",
+    "./web": "./web/index.tsx"
+  },
+  "dependencies": {
+    "@sandtable/install": "0.0.0",
+    "@sandtable/model": "0.0.0",
+    "@sandtable/ui": "0.0.0",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@sandtable/testkit": "0.0.0"
+  }
+}

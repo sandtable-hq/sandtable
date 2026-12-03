@@ -133,6 +133,32 @@ Who may call it: agents with operate access. It only adds.
 | --- | --- | --- | --- |
 | `plan` | no | text | The plan's id, as list\_plans and change\_network give it. |
 
+## Documentation tools
+
+These read Sandtable's documentation, the pages of the version the server runs from, so an agent can look up how a file is written or how a workflow goes. They ask no daemon, so they answer before a network exists.
+
+### `docs_search`
+
+Search Sandtable's documentation, for the version this server runs: how to write sandtable.json and app specs, how plans, seeding, apps, and each screen work, and what to do when something fails. Answers the best sections with their page and section for docs\_read. Look things up here before guessing a file's format or a workflow.
+
+Who may call it: any agent.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `query` | yes | text | Words to look for, such as alsoOn threshold, or app spec dars. |
+| `limit` | no | a number | How many sections to answer. Default 8. |
+
+### `docs_read`
+
+Read a page of Sandtable's documentation as Markdown, or one section of it. Without a page, lists every page. reference/spec-fields and reference/app-spec-fields describe every field of sandtable.json and of an app spec; concepts/spec, concepts/seed, and concepts/plans explain them.
+
+Who may call it: any agent.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `page` | no | text | The page, such as concepts/spec. Without it, the list of pages. |
+| `section` | no | text | A section's anchor on the page, such as seed, as docs\_search and the page's links give it. |
+
 ## Deploy tools
 
 One for each command of the deploy feature. Each answers with the daemon's JSON.
@@ -631,6 +657,45 @@ Who may call it: any agent.
 ### `topology_admin_refresh`
 
 Read members and topology transactions from every node's Admin API again, instead of from the cache of the last few seconds. The same as [`sandtable topology admin refresh`](../cli/reference.md#sandtable-topology-admin-refresh).
+
+Who may call it: any agent.
+
+Takes no arguments.
+
+## Traffic tools
+
+One for each command of the traffic feature. Each answers with the daemon's JSON.
+
+### `traffic_prices`
+
+Show MainNet's traffic fees and prices from Sandtable's dated snapshot: the free allowance, the price per MB in USD and Canton Coin, the minimum top-up, and when and where they were read. The same as [`sandtable traffic prices`](../cli/reference.md#sandtable-traffic-prices).
+
+Who may call it: any agent.
+
+Takes no arguments.
+
+### `traffic_params`
+
+Show the synchronizer's traffic parameters: the free allowance and its window, the scaling factor, the base event cost, and whether confirmation responses are free. The same as [`sandtable traffic params`](../cli/reference.md#sandtable-traffic-params).
+
+Who may call it: any agent.
+
+Takes no arguments.
+
+### `traffic_tx`
+
+Show what a transaction cost: each envelope as the sequencer charged it, the views on it and the participants it went to, and the size that gives each cost. The same as [`sandtable traffic tx`](../cli/reference.md#sandtable-traffic-tx).
+
+Who may call it: any agent.
+
+| Argument | Required | Type | Description |
+| --- | --- | --- | --- |
+| `updateId` | yes | text | The transaction's update id. |
+| `unit` | no | text | The unit to read the update from. Without it, every participant unit is asked. |
+
+### `traffic_members`
+
+Show every member's traffic on the synchronizer now, the samples the daemon took since it started, and for each participant what it spent between samples beyond its transactions. The same as [`sandtable traffic members`](../cli/reference.md#sandtable-traffic-members).
 
 Who may call it: any agent.
 

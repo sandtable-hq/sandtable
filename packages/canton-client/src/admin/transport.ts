@@ -1,4 +1,5 @@
-// gRPC for the Admin API with @grpc/grpc-js: one unary call, a deadline, and cancellation. Every
+// gRPC for the Admin API with @grpc/grpc-js: one unary call, a deadline, and cancellation, and a
+// server stream read for what the node has now. Every
 // failure to get an answer becomes a NodeError (errors.ts); a call cancelled through the signal
 // rejects with the signal's reason, as the HTTP transport does.
 //
@@ -111,6 +112,69 @@ export async function unary(transport: GrpcTransport, request: UnaryRequest): Pr
         onAbort = () => call.cancel();
         transport.signal.addEventListener("abort", onAbort, { once: true });
       }
+    });
+  } finally {
+    transport.channels.release(request.address);
+  }
+}
+
+export interface StreamRequest extends UnaryRequest {
+  // Stops after this many messages.
+  limit: number;
+  // Stops when no message arrives for this long: a stream such as the mediator's verdicts stays
+  // open for what comes later, and the caller wants what the node has now.
+  idleMs: number;
+  // True for a message after which nothing more is read, such as a stream's own end marker.
+  last?(message: unknown): boolean;
+}
+
+export type StreamOutcome = { ok: true; responses: unknown[] } | { ok: false; error: ServiceError };
+
+// Reads a server stream until it ends, `limit` messages arrived, a `last` one arrived, or nothing
+// arrived for `idleMs`, then cancels it. What arrived is the answer; an error before the stream
+// stopped is the outcome instead, as for a unary call.
+export async function serverStream(transport: GrpcTransport, request: StreamRequest): Promise<StreamOutcome> {
+  transport.signal?.throwIfAborted();
+  const definitions = await transport.definitions();
+  const method = definitions.streamMethod(request.service, request.method);
+  transport.signal?.throwIfAborted();
+  const client = transport.channels.acquire(request.address);
+  try {
+    return await new Promise<StreamOutcome>((resolve, reject) => {
+      const deadline = new Date(Date.now() + (request.timeoutMs ?? transport.timeoutMs));
+      const responses: unknown[] = [];
+      let settled = false;
+      let idle: ReturnType<typeof setTimeout> | null = null;
+      let onAbort: (() => void) | null = null;
+      const call = client.makeServerStreamRequest(method.path, method.requestSerialize, method.responseDeserialize, request.request, new Metadata(), {
+        deadline,
+      });
+      const finish = (outcome: StreamOutcome | { aborted: unknown }): void => {
+        if (settled) return;
+        settled = true;
+        if (idle !== null) clearTimeout(idle);
+        if (onAbort !== null) transport.signal?.removeEventListener("abort", onAbort);
+        call.cancel();
+        if ("aborted" in outcome) reject(outcome.aborted);
+        else resolve(outcome);
+      };
+      const quiet = (): void => {
+        if (idle !== null) clearTimeout(idle);
+        idle = setTimeout(() => finish({ ok: true, responses }), request.idleMs);
+      };
+      call.on("data", (message: unknown) => {
+        if (settled) return;
+        responses.push(message);
+        if (responses.length >= request.limit || request.last?.(message) === true) finish({ ok: true, responses });
+        else quiet();
+      });
+      call.on("end", () => finish({ ok: true, responses }));
+      call.on("error", (error: ServiceError) => finish({ ok: false, error }));
+      if (transport.signal !== undefined) {
+        onAbort = () => finish({ aborted: transport.signal?.reason });
+        transport.signal.addEventListener("abort", onAbort, { once: true });
+      }
+      quiet();
     });
   } finally {
     transport.channels.release(request.address);

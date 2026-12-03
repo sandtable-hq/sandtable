@@ -1,14 +1,15 @@
 // What the published package is called and what its package.json says. The name is kept here and
 // nowhere else in the code, so changing it is a change of one line.
 //
-// It is scoped, chosen by the maintainer on 2026-12-02: `sandtable` on npm is an unrelated project
-// that also installs a `sandtable` command. The commands keep their names (PACKAGE_BINS), and
-// `npx @ericnordelo/sandtable` runs `sandtable`, the command named as the package is without its scope.
+// It is scoped because `sandtable` on npm is an unrelated project that also installs a `sandtable`
+// command (the maintainer's choice of 2026-12-02), under the sandtable-hq organization that also
+// owns the repository (2026-12-03). The commands keep their names (PACKAGE_BINS), and
+// `npx @sandtable-hq/sandtable` runs `sandtable`, the command named as the package is without its scope.
 
-export const PACKAGE_NAME = "@ericnordelo/sandtable";
+export const PACKAGE_NAME = "@sandtable-hq/sandtable";
 
 // The file `npm pack` writes for a package: its name without the "@", with "-" for the "/", then
-// the version. "@ericnordelo/sandtable" 0.1.0 is ericnordelo-sandtable-0.1.0.tgz.
+// the version. "@sandtable-hq/sandtable" 0.1.0 is sandtable-hq-sandtable-0.1.0.tgz.
 export function tarballName(name: string, version: string): string {
   return `${name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;
 }
@@ -20,7 +21,7 @@ export const PACKAGE_BINS: Readonly<Record<string, string>> = {
 };
 
 // The top-level folders the package holds, besides package.json and README.md.
-export const PACKAGE_FOLDERS = ["apps", "features", "layouts", "packages", "presets", "samples", "stacks", "units"] as const;
+export const PACKAGE_FOLDERS = ["apps", "docs", "features", "layouts", "packages", "presets", "samples", "stacks", "units"] as const;
 
 export interface PackageManifestInput {
   name: string;
@@ -63,12 +64,15 @@ Sandtable is not made or endorsed by Digital Asset or the Canton Foundation.
 
 ## Install
 
+Each release attaches this package's file to a GitHub release of the sandtable-hq/sandtable repository. Install the file you downloaded:
+
 \`\`\`sh
-npm install -g ${name}
+npm install -g ./${tarballName(name, "<version>")}
 sandtable help
+sandtable docs           # opens the documentation that comes with this version
 \`\`\`
 
-It installs two commands: \`sandtable\`, and \`sandtable-mcp\`, the MCP server for coding agents. Without installing, \`npx ${name} <command>\` runs \`sandtable\`. The npm package named \`sandtable\` is another project.
+It installs two commands: \`sandtable\`, and \`sandtable-mcp\`, the MCP server for coding agents. The npm package named \`sandtable\` is another project.
 
 ## Start
 
@@ -84,6 +88,6 @@ sandtable start hello    # starts Sandtable, plans bringing the network up, and 
 
 ## What is in the package
 
-The CLI, the daemon, and the MCP server compiled to JavaScript, every feature's server code, the built web UI, the stack manifests (\`stacks/\`), ready-made specs (\`presets/\`), and the hello sample (\`samples/hello\`). Nothing in the package is written to: copy a sample into a folder of your own before you start it.
+The CLI, the daemon, and the MCP server compiled to JavaScript, every feature's server code, the built web UI, the documentation that \`sandtable docs\` opens, the stack manifests (\`stacks/\`), ready-made specs (\`presets/\`), and the hello sample (\`samples/hello\`). Nothing in the package is written to: copy a sample into a folder of your own before you start it.
 `;
 }

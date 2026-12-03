@@ -304,7 +304,7 @@ export class Activity {
     this.#commands += 1;
     const update = this.#nodes.submitAs(unit, { actAs, commands, commandId: `demo-${label}-${this.#commands}` });
     this.#transactions += 1;
-    this.#world.paidTraffic(unit, update.header.paidTrafficCost ?? 0);
+    this.#world.charged(unit, update);
     this.#world.log(
       "canton",
       "INFO",

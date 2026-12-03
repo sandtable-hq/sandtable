@@ -9,7 +9,7 @@
 // compiled .js in the installed package (packages/install).
 
 import { spawn } from "node:child_process";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { createInterface as createPromptInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -36,6 +36,9 @@ process.exitCode = await runCli(argv, {
   sleep: (ms) => sleep(ms),
   // ~/Sandtable, or SANDTABLE_HOME: where DARs named by URL are cached.
   home: sandtableHome(process.env),
+  // docs: the documentation that comes with this Sandtable.
+  docsIndex: join(install.docsDist, "index.html"),
+  openUrl: openInBrowser,
   // A person can be asked only at a terminal.
   ...(process.stdin.isTTY === true ? { ask: (question: string) => askAtTerminal(question) } : {}),
   ...(starting
@@ -52,6 +55,18 @@ process.exitCode = await runCli(argv, {
 });
 // `start` may leave a follow loop waiting on a daemon it stopped: it is done.
 if (starting) process.exit();
+
+// `sandtable docs`: opens an address with the system's own opener, without waiting for the browser.
+// Resolves false when the opener could not be started or failed.
+function openInBrowser(url: string): Promise<boolean> {
+  const [command, args]: [string, string[]] =
+    process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
+  return new Promise((done) => {
+    const child = spawn(command, args, { stdio: "ignore" });
+    child.once("error", () => done(false));
+    child.once("exit", (code) => done(code === 0));
+  });
+}
 
 // `sandtable daemon`: the daemon's entry with this same Node, its output on this terminal, and
 // Ctrl-C passed on to it, which stops itself.

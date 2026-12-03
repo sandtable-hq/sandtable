@@ -129,13 +129,13 @@ export function UpdateList({ ctx, unit, party, before, after, collector, showAut
               : party
                 ? "No updates this party witnessed in the index."
                 : "No updates yet."
-            : "None in the index. The collector is not up to date, so this does not mean there are none.";
+            : "None in the index. The collector is not up to date, so there may be updates it has not read.";
   // The source and coverage of the list, said next to it.
   const description =
     page?.source === "node"
       ? page.collector.lastOffset === null
         ? "Read from the node, because Sandtable has not indexed this unit yet."
-        : "Read from the node: these updates are older than the index holds."
+        : "Read from the node, because these updates are older than anything in the index."
       : status !== null && collectorIsCurrent(status)
         ? describeCoverage(status).join(" ")
         : "From Sandtable's index of this unit.";
@@ -150,7 +150,8 @@ export function UpdateList({ ctx, unit, party, before, after, collector, showAut
       {after !== null ? (
         <div className={styles.sinceLine} role="status">
           <span>
-            Since offset <span className={styles.mono}>{after}</span>: only {unit}'s updates after it{party ? `, that ${whose} witnessed` : ""}.
+            Only {unit}'s updates after offset <span className={styles.mono}>{after}</span>
+            {party ? ` that ${whose} witnessed` : ""}.
             {page && page.after === after
               ? ` ${page.headers.length === 0 ? "None so far" : `${count(page.headers.length, "update")}${page.nextBefore === null ? "" : " or more"}`}.`
               : ""}
@@ -173,7 +174,7 @@ export function UpdateList({ ctx, unit, party, before, after, collector, showAut
               </Button>
             ) : null}
             <Button size="sm" icon="search" disabled={picked.length === 0} onClick={() => onPrivacy(picked)}>
-              {picked.length === 0 ? "Privacy view: pick updates" : `Privacy view of ${picked.length} picked`}
+              {picked.length === 0 ? "Pick updates for the privacy view" : `Privacy view of ${picked.length} ${picked.length === 1 ? "update" : "updates"}`}
             </Button>
             <IconButton icon="refresh" size="sm" variant="secondary" label="Refresh the updates" busy={query.fetching} onClick={query.refetch} />
           </>

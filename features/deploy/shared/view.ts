@@ -137,7 +137,7 @@ export function uploadOutcomeLine(outcome: DarUnitOutcome): { tone: Tone; title:
   }
   const added =
     outcome.added === null
-      ? "What it added is not known: a package listing failed"
+      ? "What it added is not known, because a package listing failed"
       : outcome.added.length === 0
         ? "The node already had every package in it"
         : `Added ${plural(outcome.added.length, "package")}: ${outcome.added.map((ref) => ref.name ?? shortId(ref.packageId)).join(", ")}`;
@@ -175,7 +175,7 @@ export function darCell(cell: DarOnUnit): DarCellView {
     label: `not on node${cell.inSpec ? ", in spec" : ""}`,
     node: "not on node",
     spec,
-    title: cell.inSpec ? "In the spec, not uploaded yet. Apply uploads it" : "Not uploaded here",
+    title: cell.inSpec ? "In the spec, but not uploaded yet. Applying the spec uploads it" : "Not uploaded here",
   };
 }
 
@@ -494,9 +494,9 @@ export function describeSubmission(form: SubmitForm): string {
   const template = form.templateId.trim() === "" ? "a template" : form.templateId.trim();
   const what =
     form.mode === "create"
-      ? `creates a ${template} contract`
-      : `exercises ${form.choice.trim() === "" ? "a choice" : form.choice.trim()} on ${form.contractId.trim() === "" ? "a contract" : shortId(form.contractId.trim())}`;
-  return `Submits through ${where} as the user ${user}, acting as ${as}: ${what}. A committed transaction cannot be undone.`;
+      ? `Creates a ${template} contract`
+      : `Exercises ${form.choice.trim() === "" ? "a choice" : form.choice.trim()} on ${form.contractId.trim() === "" ? "a contract" : shortId(form.contractId.trim())}`;
+  return `${what} through ${where} as the user ${user}, acting as ${as}. A committed transaction cannot be undone.`;
 }
 
 export interface EventSummary {
@@ -579,7 +579,7 @@ export function describeOutcome(response: SubmitResponse): { tone: Tone; title: 
 export function describeAdopt(kind: "party" | "user" | "dar", name: string, units: readonly string[]): string {
   const where = units.length === 0 ? "" : ` on ${joinNames(units)}`;
   const section = kind === "party" ? "seed.parties" : kind === "user" ? "seed.users" : "seed.dars";
-  return `Adds ${name}${where} to ${section} in sandtable.json, which gives a new spec revision and a plan. Nothing on the network changes until that plan runs.`;
+  return `Adds ${name}${where} to ${section} in sandtable.json, which creates a new spec revision and a plan. Nothing on the network changes until that plan runs.`;
 }
 
 // Whether the plan the spec change produced has steps that wait for an approval.

@@ -1,0 +1,16 @@
+{
+  "name": "@sandtable/doc-pages",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sandtable's documentation as data: nav.json, each page parsed, the links between pages, and search. The docs site renders it, and the MCP server serves it to agents.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  },
+  "dependencies": {
+    "@sandtable/markdown": "0.0.0"
+  }
+}

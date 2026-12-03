@@ -1,7 +1,6 @@
 import { Fragment, type ReactNode, type RefObject } from "react";
 import { Icon, Markdown, type MarkdownHeading, type MarkdownLink, type MarkdownPart } from "@sandtable/ui";
-import { pageHref, resolveLink } from "../links.ts";
-import { neighbors, type Page, type Site } from "../site.ts";
+import { neighbors, pageHref, resolveLink, type Page, type Site } from "@sandtable/doc-pages";
 import styles from "./Article.module.css";
 
 interface ArticleProps {

@@ -153,7 +153,11 @@ export function NetworkScreen({ ctx, route }: ScreenProps) {
       <PageHeader
         title="Network"
         badge={
-          <Badge tone="neutral" size="sm" title="How the units run: in the shared layout, every Canton node shares one process and every Splice app another.">
+          <Badge
+            tone="neutral"
+            size="sm"
+            title="How the units run. In the shared layout, all Canton nodes share one process and all Splice apps share another."
+          >
             {snapshot.layout} layout
           </Badge>
         }
@@ -183,7 +187,7 @@ export function NetworkScreen({ ctx, route }: ScreenProps) {
           title={restartHosts.length > 0 ? `Restarting the shared processes ${joinNames(restartHosts)}` : "Restarting the shared processes"}
           role="status"
         >
-          {awayUnits.length > 0 ? `${joinNames(awayUnits)} ${awayUnits.length === 1 ? "is" : "are"} away until ready again. ` : null}
+          {awayUnits.length > 0 ? `${joinNames(awayUnits)} ${awayUnits.length === 1 ? "is away until it is" : "are away until they are"} ready again. ` : null}
           {running ? `“${running.title}” continues after that.` : null}
         </Callout>
       ) : null}
@@ -384,7 +388,7 @@ function NetworkFacts({ network }: { network: NetworkSnapshot }) {
         },
         {
           label: "Applied",
-          title: applied ?? "The network has not been brought to any spec yet.",
+          title: applied ?? "No spec has been applied to the network yet.",
           value: applied === null ? "never" : applied === network.specRevision ? "same" : <Id value={applied} copy={false} head={12} tail={0} />,
         },
         { label: "Observed", value: <span className={styles.tabular}>{clockTime(Date.parse(network.observedAt))}</span> },
@@ -402,7 +406,7 @@ function SpecAhead({ onPlan }: { onPlan: () => void }) {
   return (
     <Callout
       tone="attention"
-      title="The spec has changes the network does not run yet"
+      title="The spec is ahead of the network"
       role="status"
       actions={
         <Button size="sm" onClick={onPlan}>
@@ -411,7 +415,8 @@ function SpecAhead({ onPlan }: { onPlan: () => void }) {
       }
     >
       <p>
-        sandtable.json differs from the spec the network was last brought to, and no plan waits or runs for it. A plan from the spec shows what it would change.
+        sandtable.json differs from the spec last applied to the network, and no plan is waiting or running for it. A plan from the spec shows what would
+        change.
       </p>
     </Callout>
   );
@@ -442,7 +447,7 @@ function Legend() {
       <li>
         <span className={`${styles.legendLine} ${styles.pending}`} aria-hidden="true" /> pending
       </li>
-      <li className={styles.legendHint}>Select a node for its endpoints, token, logs, and actions.</li>
+      <li className={styles.legendHint}>Select a node to see its endpoints, token, logs, and actions.</li>
     </ul>
   );
 }
@@ -588,7 +593,7 @@ function DepartedTable({
   return (
     <Card
       title={<CountTitle title="Departed" count={rows.length} />}
-      description="Removed validators. Their licenses, topology transactions, and party hostings remain on the synchronizer, so they stay visible here."
+      description="Removed validators. Their licenses, topology transactions, and party hostings stay on the synchronizer, so they are still listed here."
       flush
     >
       <Table
@@ -612,7 +617,7 @@ function NothingSelected() {
         compact
         icon="network"
         title="Nothing selected"
-        description="Select a node in the picture or a unit in the table for its status, endpoints, token, logs, and actions."
+        description="Select a node in the picture or a unit in the table to see its status, endpoints, token, logs, and actions."
       />
     </Card>
   );
@@ -620,7 +625,7 @@ function NothingSelected() {
 
 function MemoryPanel({ network }: { network: NetworkSnapshot }) {
   return (
-    <Card title="Memory" description="What the shared processes use now, and what the network needs as it runs, against what Docker has.">
+    <Card title="Memory" description="Memory the shared processes use now, and an estimate for the network as it runs, compared with what Docker has.">
       <div className={styles.memoryGrid}>
         <section className={styles.stack} aria-labelledby="network-memory-now">
           <h3 id="network-memory-now" className={styles.sectionTitle}>

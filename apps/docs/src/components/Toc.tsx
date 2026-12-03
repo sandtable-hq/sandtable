@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { pageHref } from "../links.ts";
+import { pageHref, type Page } from "@sandtable/doc-pages";
 import type { Heading } from "@sandtable/markdown";
-import type { Page } from "../site.ts";
 import styles from "./Layout.module.css";
 
 // Where a heading counts as the one being read: just under the sticky top bar.

@@ -4,7 +4,16 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Metadata, Server, ServerCredentials, status, type sendUnaryData, type ServerUnaryCall, type ServiceDefinition } from "@grpc/grpc-js";
+import {
+  Metadata,
+  Server,
+  ServerCredentials,
+  status,
+  type sendUnaryData,
+  type ServerUnaryCall,
+  type ServerWritableStream,
+  type ServiceDefinition,
+} from "@grpc/grpc-js";
 import { load } from "@grpc/proto-loader";
 import { ADMIN_SERVICES, importRoots, type AdminService } from "./protos.ts";
 
@@ -29,8 +38,13 @@ export async function protoFixtureDir(): Promise<string> {
 }
 
 // What a handler answers: a message in the loader's object shape, an error, or nothing ever (for
-// deadline tests).
-export type Answer = object | { error: { code: number; details: string; metadata?: Metadata } } | "hang";
+// deadline tests). A server-streaming method answers with `stream`: the messages, then the end of the
+// stream, or with `open`, the stream left open after them, as a live stream is.
+export type Answer =
+  | object
+  | { error: { code: number; details: string; metadata?: Metadata } }
+  | "hang"
+  | { stream: object[]; open?: boolean; error?: { code: number; details: string } };
 export type Handler = (request: Record<string, unknown>) => Answer | Promise<Answer>;
 export type Handlers = Partial<Record<AdminService, Record<string, Handler>>>;
 
@@ -60,9 +74,26 @@ export async function startAdminServer(handlers: Handlers, dir?: string): Promis
   const calls: ReceivedCall[] = [];
   const hanging: (() => void)[] = [];
   for (const [service, methods] of Object.entries(handlers) as [AdminService, Record<string, Handler>][]) {
-    const implementation: Record<string, (call: ServerUnaryCall<Record<string, unknown>, object>, callback: sendUnaryData<object>) => void> = {};
+    const serviceDefinition = definition[ADMIN_SERVICES[service].name] as ServiceDefinition;
+    const implementation: Record<string, unknown> = {};
     for (const [method, handle] of Object.entries(methods)) {
-      implementation[method] = (call, callback) => {
+      if (serviceDefinition[method]?.responseStream === true) {
+        implementation[method] = (call: ServerWritableStream<Record<string, unknown>, object>) => {
+          calls.push({ service, method, request: call.request });
+          Promise.resolve()
+            .then(() => handle(call.request))
+            .then((answer) => {
+              if (typeof answer !== "object" || !("stream" in answer)) throw new Error(`${method} streams: answer with { stream }`);
+              for (const item of answer.stream) call.write(item);
+              if (answer.error !== undefined) call.emit("error", { code: answer.error.code, details: answer.error.details, metadata: new Metadata() });
+              else if (answer.open === true) hanging.push(() => call.end());
+              else call.end();
+            })
+            .catch((error: unknown) => call.emit("error", { code: status.INTERNAL, details: error instanceof Error ? error.message : String(error) }));
+        };
+        continue;
+      }
+      implementation[method] = (call: ServerUnaryCall<Record<string, unknown>, object>, callback: sendUnaryData<object>) => {
         calls.push({ service, method, request: call.request });
         Promise.resolve()
           .then(() => handle(call.request))
@@ -81,7 +112,7 @@ export async function startAdminServer(handlers: Handlers, dir?: string): Promis
           .catch((error: unknown) => callback({ code: status.INTERNAL, details: error instanceof Error ? error.message : String(error) }));
       };
     }
-    server.addService(definition[ADMIN_SERVICES[service].name] as ServiceDefinition, implementation);
+    server.addService(serviceDefinition, implementation as Parameters<Server["addService"]>[1]);
   }
   const port = await new Promise<number>((resolve, reject) => {
     server.bindAsync("127.0.0.1:0", ServerCredentials.createInsecure(), (error, bound) => (error ? reject(error) : resolve(bound)));

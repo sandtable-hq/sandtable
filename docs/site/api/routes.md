@@ -35,7 +35,7 @@ Declared in `features/agents/shared`.
 
 | Route | What it does | Agents | Command |
 | --- | --- | --- | --- |
-| `GET /api/agents` | List the agents that may use Sandtable through MCP, with their access and when each was last let in. | none | [sandtable agents](../cli/reference.md#sandtable-agents) |
+| `GET /api/agents` | List the agents that may use Sandtable through MCP, with their access and when each was last used. | none | [sandtable agents](../cli/reference.md#sandtable-agents) |
 | `POST /api/agents` | Give an agent its own token. Prints the token once, with the command that connects Claude Code and the JSON other MCP clients take. | none | [sandtable agents add](../cli/reference.md#sandtable-agents-add) |
 | `DELETE /api/agents/:name` | Revoke an agent's token. It loses access at once, and its MCP server stops working until it is added again. | none | [sandtable agents revoke](../cli/reference.md#sandtable-agents-revoke) |
 
@@ -121,6 +121,17 @@ Declared in `features/topology/shared`.
 | `GET /api/topology/transactions` | List topology transactions per store, newest first, from the Admin API of the SV and every validator, with the nodes that hold each one. | any | [sandtable topology transactions](../cli/reference.md#sandtable-topology-transactions) |
 | `POST /api/topology/admin/refresh` | Read members and topology transactions from every node's Admin API again, instead of from the cache of the last few seconds. | any | [sandtable topology admin refresh](../cli/reference.md#sandtable-topology-admin-refresh) |
 
+## Traffic
+
+Declared in `features/traffic/shared`.
+
+| Route | What it does | Agents | Command |
+| --- | --- | --- | --- |
+| `GET /api/traffic/parameters` | Show the synchronizer's traffic parameters: the free allowance and its window, the scaling factor, the base event cost, and whether confirmation responses are free. | any | [sandtable traffic params](../cli/reference.md#sandtable-traffic-params) |
+| `POST /api/traffic/transactions/:updateId` | Show what a transaction cost: each envelope as the sequencer charged it, the views on it and the participants it went to, and the size that gives each cost. | any | [sandtable traffic tx](../cli/reference.md#sandtable-traffic-tx) |
+| `GET /api/traffic/members` | Show every member's traffic on the synchronizer now, the samples the daemon took since it started, and for each participant what it spent between samples beyond its transactions. | any | [sandtable traffic members](../cli/reference.md#sandtable-traffic-members) |
+| `GET /api/traffic/prices` | Show MainNet's traffic fees and prices from Sandtable's dated snapshot: the free allowance, the price per MB in USD and Canton Coin, the minimum top-up, and when and where they were read. | any | [sandtable traffic prices](../cli/reference.md#sandtable-traffic-prices) |
+
 ## Wallet
 
 Declared in `features/wallet/shared`.
@@ -152,6 +163,7 @@ The event stream at `GET /api/events` sends messages whose `event` is one of the
 | `permissions/users` | the permissions feature | After a user is created, its rights change, or it is deleted: the unit and the user id. |
 | `topology/snapshot` | the topology feature | Party hosting and package vetting, when a read finds something different from the read before it. |
 | `topology/admin` | the topology feature | Members and topology transactions from the Admin API, when a read finds something different from the read before it. |
+| `traffic/members` | the traffic feature | No data: the daemon took a new sample of every member's traffic, so a screen reads `GET /api/traffic/members` again. |
 | `wallet/status` | the wallet feature | The wallet, the same as `GET /api/wallet`, each time it changes: its endpoint starts or fails, a request arrives or is decided, a dApp connects or disconnects, a transaction runs, or the accounts change. Never a token. |
 
 ## Error codes

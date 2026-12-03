@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Icon, IconButton, SegmentedControl } from "@sandtable/ui";
-import { pageHref } from "../links.ts";
-import type { Page, Site } from "../site.ts";
+import { pageHref, type Page, type Site } from "@sandtable/doc-pages";
 import type { ThemePreference } from "../theme.ts";
 import { Mark } from "./Mark.tsx";
 import { Toc } from "./Toc.tsx";

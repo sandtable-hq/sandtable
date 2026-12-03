@@ -13,6 +13,7 @@ export const TOPOLOGY_MAPPING_KINDS = [
   "party-to-participant",
   "mediator-state",
   "sequencer-state",
+  "synchronizer-parameters",
 ] as const;
 export type TopologyMappingKind = (typeof TOPOLOGY_MAPPING_KINDS)[number];
 
@@ -44,7 +45,8 @@ export interface TopologyQuery {
   // Narrows the list on the node, by the field the Admin API filters that kind by: the namespace
   // for namespace delegations, the owner's uid for owner-to-key mappings, the participant's uid for
   // trust certificates, the participant for vetted packages, the party for party-to-participant
-  // mappings, and the synchronizer id for sequencer and mediator states. Absent or empty: no filter.
+  // mappings, and the synchronizer id for sequencer and mediator states and synchronizer parameters.
+  // Absent or empty: no filter.
   filter?: string;
   // "head": only what is in effect now. "history": every transaction the store holds, those that
   // were replaced or removed included. Defaults to "head".
@@ -105,7 +107,26 @@ export type TopologyMappingContent =
       participants: { participant: string; permission: HostingPermission; state: HostingState }[];
     }
   | { kind: "mediator-state"; synchronizerId: string; group: number; threshold: number; active: string[]; observers: string[] }
-  | { kind: "sequencer-state"; synchronizerId: string; threshold: number; active: string[]; observers: string[] };
+  | { kind: "sequencer-state"; synchronizerId: string; threshold: number; active: string[]; observers: string[] }
+  // The synchronizer's dynamic parameters, of which Sandtable reads the traffic ones. The listing does
+  // not name the synchronizer, so it is the one of the store. `traffic` is null when the synchronizer
+  // has no traffic control.
+  | { kind: "synchronizer-parameters"; synchronizerId: string; traffic: TrafficParameters | null };
+
+// A synchronizer's traffic control parameters (PLAN.md sections 4, Traffic, and 17). In bytes.
+export interface TrafficParameters {
+  // The free allowance: base traffic refills up to this amount over `baseAccumulationSeconds`.
+  maxBaseTrafficAmount: number;
+  baseAccumulationSeconds: number;
+  // Each recipient adds this many ten-thousandths of an envelope's size to its cost.
+  readVsWriteScalingFactor: number;
+  // Added to every event's cost. 0 when the synchronizer does not set it.
+  baseEventCost: number;
+  // A participant's confirmation response to the mediator costs nothing.
+  freeConfirmationResponses: boolean;
+  // A member without traffic is refused. When false, costs are counted but nothing is refused.
+  enforceRateLimiting: boolean;
+}
 
 // One topology transaction as a node's store holds it.
 export interface TopologyTransaction {
@@ -171,6 +192,8 @@ export interface SynchronizerConnection {
 }
 
 // A member's traffic on one synchronizer, as of `at` (PLAN.md sections 4, Traffic, and 17). In bytes.
+// A count past Number.MAX_SAFE_INTEGER is that number: Splice gives the SV's participant and mediator
+// unlimited extra traffic, which the sequencer reports as such a count.
 export interface TrafficState {
   synchronizerId: string;
   extraTrafficPurchased: number;
@@ -181,4 +204,53 @@ export interface TrafficState {
   at: string;
   // Serial of the top-up that set the purchased amount. Null before any.
   serial: number | null;
+}
+
+// A member's traffic as the sequencer reports it (SequencerAdministrationService.TrafficControlState):
+// participants and mediators, by member id, such as "PAR::name::namespace".
+export interface MemberTraffic extends Omit<TrafficState, "synchronizerId"> {
+  member: string;
+}
+
+// One envelope of a sequenced event, as the sequencer charged it (PLAN.md section 17). The sequencer
+// reports the cost and the hashes of the views the envelope carries, not its size or recipients.
+export interface EnvelopeTraffic {
+  cost: number;
+  // In hex. Empty for an envelope that carries no view, such as the mediator's informee message.
+  viewHashes: string[];
+}
+
+// The traffic of one sequenced event (SequencerTrafficInspectionService.GetTrafficSummaries). A
+// transaction's record time is the sequencing time of its confirmation request (spike, F27).
+export interface TrafficSummary {
+  sequencingTime: string;
+  // What the sender paid. The envelopes add up to it, plus the base event cost.
+  totalCost: number;
+  envelopes: EnvelopeTraffic[];
+}
+
+// One view of a confirmed transaction, as the mediator saw it.
+export interface VerdictView {
+  // The view's index in the transaction, as the mediator numbers it.
+  id: number;
+  // In hex: the hash the sequencer reports on the view's envelope.
+  hash: string;
+  informees: string[];
+  confirmingParties: { parties: string[]; threshold: number }[];
+  subViews: number[];
+}
+
+// The mediator's verdict on a confirmation request (MediatorInspectionService.Verdicts).
+export interface MediatorVerdict {
+  updateId: string;
+  // The request's sequencing time, which is the transaction's record time.
+  recordTime: string;
+  finalizationTime: string;
+  result: "accepted" | "rejected";
+  submittingParticipant: string;
+  submittingParties: string[];
+  mediatorGroup: number;
+  // Empty for a request that is not a transaction.
+  views: VerdictView[];
+  rootViews: number[];
 }

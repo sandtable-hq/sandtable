@@ -18,11 +18,17 @@
 // - A participant's hosting proposal (proposeHosting) takes effect once the party's owner, the
 //   participant whose namespace the party's is, and every host the mapping adds have proposed the
 //   same mapping with the serial after the one in effect, as docs.canton.network's multi-hosting
-//   procedure describes. It is then recorded on every participant that has the store. That a host
-//   being removed or changed need not sign is a guess until experiment E21 has run.
+//   procedure describes. It is then recorded on every participant that has the store. A host being
+//   removed or changed need not sign, as experiment E21 and the hosting suite found (spike F29, F30).
 // - Disconnecting and reconnecting go by alias. Reconnecting answers false while the synchronizer is
 //   marked unreachable. `restartParticipant` connects a participant to its registrations again, as
 //   a restart of its host does; `reconnectsBySelf` makes every disconnect come undone at once.
+//
+// - The sv unit's sequencer answers traffic summaries recorded with addTrafficSummary, and refuses
+//   the whole call for a time it has none for, as Canton's own test shows the node does; its
+//   members' traffic is what setMemberTraffic set. Its mediator answers the verdicts recorded with
+//   addVerdict after the time asked, oldest first. Nothing here computes a cost: tests give the
+//   numbers, such as the ones spike F27 recorded.
 //
 // Error codes it throws are its own where no live node has shown the real one.
 
@@ -38,7 +44,10 @@ import {
   type TopologyReadApi,
   type TopologyStoreRef,
   type TopologyTransaction,
+  type MediatorVerdict,
+  type MemberTraffic,
   type TrafficState,
+  type TrafficSummary,
 } from "@sandtable/model";
 import { fakeHex, systemClock, type Clock } from "./clock.ts";
 
@@ -90,6 +99,7 @@ export function topologyKeyOf(content: TopologyMappingContent): string {
     case "mediator-state":
       return `${content.synchronizerId} / ${content.group}`;
     case "sequencer-state":
+    case "synchronizer-parameters":
       return content.synchronizerId;
   }
 }
@@ -108,6 +118,7 @@ function filteredField(content: TopologyMappingContent): string {
       return content.party;
     case "mediator-state":
     case "sequencer-state":
+    case "synchronizer-parameters":
       return content.synchronizerId;
   }
 }
@@ -128,6 +139,10 @@ export class FakeAdmin {
   readonly #faults: (FakeAdminFault & { remaining: number })[] = [];
   // Hosting proposals not yet in effect, by store, party, serial, and content, with who proposed them.
   readonly #hostingProposals = new Map<string, Set<string>>();
+  // The sv unit's sequencer and mediator, by unit.
+  readonly #summaries = new Map<string, TrafficSummary[]>();
+  readonly #members = new Map<string, Map<string, MemberTraffic>>();
+  readonly #verdicts = new Map<string, MediatorVerdict[]>();
 
   constructor(options: { clock?: Clock } = {}) {
     this.#clock = options.clock ?? systemClock;
@@ -250,6 +265,22 @@ export class FakeAdmin {
     this.#participant(unit).traffic.set(state.synchronizerId, { ...state });
   }
 
+  // The traffic of an event the unit's sequencer sequenced. A later one at the same time replaces it.
+  addTrafficSummary(unit: string, summary: TrafficSummary): void {
+    const list = (this.#summaries.get(unit) ?? []).filter((entry) => entry.sequencingTime !== summary.sequencingTime);
+    this.#summaries.set(unit, [...list, structuredClone(summary)]);
+  }
+
+  setMemberTraffic(unit: string, traffic: MemberTraffic): void {
+    const members = this.#members.get(unit) ?? new Map<string, MemberTraffic>();
+    members.set(traffic.member, { ...traffic });
+    this.#members.set(unit, members);
+  }
+
+  addVerdict(unit: string, verdict: MediatorVerdict): void {
+    this.#verdicts.set(unit, [...(this.#verdicts.get(unit) ?? []), structuredClone(verdict)]);
+  }
+
   failNext(fault: FakeAdminFault): void {
     this.#faults.push({ ...fault, remaining: fault.times ?? 1 });
   }
@@ -303,8 +334,37 @@ export class FakeAdmin {
           }),
         proposeHosting: (proposal) => this.#call(unit, "participant", "proposeHosting", (node) => this.#proposeHosting(node, proposal)),
       },
-      sequencer: { topology: this.#topology(unit, "sequencer") },
-      mediator: { topology: this.#topology(unit, "mediator") },
+      sequencer: {
+        topology: this.#topology(unit, "sequencer"),
+        trafficSummaries: (times) =>
+          this.#call(unit, "sequencer", "trafficSummaries", () => {
+            const recorded = this.#summaries.get(unit) ?? [];
+            const missing = times.filter((time) => !recorded.some((entry) => entry.sequencingTime === time));
+            if (missing.length > 0) throw new NodeError("rejected", `no event was sequenced at ${missing.join(", ")}`, "FAKE_NO_EVENT_AT_TIMESTAMPS");
+            return recorded
+              .filter((entry) => times.includes(entry.sequencingTime))
+              .sort((a, b) => a.sequencingTime.localeCompare(b.sequencingTime))
+              .map((entry) => structuredClone(entry));
+          }),
+        membersTraffic: (members = []) =>
+          this.#call(unit, "sequencer", "membersTraffic", () =>
+            [...(this.#members.get(unit) ?? new Map<string, MemberTraffic>()).values()]
+              .filter((entry) => members.length === 0 || members.includes(entry.member))
+              .sort((a, b) => a.member.localeCompare(b.member))
+              .map((entry) => ({ ...entry })),
+          ),
+      },
+      mediator: {
+        topology: this.#topology(unit, "mediator"),
+        verdicts: ({ after, limit }) =>
+          this.#call(unit, "mediator", "verdicts", () =>
+            (this.#verdicts.get(unit) ?? [])
+              .filter((verdict) => after === null || verdict.recordTime > after)
+              .sort((a, b) => a.recordTime.localeCompare(b.recordTime))
+              .slice(0, limit)
+              .map((verdict) => structuredClone(verdict)),
+          ),
+      },
     };
   }
 

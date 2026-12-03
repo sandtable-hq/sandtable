@@ -58,7 +58,7 @@ export function checkNewValidatorIds(
     }
     seen.add(id);
     if (!UNIT_ID.test(id)) {
-      problems.push({ id, message: `"${id}" is not a valid id: a unit id is ${UNIT_ID_RULE}.` });
+      problems.push({ id, message: `"${id}" is not a valid id. A unit id is ${UNIT_ID_RULE}.` });
       continue;
     }
     const unit = existing.get(id);
@@ -67,11 +67,11 @@ export function checkNewValidatorIds(
       continue;
     }
     if (pending.includes(id)) {
-      problems.push({ id, message: `The spec adds ${id} already, in a change that has not run yet.` });
+      problems.push({ id, message: `The spec already adds ${id}, in a change that has not run yet.` });
       continue;
     }
     if (RESERVED_VALIDATOR_IDS.includes(id)) {
-      problems.push({ id, message: `${id} is a name upstream gives its own nodes in the shared processes.` });
+      problems.push({ id, message: `Upstream uses the name ${id} for its own nodes in the shared processes.` });
       continue;
     }
     const hint = partyHint(id);

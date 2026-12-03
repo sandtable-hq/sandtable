@@ -1,6 +1,6 @@
 # Test with a wallet
 
-Sandtable includes a small wallet for the dApps you test on your local network. It speaks CIP-103, the Canton dApp Standard, as a remote wallet, so a dApp built on the dApp SDK, or on any CIP-103 client, connects to it as it would to a real wallet: it lists accounts, sends transactions for approval, and reads the ledger. Using it is optional, and it is local only: it listens on your machine's loopback address, acts as the parties your spec seeds, and runs nothing until you approve it on the **Wallet** screen.
+Sandtable includes a small wallet for the dApps you test on your local network. Because it speaks CIP-103, the Canton dApp Standard, as a remote wallet, a dApp built on the dApp SDK, or on any CIP-103 client, connects to it as it would to a real wallet. Through it, the dApp lists accounts, sends transactions for approval, and reads the ledger. The wallet is optional and local only. It listens on your machine's loopback address, acts as the parties your spec seeds, and runs only what you approve on the **Wallet** screen.
 
 <!-- Built with the wallet feature (features/wallet). Checked against the dApp SDK's remote adapter by reading its source at canton-network/wallet 69b01e5. In a browser, 2026-12-02, with @canton-network/dapp-sdk 1.10.0 in a Vite app against a live network: the SDK loads only with @walletconnect/sign-client installed or aliased, it does not export getPrimaryAccount, and connect() reaches the wallet and opens its window. Approving from that window is not yet run in a browser (e2e/wallet/wallet.qual.ts drives the endpoint over HTTP). -->
 
@@ -24,7 +24,7 @@ For example, the seed of the hello sample, `samples/hello`, gives `issuer-app` a
 
 ## Point your dApp at it
 
-Open the **Wallet** screen's **Connect a dApp** tab and copy the URL. With the dApp SDK, add Sandtable as a remote wallet when your app loads; the tab has this snippet with your URL filled in:
+Open the **Wallet** screen's **Connect a dApp** tab and copy the URL. With the dApp SDK, add Sandtable as a remote wallet when your app loads. The tab has this snippet with your URL filled in:
 
 ```ts
 import * as sdk from "@canton-network/dapp-sdk";
@@ -43,10 +43,10 @@ const primary = (await sdk.listAccounts()).find((account) => account.primary);
 
 From then on your dApp calls the SDK as it would with any wallet: `sdk.listAccounts()`, `sdk.prepareExecute({ commands })`, `sdk.ledgerApi({ requestMethod: "get", resource: "/v2/state/ledger-end" })`, and the `onTxChanged` and `onAccountsChanged` events.
 
-Two things to know about the dApp SDK, as of version 1.10.0:
+Keep two things about the dApp SDK in mind, as of version 1.10.0:
 
-- **Connect from a click.** `connect()` opens a small window of the wallet's, and browsers block a window that a page opens other than right after a click. Call it from your **Connect wallet** button's handler, and load the SDK before the click rather than in it.
-- **WalletConnect.** The SDK imports `@walletconnect/sign-client` when it loads, although it declares it an optional peer dependency. Unless you install it, loading the SDK fails; with Vite, the error is `Could not resolve "@walletconnect/sign-client" imported by "@canton-network/dapp-sdk"`. If your dApp connects to remote wallets only, such as Sandtable's, point the import at a stub instead. With Vite:
+- **Connect from a click.** `connect()` opens a small window of the wallet's, and browsers let a page open a window only right after a click. Call it from your **Connect wallet** button's handler, and load the SDK before the click rather than in it.
+- **WalletConnect.** The SDK imports `@walletconnect/sign-client` when it loads, although it declares that package an optional peer dependency. Unless you install the package, loading the SDK fails, and with Vite the error is `Could not resolve "@walletconnect/sign-client" imported by "@canton-network/dapp-sdk"`. If your dApp connects to remote wallets only, such as Sandtable's, point the import at a stub instead. With Vite:
 
 ```ts
 // vite.config.ts
@@ -64,11 +64,11 @@ export default class SignClient {
 
 ### Where a dApp may connect from
 
-The wallet lets in pages served from your machine's loopback addresses only: your own dev server, or any other server of yours, at `localhost`, `127.0.0.1`, `[::1]`, or a name under `.localhost`, over http or https, on any port. A page from anywhere else is refused. A client that is not a browser, such as a script, sends no origin and is let in; it still needs your approval to connect.
+The wallet lets in pages served from your machine's loopback addresses only. Such a page can come from your own dev server or any other server of yours, at `localhost`, `127.0.0.1`, `[::1]`, or a name under `.localhost`, over http or https, on any port. The wallet refuses a page from anywhere else. A client that is not a browser, such as a script, sends no origin and is let in, although it still needs your approval to connect.
 
 ## The Wallet screen
 
-The **Wallet** screen has a tab for each thing you do with the wallet. The wallet's URL, with a copy button, is above the tabs on every one.
+The **Wallet** screen has a tab for each thing you do with the wallet. Whichever tab you are on, the wallet's URL and a copy button sit above the tabs.
 
 | Tab | Address | What it is for |
 | --- | --- | --- |
@@ -78,17 +78,17 @@ The **Wallet** screen has a tab for each thing you do with the wallet. The walle
 | **Transactions** | `/wallet/transactions` | What the dApps sent, with each outcome |
 | **Accounts** | `/wallet/accounts` | The accounts, by app |
 
-Each tab shows how many it holds. When a request waits and you are on another tab, a banner says so, with **Review**.
+Each tab shows how many items it holds. When a request is waiting and you are on another tab, a banner says so and offers **Review**.
 
 ## What you approve, and where
 
-Every decision is yours, on the **Wallet** screen, in the tab where Sandtable is open. The routes that approve are for your own session only, so a coding agent can never approve a connection or a transaction, and the CLI has no command for it.
+You make every decision yourself, on the **Wallet** screen, in the tab where Sandtable is open. The routes that approve are for your own session only, so a coding agent can never approve a connection or a transaction, and the CLI has no command for it.
 
-1. **Connecting.** When your dApp connects, the SDK opens a small window of the wallet's that says the connection waits for you. The **Wallet** screen shows it under **Waiting for you**, with the page's origin. Pick the **primary account**, the party the dApp acts and reads as by default, and choose **Approve** or **Reject**. Once you approve, the small window hands the connection to your dApp and closes itself.
-2. **Each transaction.** `prepareExecute` waits under **Waiting for you** with what it would do: the account it runs as (its user and validator), the parties it acts as, and each command, such as `Create #sandtable-hello:Hello:Token` or `Exercise Offer on #sandtable-hello:Hello:Token`. Approving submits it to that validator; a committed transaction cannot be undone. Rejecting runs nothing. The dApp hears the outcome either way.
-3. **Nothing decided in 5 minutes expires**, and does not run. The dApp SDK stops waiting after 5 minutes too.
+1. **Connecting.** When your dApp connects, the SDK opens a small window of the wallet's that says the connection is waiting for you. The **Wallet** screen shows the connection under **Waiting for you**, with the page's origin. Pick the **primary account**, which is the party the dApp acts and reads as by default, and choose **Approve** or **Reject**. Once you approve, the small window hands the connection to your dApp and closes itself.
+2. **Each transaction.** A `prepareExecute` request waits under **Waiting for you** and shows what it would do: the account it runs as (its user and validator), the parties it acts as, and each command, such as `Create #sandtable-hello:Hello:Token` or `Exercise Offer on #sandtable-hello:Hello:Token`. Approving submits it to that validator, and a committed transaction cannot be undone. Rejecting runs nothing, and either way the dApp hears the outcome.
+3. **A request you do not decide within 5 minutes expires** and does not run. The dApp SDK also stops waiting after 5 minutes.
 
-What the dApp hears about a transaction, as `txChanged`:
+The dApp hears about a transaction through `txChanged`, with one of these statuses:
 
 | Status | When |
 | --- | --- |
@@ -103,27 +103,27 @@ What the dApp hears about a transaction, as `txChanged`:
 
 ### Approving without asking
 
-Each connected dApp has a switch, **Approve its transactions without asking until Sandtable stops**, off by default. Turned on, every transaction from that dApp's origin runs as soon as it arrives: useful when you click through your dApp again and again. It still shows under **Transactions**, marked auto-approved. Turn it off, or restart Sandtable, to be asked again. Connecting always asks.
+Each connected dApp has a switch, **Approve its transactions without asking until Sandtable stops**, which is off by default. While it is on, every transaction from that dApp's origin runs as soon as it arrives, which helps when you click through your dApp again and again. Each such transaction still shows under **Transactions**, marked auto-approved. To be asked again, turn the switch off or restart Sandtable. Connecting always asks for your approval.
 
 ### dApps
 
-**dApps** lists each connection with its origin and its primary account, which you can change there: the dApp hears `accountsChanged` with the new primary. **Disconnect** ends a connection; its waiting transactions end with `4900`. Connections live in memory only, so they all end when Sandtable stops, and your dApp connects again, with your approval, after a restart.
+**dApps** lists each connection with its origin and its primary account. You can change the primary account there, and the dApp then hears `accountsChanged` with the new primary. **Disconnect** ends a connection, and its waiting transactions end with `4900`. Sandtable keeps connections in memory only, so they all end when Sandtable stops, and after a restart your dApp connects again with your approval.
 
 ## Accounts by app
 
-When the network is composed of apps, **Accounts** has an **App** column and lists each app's accounts together, in the order the network spec lists the apps, then the accounts of no app. An account belongs to the app whose spec declares its user, or whose validator its user is on. With the [app filter](../ui/opening.md#filtering-by-app) on, **Accounts** and **Transactions** keep the selected apps' accounts, and the transactions that act as one of their parties. What waits for your approval, and the connected dApps, are always shown, so a filter never hides a request.
+When the network is composed of apps, **Accounts** has an **App** column and lists each app's accounts together. The apps come in the order the network spec lists them, followed by the accounts of no app. An account belongs to the app whose spec declares its user, or whose validator its user is on. With the [app filter](../ui/opening.md#filtering-by-app) on, **Accounts** keeps the selected apps' accounts, and **Transactions** keeps the transactions that act as one of their parties. The requests waiting for your approval and the connected dApps are always shown, so a filter never hides a request.
 
 ## What it cannot do
 
-- **Sign messages.** Every account is a party hosted on one of your local validators, which signs for it: there is no key of the party's own to sign a message with. `signMessage` answers `4200` and says so.
-- **External parties.** It holds no keys, so it cannot hold or act as a party whose key lives outside the participant.
-- **Write through `ledgerApi`.** `ledgerApi` passes on JSON Ledger API reads as the primary account: any `GET`, and the `POST` operations that only read, such as `/v2/state/active-contracts`, `/v2/updates`, and `/v2/updates/update-by-id`. Anything that changes the ledger or a node, such as `/v2/commands/submit-and-wait` or allocating a party, is refused with `4100`: send commands with `prepareExecute`, which you approve. Headers the dApp sends with a `ledgerApi` request are not passed on, and WebSocket streams are not proxied, as CIP-103 leaves them out.
+- **Sign messages.** Every account is a party hosted on one of your local validators, and the validator signs for it, so the party has no key of its own to sign a message with. `signMessage` answers `4200` and says so.
+- **External parties.** The wallet holds no keys, so it cannot hold or act as a party whose key lives outside the participant.
+- **Write through `ledgerApi`.** `ledgerApi` passes on JSON Ledger API reads as the primary account. Those are any `GET` and the `POST` operations that only read, such as `/v2/state/active-contracts`, `/v2/updates`, and `/v2/updates/update-by-id`. The wallet refuses anything that changes the ledger or a node, such as `/v2/commands/submit-and-wait` or allocating a party, with `4100`. Send commands with `prepareExecute` instead, which you approve. Headers the dApp sends with a `ledgerApi` request are not passed on, and WebSocket streams are not proxied, because CIP-103 leaves them out.
 - **Hand out a ledger address or token.** `getActiveNetwork` and `status` give the network id only, so a dApp reads through `ledgerApi`.
-- **Reach real networks.** It works only with the network Sandtable runs.
+- **Reach real networks.** The wallet works only with the network Sandtable runs.
 
 ## Reference
 
-The dApp API methods the endpoint answers, per CIP-103's asynchronous dApp API:
+The endpoint answers these methods of CIP-103's asynchronous dApp API:
 
 | Method | Needs a connection | Answers |
 | --- | --- | --- |
@@ -136,9 +136,9 @@ The dApp API methods the endpoint answers, per CIP-103's asynchronous dApp API:
 | `ledgerApi` | Yes | The node's answer to a read |
 | `signMessage` | No | Error `4200` |
 
-Errors use CIP-103's codes: `4100` when the dApp is not connected, or acts as a party that is not an account; `-32602` for parameters the method does not take; `-32601` for a method that does not exist, or an event name called as a method; `-32700` and `-32600` for a body that is not a JSON-RPC request; `-32005` when 20 requests of a kind already wait.
+Errors use CIP-103's codes. The endpoint answers `4100` when the dApp is not connected or acts as a party that is not an account, and `-32602` for parameters the method does not take. It answers `-32601` for a method that does not exist or an event name called as a method, and `-32700` and `-32600` for a body that is not a JSON-RPC request. It answers `-32005` when 20 requests of a kind already wait.
 
-The **Wallet** screen reads `GET /api/wallet`, and `sandtable wallet` prints the same: the endpoint, the accounts, the connected dApps, what waits, and the recent transactions. It never holds a token. See [Routes and events](../api/routes.md) and the [command reference](../cli/reference.md).
+The **Wallet** screen reads `GET /api/wallet`, and `sandtable wallet` prints the same data: the endpoint, the accounts, the connected dApps, the waiting requests, and the recent transactions. That data never holds a token. See [Routes and events](../api/routes.md) and the [command reference](../cli/reference.md).
 
 ```sh
 sandtable wallet

@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@sandtable/cli": "0.0.0",
+    "@sandtable/doc-pages": "0.0.0",
     "@sandtable/markdown": "0.0.0",
     "@sandtable/mcp": "0.0.0",
     "@sandtable/model": "0.0.0",

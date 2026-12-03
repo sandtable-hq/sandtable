@@ -114,7 +114,7 @@ The deploy feature (`features/deploy`) covers what seeding needs in M2. Its `use
 
 - Users created on either screen appear on both. This screen refreshes when the deploy feature publishes a change, and the deploy screen refreshes its users on this feature's `permissions/users` topic.
 - `user create` here takes any rights. Like deploy's `user add`, creating a user that exists grants only what it lacks.
-- Act-as rights that deploy granted to `ledger-api-user` show up here as that user's rights. They cannot be revoked here, because the user is Sandtable's own.
+- Act-as rights that deploy or the seed granted to `ledger-api-user` show up here as that user's rights. They cannot be revoked here, because the user is Sandtable's own.
 - Both add users to the spec with the same `adopt-user` change.
 
 ## Not verified yet

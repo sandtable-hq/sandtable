@@ -70,10 +70,10 @@ export function estimateReport(network: Pick<NetworkSnapshot, "units" | "memory"
   const dockerMiB = verdict === "unknown" ? null : (network.memory?.dockerMiB ?? null);
   const what = `The SV and ${validatorCount(validators)} need about ${gib(estimateMiB)}`;
   const messages: Record<PreflightMemoryVerdict, string> = {
-    fits: `${what}, of ${gib(dockerMiB ?? 0)} Docker has.`,
-    tight: `${what}, of ${gib(dockerMiB ?? 0)} Docker has. That fits, with little room left.`,
-    exceeds: `${what}, more than the ${gib(dockerMiB ?? 0)} Docker has. Pre-flight refuses or warns, according to its setting.`,
-    unknown: `${what}. Docker's memory cannot be read right now, so whether it fits is unknown.`,
+    fits: `${what} of the ${gib(dockerMiB ?? 0)} Docker has.`,
+    tight: `${what} of the ${gib(dockerMiB ?? 0)} Docker has. That fits, but leaves little room.`,
+    exceeds: `${what}, more than the ${gib(dockerMiB ?? 0)} Docker has. Pre-flight refuses or warns, depending on its setting.`,
+    unknown: `${what}. Docker's memory cannot be read right now, so it is unknown whether that fits.`,
   };
   return {
     validators,

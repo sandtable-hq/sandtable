@@ -293,11 +293,11 @@ test("the submit form checks every field and builds the request", () => {
 test("a submission says who submits what before it runs", () => {
   assert.equal(
     describeSubmission(form({ templateId: "#app:Main:Iou", actAs: "alice, bob" })),
-    "Submits through bank-a as the user ledger-api-user, acting as alice and bob: creates a #app:Main:Iou contract. A committed transaction cannot be undone.",
+    "Creates a #app:Main:Iou contract through bank-a as the user ledger-api-user, acting as alice and bob. A committed transaction cannot be undone.",
   );
   assert.match(
     describeSubmission(form({ mode: "exercise", choice: "Archive", contractId: "00cid", userId: "alice-app" })),
-    /as the user alice-app.*exercises Archive on 00cid/,
+    /^Exercises Archive on 00cid through .* as the user alice-app/,
   );
 });
 
@@ -363,6 +363,6 @@ test("outcomes: committed with its events, rejected with the node's words, uncer
 test("adding to the spec says where it goes and that the network waits for the plan", () => {
   assert.equal(
     describeAdopt("party", '"alice"', ["bank-a"]),
-    'Adds "alice" on bank-a to seed.parties in sandtable.json, which gives a new spec revision and a plan. Nothing on the network changes until that plan runs.',
+    'Adds "alice" on bank-a to seed.parties in sandtable.json, which creates a new spec revision and a plan. Nothing on the network changes until that plan runs.',
   );
 });

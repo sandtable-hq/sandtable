@@ -60,6 +60,11 @@ interface UpdateViewProps {
 
 // The privacy view of an update, and the workflow around it on a unit: real links, so a guide's
 // reader finds them and can open them in a tab of their own.
+// The traffic feature's page for the transaction, by its address: /traffic/transactions/<id>?unit=.
+function trafficHref(updateId: string, unit: string): string {
+  return `/traffic/transactions/${encodeURIComponent(updateId)}?${new URLSearchParams({ unit }).toString()}`;
+}
+
 export function privacyHref(base: string, updateId: string): string {
   return `${base}${PRIVACY_PATH}${privacySearch([updateId])}`;
 }
@@ -88,10 +93,13 @@ export function UpdateView({ ctx, unit, party, updateId, onBack, onViewAs, onOpe
             </Button>
           ) : null}
           <ButtonLink size="sm" variant="secondary" iconEnd="chevron-right" href={workflowHref(nav.base, unit, party, updateId)} onNavigate={nav.navigate}>
-            Workflow: before and after
+            Workflow
           </ButtonLink>
           <ButtonLink size="sm" variant="secondary" icon="search" href={privacyHref(nav.base, updateId)} onNavigate={nav.navigate}>
-            Privacy view: who saw it
+            Privacy view
+          </ButtonLink>
+          <ButtonLink size="sm" variant="secondary" icon="traffic" href={trafficHref(updateId, unit)} onNavigate={nav.navigate}>
+            Traffic cost
           </ButtonLink>
         </div>
       </div>
@@ -133,8 +141,8 @@ function Outcome({
           <p className={styles.reason}>{p.text}</p>
           {result.outcome === "not-found" ? (
             <p className={styles.reason}>
-              This is not proof that nothing of the transaction reached this participant. A participant that has not caught up yet, or one whose party only
-              fetched a contract, has no events to return.
+              Part of the transaction may still have reached this participant. A participant that has not caught up yet, or one whose party only fetched a
+              contract, has no events to return.
             </p>
           ) : null}
         </div>
@@ -381,7 +389,7 @@ function Elsewhere({
       <Card
         title="On other units"
         level={3}
-        description={`Ask every participant for this update id${party ? `, as ${shortParty(party)}` : ""}. Offsets differ per participant; the update id does not.`}
+        description={`Ask every participant for this update id${party ? `, as ${shortParty(party)}` : ""}. The update id is the same on every participant, but offsets differ.`}
         flush={results !== undefined}
         actions={
           <Button size="sm" icon={open ? "refresh" : "search"} onClick={() => (open ? query.refetch() : setOpen(true))} busy={query.fetching}>
@@ -391,8 +399,8 @@ function Elsewhere({
         footer={
           results !== undefined ? (
             <p className={styles.footerText}>
-              "Not found" is the node's answer when it was asked. A unit that has not caught up yet answers the same, and so does one whose party only fetched a
-              contract. The privacy view tells these apart where the nodes give enough evidence.
+              "Not found" is the node's answer at the time it was asked. A unit that has not caught up yet gives the same answer, and so does one whose party
+              only fetched a contract. The privacy view tells these cases apart when the nodes give enough evidence.
             </p>
           ) : undefined
         }

@@ -804,7 +804,7 @@ export function KitScreen(_props: ScreenProps) {
               <Callout tone="ok" title="Plan applied">
                 bank-c joined the network.
               </Callout>
-              <Callout tone="attention" title="The spec has changes the network does not run yet" />
+              <Callout tone="attention" title="The spec is ahead of the network" />
               <Callout tone="neutral" title="Mock data">
                 No daemon is connected.
               </Callout>

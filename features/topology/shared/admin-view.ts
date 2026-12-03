@@ -39,6 +39,7 @@ export const MAPPING_LABELS: Record<TopologyMappingKind, string> = {
   "party-to-participant": "Party to participant",
   "mediator-state": "Mediators",
   "sequencer-state": "Sequencers",
+  "synchronizer-parameters": "Synchronizer parameters",
 };
 
 export function isMappingKind(value: string): value is TopologyMappingKind {
@@ -69,6 +70,18 @@ export function describeMapping(content: TopologyMappingContent): string {
       return `Mediator group ${content.group}: ${content.active.length} active, ${content.observers.length} observing, threshold ${content.threshold}`;
     case "sequencer-state":
       return `${content.active.length} active sequencers, ${content.observers.length} observing, threshold ${content.threshold}`;
+    case "synchronizer-parameters": {
+      const traffic = content.traffic;
+      if (traffic === null) return "No traffic control";
+      const free = `${traffic.maxBaseTrafficAmount.toLocaleString("en-US")} bytes free per ${traffic.baseAccumulationSeconds} s`;
+      const extras = [
+        `factor ${traffic.readVsWriteScalingFactor}`,
+        `base event cost ${traffic.baseEventCost}`,
+        ...(traffic.freeConfirmationResponses ? ["confirmation responses free"] : []),
+        ...(traffic.enforceRateLimiting ? [] : ["not enforced"]),
+      ];
+      return `Traffic: ${free}, ${extras.join(", ")}`;
+    }
   }
 }
 

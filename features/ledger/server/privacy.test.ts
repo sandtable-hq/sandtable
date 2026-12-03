@@ -214,7 +214,7 @@ test("a fetch-only informee's participant shows no events, worded so it does not
       ["created", null],
     ],
   );
-  assert.match(presentCell(cells["bank-c"] as VisibilityCell).text, /does not mean nothing of the transaction reached this participant/);
+  assert.match(presentCell(cells["bank-c"] as VisibilityCell).text, /Part of the transaction may still have reached this participant/);
 });
 
 test("a node that cannot be reached, or does not answer in time, is unknown and does not hold up the others", async () => {

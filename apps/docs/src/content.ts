@@ -1,7 +1,7 @@
 // The pages, bundled at build time: every Markdown file under docs/site and the navigation.
 
 import navJson from "../../../docs/site/nav.json";
-import { buildSite, parseNav, type Site } from "./site.ts";
+import { buildSite, parseNav, type Site } from "@sandtable/doc-pages";
 
 const PREFIX = "../../../docs/site/";
 

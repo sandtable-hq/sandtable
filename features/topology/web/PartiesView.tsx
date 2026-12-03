@@ -59,7 +59,7 @@ function Hosting({ hosting, search, filter }: { hosting: PartyHosting; search: S
               <li key={problem.unit}>{problem.sentence}</li>
             ))}
           </ul>
-          <p>Their parties are still listed, because every participant knows every party, but whether those units host them is not known.</p>
+          <p>Every participant knows every party, so their parties are still listed. Whether those units host them is unknown.</p>
         </Callout>
       ) : null}
       <div className={styles.layout}>
@@ -72,8 +72,8 @@ function Hosting({ hosting, search, filter }: { hosting: PartyHosting; search: S
           flush
           footer={
             <p className={styles.footnote}>
-              {rows.length === hosting.parties.length ? `${rows.length} parties.` : `${rows.length} of ${hosting.parties.length} parties match.`} Select one for
-              the participants that host it.
+              {rows.length === hosting.parties.length ? `${rows.length} parties.` : `${rows.length} of ${hosting.parties.length} parties match.`} Select one to
+              see the participants that host it.
             </p>
           }
         >
@@ -131,7 +131,7 @@ function PartyName({ row }: { row: PartyRow }) {
       <span className={styles.name}>
         <span className={styles.nameText}>{row.alias ?? row.hint}</span>
         {row.alias !== null && row.inSpec === false ? (
-          <Badge tone="neutral" size="sm" title="Made in the UI or CLI. It is not declared in the spec.">
+          <Badge tone="neutral" size="sm" title="Made in the UI or CLI rather than declared in the spec.">
             not in spec
           </Badge>
         ) : null}
@@ -177,7 +177,7 @@ function PartyDetails({ row, units, onClose }: { row: PartyRow; units: readonly 
           items={[
             { label: "Party id", value: <Id value={row.party} what="the party id" head={18} tail={6} /> },
             { label: "Alias", value: row.alias === null ? "none" : `${row.alias}, on ${row.aliasOn ?? "an unknown unit"}` },
-            { label: "In the spec", value: row.inSpec === null ? "unknown: the spec could not be read" : row.inSpec ? "yes" : "no" },
+            { label: "In the spec", value: row.inSpec === null ? "unknown, because the spec could not be read" : row.inSpec ? "yes" : "no" },
             ...(row.operatorOf !== null ? [{ label: "Operator of", value: `${row.operatorOf}'s validator app` }] : []),
           ]}
         />

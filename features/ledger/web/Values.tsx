@@ -112,7 +112,11 @@ export function DecodedView({ decoded, raw, unit, source }: { decoded: Decoded; 
             typed
           </Badge>
         ) : (
-          <Badge tone="neutral" size="sm" title="Kinds shown from the values themselves: a known party id as a party, a contract id by its form.">
+          <Badge
+            tone="neutral"
+            size="sm"
+            title="Kinds come from the values themselves. A known party id shows as a party, and a contract id is recognized by its form."
+          >
             as returned
           </Badge>
         )}

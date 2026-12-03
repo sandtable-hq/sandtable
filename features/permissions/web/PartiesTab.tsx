@@ -45,7 +45,7 @@ export function PartiesTab({ ctx, route, query }: { ctx: WebContext; route: Scre
           options={[{ value: "", label: "Any validator" }, ...units.map((id) => ({ value: id, label: id }))]}
         />
       </div>
-      <p className={styles.muted}>A validator that does not host a party has none of its transactions, whatever its users' rights.</p>
+      <p className={styles.muted}>A validator has a party's transactions only if it hosts the party, whatever its users' rights.</p>
       {parties.length === 0 ? (
         <Card>
           <EmptyState compact icon="search" title="No party matches" description="Change the search or the validator." />

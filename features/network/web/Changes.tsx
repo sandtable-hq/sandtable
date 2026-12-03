@@ -65,14 +65,15 @@ function OtherPlans({ plans }: { plans: readonly Plan[] }) {
   if (running) {
     return (
       <Callout tone="busy" glyph="spinner" title={`Plan “${running.title}” is running`}>
-        The daemon takes no change while it runs. Ask when it is done.
+        The daemon accepts changes again once it is done.
       </Callout>
     );
   }
   if (waiting) {
     return (
       <Callout tone="attention" title={`Plan “${waiting.title}” waits for approval`}>
-        This change makes a new spec revision, which cancels that plan. The daemon then makes one plan for every change that has not run, with one restart.
+        This change creates a new spec revision, which cancels that plan. The daemon then makes one plan for every change that has not run, with a single
+        restart.
       </Callout>
     );
   }
@@ -130,7 +131,7 @@ export function AddValidatorsPanel({ network, plans, calls, onClose, onPlanned }
   return (
     <Card
       title="Add validators"
-      description="Several in one change restart the shared processes once."
+      description="Adding several in one change restarts the shared processes only once."
       actions={<CloseButton onClose={onClose} label="Close adding validators" />}
       footer={
         <>

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
-import { brokenLinks, buildSite, neighbors, parseNav, SITE_DIR } from "./site.ts";
+import { brokenLinks, buildSite, neighbors, parseNav, SITE_DIR } from "@sandtable/doc-pages";
 
 const root = resolve(import.meta.dirname, "../../..");
 const siteDir = join(root, SITE_DIR);

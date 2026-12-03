@@ -74,7 +74,7 @@ export function WatchTab({ ctx, watch }: WatchTabProps) {
       <StaleCallout query={watch} />
       <Card
         title="Watch mode"
-        description="Edit Daml in your editor and see it on the network: Sandtable rebuilds a seed DAR with your dpm when its sources change, and uploads it."
+        description="Edit Daml in your editor and see it on the network. When a seed DAR's sources change, Sandtable rebuilds it with your dpm and uploads it."
         actions={
           <Badge tone={headline.badge.tone} glyph={headline.badge.glyph}>
             {headline.badge.word}
@@ -85,7 +85,7 @@ export function WatchTab({ ctx, watch }: WatchTabProps) {
             <p className={styles.footerStatement}>
               {status.on
                 ? `On since ${new Date(status.since ?? Date.now()).toLocaleTimeString()}. It turns off when Sandtable stops.`
-                : "Only you can turn it on: it runs a build tool on this machine. Agents can read what it does."}
+                : "Only you can turn it on, because it runs a build tool on this machine. Agents can read what it does."}
             </p>
             <div className={styles.footerActions}>
               {status.on ? (
@@ -360,7 +360,7 @@ function BumpDialog({
       open={target !== null}
       onClose={busy ? () => {} : onClose}
       title={target === null ? "Change the version" : `Use version ${target.offer.to}`}
-      description="A participant never replaces a package of the same name and version, so a changed package needs a new version."
+      description="A participant keeps the package it has for a given name and version, so a changed package needs a new version."
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>

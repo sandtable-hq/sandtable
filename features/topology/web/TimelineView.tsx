@@ -136,7 +136,7 @@ function Timeline({ timeline, search }: { timeline: TopologyTimeline; search: Se
               </li>
             ))}
           </ul>
-          <p>Rows on those nodes are shown as unknown, never as missing.</p>
+          <p>Rows on those nodes show as unknown rather than missing.</p>
         </Callout>
       ) : null}
       <div className={styles.layout}>
@@ -153,7 +153,7 @@ function Timeline({ timeline, search }: { timeline: TopologyTimeline; search: Se
               {entries.length > SHOWN
                 ? `The newest ${SHOWN} of ${entries.length} matching transactions.`
                 : `${entries.length} of ${timeline.entries.length} transactions.`}{" "}
-              Select one for its details.
+              Select one to see its details.
             </p>
           }
         >
@@ -228,7 +228,7 @@ function Timeline({ timeline, search }: { timeline: TopologyTimeline; search: Se
                 compact
                 icon="topology"
                 title="No transaction selected"
-                description="Select one for its store, key, serial, signatures, and hash, and the nodes that hold it."
+                description="Select one to see its store, key, serial, signatures, hash, and the nodes that hold it."
               />
             </Card>
           )}

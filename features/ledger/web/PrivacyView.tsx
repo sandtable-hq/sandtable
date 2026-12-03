@@ -54,7 +54,7 @@ export function PrivacyView({ ctx, updateIds, onChange, onOpen }: PrivacyViewPro
       <RefreshNote query={query} />
       <Card
         title="Who holds what"
-        description="For each transaction, what every participant's node holds of it, asked as Sandtable's reader user when this page loaded. The update id and the record time are the same on every participant. Offsets are not."
+        description="For each transaction, what every participant's node holds of it, asked as Sandtable's reader user when this page loaded. The update id and the record time are the same on every participant, but offsets differ."
         flush
         actions={
           <Button size="sm" icon="refresh" busy={query.fetching} disabled={updateIds.length === 0} onClick={query.refetch}>
@@ -67,7 +67,7 @@ export function PrivacyView({ ctx, updateIds, onChange, onOpen }: PrivacyViewPro
           <FieldRow className={styles.cardBarWide}>
             <TextField
               label="Add an update id"
-              hint={full ? `At most ${MAX_PRIVACY_ROWS} transactions at once.` : "Seen on any participant. Several can be pasted, separated by spaces."}
+              hint={full ? `At most ${MAX_PRIVACY_ROWS} transactions at once.` : "An id seen on any participant. Paste several separated by spaces."}
               value={draft}
               disabled={full}
               mono
@@ -275,7 +275,7 @@ function Legend() {
             </div>
           ))}
         </dl>
-        <Callout tone="neutral" title={'"No events" is not "nothing reached it"'}>
+        <Callout tone="neutral" title={'What "no events" means'}>
           <p className={styles.reason}>{NO_EVENTS_EXPLANATION}</p>
         </Callout>
       </div>

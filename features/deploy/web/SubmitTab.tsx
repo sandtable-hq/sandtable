@@ -333,7 +333,7 @@ export function SubmitTab({
               compact
               icon="play"
               title="Nothing submitted yet"
-              description="The transaction appears here once a command is committed, or the node's rejection as it gave it."
+              description="Once a command is committed, its transaction appears here. A rejection appears as the node gave it."
             />
           </Card>
         )}

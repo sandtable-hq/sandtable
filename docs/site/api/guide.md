@@ -1,6 +1,6 @@
 # Using the API
 
-The daemon's control API is JSON over HTTP on 127.0.0.1, with live updates as Server-Sent Events. The web UI and the CLI use nothing else, so anything they do, a script can do. [Routes and events](routes.md) lists every route.
+The daemon's control API is JSON over HTTP on 127.0.0.1, with live updates as Server-Sent Events. The web UI and the CLI use only this API, so a script can do anything they do. [Routes and events](routes.md) lists every route.
 
 ## Where it is
 
@@ -17,7 +17,7 @@ The daemon listens on a free port of 127.0.0.1, or the one you give with `--port
 }
 ```
 
-It removes the file when it stops. A script can read it:
+The daemon removes the file when it stops, and while the file is there, a script can read it:
 
 ```sh
 URL=$(node -p 'require("./my-net/.sandtable/minimal/daemon.json").url')
@@ -34,13 +34,13 @@ Authorization: Bearer <token>
 ```
 
 - The token is random for each start of the daemon, unless you set `SANDTABLE_SESSION_TOKEN` to a value of at least 16 characters.
-- It reaches a browser only in the fragment of the address the daemon prints, `#token=…`, which browsers never send to a server. Never put it in a query string.
-- A missing or wrong token answers `401` with the code `unauthorized`. Retrying does not help.
-- An agent sends its own token instead, never the session token. It reaches only the routes its access allows, and any other answers `403` with the code `forbidden`. `GET /api/access` says who a token belongs to. See [Agent access and tokens](../agents/access.md).
+- The token reaches a browser only in the fragment of the address the daemon prints, `#token=…`, which browsers never send to a server. Never put it in a query string.
+- A request with a missing or wrong token gets `401` with the code `unauthorized`, and retrying it does not help.
+- An agent sends its own token instead, never the session token. The agent's token reaches only the routes its access allows, and any other route answers `403` with the code `forbidden`. `GET /api/access` says who a token belongs to. See [Agent access and tokens](../agents/access.md).
 
 The daemon also checks where a request comes from:
 
-- **Host** must be `127.0.0.1:<port>` or `localhost:<port>`. This blocks DNS rebinding.
+- **Host** must be `127.0.0.1:<port>` or `localhost:<port>`, which blocks DNS rebinding.
 - **Origin**, when a request has one, must be the daemon's own, or the one given with `--dev-origin`. Requests without an Origin, such as the CLI's and curl's, are accepted, and the token still guards them. The daemon sends no CORS headers, so a page on another site cannot call it.
 
 ## Requests
@@ -69,7 +69,7 @@ curl -s -X POST "$URL/api/network/changes" \
 | `adopt-user` | `user`: a seed user | Adds a user to the seed, or merges its rights into the entry for the same user |
 | `adopt-dar` | `dar`: a seed DAR | Adds a DAR to the seed, or adds validators to the entry for the same path |
 
-Several changes in one request make one plan. Then approve exact steps of the plan, for its revision:
+Several changes in one request make one plan. You then approve exact steps of that plan, for its revision:
 
 ```sh
 curl -s -X POST "$URL/api/plans/<plan id>/approve" \
@@ -79,11 +79,11 @@ curl -s -X POST "$URL/api/plans/<plan id>/approve" \
 
 A plan that deletes data must be approved up to and including its last destructive step. See [Plans and approvals](../concepts/plans.md#approving).
 
-The network feature also has simpler routes for the same changes, such as `POST /api/network/validators` with `{ "ids": "bank-c,bank-d" }`, which read the current revision themselves. The CLI uses those.
+The network feature also has simpler routes for the same changes, such as `POST /api/network/validators` with `{ "ids": "bank-c,bank-d" }`, which read the current revision themselves, and the CLI uses those.
 
 ## Values for your application
 
-`GET /api/env` answers the connection contract: for every unit its kind, endpoints, party ids by alias, the users the spec seeds on it, and an admin token. `POST /api/tokens` mints a token for one ledger user on one unit:
+`GET /api/env` returns the connection contract, which gives every unit's kind, endpoints, party ids by alias, the users the spec seeds on it, and an admin token. `POST /api/tokens` mints a token for one ledger user on one unit:
 
 ```sh
 curl -s -X POST "$URL/api/tokens" \
@@ -95,7 +95,7 @@ curl -s -X POST "$URL/api/tokens" \
 { "unit": "bank-a", "user": "alice-app", "audience": "https://canton.network.global", "token": "eyJhbGciOiJIUzI1NiIs…" }
 ```
 
-An agent needs operate access for it, because a token carries the user's rights. A unit that does not exist, or is not created yet, answers `404`; one without a Ledger API answers `400`. The contract's fields, and the same values as variables and templates, are in [Connect your app](../apps/connect.md).
+An agent needs operate access to mint a token, because a token carries the user's rights. The route answers `404` for a unit that does not exist or is not created yet, and `400` for a unit without a Ledger API. [Connect your app](../apps/connect.md) describes the contract's fields and gives the same values as variables and templates.
 
 ## Errors
 
@@ -110,11 +110,11 @@ Every failed request answers with a status and this body:
 }
 ```
 
-`details`, when present, says more: for `invalid-request` and `invalid-spec`, a list of `{ path, message }`. The codes and their statuses are in [Routes and events](routes.md#error-codes). A client should stop retrying on `unauthorized` and `forbidden-origin`.
+When `details` is present, it says more, and for `invalid-request` and `invalid-spec` it is a list of `{ path, message }`. [Routes and events](routes.md#error-codes) lists the codes and their statuses. A client should stop retrying on `unauthorized` and `forbidden-origin`.
 
 ## The event stream
 
-`GET /api/events` is a Server-Sent Events stream. It needs the token header too, so a browser's `EventSource`, which cannot send headers, will not do: read it with a streaming `fetch`.
+`GET /api/events` is a Server-Sent Events stream. It needs the token header too, and a browser's `EventSource` cannot send headers, so read the stream with a streaming `fetch` instead.
 
 ```sh
 curl -sN -H "Authorization: Bearer $TOKEN" "$URL/api/events"
@@ -133,10 +133,10 @@ data: {"id":"plan-ce72da3c0ca9","state":"running", …}
 ```
 
 - A stream starts with the current network snapshot, and the open plan if there is one.
-- Then every event: `network`, `plan`, and `env` carry the whole snapshot, plan, or connection contract each time it changes, and feature topics, named `<feature>/<name>`, say what changed. The topics are in [Routes and events](routes.md#event-topics).
+- After that, the stream sends every event. `network`, `plan`, and `env` carry the whole snapshot, plan, or connection contract each time it changes, and feature topics, named `<feature>/<name>`, say what changed. [Routes and events](routes.md#event-topics) lists the topics.
 - A comment line every 15 seconds keeps the connection open.
-- While a stream is open, the daemon derives status every 5 seconds and sends it when it changed.
-- Messages carry no ids. After reconnecting, read `GET /api/network`, `GET /api/plans`, and `GET /api/env` again in case you missed something.
+- While a stream is open, the daemon derives status every 5 seconds and sends it when it has changed.
+- Messages carry no ids, so after reconnecting, read `GET /api/network`, `GET /api/plans`, and `GET /api/env` again in case you missed something.
 
 In JavaScript:
 
@@ -152,4 +152,4 @@ for await (const chunk of response.body) {
 
 ## Types
 
-The request and response types are TypeScript in the repository: the core's in `packages/model/src/api.ts`, `network.ts`, `env.ts`, and `plan.ts`, each feature's in `features/<name>/shared`. One route declaration there serves the daemon, the web UI, and the CLI.
+The request and response types are written in TypeScript in the repository. The core's types are in `packages/model/src/api.ts`, `network.ts`, `env.ts`, and `plan.ts`, and each feature's are in `features/<name>/shared`. One route declaration there serves the daemon, the web UI, and the CLI.

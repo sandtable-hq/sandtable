@@ -4,7 +4,7 @@ Sandtable was called Canton Workbench when these experiments ran. The names the 
 
 Results of the experiments in the Milestones section of [PLAN.md](../PLAN.md). Scripts are in [e2e/spike](../e2e/spike). Raw results of each run are written to `.workbench/spike/results/`, which is not committed.
 
-Last updated 2026-12-02.
+Last updated 2026-12-02, with F29 to F34.
 
 ## Status
 
@@ -30,8 +30,9 @@ Last updated 2026-12-02.
 | E18 | PQS on a shared-layout participant (phase A0) | Partly: image, configuration, and auth settled; ingest and license not run, from a bug since fixed. See F24 |
 | E19 | What CN Quickstart's licensing app needs (phase A0) | Passed. See F25 |
 | E20 | Command completions, and with which rights (phase A0) | Passed. See F26 |
-| E21 | A party hosted on three validators with different permissions (milestone B) | Not run |
-| E22 | A decentralized namespace and a party in it (milestone B) | Not run |
+| E21 | A party hosted on three validators with different permissions (milestone B) | Passed (2026-12-02). See F30, and F29 for the hosting suite |
+| E22 | A decentralized namespace and a party in it (milestone B) | Passed (2026-12-02). See F31 |
+| E23 | A transaction's envelopes, views, and recipients, and members' traffic (milestone M5, phase T1) | Passed (2026-12-02, second attempt, after a decoding fix). See F32 |
 
 ## Findings so far
 
@@ -540,6 +541,80 @@ Read on 2026-12-02 in `digital-asset/canton` tag `v3.7.4` and `canton-network/sp
 - **Price** (`AmuletRules.daml`): coin for traffic is `bytes / 1e6 × price / amuletPrice`, with the open round's `trafficPrice` when set, otherwise `extraTrafficPrice`.
 - **Where to read them** (Scan's OpenAPI): `GET /v1/dso` for the fees and their schedule, the round's prices, the SVs, and each SV's mediator. Scan does not publish the dynamic synchronizer parameters.
 - **A docs error.** The synchronizer traffic page computes 1,040,000 bytes for 1 MB to 10 recipients at factor 4. The formula gives 1,004,000, as the tokenomics page also says.
+
+## Hosting, 2026-12-02
+
+### F29. The hosting suite's first run: the procedure works, submissions need act-as
+
+`npm run a0 -- --only e21,e22,hosting`, run 20261202-194028, on Splice 0.10.3 with Canton 3.7.4. The hosting suite (`e2e/hosting/hosting.qual.ts`) brought up three validators and read every mapping back with the topology read API on each host. Four of its seven tests passed, and the daemon log shows each change the seed made.
+
+- **Adding hosts.** The seed's procedure took effect on all three participants: the owner, bank-a, proposes the whole mapping with `mustFullyAuthorize: false`, then each new host proposes the same one. Treasury ended up hosted by bank-a with submission, bank-b with confirmation, and bank-c with observation, at threshold 1. The step settles after each proposal, so the log does not say whose signature completed it.
+- **Changing permissions and the threshold.** Every host to confirmation at threshold 2 was a plan of seed steps only, with no restart, and took effect within the test's 24 s.
+- **Removing hosts.** Back to bank-a alone, at threshold 1, took effect with bank-a's proposal only, since the procedure proposes on the hosts the spec keeps. So the owner's signature alone removes other hosts and lowers the threshold here.
+- **Reading on a confirmation host.** A user on bank-b with `readAs` treasury read as treasury there, with its own token.
+- **Submitting needs act-as, whatever the user's admin rights.** Every submission as treasury, made as `ledger-api-user`, got 403 with code `NA` and "A security-sensitive error has been received". The seed allocated treasury without granting that user `CanActAs`, and `ParticipantAdmin` does not include it. The JSON Ledger API tutorial on docs.canton.network says the same ("Give the user rights to each party"). The seed now grants it when it allocates a party. Because of the 403, the run did not answer whether the node refuses a submission from a confirmation host, or at threshold 2, nor with which codes, nor which participants hold the party's transactions. The suite now grants act-as on bank-b first and fails if a refusal is an authorization error.
+- **Adding a host to a party with contracts.** Not answered: no submission committed, so treasury had no contracts, and adding bank-b again took effect instead of being refused.
+
+### F30. E21: a party on three participants
+
+Run 20261202-205731 on `qual-a0`: a new party allocated on bank-a, then hosted on bank-b with Confirmation and on the SV's participant with Observation, threshold 1. Each proposal is `Authorize` with `mustFullyAuthorize: false`, and every participant answered with a proposal holding its one signature.
+
+- **Signatures.** Adding two hosts took the same proposal on all three participants, the owner and each new host, about 18 s in all. The mapping was not in effect after the owner's alone, nor after bank-b's.
+- **Packages.** While the SV's participant, an Observation host, had not vetted the hello package, every submission as the party was refused: `JSON_API_PACKAGE_SELECTION_FAILED`, "No synchronizer satisfies the vetting requirements". After uploading and vetting it there, the same submission committed. So every host needs the packages of the party's contracts, Observation hosts included.
+- **Views.** Once committed, the party's transaction was held by all three participants, read by Sandtable's reader on each.
+- **A Confirmation host.** bank-b granted a user act-as the party. Its submission was refused at once: `NO_SYNCHRONIZER_ON_WHICH_ALL_SUBMITTERS_CAN_SUBMIT`, HTTP 404.
+- **Threshold 2.** Raising the threshold, with no host added, took the owner's proposal alone, and so did lowering it again. At threshold 2 the owner's submission was refused: `DECENTRALIZED_PARTY_CANNOT_SUBMIT`.
+- **An unreachable threshold.** Threshold 3 with two hosts that confirm was refused by the owner's participant: `TOPOLOGY_CONFIRMING_THRESHOLD_CANNOT_BE_REACHED`, gRPC status 6.
+
+So the seed's procedure, the owner then each new host, is what Canton needs, and a change that adds no host needs the owner alone (with F29: removing hosts too). Not done yet: B1's check that every host has the party's DARs, which PLAN lists and this finding shows is needed.
+
+### F31. E22: a decentralized namespace and a party in it
+
+Same run. The namespaces of bank-a's, bank-b's, and the SV's participants, threshold 2.
+
+- **Definition.** Each owner proposing the same `DecentralizedNamespaceDefinition`, signed with its participant's own namespace key, defined it after all three had proposed. bank-a listed it by the id Sandtable computed from the owners (the algorithm in PLAN.md section 4).
+- **A party in it.** Hosting a new party in the namespace, bank-a with Submission and the other two with Confirmation, threshold 1, took proposals on all three. At threshold 1 it issued a hello Token from bank-a.
+- **Raising.** Every host to Confirmation and the threshold to 2 took bank-a's and bank-b's proposals: two owners, the namespace's threshold.
+- **Confirming.** At threshold 2, alice's offer and bob's accept, each needing the party's confirmation, both committed. All three participants hold the accept.
+- **Submitting.** With every host at Confirmation, a user with act-as the party on bank-a was refused: `NO_SYNCHRONIZER_ON_WHICH_ALL_SUBMITTERS_CAN_SUBMIT`.
+
+### F32. E23: a transaction's envelopes, and members' traffic
+
+Same run. The first attempt answered four of six questions and stopped on a decoding bug, since fixed: the sequencer reports the SV participant's purchased traffic as a count past what a JavaScript number holds exactly, which is how Splice gives it unlimited traffic. The second attempt (`--resume`) answered all six. Their numbers differ by a few bytes, because each attempt's party ids differ in length; the bullets give the first attempt's, then the second's where only it has them.
+
+- **Parameters.** The synchronizer's topology states: 400,000 bytes free per 1,200 s, factor 4, base event cost 0, confirmation responses free, limits enforced. The physical id names protocol version 37, so identical envelopes count once. One mediator in the group.
+- **A transaction with one informee on one participant** had 3 envelopes: 963 and 146 bytes without a view, and 1,506 with its one view. They add up to 2,615, which is the paid cost and the sequencer's total.
+- **A transaction of a party hosted on bank-a and bank-b** had 970 and 146 bytes without a view, and 1,724 with its one view: 2,840, again the paid cost and the total. The view's envelope went to both hosts.
+- **Every view the mediator saw was on exactly one envelope**, matched by its hash.
+- **Sizes do not settle recipients.** At these sizes the read cost is 0 to 2 bytes, so 1,506 is 1,506 bytes to one recipient or 1,505 to two, and 1,724 is 1,723 to two or 1,722 to three. The formula is checked by Canton's own tests, not by these numbers (as T1's spec expected).
+- **A transaction with informees on two validators**, issued on bank-a to bob on bank-b (second attempt): 1,043 and 146 bytes without a view, and 1,784 with its one view, to both: 2,973, the paid cost and the total.
+- **Envelopes without a view.** The 146-byte one is the same in every transaction. The other grows with the informees: 963 for one party, 970 for the multi-hosted party, whose id is 2 characters longer, and 1,043 with bob as a second informee. The view envelope grew by 218 bytes with a second host, which is mostly the second recipient's encrypted key, the bytes per recipient T3 measures properly.
+- **Members' traffic.** At the latest time the sequencer can state safely, every member's state is as of one time, the same for all. So a member's "last consumed cost" there is not its last event's, and it was 0 for both validators. Across the two-validators transaction, bank-a's base remainder fell by 2,195 against a paid cost of 2,973: the 778 between them is about 2.3 s of refill at 400,000 bytes per 1,200 s. bank-b's, the confirming participant's, did not change, but it was at the full allowance, which would also hide a charge refilled within the window. A read at the transaction's exact time would settle both; T1 shows balances over time from these reads, and each transaction's cost from the sequencer's summary.
+
+### F33. The hosting suite's second run
+
+Run 20261202-205731, `--resume`, on `qual-hosting`, with the fixes from F29 and the run before. Six of seven tests passed, which shows B1 on a live network:
+
+- The seed hosted a new party on bank-a with Submission, bank-b with Confirmation, and bank-c with Observation, threshold 1, read back from every host.
+- A user on bank-b with `readAs` the party read as it there.
+- With act-as the party granted on bank-b, its submission was refused by the hosting: `NO_SYNCHRONIZER_ON_WHICH_ALL_SUBMITTERS_CAN_SUBMIT`.
+- Every host to Confirmation at threshold 2 was a plan of seed steps only, with no restart, and a submission from bank-a was refused with the same code.
+- Back to bank-a alone took effect, and the party submitted again.
+- bank-b as a host again was refused by the seed, before any proposal, because the party now had contracts.
+
+The one failure was the test's: it asked the privacy view as soon as the three hosts held the party's transaction, while the SV's participant had not reached its record time, and the view said "unknown" for the SV, as it should. The test now waits for the SV's cell to be decided.
+
+Run 20261202-224258, with that wait, passed all seven tests in 4 minutes on the same network, and `stacks/splice-0.10.3.qualification.json` records hosting as qualified: B1's exit. Both refusals had the expected code, `NO_SYNCHRONIZER_ON_WHICH_ALL_SUBMITTERS_CAN_SUBMIT`.
+
+### F34. The traffic suite's first run
+
+Run 20261202-221859 on `qual-traffic`: the SV and two validators, Splice's default traffic parameters, protocol version 37. Four of six tests passed.
+
+- **What a participant spends beyond its transactions, measured.** A burst of 12 Tokens from bank-a lowered its free allowance enough for its spending to be known. In the interval that held them, 13 s long, bank-a spent 35,563 bytes, the mediator's verdicts named 12 transactions of bank-a's, the sequencer charged 35,558 bytes for them, and 5 bytes were left. That is within the byte per message the refill's rounding allows, so the accounting holds on a live network.
+- **Envelopes add up.** Both transactions' envelopes added up to the sequencer's charge, and every view was on one envelope: 1,031, 146, and 1,805 bytes for a Token from alice on bank-a to bob on bank-b, and 960, 146, and 1,751 for one of a party hosted on both validators.
+- **The submitting participant's admin party is an informee.** The mediator named bank-a's admin party, whose id is bank-a's participant uid, among each view's informees. It has no party-to-participant mapping, so the suite's two size checks found its hosting unknown and failed. A party whose id is a participant's uid is now taken as hosted by that participant. With it, both view envelopes have a size for two recipients: 1,804 bytes for 1,805, and 1,750 for 1,751.
+
+The second attempt (`--resume`, with that fix) passed all six tests, and `stacks/splice-0.10.3.qualification.json` records traffic as qualified. The two transactions cost 2,979 bytes (1,031, 146, and 1,802) and 2,860 (960, 146, and 1,754), and the paid traffic cost on the submitter's transaction equalled the sequencer's charge both times. The burst spanned two intervals: in the first bank-a's allowance had been full, so its spending was unknown, with 6 transactions of 17,689 bytes; in the second bank-a spent 23,711 bytes, 8 transactions cost 23,709, and 2 were left.
 
 ## First guesses that the experiments will replace
 

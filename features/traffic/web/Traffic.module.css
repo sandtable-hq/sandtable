@@ -1,0 +1,92 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-5);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-4);
+}
+
+.member {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-1);
+}
+
+.muted {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-sm);
+  margin: 0;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.allowance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-1);
+  min-width: 10rem;
+}
+
+.lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--st-space-3);
+}
+
+.lookup > :first-child {
+  flex: 1 1 22rem;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-2);
+  margin-top: var(--st-space-4);
+}
+
+.parties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-1) var(--st-space-2);
+}
+
+/* The sparkline: one series, the samples in the muted ink, the newest in the accent. */
+.sparkline {
+  display: block;
+  overflow: visible;
+}
+
+.sparkline .line {
+  fill: none;
+  stroke: var(--st-color-text-muted);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.sparkline .latest {
+  fill: var(--st-color-accent);
+  stroke: var(--st-color-surface);
+  stroke-width: 2;
+}
+
+.sparkline .hit {
+  fill: transparent;
+}
+
+.sparkline .hit:hover + .dot,
+.sparkline .dot {
+  fill: var(--st-color-text);
+  opacity: 0;
+}
+
+.sparkline .hit:hover + .dot {
+  opacity: 1;
+}

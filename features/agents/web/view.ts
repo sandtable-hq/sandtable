@@ -6,7 +6,7 @@ import { AGENT_NAME } from "../shared/types.ts";
 export const ACCESS_TEXT: Readonly<Record<AgentAccess, { label: string; hint: string }>> = {
   read: {
     label: "Read",
-    hint: "Status, plans, logs, the ledger, topology, and permissions. It changes nothing.",
+    hint: "Read-only access to status, plans, logs, the ledger, topology, and permissions.",
   },
   operate: {
     label: "Read and operate",
@@ -36,5 +36,5 @@ export function ago(iso: string, now: number): string {
 
 // What revoking takes away, said before it happens.
 export function revokeConsequences(name: string): string[] {
-  return [`${name} loses access at once: its next call is refused.`, `Its MCP setup stops working until you connect it again, with a new token.`];
+  return [`${name} loses access at once, and its next call is refused.`, `Its MCP setup stops working until you connect it again, with a new token.`];
 }

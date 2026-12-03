@@ -80,8 +80,8 @@ export function actionEffect(action: NetworkAction, unit: { id: string; portBase
         interrupts: offlineInterrupts(id),
         loses: null,
         keeps:
-          `Nothing is lost: its databases, identity, and parties stay, and it is kept offline after the shared processes restart. ` +
-          `Whether its validator app connects it again by itself is not known yet (PLAN.md section 6.7); if it does, its status says so.`,
+          `Nothing is lost. Its databases, identity, and parties stay, and it is kept offline after the shared processes restart. ` +
+          `It is not known yet whether its validator app connects it again by itself. If it does, its status says so.`,
       };
     case "online":
       return {
@@ -100,7 +100,7 @@ export function actionEffect(action: NetworkAction, unit: { id: string; portBase
         interrupts: `${RESTART_INTERRUPTS} The other nodes keep their data.`,
         loses: `the two databases of ${id}, the participant's and the validator app's, with all its ledger data and keys; its onboarding secret; and ${portBlock(unit?.portBase ?? null)}`,
         keeps:
-          `Its license, topology transactions, and party hostings remain on the synchronizer, and it is shown as departed. ` +
+          `Its license, topology transactions, and party hostings stay on the synchronizer, and it is shown as departed. ` +
           `Adding ${id === "the validator" ? "the same id" : id} again creates a new identity, and the SV then lists two licenses for that name.`,
       };
   }

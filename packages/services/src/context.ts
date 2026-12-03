@@ -42,8 +42,9 @@ export interface NetworkContext {
 // The user Sandtable acts as on every participant.
 export { ADMIN_USER } from "@sandtable/model";
 
-// Sandtable version recorded in the lock.
-export const SANDTABLE_VERSION = "0.0.0";
+// Sandtable version recorded in the lock. It equals the root package.json's version, which
+// test/version.test.ts checks.
+export const SANDTABLE_VERSION = "0.1.0";
 
 export function kindOf(kinds: UnitKinds, name: string): UnitKind {
   const kind = kinds[name];

@@ -54,8 +54,8 @@ export function LogPanel({ ctx, unit }: { ctx: WebContext; unit: UnitSnapshot })
           {shown.length === tail.length ? `${tail.length} lines` : `${shown.length} of ${tail.length} lines`}
           {hosts.length > 0 ? ` from ${hosts.join(", ")}` : ""}, the newest {MAX_TAIL_LINES} at most.{" "}
           {logs.updatedAt !== null ? `Read at ${clockTime(logs.updatedAt)}. ` : ""}
-          {follow ? `Following: reads again every ${FOLLOW_INTERVAL_MS / 1000} seconds.` : "Paused."}
-          {logs.status === "error" && logs.data ? ` The last read failed, so these are the last lines known: ${errorMessage(logs.error)}` : ""}
+          {follow ? `Following new lines every ${FOLLOW_INTERVAL_MS / 1000} seconds.` : "Paused."}
+          {logs.status === "error" && logs.data ? ` The last read failed, so these are the last known lines: ${errorMessage(logs.error)}` : ""}
           {tail.some((line) => line.unit === null) ? " Lines marked * come from the shared process and could not be tied to this unit." : ""}
         </p>
       }
@@ -96,7 +96,7 @@ export function LogPanel({ ctx, unit }: { ctx: WebContext; unit: UnitSnapshot })
               ))}
             </div>
           ) : shown.length === 0 ? (
-            <p className={styles.logEmpty}>{tail.length === 0 ? "No lines yet." : "No line matches the filter."}</p>
+            <p className={styles.logEmpty}>{tail.length === 0 ? "No lines yet." : "No lines match the filter."}</p>
           ) : (
             <ol className={styles.logLines}>
               {shown.map((line, index) => {

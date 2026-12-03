@@ -75,7 +75,7 @@ export function approveStatement(request: PendingRequest): string {
 }
 
 export const AUTO_APPROVE_TEXT =
-  "Its transactions run as soon as it sends them, without waiting for you, until Sandtable stops or you turn this off. Each one still shows below. For quick local testing only.";
+  "Its transactions run as soon as it sends them, without waiting for you, until Sandtable stops or you turn this off. Each one still shows under Transactions. Use it only for quick local testing.";
 
 export function transactionBadge(state: TransactionState): { label: string; tone: Tone } {
   switch (state) {
@@ -124,8 +124,8 @@ export function accountOptions(accounts: readonly WalletAccount[]): { value: str
 }
 
 export function dappState(dapp: ConnectedDapp): string {
-  if (!dapp.pickedUp) return "Approved; waiting for the dApp to pick up its connection";
-  if (dapp.streams === 0) return "Connected; no event stream open";
+  if (!dapp.pickedUp) return "Approved, waiting for the dApp to pick up its connection";
+  if (dapp.streams === 0) return "Connected, with no event stream open";
   return "Connected";
 }
 

@@ -314,7 +314,7 @@ function Overview({ collectors, onSelect }: { collectors: QueryResult<LedgerColl
       <RefreshNote query={collectors} />
       <Card
         title="Collectors"
-        description="One per participant unit, reading its updates as Sandtable's reader user. Pick a unit to see its updates and active contracts."
+        description="Each participant unit has one, which reads its updates as Sandtable's reader user. Pick a unit to see its updates and active contracts."
         flush
       >
         <Table
@@ -383,7 +383,7 @@ function UnitView({ ctx, location, search, collectors, aliases, go, openPrivacy 
             parties.status === "error"
               ? `The party list could not be read: ${errorMessage(parties.error)}`
               : party
-                ? "Updates this party witnessed. Trees are read with its filter."
+                ? "Updates this party witnessed, with each tree as this party sees it."
                 : undefined
           }
           value={selected}

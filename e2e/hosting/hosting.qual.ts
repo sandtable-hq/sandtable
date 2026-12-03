@@ -5,7 +5,8 @@
 //      confirmation, and bank-c with observation, threshold 1
 //   2. a transaction of treasury's, submitted on bank-a, reaches all three, and not the SV
 //   3. auditor, a user on bank-b with readAs treasury, reads as treasury there
-//   4. a submission as treasury from bank-b, its confirmation host, is refused by the node
+//   4. a submission as treasury from bank-b, its confirmation host, is refused by the node, by a
+//      user whose rights allow it, so the refusal is the node's hosting rule
 //   5. every host to confirmation and the threshold to 2: a plan of seed steps only, with no
 //      restart, and treasury can no longer submit, from any host
 //   6. back to bank-a alone: the seed puts the mapping back
@@ -15,11 +16,15 @@
 // the hello sample's, committed in samples/hello/daml. Assumptions about the nodes that nothing has
 // checked yet are marked "Assumes"; experiment E21 asks the same questions with the Admin API alone.
 //
+// Submissions go through the deploy route as ledger-api-user, which the seed grants act-as for the
+// parties it allocates. The first run (2026-12-02) had no such grant, and every submission got 403
+// with code NA, so the refusals below must not be that one. The codes they expect are the ones
+// experiments E21 and E22 got (spike findings F30, F31): a participant grants act-as for a party it
+// hosts with Confirmation, and refuses the submission at once.
+//
 // Assumes:
 //   - a participant that hosts a party with confirmation or observation lists it as local, so the
 //     party has no alias there but the deploy route accepts its id for actAs
-//   - the node refuses a submission from a confirmation host, and a submission at threshold 2, at
-//     once, rather than after the timeout; the codes are recorded in the test's output either way
 
 import assert from "node:assert/strict";
 import { copyFile, writeFile } from "node:fs/promises";
@@ -31,7 +36,7 @@ import { ledgerRoutes } from "@sandtable/feature-ledger/shared";
 import { permissionsRoutes } from "@sandtable/feature-permissions/shared";
 import { topologyRoutes } from "@sandtable/feature-topology/shared";
 import { buildNetworkFile, type SpecOptions } from "@sandtable/testkit";
-import { bringUp, waitForNetwork, waitUntil } from "../harness/control.ts";
+import { bringUp, bringUpPlans, waitForNetwork, waitUntil } from "../harness/control.ts";
 import { MINUTE, PLAN_TIMEOUT, openSuite, type Suite } from "../harness/suite.ts";
 
 const NETWORK = "qual-hosting";
@@ -131,12 +136,25 @@ async function submitAs(on: string, name: string): Promise<SubmitResponse> {
 
 const sees = (cell: VisibilityCell | undefined): boolean => cell?.kind === "sees";
 
+// A refusal by the node's hosting rules, with the code the experiments got, not by the user's rights.
+const NO_SUBMISSION_HOST = "NO_SYNCHRONIZER_ON_WHICH_ALL_SUBMITTERS_CAN_SUBMIT";
+
+function refusedByNode(response: SubmitResponse, what: string, code: string): void {
+  assert.equal(response.outcome, "rejected", JSON.stringify(response));
+  if (response.outcome !== "rejected") return;
+  console.log(`${what}: ${response.code ?? "no code"}, ${response.message.slice(0, 200)}`);
+  assert.notEqual(response.reason, "unauthorized", `refused for the user's rights, not by the hosting: ${JSON.stringify(response)}`);
+  assert.equal(response.code, code, JSON.stringify(response));
+}
+
 test("three validators come up, and the seed hosts treasury on all three with their permissions", async () => {
-  const plan = await bringUp(client(), PLAN_TIMEOUT);
-  assert.equal(plan.state, "done", failedSteps(plan));
+  // A network a previous run left stopped is started in a plan of its own, which applies the spec
+  // too: the hosting step is in whichever plan ran it.
+  const plans = await bringUpPlans(client(), PLAN_TIMEOUT);
+  for (const plan of plans) assert.equal(plan.state, "done", failedSteps(plan));
   assert.ok(
-    plan.steps.some((step) => step.id === "bank-a:seed-hosting" && step.state === "done"),
-    "bank-a's hosting step ran",
+    plans.some((plan) => plan.steps.some((step) => step.id === "bank-a:seed-hosting" && step.state === "done")),
+    `bank-a's hosting step ran: ${plans.map((plan) => plan.steps.map((step) => step.id).join(", ")).join(" | ")}`,
   );
   const network = await waitForNetwork(client(), "every unit to run", allRunning, 5 * MINUTE);
   for (const unit of VALIDATORS) {
@@ -156,12 +174,15 @@ test("a transaction of treasury's reaches every host, and not the SV", async () 
   assert.equal(created.outcome, "committed", JSON.stringify(created));
   if (created.outcome !== "committed") return;
   firstUpdate = created.update.header.updateId;
+  // Every host holds it, and the SV's participant has reached its record time, so its cell is
+  // decided: the first run of this test asked while the SV was behind and got "unknown".
   const deadline = Date.now() + SETTLE_MS;
   let cells: Record<string, VisibilityCell> = {};
+  const svDecided = (): boolean => Object.entries(cells).some(([unit, cell]) => !(VALIDATORS as readonly string[]).includes(unit) && cell.kind !== "unknown");
   for (;;) {
     const row = await client().call(ledgerRoutes.privacy, { params: { updateId: firstUpdate } });
     cells = Object.fromEntries(row.cells.map((cell) => [cell.unit, cell.cell]));
-    if (VALIDATORS.every((unit) => sees(cells[unit])) || Date.now() > deadline) break;
+    if ((VALIDATORS.every((unit) => sees(cells[unit])) && svDecided()) || Date.now() > deadline) break;
     await new Promise((resolve) => setTimeout(resolve, 3000));
   }
   for (const unit of VALIDATORS) assert.ok(sees(cells[unit]), `${unit} holds treasury's transaction: ${JSON.stringify(cells)}`);
@@ -176,9 +197,11 @@ test("the auditor on bank-b reads as treasury there", async () => {
 });
 
 test("a submission as treasury from bank-b, its confirmation host, is refused by the node", async () => {
-  const refused = await submitAs("bank-b", "from-confirmation-host");
-  assert.equal(refused.outcome, "rejected", JSON.stringify(refused));
-  if (refused.outcome === "rejected") console.log(`bank-b's submission as treasury: ${refused.code ?? "no code"}, ${refused.message.slice(0, 200)}`);
+  // Rights are the participant's own: bank-b's ledger-api-user gets act-as treasury there, so only
+  // the hosting can refuse.
+  const granted = await client().call(permissionsRoutes.grant, { body: { user: "ledger-api-user", on: "bank-b", rights: [`actAs:${party.treasury}`] } });
+  console.log(`bank-b grants ledger-api-user act-as treasury: ${JSON.stringify(granted).slice(0, 200)}`);
+  refusedByNode(await submitAs("bank-b", "from-confirmation-host"), "bank-b's submission as treasury", NO_SUBMISSION_HOST);
 });
 
 test("every host to confirmation and threshold 2: seed steps only, no restart, and treasury cannot submit", async () => {
@@ -191,10 +214,8 @@ test("every host to confirmation and threshold 2: seed steps only, no restart, a
     `only seed steps: ${plan.steps.map((step) => step.id).join(", ")}`,
   );
   await hostingBecomes({ threshold: 2, hosts: ["bank-a confirmation", "bank-b confirmation", "bank-c confirmation"] });
-  const refused = await submitAs("bank-a", "at-threshold-2");
-  assert.equal(refused.outcome, "rejected", JSON.stringify(refused));
-  if (refused.outcome === "rejected")
-    console.log(`bank-a's submission as treasury at threshold 2: ${refused.code ?? "no code"}, ${refused.message.slice(0, 200)}`);
+  // Every host confirms only, so no host can submit; E22 got this code for the same hosting.
+  refusedByNode(await submitAs("bank-a", "at-threshold-2"), "bank-a's submission as treasury at threshold 2", NO_SUBMISSION_HOST);
 });
 
 test("back to bank-a alone: the seed puts the mapping back", async () => {

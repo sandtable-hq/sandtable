@@ -1,57 +1,56 @@
 # Install
 
-Run Sandtable from a checkout of its repository, with the `sandtable` command set up as below. An npm package, `@ericnordelo/sandtable`, is built from the repository, but it is not published yet.
+Install Sandtable from a release: each one is an npm package attached to a GitHub release of the private `sandtable-hq/sandtable` repository, so you need read access to it. To work on Sandtable itself, run it from a checkout instead, as [From a checkout](#from-a-checkout) describes.
 
 ## Requirements
 
 | What | Version | Why |
 | --- | --- | --- |
 | Node | 22.18 or newer | Runs the CLI, the daemon, and the MCP server |
-| Docker with Compose | Compose 2.26 or newer | Runs the network. Not needed for the demo or `check` |
+| Docker with Compose | Compose 2.26 or newer | Runs the network. Not needed for `check` or the demo |
 | Memory for Docker | About 5 GB for an SV and one validator, plus about 0.3 GB per further validator | Docker Desktop's VM must have it. See [Memory](#memory) |
-| Disk | Several gigabytes | For the Splice and Canton images |
+| Disk | Several gigabytes | For the Splice and Canton images, which the first start pulls |
+| `dpm` | The one your Daml project uses | Builds your own Daml projects, and watch mode runs it. The hello sample ships its DAR built, so it needs none |
 
-The reference machine is an Apple M1 Pro with 16 GB of memory, with 7.65 GiB given to Docker. macOS is the platform Sandtable is built on; the daemon and the web UI should run on Linux too.
+The reference machine is an Apple M1 Pro with 16 GB of memory, of which 7.65 GiB is given to Docker. Sandtable is built and tested on macOS. The daemon and the web UI should also run on Linux.
 
-## From a checkout
+## From a release
 
-Node runs the TypeScript sources directly, with no build step:
-
-```sh
-git clone <the repository's address> sandtable
-cd sandtable
-npm install
-```
-
-`npm install` installs the few packages Sandtable depends on, such as React, Vite, zod, and the gRPC libraries. `dependency-allowlist.json` lists them all. Everything else is written in the repository.
-
-The daemon serves the web UI from `apps/web/dist` when it exists. Build it once, and again after you pull changes to the UI:
+The releases page of `sandtable-hq/sandtable` lists each version with its package, `sandtable-hq-sandtable-<version>.tgz`. Download it from the page, or with the GitHub CLI:
 
 ```sh
-npm run build -w apps/web
+gh release download v<version> --repo sandtable-hq/sandtable --pattern '*.tgz'
 ```
 
-Without it, the daemon serves only its API, and you can run the UI's dev server instead. See [Opening the UI](../ui/opening.md). When the build is older than the UI's sources, the daemon and `sandtable start` say so when they start.
+Then install it globally:
+
+```sh
+npm install -g ./sandtable-hq-sandtable-<version>.tgz
+```
+
+The package gives you two commands: `sandtable`, and `sandtable-mcp`, which coding agents start (see [Connect an agent](../agents/mcp.md)). It holds the CLI, the daemon, the MCP server, the web UI, these docs, the stack manifests, the presets, and the hello sample.
+
+`sandtable docs` opens these docs in your browser, from the copy in the package, so they always describe the version you installed and need no network connection. `sandtable docs start/first-network` opens a page, and `--print` prints the address instead of opening it.
+
+To try the hello sample, copy it out of the package into a folder of your own, because Sandtable keeps a network's state next to its spec. Then check it and start it:
+
+```sh
+cp -R "$(npm root -g)/@sandtable-hq/sandtable/samples/hello" hello
+sandtable check hello   # checks the spec and its DAR, without starting anything
+sandtable start hello
+```
+
+[Your first network](first-network.md) walks through what happens next.
+
+To update, install the next release's file the same way. To remove Sandtable, first run `sandtable down` in each network's folder while Sandtable runs, because uninstalling leaves the network's containers running. Then run `npm uninstall -g @sandtable-hq/sandtable`.
+
+> **Warning** The npm package named `sandtable` is an unrelated project that also installs a `sandtable` command. If both are installed globally, they replace each other's command, so uninstall that one. For the same reason, `npx sandtable` runs the other project.
 
 ## The sandtable command
 
-Every page of these docs runs the CLI as `sandtable`. Make that command run your checkout's CLI with an alias. Run this in the repository's root, and add the line it prints to your shell's profile (`~/.zshrc` or `~/.bashrc`) to keep it:
+Every page of these docs runs the CLI as `sandtable`. The package installs that command. In a checkout, you set it up as an alias, as below.
 
-```sh
-echo "alias sandtable=\"node --disable-warning=ExperimentalWarning $PWD/apps/cli/src/main.ts\""
-```
-
-Then:
-
-```sh
-sandtable help
-sandtable check samples/hello   # checks the hello sample's spec and DAR, without starting anything
-sandtable start samples/hello   # starts it: run from the repository's root
-```
-
-`sandtable start <folder>` takes a project folder with a `sandtable.json`, or the spec file itself. It checks the spec, starts Sandtable's daemon for the folder and stays in the foreground, prints the address of the web UI, and brings the network up once you approve the plan. Ctrl-C stops Sandtable; the network's containers keep running. [Your first network](first-network.md) walks through it. The hello sample is described in `samples/hello/README.md`.
-
-> **Warning** Do not run `npx sandtable` outside the repository. Inside it, `npx` finds the checkout's CLI. Anywhere else it downloads the npm package named `sandtable`, which is an unrelated project. Sandtable's package is `@ericnordelo/sandtable`.
+`sandtable start <folder>` takes a project folder with a `sandtable.json`, or the spec file itself. It checks the spec, starts Sandtable's daemon for the folder, and stays in the foreground. It then prints the address of the web UI and brings the network up once you approve the plan. Ctrl-C stops Sandtable, and the network's containers keep running.
 
 To run the daemon by itself for a project, without bringing the network up:
 
@@ -59,28 +58,53 @@ To run the daemon by itself for a project, without bringing the network up:
 sandtable daemon --root my-net
 ```
 
-It runs in the foreground, prints the address of the UI, and stops on Ctrl-C. Every flag goes to the daemon. When no daemon runs, `sandtable status` and the other commands print this command, and the daemon's full path for starting it with Node directly. The daemon is also `node apps/daemon/src/main.ts`, and the MCP server that coding agents start is `node apps/mcp/src/main.ts` (see [Connect an agent](../agents/mcp.md)).
+It runs in the foreground, prints the address of the UI, and stops on Ctrl-C. Every flag you pass goes to the daemon. When no daemon is running, `sandtable status` and the other commands print this command, along with the daemon's full path so you can start it with Node directly.
+
+## From a checkout
+
+To work on Sandtable, run it from a checkout of the repository. Node runs the TypeScript sources directly, with no build step:
+
+```sh
+git clone https://github.com/sandtable-hq/sandtable.git
+cd sandtable
+npm install
+```
+
+`npm install` installs the few packages Sandtable depends on, such as React, Vite, zod, and the gRPC libraries, and `dependency-allowlist.json` lists them all. Everything else is written in the repository itself.
+
+The daemon serves the web UI from `apps/web/dist` when that folder exists. Build it once, and build it again whenever you pull changes to the UI:
+
+```sh
+npm run build -w apps/web
+```
+
+Without the build, the daemon serves only its API, and you can run the UI's dev server instead. See [Opening the UI](../ui/opening.md). If the build is older than the UI's sources, the daemon and `sandtable start` point that out when they start.
+
+Set up an alias that makes `sandtable` run your checkout's CLI. Run this in the repository's root, and add the line it prints to your shell's profile (`~/.zshrc` or `~/.bashrc`) to keep the alias:
+
+```sh
+echo "alias sandtable=\"node --disable-warning=ExperimentalWarning $PWD/apps/cli/src/main.ts\""
+```
+
+Then, from the repository's root:
+
+```sh
+sandtable help
+sandtable check samples/hello   # checks the hello sample's spec and DAR, without starting anything
+sandtable start samples/hello
+```
+
+`samples/hello/README.md` describes the hello sample. Inside the repository, `npx sandtable` finds the checkout's CLI. You can also run the daemon as `node apps/daemon/src/main.ts`, and the MCP server as `node apps/mcp/src/main.ts`.
+
+To build the package a release ships, see [Build the package](../contributing/repository.md#build-the-package).
 
 ## Sandtable's home
 
-When a spec names a DAR by URL, `sandtable start` and `sandtable check` download it once and keep it, by its sha256, in `~/Sandtable/cache/sha256`. Set `SANDTABLE_HOME` to keep it elsewhere. Nothing else is written there. See [Seed](../concepts/seed.md#dars).
-
-## The npm package
-
-`npm run package` builds the package, `@ericnordelo/sandtable`, into `release/ericnordelo-sandtable-<version>.tgz`: the CLI, the daemon, and the MCP server compiled to JavaScript, the web UI, the stack manifests, the presets, and the hello sample in `samples/hello`. Installed, it gives two commands, `sandtable` and `sandtable-mcp`, and behaves as a checkout does. It is not published yet: until it is, install the tarball itself, with `npm install -g ./release/ericnordelo-sandtable-<version>.tgz`. Once it is, `npm install -g @ericnordelo/sandtable` installs it, and `npx @ericnordelo/sandtable <command>` runs `sandtable` without installing it. Copy a sample out of the package into a folder of your own before you start it:
-
-```sh
-cp -R "$(npm root -g)/@ericnordelo/sandtable/samples/hello" hello
-sandtable start hello
-```
-
-If the unrelated `sandtable` package is installed globally too, the two `sandtable` commands replace each other. Uninstall one of them.
-
-To build the package yourself, see [Build the package](../contributing/repository.md#build-the-package).
+When a spec names a DAR by URL, `sandtable start` and `sandtable check` download it once and store it under its sha256 in `~/Sandtable/cache/sha256`. Set `SANDTABLE_HOME` to keep it somewhere else. The cache is the only thing written there. See [Seed](../concepts/seed.md#dars).
 
 ## Memory
 
-In the shared layout, Sandtable estimates 4200 MiB for the SV and the shared processes, plus 300 MiB for each running validator. Measured at idle on the reference machine:
+In the shared layout, Sandtable estimates 4200 MiB for the SV and the shared processes, plus 300 MiB for each running validator. On the reference machine, networks used this much memory at idle:
 
 | Network | Memory |
 | --- | --- |
@@ -88,7 +112,7 @@ In the shared layout, Sandtable estimates 4200 MiB for the SV and the shared pro
 | SV and 3 validators | 4.7 GB |
 | SV and 10 validators | 6.3 to 6.9 GB |
 
-Before it starts anything, the daemon checks that Docker answers, that Compose is new enough, that Docker has the memory the network needs, and that the network's ports are free. If one fails, nothing starts, and the plan says why. Give Docker more memory in Docker Desktop's settings if it asks for it.
+Before it starts anything, the daemon checks that Docker answers, that Compose is new enough, that Docker has the memory the network needs, and that the network's ports are free. If any of these checks fails, nothing starts, and the plan says why. If the plan asks for more memory, give Docker more in Docker Desktop's settings.
 
 > **Tip** `sandtable estimate <validators>` prints the estimate for a number of running validators against what Docker has, before you add them.
 

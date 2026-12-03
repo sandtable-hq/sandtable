@@ -94,6 +94,15 @@ export function requiredTimestamp(from: WireObject, key: string, where: string):
   return value;
 }
 
+// The other way, for requests: a google.protobuf.Timestamp from an RFC 3339 UTC time with up to
+// nanoseconds, exactly, as a time read from a node comes back.
+export function timestampToWire(iso: string): { seconds: string; nanos: number } {
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?Z$/.exec(iso);
+  const millis = match === null ? Number.NaN : new Date(`${match[1]}Z`).getTime();
+  if (match === null || Number.isNaN(millis)) throw new RangeError(`not an RFC 3339 time in UTC: ${iso}`);
+  return { seconds: String(millis / 1000), nanos: Number((match[2] ?? "").padEnd(9, "0")) };
+}
+
 // A google.protobuf.Duration field in whole seconds. Null when it is unset.
 export function durationSeconds(from: WireObject, key: string, where: string): number | null {
   const value = message(from, key, where);

@@ -73,7 +73,7 @@ export function UnitPanel({ ctx, unit, network, plans, onClose, onAction, onPlan
           {unit.activity ? <p className={styles.text}>{presentActivity(unit.activity).meaning}</p> : null}
           {!isUnitStatus(unit.status) ? (
             <p className={styles.text}>
-              The model does not list “{unit.status}” for a unit. In the shared layout it describes the shared processes: see their status above the picture.
+              “{unit.status}” is not a unit status in the model. In the shared layout it describes the shared processes, whose status shows above the picture.
             </p>
           ) : null}
         </div>
@@ -81,8 +81,8 @@ export function UnitPanel({ ctx, unit, network, plans, onClose, onAction, onPlan
         <KeyValue
           items={[
             { label: "Intent", value: intentLabel(unit, network.layout) },
-            { label: "In the spec", value: unit.inSpec ? "yes" : "no: it keeps running until its removal is approved" },
-            { label: "Runs in", value: unit.hosts.length > 0 ? unit.hosts.join(", ") : "nothing: left out of the running configuration" },
+            { label: "In the spec", value: unit.inSpec ? "yes" : "no, and it keeps running until its removal is approved" },
+            { label: "Runs in", value: unit.hosts.length > 0 ? unit.hosts.join(", ") : "nothing, since it is left out of the running configuration" },
             { label: "Ports", value: portRange(unit), mono: unit.portBase !== null },
             {
               label: "Instance",
@@ -130,8 +130,8 @@ export function UnitPanel({ ctx, unit, network, plans, onClose, onAction, onPlan
             </div>
             {blocked ? <p className={styles.text}>{blocked}</p> : null}
             <p className={styles.footnote}>
-              Each asks first and says what it interrupts or deletes. Parking, bringing back, and removing run nothing until you approve their plan. Taking
-              offline and bringing online restart nothing, so they run once you confirm.
+              Each action asks first and says what it interrupts or deletes. Parking, bringing back, and removing make a plan that runs only after you approve
+              it. Taking offline and bringing online restart nothing, so they run as soon as you confirm.
             </p>
           </Section>
         ) : null}
@@ -163,11 +163,11 @@ function Endpoints({ unit }: { unit: UnitSnapshot }) {
       {open.length > 0 ? (
         <Callout tone="warn" title={`${joinNames(open.map((o) => endpointLabel(o.endpoint)))} ${open.length === 1 ? "has" : "have"} no auth`}>
           Anyone on this machine can call {open.length === 1 ? "it" : "them"} without a token. {open.length === 1 ? "It listens" : "They listen"} on 127.0.0.1
-          only. This is how upstream ships the Admin API.
+          only. Upstream ships the Admin API this way.
         </Callout>
       ) : null}
       {unit.endpoints.length === 0 ? (
-        <p className={styles.muted}>None yet: a unit publishes its endpoints once it is created.</p>
+        <p className={styles.muted}>None yet. A unit publishes its endpoints once it is created.</p>
       ) : (
         <ul className={styles.endpoints}>
           {unit.endpoints.map((endpoint) => (
@@ -213,7 +213,7 @@ function Token({ ctx, unit }: { ctx: WebContext; unit: UnitSnapshot }) {
           </div>
           <p className={styles.footnote}>
             An admin token for this unit’s Ledger API, for the audience <code className={styles.inlineCode}>{token.audience}</code>. It is signed with
-            upstream’s public secret: it tells users apart, it does not keep anyone out. Never point this network at anything of real value.
+            upstream’s public secret, so it tells users apart but does not keep anyone out. Never point this network at anything of real value.
           </p>
         </>
       ) : env.status === "error" ? (
@@ -231,7 +231,7 @@ function Token({ ctx, unit }: { ctx: WebContext; unit: UnitSnapshot }) {
         </Callout>
       ) : env.data ? (
         <div className={styles.note}>
-          <p className={styles.muted}>None yet: the daemon lists a token for a unit once it is created.</p>
+          <p className={styles.muted}>None yet. The daemon lists a token for a unit once the unit is created.</p>
           <Button size="sm" variant="ghost" icon="refresh" onClick={env.refetch} busy={env.fetching}>
             Look again
           </Button>

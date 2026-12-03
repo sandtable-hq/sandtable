@@ -82,7 +82,7 @@ test("badges, times, and links", () => {
   );
   assert.equal(
     dappState({ id: "x", origin: null, connectedAt: "", primary: "p", autoApprove: false, pickedUp: false, streams: 0 }),
-    "Approved; waiting for the dApp to pick up its connection",
+    "Approved, waiting for the dApp to pick up its connection",
   );
 });
 

@@ -32,6 +32,20 @@ export const ADMIN_SERVICES = {
     name: "com.digitalasset.canton.admin.participant.v30.TrafficControlService",
     file: "com/digitalasset/canton/admin/participant/v30/traffic_control_service.proto",
   },
+  // The SV's sequencer: each event's traffic, and every member's (milestone M5, phase T1).
+  sequencerTraffic: {
+    name: "com.digitalasset.canton.sequencer.admin.v30.SequencerTrafficInspectionService",
+    file: "com/digitalasset/canton/sequencer/admin/v30/sequencer_traffic_inspection_service.proto",
+  },
+  sequencerAdmin: {
+    name: "com.digitalasset.canton.sequencer.admin.v30.SequencerAdministrationService",
+    file: "com/digitalasset/canton/sequencer/admin/v30/sequencer_administration_service.proto",
+  },
+  // The SV's mediator: its verdicts, with each view's hash and informees (milestone M5, phase T1).
+  mediatorInspection: {
+    name: "com.digitalasset.canton.mediator.admin.v30.MediatorInspectionService",
+    file: "com/digitalasset/canton/mediator/admin/v30/mediator_inspection_service.proto",
+  },
 } as const;
 
 export type AdminService = keyof typeof ADMIN_SERVICES;
@@ -51,6 +65,8 @@ export interface AdminDefinitions {
   dir: string;
   // Throws NodeError "protocol" when the protos do not define the method.
   method(service: AdminService, name: string): MethodDefinition<object, object>;
+  // The same, for a method that answers with a stream of messages.
+  streamMethod(service: AdminService, name: string): MethodDefinition<object, object>;
 }
 
 export async function importRoots(dir: string): Promise<string[]> {
@@ -82,6 +98,13 @@ export async function loadAdminDefinitions(dir: string): Promise<AdminDefinition
       const method = found !== undefined && !("format" in found) ? found[name] : undefined;
       if (method === undefined || method.requestStream || method.responseStream)
         throw new NodeError("protocol", `the protos in ${dir} define no unary ${ADMIN_SERVICES[service].name}/${name}`, "BAD_PROTOS");
+      return method as MethodDefinition<object, object>;
+    },
+    streamMethod(service, name) {
+      const found = definition[ADMIN_SERVICES[service].name];
+      const method = found !== undefined && !("format" in found) ? found[name] : undefined;
+      if (method === undefined || method.requestStream || !method.responseStream)
+        throw new NodeError("protocol", `the protos in ${dir} define no server-streaming ${ADMIN_SERVICES[service].name}/${name}`, "BAD_PROTOS");
       return method as MethodDefinition<object, object>;
     },
   };

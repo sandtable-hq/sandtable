@@ -7,7 +7,7 @@ Coding agents such as Claude Code and Cursor can use Sandtable through the Model
 - A daemon running for your project. See [Getting started](../start/first-network.md).
 - An MCP client that can start a local server. Claude Code, Cursor, Claude Desktop, VS Code, and most others can.
 
-Sandtable's MCP server runs on your machine and talks only to your daemon. What the agent reads through it goes to the agent's model, as anything else the agent reads does, so treat it like the rest of your project.
+Sandtable's MCP server runs on your machine and talks only to your daemon. Whatever the agent reads through it goes to the agent's model, like anything else the agent reads, so treat that data like the rest of your project.
 
 ## 1. Create a token for the agent
 
@@ -15,10 +15,10 @@ Open the **Agents** screen and choose **Connect an agent**. Give the agent a nam
 
 | Access | What the agent can do |
 | --- | --- |
-| Read | Read status, plans, logs, the ledger, topology, and permissions. It changes nothing. |
+| Read | Read-only access to status, plans, logs, the ledger, topology, and permissions. |
 | Read and operate | Also change the network, deploy DARs, submit commands, and approve plans. Before it approves a step, it is told what the step interrupts or loses, and asked to check with you. |
 
-Choose **Create token**. The screen shows the token and the setup your client needs. Copy it now: the token is not shown again. Sandtable keeps only a hash of it.
+Choose **Create token**, and the screen shows the token and the setup your client needs. Copy the token now, because it is not shown again and Sandtable keeps only a hash of it.
 
 You can do the same from a terminal:
 
@@ -26,7 +26,7 @@ You can do the same from a terminal:
 sandtable agents add claude-code --access read --root my-net
 ```
 
-It prints the token, the command for Claude Code, and the JSON other clients take.
+The command prints the token, the command for Claude Code, and the JSON other clients take.
 
 ## 2. Add the server to your client
 
@@ -38,7 +38,7 @@ The Agents screen shows a command like this one, with your paths and token fille
 claude mcp add --transport stdio sandtable --env SANDTABLE_AGENT_TOKEN=sta_… -- /usr/local/bin/node --disable-warning=ExperimentalWarning /path/to/sandtable/apps/mcp/src/main.ts --root /path/to/my-net --network my-net
 ```
 
-Run it in a terminal, in the folder you use Claude Code from. Claude Code keeps the server in your own settings, not in the repository. Check it with `claude mcp list`.
+Run it in a terminal, in the folder you use Claude Code from. Claude Code keeps the server in your own settings, outside the repository, and you can check it with `claude mcp list`.
 
 ### Other clients
 
@@ -63,9 +63,9 @@ Most clients read an `mcpServers` object from a JSON file, such as `~/.cursor/mc
 }
 ```
 
-> **Note** A file that holds a token is a secret. Keep it out of version control.
+> **Note** A file that holds a token is a secret, so keep it out of version control.
 
-The setup names the Node that runs your daemon, so a client started from a desktop app finds it even when `node` is not on its path. It names the MCP server that comes with that daemon by its full path: `apps/mcp/src/main.ts` in a checkout, and `apps/mcp/src/main.js` inside the npm package when you run Sandtable from the installed package. The package also installs the server as the command `sandtable-mcp`.
+The setup names the Node that runs your daemon, so a client started from a desktop app finds it even when `node` is not on its path. It also gives the full path of the MCP server that comes with that daemon. That path is `apps/mcp/src/main.ts` in a checkout and `apps/mcp/src/main.js` inside the npm package when you run Sandtable from the installed package. The package also installs the server as the command `sandtable-mcp`.
 
 ## 3. Try it
 
@@ -74,6 +74,7 @@ Ask your agent something like:
 - "What is running on my Canton network?" It calls `network_status`.
 - "Show the last transactions on bank-a, and who saw each one." It calls `ledger_updates` and `ledger_privacy`.
 - "Which parties can act as alice?" It calls `permissions_party_access`.
+- "How do I host a party on two validators?" It calls `docs_search`, then `docs_read` for the section it found.
 
 With operate access:
 
@@ -82,20 +83,21 @@ With operate access:
 
 ## Changes and approvals
 
-Every change to the network becomes a plan, as it does in the UI and the CLI. Safe steps start at once. Steps that interrupt nodes or delete data wait for approval.
+Every change to the network becomes a plan, as it does in the UI and the CLI. Safe steps start at once, and steps that interrupt nodes or delete data wait for approval.
 
-An agent approves in two calls. The first call to `approve_plan` approves nothing: it lists each step with what it interrupts or loses, and returns a short confirmation code. The agent is told to tell you, and to call again with the code only once you agree. The code covers the plan, its revision, and the steps, so an approval always matches what you were told.
+An agent approves in two calls. The first call to `approve_plan` approves nothing. It lists each step with what it interrupts or loses and returns a short confirmation code. The agent is told to tell you about those steps and to call again with the code only once you agree. Because the code covers the plan, its revision, and the steps, an approval always matches what you were told.
 
 Most MCP clients also ask you before an agent runs a tool that changes things.
 
 ## What the agent can use
 
-- **Core tools**: `network_status`, `network_env`, `mint_token`, `list_plans`, `get_plan`, `unit_logs`, `change_network`, `plan_from_spec`, `approve_plan`, `decide_step`, and `cancel_plan`. `network_env` gives the [connection contract](../apps/connect.md) as JSON, a dotenv file, or shell lines. `network_status` and `network_env` take `app`, for one app's validators and its part of the contract, and so does every tool that lists things, as the CLI's `--app` does. `mint_token` gives a Ledger API token for a user on a unit, so it is offered only to agents with operate access: a token carries that user's rights.
+- **Core tools**: `network_status`, `network_env`, `mint_token`, `list_plans`, `get_plan`, `unit_logs`, `change_network`, `plan_from_spec`, `approve_plan`, `decide_step`, and `cancel_plan`. `network_env` gives the [connection contract](../apps/connect.md) as JSON, a dotenv file, or shell lines. `network_status` and `network_env` take `app` to narrow their answer to one app's validators and its part of the contract, as the CLI's `--app` does, and so does every tool that lists things. `mint_token` gives a Ledger API token for a user on a unit. Because a token carries that user's rights, `mint_token` is offered only to agents with operate access.
+- **Documentation tools**: `docs_search` finds the sections of these docs that answer a question, and `docs_read` reads a page or one of its sections, or lists every page. They serve the docs of the Sandtable the server runs from, so they match your version, and they work even when no daemon is running. An agent looks up how to write `sandtable.json` or an app spec here, in [sandtable.json fields](../reference/spec-fields.md) and [App spec fields](../reference/app-spec-fields.md), instead of guessing.
 - **One tool per CLI command** of each feature, such as `deploy_dar` for `sandtable deploy dar`, `ledger_updates` for `sandtable updates`, and `network_add` for `sandtable add`.
 
 An agent with read access is offered only the tools that read. The [MCP tools reference](tools.md) lists every tool and its arguments.
 
-When the agent connects, the server also tells it what Sandtable is: that the network is declared in `sandtable.json` and its app specs, including a party hosted on several validators, that every change becomes a plan and how approvals work, that the wallet's connections and transactions are yours to approve on the Wallet screen, and the access its token has.
+When the agent connects, the server also tells it what Sandtable is. It says that the network is declared in `sandtable.json` and its app specs, including a party hosted on several validators. It also explains that every change becomes a plan and how approvals work, and asks the agent to look up a file's format or a workflow with the documentation tools before guessing. Last, it says that the wallet's connections and transactions are yours to approve on the Wallet screen, and which access the agent's token has.
 
 ## When something goes wrong
 
@@ -110,6 +112,6 @@ The agent reads what went wrong from the tool's answer, and usually tells you.
 
 ## How it works
 
-- The MCP server is `apps/mcp`. Your client starts it and talks to it over standard input and output. It speaks every current version of MCP.
-- On every call it reads `.sandtable/<network>/daemon.json` to find the daemon, so a daemon restarted on another port is found again. It calls the daemon's [HTTP API](../api/guide.md) with the agent's token, never your session token.
+- The MCP server is `apps/mcp`. Your client starts it and talks to it over standard input and output, and it speaks every current version of MCP.
+- On every call, the server reads `.sandtable/<network>/daemon.json` to find the daemon, so it finds the daemon again after a restart on another port. It calls the daemon's [HTTP API](../api/guide.md) with the agent's token and never with your session token.
 - The daemon checks the token and holds the agent to its access. See [Agent access and tokens](access.md).

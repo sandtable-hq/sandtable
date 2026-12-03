@@ -70,7 +70,7 @@ export function ContractPage({ ctx, unit, party, contractId, template, units }: 
             href={`${nav.base}${PRIVACY_PATH}${privacySearch([createdIn.updateId, ...(archivedIn ? [archivedIn.updateId] : [])])}`}
             onNavigate={nav.navigate}
           >
-            Privacy view: who saw it
+            Privacy view
           </ButtonLink>
         ) : null}
         <Button size="sm" icon="refresh" variant="secondary" busy={query.fetching} onClick={query.refetch}>
@@ -147,11 +147,11 @@ export function ContractPage({ ctx, unit, party, contractId, template, units }: 
               />
             </div>
           </Card>
-          <Card title="Fields" level={3} description="The contract's arguments, as it was created.">
+          <Card title="Fields" level={3} description="The arguments the contract was created with.">
             {created ? (
               <DecodedView decoded={decodeArguments(created.payload, templateTypes, nav.isParty)} raw={created.payload} unit={unit} source={source} />
             ) : (
-              <p className={styles.muted}>Not known: the transaction that created it was not found.</p>
+              <p className={styles.muted}>Not known, because the transaction that created it was not found.</p>
             )}
           </Card>
           <Card title="Lifecycle" level={3} description="Every event on the contract the node returned, oldest first.">
@@ -274,7 +274,7 @@ export function Coverage({ coverage, unit }: { coverage: SearchCoverage; unit: s
     return (
       <p className={styles.muted}>
         Searched {unit}'s updates{range === null ? "" : ` from offset ${range.from} to ${range.to}`}
-        {template === null ? "" : ` that touch ${templateName(template)}`}: {read} read from the node, as Sandtable's index pointed to them.
+        {template === null ? "" : ` that touch ${templateName(template)}`}. Sandtable's index pointed to {read} of them, which were read from the node.
       </p>
     );
   return (
@@ -332,7 +332,7 @@ function WhoSees({ ctx, unit, contractId, updateId }: { ctx: WebContext; unit: s
     <Card
       title="Who sees it"
       level={3}
-      description="Each participant's node, asked for the transaction that created it, as the privacy view asks."
+      description="Asks each participant's node for the transaction that created it, as the privacy view does."
       flush
       actions={
         <Button size="sm" icon="refresh" variant="secondary" busy={query.fetching} onClick={query.refetch}>
