@@ -43,7 +43,7 @@ Select a step on the board, or a column of the matrix, to see it under the board
 **Transactions**, at the top of the board, opens the Live view with every transaction Sandtable matched to a step of the workflow. Each step tag in the Live view links back to its step here.
 ## Who sees what
 
-The matrix has a row per role and a column per step. A step with legs has a column for its root action and one for each leg, grouped under its title. A filled dot marks the role that acts, a ring marks a role expected to see the column, and a dash marks one that does not. This is what the spec expects, and it says which participant should hold which part of each transaction.
+The matrix has a row per role and a column per step. A step with legs has a column for its root action, named after its choice or template, and one for each leg, grouped under its title. The root action's column covers the whole transaction: who submits it, and who is expected to see any part of it. A workflow with more than four columns gets the matrix full width, under the step's details. A filled dot marks the role that acts, a ring marks a role expected to see the column, and a dash marks one that does not. This is what the spec expects, and it says which participant should hold which part of each transaction.
 
 ## Problems
 

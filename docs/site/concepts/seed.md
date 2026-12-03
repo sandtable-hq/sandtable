@@ -79,7 +79,7 @@ A user names its validator and a list of rights, and party rights name aliases h
 
 ## DARs
 
-A DAR entry names a file, relative to `sandtable.json`, and the validators to upload it to. Its packages are vetted on upload, and the lock records the file's checksum and its main package. With the daemon's `--frozen` flag, a plan refuses a DAR whose bytes differ from the lock instead of updating the lock.
+A DAR entry names a file and the validators to upload it to. The path is relative to the file that lists it: `sandtable.json` for the network spec's own seed, and the app spec for an app's, as its workflow paths are, so an app's folder keeps working wherever the network spec names it from. When the file is missing, `sandtable check` names the file that lists it, the path as written there, and the full path it looked for. Its packages are vetted on upload, and the lock records the file's checksum and its main package. With the daemon's `--frozen` flag, a plan refuses a DAR whose bytes differ from the lock instead of updating the lock.
 
 An entry may also give the file's `sha256`, and then `sandtable check`, `sandtable start`, and the seed refuse a file with any other checksum.
 

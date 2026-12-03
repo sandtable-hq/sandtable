@@ -2,7 +2,7 @@
 // under Node: the web app's TypeScript program has no Node types, so tests cannot sit in web/.
 // Nothing here touches the DOM or React.
 
-import type { ActiveContract, AppFilter, CollectorState, LedgerEvent, LedgerUpdate, UpdateHeader } from "@sandtable/model";
+import type { ActiveContract, AppFilter, CollectorState, LedgerEvent, LedgerUpdate, UpdateHeader, UpdateKind } from "@sandtable/model";
 import type { LedgerCollectorStatus, UnitUpdateResult } from "./routes.ts";
 
 // The UI kit's tones and glyph shapes, by name. shared/ cannot import packages/ui.
@@ -555,12 +555,19 @@ export function partiesOfUpdate(update: Pick<LedgerUpdate, "header" | "events">)
 }
 
 // The apps an update belongs to (model apps.ts): those whose validators it was seen on, and those
-// whose parties it names. Two or more: it is between them.
+// whose parties it names. Two or more: it is between them. A topology update, such as a party's
+// hosting, reaches every participant, so only the parties it names say whose it is.
 export function appsOfUpdate(
   filter: Pick<AppFilter, "appsOf">,
-  seen: { units: readonly string[]; parties?: readonly string[]; updates?: readonly Pick<LedgerUpdate, "header" | "events">[] },
+  seen: {
+    units: readonly string[];
+    parties?: readonly string[];
+    updates?: readonly Pick<LedgerUpdate, "header" | "events">[];
+    kind?: UpdateKind;
+  },
 ): string[] {
-  return filter.appsOf({ units: seen.units, parties: [...(seen.parties ?? []), ...(seen.updates ?? []).flatMap(partiesOfUpdate)] });
+  const topology = seen.kind === "topology" || (seen.updates ?? []).some((update) => update.header.kind === "topology");
+  return filter.appsOf({ units: topology ? [] : seen.units, parties: [...(seen.parties ?? []), ...(seen.updates ?? []).flatMap(partiesOfUpdate)] });
 }
 
 // The words for an update's apps: "DEX", or "between Token registry and DEX". Null for none.

@@ -133,6 +133,60 @@ test("check: a v2 network, with an app spec by path and one by URL that it downl
   assert.match(clash.err, /registry\/sandtable.app.json validators.0.id: validator id "registry" is also declared in sandtable.json/);
 });
 
+test("check: a DAR an app spec lists is relative to that app spec, and its problem names the file, the path as written, and where Sandtable looked", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "st-cli-dars-"));
+  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  const app = (id: string, path: string) => ({
+    apiVersion: "sandtable-app/v1",
+    app: id,
+    synchronizer: "global",
+    validators: [{ id }],
+    seed: { dars: [{ path, on: [id] }] },
+  });
+  await mkdir(join(dir, "network"));
+  await mkdir(join(dir, "registry"));
+  await mkdir(join(dir, "wallet", "spec"), { recursive: true });
+  await writeFile(
+    join(dir, "network", "sandtable.json"),
+    JSON.stringify({
+      apiVersion: "sandtable/v2",
+      name: "tokens",
+      stack: "splice-0.10.3",
+      synchronizer: { id: "global" },
+      apps: [{ path: "../registry/sandtable.app.json" }, { path: "../wallet/spec/sandtable.app.json" }],
+    }),
+  );
+  // One DAR, written by each app spec relative to itself.
+  await writeFile(join(dir, "registry", "sandtable.app.json"), JSON.stringify(app("registry", "../dars/app.dar")));
+  await writeFile(join(dir, "wallet", "spec", "sandtable.app.json"), JSON.stringify(app("wallet", "../../dars/app.dar")));
+  const run = async (): Promise<{ code: number; out: string; err: string }> => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runCli(["check", join(dir, "network")], {
+      cwd: "/",
+      out: (text) => out.push(text),
+      err: (text) => err.push(text),
+      fetch: async () => new Response("not found", { status: 404 }),
+      features: [],
+      sleep: async () => undefined,
+    });
+    return { code, out: out.join("\n"), err: err.join("\n") };
+  };
+  const missing = await run();
+  assert.equal(missing.code, 1);
+  assert.ok(
+    missing.err.includes(
+      `../registry/sandtable.app.json: ../dars/app.dar does not exist: Sandtable looked for ${join(dir, "dars", "app.dar")}. ../wallet/spec/sandtable.app.json lists it too`,
+    ),
+    missing.err,
+  );
+  await mkdir(join(dir, "dars"));
+  await writeFile(join(dir, "dars", "app.dar"), "not checked here");
+  const found = await run();
+  assert.equal(found.code, EXIT.ok, found.err);
+  assert.match(found.out, /2 apps \(registry, wallet\), an SV and 2 validators, 0 parties, 0 users, 1 DAR\b/);
+});
+
 test("check: an app's workflow specs, checked apart from the network, which is ready to start either way", async () => {
   const h = await project();
   const workflow = (next: string) => ({
@@ -280,7 +334,7 @@ test("start: a failure once the daemon has started stops it again; a broken spec
   const broken = await start(h, ["start", h.dir, "--yes"]);
   assert.equal(broken.code, 1);
   assert.equal(broken.started, 0);
-  assert.match(broken.err, /sandtable.json seed.dars.0.path: missing.dar does not exist\nNothing was started\./);
+  assert.match(broken.err, /sandtable.json seed.dars.0.path: missing.dar does not exist: Sandtable looked for \S+\/missing.dar\nNothing was started\./);
 });
 
 test("start and check are listed first in help, and no feature may take their names", () => {

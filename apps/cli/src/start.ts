@@ -12,7 +12,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, posix, resolve } from "node:path";
 import {
   NETWORK_API_VERSION,
   NETWORK_FILE,
@@ -32,6 +32,7 @@ import {
   type NetworkSnapshot,
   type NetworkSpec,
   type Problem,
+  type SeedDar,
 } from "@sandtable/model";
 import { ensureAppSpecs, ensureDownloads, homePaths } from "@sandtable/home";
 import { SPEC_FILE, networkPaths, readDaemonInfo, readSpec, readTextIfExists, readWorkflows, type DaemonInfo } from "@sandtable/store";
@@ -84,18 +85,21 @@ async function kindOf(path: string): Promise<"file" | "folder" | "link" | "other
 
 // What the spec names that is not where it says, and a DAR whose sha256 is not the one its entry
 // gives. Paths are relative to the spec's folder; a DAR named by URL is looked for as its checked copy
-// (model darFileOf).
-export async function fileProblems(spec: NetworkSpec, root: string): Promise<Problem[]> {
+// (model darFileOf). `nameOf` names a DAR as its file writes it; a missing file also gives the full
+// path Sandtable looked for, so a path relative to the wrong folder shows at once.
+export async function fileProblems(spec: NetworkSpec, root: string, nameOf: (dar: SeedDar) => string = darKeyOf): Promise<Problem[]> {
   const problems: Problem[] = [];
   for (const [index, dar] of spec.seed.dars.entries()) {
-    const key = darKeyOf(dar);
+    const key = nameOf(dar);
     const at = `seed.dars.${index}.${darFieldOf(dar)}`;
     const kind = await kindOf(join(root, darFileOf(dar)));
     if (kind === null) {
       problems.push({
         path: at,
         message:
-          "url" in dar ? `${key} has not been downloaded yet: sandtable start and sandtable check download it and check its sha256` : `${key} does not exist`,
+          "url" in dar
+            ? `${key} has not been downloaded yet: sandtable start and sandtable check download it and check its sha256`
+            : `${key} does not exist: Sandtable looked for ${join(root, darFileOf(dar))}`,
       });
       continue;
     }
@@ -183,20 +187,41 @@ export async function checkProject(root: string, specPath: string, downloads: Do
   if (apps.length > 0) return { spec: null, apps: [], problems: apps, v2Form: null, ...none };
   const read = await readSpec(specPath);
   if (!read.ok) return { spec: null, apps: [], problems: read.problems, v2Form: v2FormOf(read.raw), ...none };
-  // With apps, the merged seed's DARs come from several files: a place in it is in none of them.
+  // With apps, the merged seed's DARs come from several files: a DAR's problem names the first app spec
+  // that lists it, with the path as that file writes it, and the others that list it too.
   const composed = read.apps.length > 0;
-  const placed = (problems: Problem[]): Problem[] => (composed ? problems.map((problem) => ({ path: "", message: problem.message })) : problems);
+  const owners = (dar: SeedDar): AppDef[] => read.apps.filter((app) => app.dars.includes(darKeyOf(dar)));
+  const nameOf = (dar: SeedDar): string => {
+    const owner = owners(dar)[0];
+    return owner === undefined || owner.source.kind !== "path" || "url" in dar ? darKeyOf(dar) : posix.relative(posix.dirname(owner.source.path), dar.path);
+  };
+  const placed = (problems: Problem[]): Problem[] =>
+    composed
+      ? problems.map((problem) => {
+          const index = /^seed\.dars\.(\d+)\./.exec(problem.path)?.[1];
+          const dar = index === undefined ? undefined : read.spec.seed.dars[Number(index)];
+          const [first, ...others] = dar === undefined ? [] : owners(dar);
+          if (first === undefined) return { path: "", message: problem.message };
+          const also = others.length === 0 ? "" : `. ${others.map(appFileOf).join(" and ")} ${others.length === 1 ? "lists" : "list"} it too`;
+          return { file: appFileOf(first), path: "", message: `${problem.message}${also}` };
+        })
+      : problems;
   const fetched = await downloadProblems(read.spec, root, downloads);
   if (fetched.length > 0) return { spec: read.spec, apps: read.apps, problems: placed(fetched), v2Form: null, ...none };
   const workflows = await readWorkflows(dirname(specPath), read);
   return {
     spec: read.spec,
     apps: read.apps,
-    problems: placed(await fileProblems(read.spec, root)),
+    problems: placed(await fileProblems(read.spec, root, composed ? nameOf : darKeyOf)),
     v2Form: null,
     workflows: read.workflows.length,
     workflowProblems: workflows.ok ? [] : workflows.problems,
   };
+}
+
+// An app spec as the network spec names it: its path or its URL.
+function appFileOf(app: AppDef): string {
+  return app.source.kind === "path" ? app.source.path : app.source.url;
 }
 
 // A valid v1 spec as a v2 sandtable.json, or null for anything else.

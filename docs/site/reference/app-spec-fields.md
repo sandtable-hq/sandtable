@@ -76,7 +76,7 @@ A DAR file of the project.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `path` | string | yes |  | The DAR file, relative to `sandtable.json`. The lock records its checksum and main package. Not empty. |
+| `path` | string | yes |  | The DAR file, relative to this app spec, such as `./dars/app.dar` or `../build/app.dar`, as the app spec's workflow paths are, so an app's folder keeps working wherever the network spec names it from. The lock records its checksum and main package. Not empty. |
 | `sha256` | string | no |  | The sha256 the file must have. When given, `sandtable check`, `sandtable start`, and the seed refuse a file with any other. Format: the file's sha256, as 64 lowercase hexadecimal digits. |
 | `on` | list of strings, at least 1 | yes |  | The validators to upload it to. Format: 1 to 20 lowercase letters, digits, or hyphens, starting with a letter. |
 

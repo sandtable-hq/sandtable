@@ -12,6 +12,7 @@ import {
   ButtonLink,
   Callout,
   Card,
+  cx,
   EmptyState,
   Icon,
   KeyValue,
@@ -269,6 +270,9 @@ interface WorkflowProps {
   onStep: (id: string) => void;
 }
 
+// More matrix columns than this, and the matrix goes under the step's details, full width.
+const WIDE_MATRIX = 4;
+
 function Workflow({ ctx, workflow, step, onStep }: WorkflowProps) {
   const filter = ctx.useAppFilter();
   const board = boardOf(workflow);
@@ -319,7 +323,8 @@ function Workflow({ ctx, workflow, step, onStep }: WorkflowProps) {
           />
         </div>
       </Card>
-      <div className={styles.split}>
+      {/* The matrix gets the full width when a workflow has more columns than fit beside the details. */}
+      <div className={cx(styles.split, columns.length > WIDE_MATRIX && styles.stacked)}>
         {selected ? (
           <StepDetails workflow={workflow} step={selected} slots={slots} appTitle={filter.titleOf} onStep={onStep} onNavigate={(to) => ctx.navigate(to)} />
         ) : (

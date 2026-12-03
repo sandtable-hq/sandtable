@@ -107,9 +107,14 @@ export function UpdateList({ ctx, unit, party, before, after, collector, showAut
     },
     { id: "kind", header: "Kind", cell: (h) => <UpdateKindBadge kind={h.kind} /> },
     { id: "id", header: "Update id", cell: (h) => <Id value={h.updateId} head={10} tail={6} what="the update id" /> },
-    { id: "choice", header: "Choice", minWidth: "11rem", cell: (h) => <RootChoices roots={h.roots} /> },
+    { id: "choice", header: "Choice", cell: (h) => <RootChoices roots={h.roots} /> },
     { id: "acting", header: "Acting parties", cell: (h) => <RootParties roots={h.roots} /> },
-    { id: "templates", header: "Templates", cell: (h) => <span title={h.templates.join("\n")}>{templateList(h.templates)}</span> },
+    {
+      id: "templates",
+      header: "Templates",
+      cell: (h) =>
+        h.templates.length === 0 ? <span className={styles.muted}>none</span> : <span title={h.templates.join("\n")}>{templateList(h.templates)}</span>,
+    },
     { id: "witnesses", header: "Witnesses", cell: (h) => <Parties ids={h.witnesses.slice(0, 3)} /> },
     {
       id: "command",

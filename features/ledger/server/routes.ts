@@ -63,12 +63,26 @@ export interface RouteDeps {
   workflows?: WorkflowMatching;
 }
 
-// The steps of an update across the units that hold it. A unit that placed it, as one step, is
-// believed over one that left it unplaced, which may not have seen the contract it exercises created.
-function mergeLabels(lists: readonly WorkflowLabel[][]): WorkflowLabel[] {
+// One unit's steps of an update: null when its matching has not reached the update. `submitter` is
+// the participant that submitted it, the one that reports the traffic paid (spike F19).
+export interface UnitSteps {
+  labels: readonly WorkflowLabel[] | null;
+  submitter: boolean;
+}
+
+// The steps of an update across the units that hold it. Each participant matches only the part of
+// the transaction it sees, and a part can look like another workflow's first step, such as a swap's
+// allocation on the registry's node. So the submitting participant, which sees the whole of it, is
+// believed whenever its matching has reached the update, even when it matched nothing. Without it, a
+// unit that placed the update as one step is believed over one that left it unplaced, which may not
+// have seen the contract it exercises created.
+export function mergeLabels(views: readonly UnitSteps[]): WorkflowLabel[] {
+  const known = views.flatMap((view) => (view.labels === null ? [] : [{ labels: view.labels, submitter: view.submitter }]));
+  const submitted = known.filter((view) => view.submitter).map((view) => view.labels);
+  const lists = known.map((view) => view.labels);
   const placed = lists.filter((list) => list.some((label) => label.leg === null && !label.unplaced));
   const merged: WorkflowLabel[] = [];
-  for (const list of placed.length > 0 ? placed : lists)
+  for (const list of submitted.length > 0 ? submitted : placed.length > 0 ? placed : lists)
     for (const label of list)
       if (!merged.some((item) => item.app === label.app && item.workflow === label.workflow && item.step === label.step && item.leg === label.leg))
         merged.push(label);
@@ -338,9 +352,27 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
         );
       wanted = { app, workflow: id, step: body.step ?? null };
     }
+    // Each update's steps across every unit that holds it (mergeLabels), once per update.
+    const stepsByUpdate = new Map<string, WorkflowLabel[]>();
+    const stepsOf = (updateId: string): WorkflowLabel[] => {
+      let steps = stepsByUpdate.get(updateId);
+      if (steps === undefined) {
+        steps =
+          flows === null
+            ? []
+            : mergeLabels(
+                index.currentUnits().flatMap((ix) => {
+                  const held = ix.findUpdate(updateId);
+                  return held === null ? [] : [{ labels: flows.labelsOf(held.unit, held.updateId, held.offset), submitter: held.paidTrafficCost !== null }];
+                }),
+              );
+        stepsByUpdate.set(updateId, steps);
+      }
+      return steps;
+    };
     const ofWorkflow = (header: UpdateHeader): boolean =>
       wanted === null ||
-      (flows?.labelsOf(header.unit, header.updateId, header.offset) ?? []).some(
+      stepsOf(header.updateId).some(
         (label) => label.app === wanted.app && label.workflow === wanted.workflow && label.leg === null && (wanted.step === null || label.step === wanted.step),
       );
     const matches = (header: UpdateHeader): boolean =>
@@ -371,9 +403,9 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
     const candidates = judged.headers;
     const appsOf: Record<string, string[]> = {};
     if (apps !== null) {
-      const seen = new Map<string, { units: string[]; parties: string[] }>();
+      const seen = new Map<string, { units: string[]; parties: string[]; kind: UpdateHeader["kind"] }>();
       for (const header of candidates) {
-        const entry = seen.get(header.updateId) ?? { units: [], parties: [] };
+        const entry = seen.get(header.updateId) ?? { units: [], parties: [], kind: header.kind };
         entry.units.push(header.unit);
         entry.parties.push(...header.witnesses);
         seen.set(header.updateId, entry);
@@ -389,11 +421,8 @@ export function createRoutes(deps: RouteDeps): RegisteredRoute[] {
     const labels: Record<string, WorkflowLabel[]> = {};
     if (flows !== null)
       for (const updateId of listed) {
-        const lists = headers
-          .filter((header) => header.updateId === updateId)
-          .map((header) => flows.labelsOf(header.unit, header.updateId, header.offset) ?? []);
-        const merged = mergeLabels(lists);
-        if (merged.length > 0) labels[updateId] = merged;
+        const steps = stepsOf(updateId);
+        if (steps.length > 0) labels[updateId] = steps;
       }
     return {
       headers,

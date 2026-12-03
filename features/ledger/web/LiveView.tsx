@@ -10,7 +10,7 @@
 // steps, so what arrives is marked new and the list is read again, at most once a second.
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Badge, Button, Callout, Card, EmptyState, FieldRow, SelectField, Table, TextField, type Column } from "@sandtable/ui";
+import { Badge, Button, Callout, Card, cx, EmptyState, FieldRow, SelectField, Table, TextField, type Column } from "@sandtable/ui";
 import type { AppFilter, WebContext } from "@sandtable/model";
 import {
   appsOfUpdate,
@@ -49,6 +49,9 @@ import {
 import styles from "./LedgerScreen.module.css";
 
 const LIMIT = 100;
+// The units a row lists before it says how many more hold the update, such as a topology update,
+// which every participant holds. The update's page lists them all.
+const UNITS_SHOWN = 3;
 // How long the list waits after an update arrives before it is read again, with workflow specs.
 const REREAD_MS = 1000;
 
@@ -136,7 +139,7 @@ export function LiveView({ ctx, filter, collectors, onFilter }: LiveViewProps) {
   const hidden = automation === null ? null : automation.hidden + judged.hidden.length;
   const merged = query.data ? mergeLive([], judged.headers, LIMIT) : [];
   // Each row with the apps it belongs to; under the app filter, only the rows of a selected app.
-  const appsOfRow = (row: LiveRow): string[] => appsOfUpdate(appFilter, { units: row.seenOn.map((seen) => seen.unit), parties: row.witnesses });
+  const appsOfRow = (row: LiveRow): string[] => appsOfUpdate(appFilter, { units: row.seenOn.map((seen) => seen.unit), parties: row.witnesses, kind: row.kind });
   const rows = merged.filter((row) => appFilter.showsApps(appsOfRow(row)));
   const dropped = Object.entries(current.dropped);
   const reload = () => {
@@ -274,11 +277,15 @@ function columns(
     {
       id: "choice",
       header: "Choice",
-      minWidth: "11rem",
       cell: (row) => <RootChoices roots={row.roots?.actions} seenOn={row.seenOn.length > 1 ? row.roots?.unit : undefined} />,
     },
     { id: "acting", header: "Acting parties", cell: (row) => <RootParties roots={row.roots?.actions} /> },
-    { id: "templates", header: "Templates", cell: (row) => <span title={row.templates.join("\n")}>{templateList(row.templates)}</span> },
+    {
+      id: "templates",
+      header: "Templates",
+      cell: (row) =>
+        row.templates.length === 0 ? <span className={styles.muted}>none</span> : <span title={row.templates.join("\n")}>{templateList(row.templates)}</span>,
+    },
     ...(apps === null ? [] : [{ id: "apps", header: "Apps", cell: (row: LiveRow) => <AppTags apps={apps.appsOfRow(row)} filter={apps.filter} /> }]),
     ...(workflows === null
       ? []
@@ -286,7 +293,8 @@ function columns(
           {
             id: "workflow",
             header: "Workflow",
-            minWidth: "15rem",
+            // Room for a tag only when some row has one; "none" needs none.
+            minWidth: Object.keys(workflows.labels).length > 0 ? "12rem" : undefined,
             cell: (row: LiveRow) => {
               const labels = workflows.labels[row.updateId];
               if (labels !== undefined) return <WorkflowTags labels={labels} />;
@@ -306,9 +314,23 @@ function columns(
       header: "On units",
       cell: (row) => (
         <span className={styles.inline}>
-          {row.seenOn.map((seen) => (
-            <UpdateLink key={seen.unit} unit={seen.unit} updateId={row.updateId} label={`${seen.unit} · ${seen.offset}`} />
+          {row.seenOn.slice(0, UNITS_SHOWN).map((seen) => (
+            // Each unit and offset on one line: the list wraps between them, never inside one.
+            <span key={seen.unit} className={styles.nowrap}>
+              <UpdateLink unit={seen.unit} updateId={row.updateId} label={`${seen.unit} · ${seen.offset}`} />
+            </span>
           ))}
+          {row.seenOn.length > UNITS_SHOWN ? (
+            <span
+              className={cx(styles.muted, styles.nowrap)}
+              title={row.seenOn
+                .slice(UNITS_SHOWN)
+                .map((seen) => `${seen.unit} · ${seen.offset}`)
+                .join("\n")}
+            >
+              +{row.seenOn.length - UNITS_SHOWN} more
+            </span>
+          ) : null}
         </span>
       ),
     },

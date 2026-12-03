@@ -109,6 +109,8 @@ Sandtable matches the network's transactions to steps, so the Ledger's [Live vie
 
 The actions that a matched root caused are matched to its step's legs in the same way. Each contract a matched transaction creates remembers the step, which is how the next steps of a run are placed.
 
+A participant sees only the part of a transaction its parties take part in, and a part can look like another workflow's first step: on a registry's node, a swap's allocation is the root of what it sees. So when the submitting participant holds the transaction, its match decides the transaction's steps, even when it matched nothing; it is the participant that reports the traffic paid. Otherwise a participant that placed the transaction on one step is believed over one that left it unplaced.
+
 Sandtable matches when the Live view, an update's page, or `ledger recent` asks, starting where it last stopped. It reads from the node only the updates that touch a template a workflow names, or one that implements an interface a workflow names. When a read fails, that participant's matching stops there, and the updates after it are **unknown** until the next request tries again. Matching starts over from the oldest update Sandtable's index holds when a workflow spec changes and when the daemon restarts.
 
 ## Names

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { cx } from "./cx.ts";
 import { Icon } from "./Icon.tsx";
 import { RoleBadge } from "./RoleBadge.tsx";
@@ -13,8 +13,19 @@ export interface WorkflowMatrixColumn {
   /** What `cell` and `onSelectColumn` receive. */
   id: string;
   title: string;
+  /** The title is a Daml name, such as a choice: shown as code, and broken between its words, never inside one. */
+  code?: boolean | undefined;
+  /** What the column stands for, as the header's tooltip. */
+  hint?: string | undefined;
   /** The step a sub-action belongs to, such as a settlement for each of its legs. Columns of one step sit together under its title. */
   group?: string | null | undefined;
+}
+
+// A Daml name with a break allowed after each underscore and before each word's capital, so
+// VenueDelegation_SettleSwaps wraps as VenueDelegation_ / SettleSwaps rather than spilling into the
+// next column.
+function breakable(name: string): ReactNode[] {
+  return name.split(/(?<=_)|(?<=[a-z0-9])(?=[A-Z])/).flatMap((part, index) => (index === 0 ? [part] : [<wbr key={index} />, part]));
 }
 
 export interface WorkflowMatrixRole {
@@ -50,13 +61,14 @@ export function WorkflowMatrix({ label, roles, columns, cell, difference, select
   const grouped = groups.some((group) => group.title !== null);
   const anyDifference = difference ? roles.some((role) => columns.some((column) => difference(role.id, column.id) !== null)) : false;
 
+  const title = (column: WorkflowMatrixColumn) => (column.code ? <code className={styles.code}>{breakable(column.title)}</code> : column.title);
   const heading = (column: WorkflowMatrixColumn) =>
     onSelectColumn ? (
       <button type="button" className={styles.columnButton} aria-pressed={column.id === selectedColumn} onClick={() => onSelectColumn(column.id)}>
-        {column.title}
+        {title(column)}
       </button>
     ) : (
-      column.title
+      title(column)
     );
 
   return (
@@ -72,7 +84,13 @@ export function WorkflowMatrix({ label, roles, columns, cell, difference, select
                 <td className={styles.corner} rowSpan={2} />
                 {groups.map((group, i) =>
                   group.title === null ? (
-                    <th key={`single-${i}`} scope="col" rowSpan={2} className={cx(styles.column, group.columns[0]?.id === selectedColumn && styles.selected)}>
+                    <th
+                      key={`single-${i}`}
+                      scope="col"
+                      rowSpan={2}
+                      title={group.columns[0]?.hint}
+                      className={cx(styles.column, group.columns[0]?.id === selectedColumn && styles.selected)}
+                    >
                       {group.columns[0] ? heading(group.columns[0]) : null}
                     </th>
                   ) : (
@@ -86,7 +104,7 @@ export function WorkflowMatrix({ label, roles, columns, cell, difference, select
             <tr>
               {grouped ? null : <td className={styles.corner} />}
               {(grouped ? groups.filter((group) => group.title !== null).flatMap((group) => group.columns) : columns).map((column) => (
-                <th key={column.id} scope="col" className={cx(styles.column, column.id === selectedColumn && styles.selected)}>
+                <th key={column.id} scope="col" title={column.hint} className={cx(styles.column, column.id === selectedColumn && styles.selected)}>
                   {heading(column)}
                 </th>
               ))}

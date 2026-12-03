@@ -138,7 +138,6 @@ export const SHARED_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "seed.users[].primaryParty": "The party the user acts and reads as by default, as an alias hosted on the user's validator, with any permission",
   "seed.dars": "DARs to upload, and the validators that get each one",
   "seed.dars[path]": "A DAR file of the project",
-  "seed.dars[path].path": "The DAR file, relative to `sandtable.json`. The lock records its checksum and main package",
   "seed.dars[path].sha256": "The sha256 the file must have. When given, `sandtable check`, `sandtable start`, and the seed refuse a file with any other",
   "seed.dars[path].on": "The validators to upload it to",
   "seed.dars[url]":
@@ -152,6 +151,7 @@ export const SHARED_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
 // sandtable.json at sandtable/v2 (PLAN.md v6). Fields it shares with app specs take their words from
 // SHARED_FIELD_DESCRIPTIONS unless they are given here.
 export const NETWORK_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  "seed.dars[path].path": "The DAR file, relative to `sandtable.json`. The lock records its checksum and main package",
   apiVersion: `The file's format. Always \`${NETWORK_API_VERSION}\` for a network composed of app specs`,
   synchronizer: "The super validator, whose synchronizer every validator of the network links to. A network has one",
   "synchronizer.id": "The SV unit's id. Every app spec names it in its own `synchronizer`",
@@ -172,6 +172,8 @@ export const NETWORK_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
 // An app spec, sandtable.app.json at sandtable-app/v1 (PLAN.md v6). The seed's entries take their
 // words from SHARED_FIELD_DESCRIPTIONS.
 export const APP_FIELD_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  "seed.dars[path].path":
+    "The DAR file, relative to this app spec, such as `./dars/app.dar` or `../build/app.dar`, as the app spec's workflow paths are, so an app's folder keeps working wherever the network spec names it from. The lock records its checksum and main package",
   apiVersion: `The file's format. Always \`${APP_API_VERSION}\``,
   app: "The app's id, unique among the network's apps. Sandtable shows the app under it",
   title: "The app's name in Sandtable. Defaults to the id",

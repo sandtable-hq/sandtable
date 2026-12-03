@@ -89,6 +89,10 @@ export function boardOf(workflow: WorkflowDef): Board {
 export interface MatrixColumn {
   id: string;
   title: string;
+  /** The title is the step's choice or template, shown as code. */
+  code?: boolean;
+  /** What the column stands for, as its tooltip. */
+  hint?: string;
   /** The step whose legs this column and its neighbors are. */
   group: string | null;
   /** The step a click on the column selects. */
@@ -105,8 +109,16 @@ export function matrixColumns(workflow: WorkflowDef): MatrixColumn[] {
   return workflow.steps.flatMap((step): MatrixColumn[] => {
     if (step.outcome !== undefined) return [];
     if (step.inside === undefined || step.inside.length === 0) return [{ id: step.id, title: step.title, group: null, step: step.id }];
+    const action = actionOf(step);
     return [
-      { id: step.id, title: actionOf(step) ?? step.title, group: step.title, step: step.id },
+      {
+        id: step.id,
+        title: action ?? step.title,
+        ...(action === null ? {} : { code: true }),
+        hint: `The step's own ${step.create ? "create" : "exercise"}${action === null ? "" : `, ${action}`}: who submits it, and who is expected to see any part of the transaction`,
+        group: step.title,
+        step: step.id,
+      },
       ...step.inside.map((leg) => ({ id: leg.id, title: leg.title, group: step.title, step: step.id })),
     ];
   });

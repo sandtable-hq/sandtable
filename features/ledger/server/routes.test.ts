@@ -13,6 +13,7 @@ import {
 import { DEFAULT_COLLECTOR_OPTIONS, UnitCollector } from "./collector.ts";
 import { RouteError } from "./errors.ts";
 import ledger, { createLedgerModule, type LedgerServerModule } from "./index.ts";
+import { mergeLabels } from "./routes.ts";
 import { ALICE, at, BOB, DSO, FakeContext, makeUpdate, SYNC, T0, unitSnapshot, type FakeLedger } from "./testing.ts";
 import type { WorkflowMatches, WorkflowMatching } from "./workflows.ts";
 
@@ -806,9 +807,10 @@ test("live with a workflow: the updates matched to it or to one step of it, unpl
 
   const loan = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { workflow: "lender/loan" });
   assert.deepEqual(loan.filter.workflow, { app: "lender", workflow: "loan", step: null });
-  // tx-5 on bank-b is past where its matching stopped: its steps are unknown there, so it is left out.
-  // bank-a's index keeps its six newest updates, so tx-2 is listed from bank-b.
-  assert.deepEqual(loan.headers.map((h) => `${h.updateId}@${h.unit}`).sort(), ["tx-2@bank-b", "tx-5@bank-a", "tx-8@bank-a"]);
+  // An update's steps are those of every unit that holds it: tx-5 is past where bank-b's matching
+  // stopped, but bank-a placed it, so it is listed with both units. bank-a's index keeps its six
+  // newest updates, so tx-2 is listed from bank-b.
+  assert.deepEqual(loan.headers.map((h) => `${h.updateId}@${h.unit}`).sort(), ["tx-2@bank-b", "tx-5@bank-a", "tx-5@bank-b", "tx-8@bank-a"]);
   const accept = await call<LiveSnapshot>(module, ctx, ledgerRoutes.live, {}, { workflow: "lender/loan", step: "accept" });
   assert.deepEqual([...new Set(accept.headers.map((h) => h.updateId))].sort(), ["tx-5", "tx-8"]);
   assert.deepEqual(
@@ -842,4 +844,34 @@ test("lookup with workflow specs: each unit's steps, or why they are unknown the
     ["accept"],
   );
   assert.deepEqual(lookup.workflows?.unknown, { "bank-b": "Matching stopped at offset 4 on bank-b: connection refused" });
+});
+
+test("an update's steps: the submitting participant's when it has matched them, else the units that placed it", () => {
+  const label = (workflow: string, step: string, unplaced = false): WorkflowLabel => ({
+    app: "dex",
+    workflow,
+    title: workflow,
+    step,
+    stepTitle: step,
+    leg: null,
+    legTitle: null,
+    how: "action",
+    unplaced,
+  });
+  // The registry sees only a swap's allocation, which looks like a pool's seed; the trader's node submitted it.
+  const trader = { labels: [label("swap", "request")], submitter: true };
+  const registry = { labels: [label("pool-creation", "seed")], submitter: false };
+  assert.deepEqual(
+    mergeLabels([registry, trader]).map((l) => `${l.workflow}/${l.step}`),
+    ["swap/request"],
+  );
+  // The submitter matched nothing: the transaction is no step, whatever a part of it looks like.
+  assert.deepEqual(mergeLabels([registry, { labels: [], submitter: true }]), []);
+  // The submitter's matching has not reached it: the others decide, placed over unplaced.
+  const unplaced = { labels: [label("swap", "cancelled", true), label("provide-liquidity", "cancelled", true)], submitter: false };
+  assert.deepEqual(
+    mergeLabels([{ labels: null, submitter: true }, unplaced, registry]).map((l) => `${l.workflow}/${l.step}`),
+    ["pool-creation/seed"],
+  );
+  assert.equal(mergeLabels([unplaced]).length, 2);
 });

@@ -464,4 +464,10 @@ test("a settlement on the DEX's validator that moves the registry's holdings is 
   assert.deepEqual(appsOfUpdate(filter, { units: ["bank-a"], parties: ["alice::3"] }), [], "a transfer between traders is in no app");
   // The live view knows the units an update was seen on: both apps' validators, so between them.
   assert.deepEqual(appsOfUpdate(filter, { units: ["bank-a", "issuer", "market"], parties: [] }), ["registry", "dex"]);
+  // A topology update reaches every participant: the party whose hosting changed says whose it is.
+  assert.deepEqual(appsOfUpdate(filter, { units: ["bank-a", "issuer", "market"], parties: ["admin::1"], kind: "topology" }), ["registry"]);
+  assert.deepEqual(
+    appsOfUpdate(filter, { units: ["issuer", "market"], updates: [{ header: { ...header, kind: "topology", witnesses: ["alice::3"] }, events: [] }] }),
+    [],
+  );
 });
