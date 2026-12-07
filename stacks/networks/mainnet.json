@@ -1,6 +1,6 @@
 {
   "network": "mainnet",
-  "readAt": "2026-12-02T23:11:32.055Z",
+  "readAt": "2026-12-07T17:42:42.496Z",
   "source": {
     "kind": "scan",
     "url": "https://docs.global.canton.network.sync.global/dso"
@@ -14,10 +14,10 @@
     "effectiveFrom": null
   },
   "round": {
-    "number": 124278,
-    "amuletPrice": "0.075817",
+    "number": 124947,
+    "amuletPrice": "0.070332",
     "trafficPrice": "60",
-    "opensAt": "2026-12-02T23:13:13.377103Z"
+    "opensAt": "2026-12-07T17:47:11.722971Z"
   },
   "svs": 13,
   "assumed": {

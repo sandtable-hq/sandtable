@@ -49,7 +49,7 @@ async function sourceExists(path: string): Promise<boolean> {
   );
 }
 
-test("the package holds the runtime modules as JavaScript, the web app, the docs site, the stacks, the presets, and hello", async () => {
+test("the package holds the runtime modules as JavaScript, the web app, the docs site, the stacks and the public networks' snapshots, the presets, and hello", async () => {
   const files = new Set(built.files);
   for (const path of [
     ...Object.values(PACKAGE_BINS),
@@ -65,6 +65,8 @@ test("the package holds the runtime modules as JavaScript, the web app, the docs
     "docs/site/concepts/spec.md",
     "docs/site/reference/spec-fields.md",
     "stacks/splice-0.10.3.json",
+    // MainNet's prices, which the Traffic screen prices bytes with (0.1.0 to 0.1.2 shipped without it).
+    "stacks/networks/mainnet.json",
     "presets/minimal.json",
     "presets/ten-validators.json",
     ...SAMPLES.flatMap((name) => [`samples/${name}/sandtable.json`, `samples/${name}/README.md`]),

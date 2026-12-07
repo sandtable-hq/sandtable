@@ -3,7 +3,7 @@
 // participants hold a real update the route has to find.
 
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -21,6 +21,10 @@ import {
 import { FakeAdmin, FakeClock, FakeNodeAccess, withAdmin } from "@sandtable/testkit";
 import { TRAFFIC_TOPICS, trafficRoutes, type MembersTraffic, type PricesView, type TrafficParametersView, type TransactionTraffic } from "../shared/index.ts";
 import { createTrafficModule } from "./index.ts";
+
+// Sandtable's home for every module these tests make without saying where it is, so a person's own
+// refreshed prices in ~/Sandtable never reach a test.
+process.env["SANDTABLE_HOME"] = await mkdtemp(join(tmpdir(), "st-traffic-home-"));
 
 const PHYSICAL = "global-domain::1220e1ae::37-0";
 const STORE: TopologyStoreRef = { kind: "synchronizer", synchronizerId: PHYSICAL, physical: true };
@@ -200,12 +204,18 @@ async function call<T>(route: RegisteredRoute, ctx: ServerContext, params: Recor
   return (await route.handle({ params, body: parsed, query: {}, signal: new AbortController().signal }, ctx)) as T;
 }
 
-test("the module is named traffic, with its three routes and a sampler", () => {
+test("the module is named traffic, with its routes and a sampler", () => {
   const module = createTrafficModule();
   assert.equal(module.name, "traffic");
   assert.deepEqual(
     module.routes.map((route) => `${route.method} ${route.path}`),
-    ["GET /api/traffic/parameters", "POST /api/traffic/transactions/:updateId", "GET /api/traffic/members", "GET /api/traffic/prices"],
+    [
+      "GET /api/traffic/parameters",
+      "POST /api/traffic/transactions/:updateId",
+      "GET /api/traffic/members",
+      "GET /api/traffic/prices",
+      "POST /api/traffic/prices/refresh",
+    ],
   );
   assert.deepEqual(
     module.services?.map((service) => service.name),
@@ -442,19 +452,77 @@ const MAINNET = {
 test("prices: MainNet's snapshot with its age, and unknown with the reason when there is none or it is broken", async () => {
   const w = world();
   const now = () => new Date("2026-12-03T13:00:00Z");
-  const read = async (dir: string) => call<PricesView>(routeOf(createTrafficModule({ snapshotsDir: dir, now }), trafficRoutes.prices.path), w.ctx);
+  const home = await snapshotsDir();
+  const read = async (dir: string) =>
+    call<PricesView>(routeOf(createTrafficModule({ snapshotsDir: dir, homeSnapshotsDir: home, now }), trafficRoutes.prices.path), w.ctx);
   const good = await read(await snapshotsDir(JSON.stringify(MAINNET)));
   assert.equal(good.unknown, null);
   assert.equal(good.snapshot?.fees.extraTrafficPrice, "16.67");
-  assert.deepEqual([good.ageDays, good.stale], [2, false]);
+  assert.deepEqual([good.ageDays, good.stale, good.origin, good.note], [2, false, "bundled", null]);
   const missing = await read(await snapshotsDir());
   assert.equal(missing.snapshot, null);
-  assert.match(missing.unknown ?? "", /no snapshot of mainnet yet.*npm run traffic:snapshot/);
+  assert.equal(missing.origin, null);
+  assert.match(missing.unknown ?? "", /has no snapshot of mainnet's prices.*is missing\. Install Sandtable again/);
   const broken = await read(await snapshotsDir(JSON.stringify({ ...MAINNET, svs: 0 })));
   assert.equal(broken.snapshot, null);
-  assert.match(broken.unknown ?? "", /not a snapshot Sandtable can read/);
+  assert.match(broken.unknown ?? "", /cannot be used: .*not a snapshot Sandtable can read/);
   const old = await read(await snapshotsDir(JSON.stringify({ ...MAINNET, readAt: "2026-10-01T00:00:00.000Z" })));
   assert.equal(old.stale, true);
+});
+
+test("prices: the newer of the bundled snapshot and the person's refresh, and a broken refresh said", async () => {
+  const w = world();
+  const now = () => new Date("2026-12-10T13:00:00Z");
+  const bundled = await snapshotsDir(JSON.stringify(MAINNET));
+  const read = async (home: string) =>
+    call<PricesView>(routeOf(createTrafficModule({ snapshotsDir: bundled, homeSnapshotsDir: home, now }), trafficRoutes.prices.path), w.ctx);
+  // A refresh newer than what comes with Sandtable is used.
+  const refreshed = await read(await snapshotsDir(JSON.stringify({ ...MAINNET, readAt: "2026-12-09T08:00:00.000Z", svs: 14 })));
+  assert.deepEqual([refreshed.origin, refreshed.snapshot?.svs, refreshed.ageDays], ["refreshed", 14, 1]);
+  // An older refresh gives way to a newer Sandtable's snapshot.
+  const older = await read(await snapshotsDir(JSON.stringify({ ...MAINNET, readAt: "2026-11-20T08:00:00.000Z", svs: 14 })));
+  assert.deepEqual([older.origin, older.snapshot?.svs], ["bundled", 13]);
+  // A refresh that cannot be read: the bundled snapshot stands in, and the view says why.
+  const broken = await read(await snapshotsDir("{ not json"));
+  assert.equal(broken.origin, "bundled");
+  assert.match(broken.note ?? "", /Your refreshed prices are not used: .*mainnet\.json is not a snapshot Sandtable can read/);
+});
+
+test("refresh: reads the snapshot's source again and keeps it in Sandtable's home; a failed read writes nothing", async () => {
+  const w = world();
+  const now = () => new Date("2026-12-10T13:00:00Z");
+  const bundled = await snapshotsDir(JSON.stringify(MAINNET));
+  const home = join(await snapshotsDir(), "networks");
+  const asked: string[] = [];
+  const published = { fees: { ...MAINNET.fees, extraTrafficPrice: "60" }, round: { ...MAINNET.round, number: 20000 }, svs: 14 };
+  const refresh = async (fails: boolean) =>
+    call<PricesView>(
+      routeOf(
+        createTrafficModule({
+          snapshotsDir: bundled,
+          homeSnapshotsDir: home,
+          now,
+          readSource: async (url) => {
+            asked.push(url);
+            if (fails) throw new Error("connect ECONNREFUSED");
+            return published;
+          },
+        }),
+        trafficRoutes.refreshPrices.path,
+      ),
+      w.ctx,
+    );
+  const view = await refresh(false);
+  assert.deepEqual(asked, ["https://scan.example.org"]);
+  assert.deepEqual([view.origin, view.ageDays, view.snapshot?.fees.extraTrafficPrice, view.snapshot?.svs], ["refreshed", 0, "60", 14]);
+  const kept = JSON.parse(await readFile(join(home, "mainnet.json"), "utf8")) as { readAt: string; source: unknown; assumed: unknown };
+  // The source and what Scan does not publish carry over from the snapshot read again.
+  assert.deepEqual([kept.readAt, kept.source, kept.assumed], ["2026-12-10T13:00:00.000Z", MAINNET.source, MAINNET.assumed]);
+  assert.deepEqual(await readdir(home), ["mainnet.json"]);
+  const before = await readFile(join(home, "mainnet.json"), "utf8");
+  await assert.rejects(refresh(true), /could not be read from https:\/\/scan\.example\.org, so they are as they were: .*ECONNREFUSED/);
+  assert.equal(await readFile(join(home, "mainnet.json"), "utf8"), before);
+  assert.deepEqual(await readdir(home), ["mainnet.json"]);
 });
 
 test("a transaction is priced at MainNet's snapshot when there is one, and not otherwise", async () => {

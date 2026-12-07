@@ -1010,6 +1010,16 @@ sandtable traffic prices
 
 Takes no arguments. Calls `GET /api/traffic/prices`.
 
+### `sandtable traffic refresh`
+
+Read MainNet's traffic fees and prices again, from the address Sandtable's snapshot was read from, and keep them in Sandtable's home, where the Traffic screen and traffic prices use them until a newer Sandtable brings newer ones.
+
+```sh
+sandtable traffic refresh
+```
+
+Takes no arguments. Calls `POST /api/traffic/prices/refresh`.
+
 ### `sandtable traffic params`
 
 Show the synchronizer's traffic parameters: the free allowance and its window, the scaling factor, the base event cost, and whether confirmation responses are free.
@@ -1179,6 +1189,7 @@ Commands from the topology feature
 
 Commands from the traffic feature
   traffic prices                Show MainNet's traffic fees and prices from Sandtable's dated snapshot: the free allowance, the price per MB in USD and Canton Coin, the minimum top-up, and when and where they were read
+  traffic refresh               Read MainNet's traffic fees and prices again, from the address Sandtable's snapshot was read from, and keep them in Sandtable's home, where the Traffic screen and traffic prices use them until a newer Sandtable brings newer ones
   traffic params                Show the synchronizer's traffic parameters: the free allowance and its window, the scaling factor, the base event cost, and whether confirmation responses are free
   traffic tx <updateId> [unit]  Show what a transaction cost: each envelope as the sequencer charged it, the views on it and the participants it went to, and the size that gives each cost
   traffic members               Show every member's traffic on the synchronizer now, the samples the daemon took since it started, and for each participant what it spent between samples beyond its transactions

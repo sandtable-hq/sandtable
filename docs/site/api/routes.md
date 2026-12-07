@@ -131,6 +131,7 @@ Declared in `features/traffic/shared`.
 | `POST /api/traffic/transactions/:updateId` | Show what a transaction cost: each envelope as the sequencer charged it, the views on it and the participants it went to, and the size that gives each cost. | any | [sandtable traffic tx](../cli/reference.md#sandtable-traffic-tx) |
 | `GET /api/traffic/members` | Show every member's traffic on the synchronizer now, the samples the daemon took since it started, and for each participant what it spent between samples beyond its transactions. | any | [sandtable traffic members](../cli/reference.md#sandtable-traffic-members) |
 | `GET /api/traffic/prices` | Show MainNet's traffic fees and prices from Sandtable's dated snapshot: the free allowance, the price per MB in USD and Canton Coin, the minimum top-up, and when and where they were read. | any | [sandtable traffic prices](../cli/reference.md#sandtable-traffic-prices) |
+| `POST /api/traffic/prices/refresh` | Read MainNet's traffic fees and prices again, from the address Sandtable's snapshot was read from, and keep them in Sandtable's home, where the Traffic screen and traffic prices use them until a newer Sandtable brings newer ones. | operate only | [sandtable traffic refresh](../cli/reference.md#sandtable-traffic-refresh) |
 
 ## Wallet
 

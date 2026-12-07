@@ -10,10 +10,15 @@ export interface PricesView {
   network: string;
   // Null when there is none, or it cannot be read (see `unknown`).
   snapshot: TrafficSnapshot | null;
+  // Where the snapshot comes from: the one that comes with Sandtable, or the person's refresh in
+  // Sandtable's home, whichever is newer. Null with no snapshot.
+  origin: "bundled" | "refreshed" | null;
   ageDays: number | null;
   // Older than STALE_AFTER_DAYS.
   stale: boolean;
   unknown: string | null;
+  // A refresh that is there but cannot be read, said even when the bundled snapshot stands in for it.
+  note: string | null;
 }
 
 // The synchronizer's traffic parameters, from the SV's sequencer's topology.

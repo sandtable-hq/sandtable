@@ -14,6 +14,7 @@ npm run traffic:snapshot -- --dso <url> [--network mainnet] [--dry-run]
 - The prices are the latest open mining round's: the coin price, and the round's traffic price when it sets one.
 - What Scan does not publish (the base event cost, free confirmation responses, the protocol version) is kept from the file when there is one, so a value entered by hand stays, and otherwise set to what Splice's SV app sets, marked as assumed.
 - It prints each value that changed, and writes the file unless `--dry-run`. Nothing is written when the read fails.
+- The snapshot itself is built by `snapshotFrom` in `features/traffic/shared/snapshot.ts`, which Sandtable's own refresh (`sandtable traffic refresh`, and **Refresh prices** on the Traffic screen) uses too. That refresh writes to the person's Sandtable home instead of this file.
 
 Review the change and commit it with its source, like any other.
 

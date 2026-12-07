@@ -1,31 +1,10 @@
-// The snapshot a refresh writes, what changed since the last one, and the command line (PLAN.md
-// section 17, "Keeping it current"). Pure: main.ts does the reading and writing.
+// What changed since the last snapshot, and the command line (PLAN.md section 17, "Keeping it
+// current"). Pure: main.ts does the reading and writing.
 
-import { TrafficSnapshotSchema, type TrafficSnapshot } from "@sandtable/model";
-import type { ScanTraffic } from "@sandtable/canton-client";
+import type { TrafficSnapshot } from "@sandtable/model";
 
-// What Scan does not publish, the synchronizer's own parameters, until a maintainer knows better and
-// edits the file: a refresh keeps what the file says.
-export const DEFAULT_ASSUMED: TrafficSnapshot["assumed"] = {
-  baseEventCost: 0,
-  freeConfirmationResponses: true,
-  protocolVersion: null,
-  why: "Scan does not publish the synchronizer's dynamic parameters. Splice's SV app never sets base_event_cost, so it is 0, and turns on free_confirmation_responses by default (spike F28). The protocol version is not known.",
-};
-
-// The source is the URL read, a Scan's or a page that republishes a Scan's DSO info: both answer the
-// same response, so both are a "scan" source.
-export function snapshotFrom(read: ScanTraffic, input: { network: string; url: string; readAt: string; previous: TrafficSnapshot | null }): TrafficSnapshot {
-  return TrafficSnapshotSchema.parse({
-    network: input.network,
-    readAt: input.readAt,
-    source: { kind: "scan", url: input.url },
-    fees: read.fees,
-    round: read.round,
-    svs: read.svs,
-    assumed: input.previous?.assumed ?? DEFAULT_ASSUMED,
-  });
-}
+// The snapshot a refresh makes, shared with Sandtable's own refresh (features/traffic/shared/snapshot.ts).
+export { DEFAULT_ASSUMED, snapshotFrom } from "@sandtable/feature-traffic/shared";
 
 // One line per value that differs, "fees.extraTrafficPrice: 16.67 → 60", for the review.
 export function changes(previous: TrafficSnapshot | null, next: TrafficSnapshot): string[] {

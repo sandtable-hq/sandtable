@@ -1,13 +1,16 @@
 // The traffic feature's server module (PLAN.md section 17, milestone M5, phases T1 and T2): the
 // synchronizer's traffic parameters, each transaction's envelopes as the SV's sequencer charged them
 // with the views the SV's mediator saw, and every member's traffic now and over time. Read-only: it
-// changes nothing on any node.
+// changes nothing on any node. The one thing it writes is a person's refresh of MainNet's prices, into
+// Sandtable's home.
 //
 // Every read is made on the sv unit's sequencer and mediator Admin API, and, for a party's hosting,
 // on its participant's. A transaction's update is found through the Ledger API as Sandtable's reader.
 
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { readDsoTraffic, readScanTraffic } from "@sandtable/canton-client";
+import { homePaths, sandtableHome } from "@sandtable/home";
 import { install } from "@sandtable/install";
 import {
   handler,
@@ -18,6 +21,7 @@ import {
   type ServerContext,
   type ServerModule,
   type ServiceDef,
+  type TrafficSnapshot,
   type TrafficSummary,
 } from "@sandtable/model";
 import {
@@ -30,12 +34,14 @@ import {
   historyOf,
   intervalOf,
   intervalsOf,
+  isDsoPage,
   MAX_SAMPLES,
   memberKind,
   membersView,
   memberUid,
   microsOf,
   SAMPLE_EVERY_MS,
+  snapshotFrom,
   TRAFFIC_TOPICS,
   trafficRoutes,
   transactionsBySubmitter,
@@ -43,6 +49,7 @@ import {
   type MemberInterval,
   type MemberPoint,
   type PricesView,
+  type ScanPublished,
   type TrafficParametersView,
 } from "../shared/index.ts";
 import { adminOf, describe, findUpdate, hostingReader, readMembers, readParameters, readVerdict, svOf, unitsByParticipant } from "./read.ts";
@@ -59,29 +66,81 @@ export interface TrafficModuleOptions {
   parametersTtlMs?: number;
   // Where the public networks' snapshots are: stacks/networks/ of the install.
   snapshotsDir?: string;
+  // Where a person's refreshed snapshots are: networks/ in Sandtable's home (packages/home).
+  homeSnapshotsDir?: string;
+  // Reads what a public network's Scan publishes from a snapshot's source URL. Tests give their own.
+  readSource?: (url: string, now: Date, signal: AbortSignal) => Promise<ScanPublished>;
   now?: () => Date;
 }
 
-// A public network's dated snapshot, read from its file each time: it is small, and a maintainer's
-// refresh shows at once. A missing or unreadable file is unknown with the reason, never zero prices.
-export async function readPrices(dir: string, network: string, now: Date): Promise<PricesView> {
-  const empty = { network, snapshot: null, ageDays: null, stale: false };
+// The two places a public network's snapshot can be: the one that comes with Sandtable, and a
+// person's refresh of it.
+export interface SnapshotDirs {
+  bundled: string;
+  home: string;
+}
+
+// A page that republishes a Scan's DSO info is read as written; a Scan, at its /api/scan/v1/dso.
+async function readSource(url: string, now: Date, signal: AbortSignal): Promise<ScanPublished> {
+  return isDsoPage(url) ? readDsoTraffic({ dsoUrl: url, now, signal }) : readScanTraffic({ scanUrl: url, now, signal });
+}
+
+type SnapshotRead = { snapshot: TrafficSnapshot } | { missing: true } | { problem: string };
+
+async function readSnapshot(file: string): Promise<SnapshotRead> {
   let text: string;
   try {
-    text = await readFile(join(dir, `${network}.json`), "utf8");
+    text = await readFile(file, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT")
-      return {
-        ...empty,
-        unknown: `There is no snapshot of ${network} yet. A maintainer writes stacks/networks/${network}.json with npm run traffic:snapshot.`,
-      };
-    return { ...empty, unknown: `stacks/networks/${network}.json could not be read: ${describe(error)}` };
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { missing: true };
+    return { problem: `${file} could not be read: ${describe(error)}` };
   }
   try {
-    const snapshot = TrafficSnapshotSchema.parse(JSON.parse(text));
-    return { network, snapshot, ageDays: ageInDays(snapshot, now), stale: isStale(snapshot, now), unknown: null };
+    return { snapshot: TrafficSnapshotSchema.parse(JSON.parse(text)) };
   } catch (error) {
-    return { ...empty, unknown: `stacks/networks/${network}.json is not a snapshot Sandtable can read: ${describe(error)}` };
+    return { problem: `${file} is not a snapshot Sandtable can read: ${describe(error)}` };
+  }
+}
+
+// A public network's dated snapshot, read from its files each time: they are small, and a refresh shows
+// at once. The newer of the one that comes with Sandtable and the person's refresh is used, so a newer
+// version of Sandtable brings newer prices without the person's old refresh hiding them. A snapshot that
+// cannot be read is unknown with the reason, never zero prices.
+export async function readPrices(dirs: SnapshotDirs, network: string, now: Date): Promise<PricesView> {
+  const [bundled, home] = await Promise.all([readSnapshot(join(dirs.bundled, `${network}.json`)), readSnapshot(join(dirs.home, `${network}.json`))]);
+  const candidates = [
+    ...("snapshot" in bundled ? [{ snapshot: bundled.snapshot, origin: "bundled" as const }] : []),
+    ...("snapshot" in home ? [{ snapshot: home.snapshot, origin: "refreshed" as const }] : []),
+  ].sort((a, b) => Date.parse(b.snapshot.readAt) - Date.parse(a.snapshot.readAt));
+  const chosen = candidates[0];
+  // A refresh that cannot be read is said, even when the prices that come with Sandtable stand in for it.
+  const note = "problem" in home ? `Your refreshed prices are not used: ${home.problem}` : null;
+  if (chosen !== undefined)
+    return {
+      network,
+      snapshot: chosen.snapshot,
+      origin: chosen.origin,
+      ageDays: ageInDays(chosen.snapshot, now),
+      stale: isStale(chosen.snapshot, now),
+      unknown: null,
+      note,
+    };
+  const unknown =
+    "problem" in bundled
+      ? `The prices that come with Sandtable cannot be used: ${bundled.problem}`
+      : `This Sandtable has no snapshot of ${network}'s prices: ${join(dirs.bundled, `${network}.json`)} is missing. Install Sandtable again, or in a checkout of its repository run npm run traffic:snapshot.`;
+  return { network, snapshot: null, origin: null, ageDays: null, stale: false, unknown, note };
+}
+
+// Writes a file in one rename, so a crash never leaves half a snapshot behind.
+async function writeAtomic(file: string, text: string): Promise<void> {
+  const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    await writeFile(temporary, text, { mode: 0o644, flag: "wx" });
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
   }
 }
 
@@ -91,7 +150,11 @@ export function createTrafficModule(options: TrafficModuleOptions = {}): ServerM
   const maxSamples = options.maxSamples ?? MAX_SAMPLES;
   const parametersTtlMs = options.parametersTtlMs ?? 30_000;
   const verdictsPerInterval = options.verdictsPerInterval ?? VERDICTS_PER_INTERVAL;
-  const snapshotsDir = options.snapshotsDir ?? join(install.stacks, "networks");
+  const snapshotDirs: SnapshotDirs = {
+    bundled: options.snapshotsDir ?? join(install.stacks, "networks"),
+    home: options.homeSnapshotsDir ?? homePaths(sandtableHome(process.env)).networks,
+  };
+  const readPublished = options.readSource ?? readSource;
   const history = new Map<string, MemberPoint[]>();
   const intervals = new Map<string, MemberInterval[]>();
   // The last two samples. An interval is worked out one sample late, so every transaction in it has
@@ -217,7 +280,7 @@ export function createTrafficModule(options: TrafficModuleOptions = {}): ServerM
       unknowns,
     });
     // The charge at MainNet's fees and prices: priced, not projected (phase T3 projects).
-    const mainnet = await readPrices(snapshotsDir, "mainnet", now());
+    const mainnet = await readPrices(snapshotDirs, "mainnet", now());
     return mainnet.snapshot === null
       ? explained
       : { ...explained, mainnet: { readAt: mainnet.snapshot.readAt, stale: mainnet.stale, priced: priceBytes(explained.totalCost, mainnet.snapshot) } };
@@ -243,9 +306,31 @@ export function createTrafficModule(options: TrafficModuleOptions = {}): ServerM
     };
   });
 
-  const pricesRoute = handler(trafficRoutes.prices, undefined, async () => readPrices(snapshotsDir, "mainnet", now()));
+  const pricesRoute = handler(trafficRoutes.prices, undefined, async () => readPrices(snapshotDirs, "mainnet", now()));
 
-  return { name: "traffic", routes: [parametersRoute, transactionRoute, membersRoute, pricesRoute], services: [sampler], sample };
+  // MainNet's fees and prices read again, from the address the snapshot in use was read from, and
+  // kept in Sandtable's home. A failed read writes nothing, so the prices stay as they were.
+  const refreshRoute = handler(trafficRoutes.refreshPrices, undefined, async ({ signal }) => {
+    const current = await readPrices(snapshotDirs, "mainnet", now());
+    const base = current.snapshot;
+    if (base === null) throw new RouteError("not-found", `Sandtable has no address to read MainNet's prices from. ${current.unknown ?? ""}`.trim());
+    if (base.source.kind !== "scan")
+      throw new RouteError("not-found", `MainNet's prices were entered by hand (${base.source.from}), so Sandtable has no address to read them from again.`);
+    const url = base.source.url;
+    const at = now();
+    let read: ScanPublished;
+    try {
+      read = await readPublished(url, at, signal);
+    } catch (error) {
+      throw new RouteError("node-unreachable", `MainNet's prices could not be read from ${url}, so they are as they were: ${describe(error)}`, { url });
+    }
+    const next = snapshotFrom(read, { network: "mainnet", url, readAt: at.toISOString(), previous: base });
+    await mkdir(snapshotDirs.home, { recursive: true });
+    await writeAtomic(join(snapshotDirs.home, "mainnet.json"), `${JSON.stringify(next, null, 2)}\n`);
+    return readPrices(snapshotDirs, "mainnet", now());
+  });
+
+  return { name: "traffic", routes: [parametersRoute, transactionRoute, membersRoute, pricesRoute, refreshRoute], services: [sampler], sample };
 }
 
 const pointOf = (member: MemberTraffic): MemberPoint => ({

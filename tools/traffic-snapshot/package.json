@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@sandtable/canton-client": "0.0.0",
+    "@sandtable/feature-traffic": "0.0.0",
     "@sandtable/model": "0.0.0"
   }
 }

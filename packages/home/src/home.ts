@@ -2,6 +2,8 @@
 // or SANDTABLE_HOME.
 //
 //   cache/sha256/      every file named by URL, kept by its checksum, read-only
+//   networks/          the public networks' snapshots the person refreshed, such as mainnet.json,
+//                      which take the place of the ones that come with Sandtable while they are newer
 
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -12,6 +14,7 @@ export const DEFAULT_HOME_NAME = "Sandtable";
 export interface HomePaths {
   home: string;
   cache: string;
+  networks: string;
 }
 
 // SANDTABLE_HOME, made absolute against `cwd`, or ~/Sandtable.
@@ -21,5 +24,5 @@ export function sandtableHome(env: Readonly<Record<string, string | undefined>> 
 }
 
 export function homePaths(home: string): HomePaths {
-  return { home, cache: join(home, "cache", "sha256") };
+  return { home, cache: join(home, "cache", "sha256"), networks: join(home, "networks") };
 }

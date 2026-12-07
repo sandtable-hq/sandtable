@@ -20,6 +20,7 @@ import {
   Table,
   Tabs,
   TextField,
+  useToast,
   type Column,
   type TabItem,
 } from "@sandtable/ui";
@@ -145,7 +146,7 @@ function MembersView({ ctx }: { ctx: WebContext }) {
           <Skeleton lines={3} />
         )
       ) : (
-        <PricesCard view={prices.data} />
+        <PricesCard ctx={ctx} view={prices.data} />
       )}
       {members.data === undefined ? (
         members.status === "error" ? (
@@ -199,15 +200,53 @@ function ParametersCard({ view }: { view: TrafficParametersView }) {
   );
 }
 
+// Reads MainNet's fees and prices again and keeps them in Sandtable's home: every traffic view that
+// prices with them reads them again.
+function RefreshPrices({ ctx }: { ctx: WebContext }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function refresh(): Promise<void> {
+    setBusy(true);
+    try {
+      const view = await ctx.api.call(trafficRoutes.refreshPrices, {});
+      ctx.cache.invalidate("traffic/");
+      toast.show({
+        title: "MainNet's prices refreshed",
+        body:
+          view.snapshot === null
+            ? undefined
+            : `Read ${formatTime(view.snapshot.readAt)} from ${view.snapshot.source.kind === "scan" ? view.snapshot.source.url : "its source"}.`,
+        tone: "ok",
+      });
+    } catch (error) {
+      toast.show({ title: "Prices not refreshed", body: error instanceof Error ? error.message : String(error), tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Button size="sm" icon="refresh" busy={busy} onClick={() => void refresh()} title="Read MainNet's fees and prices again, and keep them in Sandtable's home">
+      Refresh prices
+    </Button>
+  );
+}
+
 // MainNet's dated snapshot of fees and prices: what local bytes would cost there as bought traffic.
-function PricesCard({ view }: { view: PricesView }) {
+function PricesCard({ ctx, view }: { ctx: WebContext; view: PricesView }) {
   const snapshot = view.snapshot;
+  const note =
+    view.note === null ? null : (
+      <Callout tone="warn" title="Your refreshed prices are not used">
+        <p className={styles.muted}>{view.note}</p>
+      </Callout>
+    );
   if (snapshot === null)
     return (
       <Card title="MainNet's prices" description="What bytes cost on MainNet, from Sandtable's dated snapshot of its fees and prices.">
         <Callout tone="unknown" title="No snapshot to price with">
           <p className={styles.muted}>{view.unknown}</p>
         </Callout>
+        {note}
       </Card>
     );
   const price = pricePerMb(snapshot);
@@ -218,16 +257,21 @@ function PricesCard({ view }: { view: PricesView }) {
       title="MainNet's prices"
       description="Sandtable's dated snapshot of MainNet's fees and prices, used to price this network's bytes. On MainNet a transaction also goes to more mediators, which this pricing leaves out."
       actions={
-        view.stale ? (
-          <Badge tone="warn" glyph="triangle" title={`Read more than ${STALE_AFTER_DAYS} days ago. Refresh it with npm run traffic:snapshot.`}>
-            older than {STALE_AFTER_DAYS} days
-          </Badge>
-        ) : null
+        <>
+          {view.stale ? (
+            <Badge tone="warn" glyph="triangle" title={`Read more than ${STALE_AFTER_DAYS} days ago. Refresh the prices to read them again.`}>
+              older than {STALE_AFTER_DAYS} days
+            </Badge>
+          ) : null}
+          <RefreshPrices ctx={ctx} />
+        </>
       }
     >
+      {note}
       <KeyValue
         items={[
           { label: "Read", value: read },
+          { label: "Kept in", value: view.origin === "refreshed" ? "Sandtable's home, from your refresh" : "This version of Sandtable" },
           {
             label: "From",
             value: snapshot.source.kind === "scan" ? <span className={styles.tabular}>{snapshot.source.url}</span> : `entered by hand: ${snapshot.source.from}`,
@@ -461,10 +505,7 @@ function check(value: boolean | null, yes: string, no: string, unknown: string) 
 // The transaction's charge at MainNet's prices: priced, not projected.
 function MainnetPrice({ traffic }: { traffic: TransactionTraffic }) {
   const mainnet = traffic.mainnet;
-  if (mainnet === null)
-    return (
-      <p className={styles.muted}>Sandtable has no snapshot of MainNet's prices to price this with. A maintainer writes one with npm run traffic:snapshot.</p>
-    );
+  if (mainnet === null) return <p className={styles.muted}>Sandtable has no snapshot of MainNet's prices to price this with. The Members tab says why.</p>;
   const priced = mainnet.priced;
   const minutes = Math.round(priced.windowSeconds / 60);
   return (

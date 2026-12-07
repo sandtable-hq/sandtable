@@ -26,8 +26,12 @@ export const trafficRoutes = {
   transaction: route<{ updateId: string }, TransactionRequest, TransactionTraffic>("POST", "/api/traffic/transactions/:updateId", "read"),
   // Every member's traffic now, and the daemon's samples since it started.
   members: route<NoParams, undefined, MembersTraffic>("GET", "/api/traffic/members"),
-  // MainNet's dated snapshot of traffic fees and prices, from stacks/networks/mainnet.json.
+  // MainNet's dated snapshot of traffic fees and prices: the newer of stacks/networks/mainnet.json and
+  // the person's refresh in Sandtable's home.
   prices: route<NoParams, undefined, PricesView>("GET", "/api/traffic/prices"),
+  // Reads MainNet's fees and prices again, from the address the snapshot names, and keeps them in
+  // Sandtable's home, networks/mainnet.json.
+  refreshPrices: route<NoParams, undefined, PricesView>("POST", "/api/traffic/prices/refresh"),
 } as const;
 
 // Feature topics are "<feature>/<name>". `members` carries nothing: the daemon took a new sample, so an
@@ -46,6 +50,16 @@ export const cliCommands: CliCommand[] = [
       "Show MainNet's traffic fees and prices from Sandtable's dated snapshot: the free allowance, the price per MB in USD and Canton Coin, the minimum top-up, and when and where they were read",
     route: trafficRoutes.prices,
     arguments: [],
+  },
+  {
+    name: "traffic refresh",
+    summary:
+      "Read MainNet's traffic fees and prices again, from the address Sandtable's snapshot was read from, and keep them in Sandtable's home, where the Traffic screen and traffic prices use them until a newer Sandtable brings newer ones",
+    route: trafficRoutes.refreshPrices,
+    arguments: [],
+    // It changes no node and loses nothing but an earlier refresh of public prices, which reading
+    // them again brings back.
+    destructive: false,
   },
   {
     name: "traffic params",

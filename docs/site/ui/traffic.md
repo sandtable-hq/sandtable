@@ -56,9 +56,10 @@ When something could not be read, such as the mediator's verdict, the page says 
 
 ## MainNet's prices
 
-The **MainNet's prices** card on the Members tab shows Sandtable's dated snapshot of MainNet's traffic fees and prices, `stacks/networks/mainnet.json`:
+The **MainNet's prices** card on the Members tab shows Sandtable's dated snapshot of MainNet's traffic fees and prices. One comes with each version of Sandtable, and you can [refresh it](#refreshing-the-prices) yourself:
 
 - When it was read, and the URL it was read from or, for a snapshot entered by hand, its source. A warning appears once it is older than 30 days.
+- Where it is kept: in this version of Sandtable, or in Sandtable's home from your refresh.
 - The price of bought traffic per MB, in USD and Canton Coin. This is the open mining round's traffic price when the round sets one, and the extra traffic price otherwise.
 - The coin price, the free allowance per participant, the smallest purchase, the scaling factor, and the number of SVs.
 - The values MainNet doesn't publish: the base event cost, whether confirmation responses are free, and the protocol version. Sandtable takes them to be what Splice's SV app sets and marks them as assumed.
@@ -70,11 +71,23 @@ USD  = bytes / 1,000,000 × price per MB
 coin = USD / coin price
 ```
 
-Without a snapshot, the card says so and explains how to make one.
+Without a snapshot, the card says so and why.
 
-### Keeping the snapshot current
+### Refreshing the prices
 
-The snapshot is part of Sandtable and changes through review like any other file. MainNet's Scans answer only allowlisted addresses, so a maintainer refreshes it from the Global Synchronizer Foundation's public copy of a Scan's DSO info:
+MainNet's prices change with every mining round, so the snapshot that comes with Sandtable grows old between releases. Choose **Refresh prices** on the card, or run:
+
+```sh
+sandtable traffic refresh
+```
+
+Sandtable reads MainNet's fees and prices again from the address the snapshot was read from, which for MainNet is the Global Synchronizer Foundation's public copy of a Scan's DSO info. It makes one GET request and sends nothing else. It keeps the result in Sandtable's home, `~/Sandtable/networks/mainnet.json` or under `SANDTABLE_HOME`, so every network you run uses it. If the read fails, nothing is written and the prices stay as they were.
+
+Sandtable uses whichever is newer, your refresh or the snapshot that comes with it, so installing a newer version never leaves you with older prices. If your refreshed file can't be read, the card says so and uses the one that comes with Sandtable. To go back to that one, delete the file.
+
+### Keeping the bundled snapshot current
+
+The snapshot that comes with Sandtable, `stacks/networks/mainnet.json`, changes through review like any other file. MainNet's Scans answer only allowlisted addresses, so a maintainer refreshes it from the Global Synchronizer Foundation's public copy of a Scan's DSO info:
 
 ```sh
 npm run traffic:snapshot -- --dso https://docs.global.canton.network.sync.global/dso
@@ -93,11 +106,11 @@ The tool makes a single GET request, to the `--dso` URL as written or to `<url>/
 | Screen | Command |
 | --- | --- |
 | Parameters | `sandtable traffic params` |
-| MainNet's prices | `sandtable traffic prices` |
+| MainNet's prices | `sandtable traffic prices`, and `sandtable traffic refresh` to read them again |
 | Members | `sandtable traffic members` |
 | A transaction | `sandtable traffic tx <updateId> [--unit <unit>]` |
 
-Agents have the same four as tools. `sandtable traffic tx` also returns `mainnet`, the charge priced at MainNet's snapshot, which is null when there is no snapshot.
+Agents have the same commands as tools, and `traffic refresh` only with operate access. `sandtable traffic tx` also returns `mainnet`, the charge priced at MainNet's snapshot, which is null when there is no snapshot.
 
 `sandtable traffic members` also returns `intervals`. For each participant, it lists every interval with what the participant spent, its transactions and their bytes, and the rest, and says why when some of its transactions are not counted.
 

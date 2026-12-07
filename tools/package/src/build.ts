@@ -158,11 +158,14 @@ async function copyTree(from: string, to: string, skip: (name: string) => boolea
   }
 }
 
-// The JSON files of a folder: stack manifests, presets.
+// The JSON files of a folder and its subfolders: stack manifests, the public networks' snapshots in
+// stacks/networks/, presets. Folders whose names start with a dot are left out.
 async function copyJson(from: string, to: string): Promise<void> {
   await mkdir(to, { recursive: true });
-  for (const entry of await readdir(from, { withFileTypes: true }))
-    if (entry.isFile() && entry.name.endsWith(".json")) await copyFile(join(from, entry.name), join(to, entry.name));
+  for (const entry of await readdir(from, { withFileTypes: true })) {
+    if (entry.isDirectory() && !entry.name.startsWith(".")) await copyJson(join(from, entry.name), join(to, entry.name));
+    else if (entry.isFile() && entry.name.endsWith(".json")) await copyFile(join(from, entry.name), join(to, entry.name));
+  }
 }
 
 // The documentation's pages, as Markdown, at the same path as in the repository.

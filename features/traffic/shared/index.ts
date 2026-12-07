@@ -4,6 +4,7 @@
 
 export * from "./formula.ts";
 export * from "./pricing.ts";
+export * from "./snapshot.ts";
 export * from "./types.ts";
 export * from "./view.ts";
 export { trafficRoutes, TRAFFIC_TOPICS, TransactionRequestSchema, SAMPLE_EVERY_MS, MAX_SAMPLES, cliCommands, type TransactionRequest } from "./routes.ts";

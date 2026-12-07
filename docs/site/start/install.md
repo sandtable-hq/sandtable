@@ -94,7 +94,10 @@ To build the package a release ships, see [Build the package](../contributing/re
 
 ## Sandtable's home
 
-When a spec names a DAR by URL, `sandtable start` and `sandtable check` download it once and store it under its sha256 in `~/Sandtable/cache/sha256`. Set `SANDTABLE_HOME` to keep it somewhere else. The cache is the only thing written there. See [Seed](../concepts/seed.md#dars).
+Sandtable keeps what it fetches for you in one folder, `~/Sandtable`. Set `SANDTABLE_HOME` to keep it somewhere else. It holds two things:
+
+- `cache/sha256/`: each DAR a spec names by URL, which `sandtable start` and `sandtable check` download once and store under its sha256. See [Seed](../concepts/seed.md#dars).
+- `networks/`: MainNet's prices, when you refresh them on the Traffic screen or with `sandtable traffic refresh`. See [Refreshing the prices](../ui/traffic.md#refreshing-the-prices).
 
 ## Memory
 

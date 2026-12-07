@@ -676,6 +676,14 @@ Who may call it: any agent.
 
 Takes no arguments.
 
+### `traffic_refresh`
+
+Read MainNet's traffic fees and prices again, from the address Sandtable's snapshot was read from, and keep them in Sandtable's home, where the Traffic screen and traffic prices use them until a newer Sandtable brings newer ones. The same as [`sandtable traffic refresh`](../cli/reference.md#sandtable-traffic-refresh).
+
+Who may call it: agents with operate access. It only adds.
+
+Takes no arguments.
+
 ### `traffic_params`
 
 Show the synchronizer's traffic parameters: the free allowance and its window, the scaling factor, the base event cost, and whether confirmation responses are free. The same as [`sandtable traffic params`](../cli/reference.md#sandtable-traffic-params).
