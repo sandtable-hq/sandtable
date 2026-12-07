@@ -99,7 +99,7 @@ A release publishes the package to npm, and creates a GitHub release with the ve
 5. Publish the tarball you tried, as a member of the `sandtable-hq` npm organization, which owns the scope:
 
    ```sh
-   npm publish release/sandtable-hq-sandtable-<version>.tgz --access public
+   npm publish ./release/sandtable-hq-sandtable-<version>.tgz --access public
    ```
 
    npm publishes a scoped package as private unless told otherwise, which the package's `publishConfig` also says. A version can be published only once, so a mistake is fixed by the next version.
