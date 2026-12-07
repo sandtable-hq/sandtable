@@ -29,6 +29,14 @@ If the spec is fine but the daemon does not come up, `start` says `the daemon di
 
 This is intended. Ctrl-C stops Sandtable but leaves the network's containers running, and `start` says which units keep running. To stop them and keep their data, start Sandtable again with `sandtable start <folder>`. If every unit is already running, it has nothing to do, and if it offers a plan, answer no. Then run `sandtable down --root <folder>` in another terminal, and press Ctrl-C.
 
+## A shared process shows as stray
+
+`sandtable status` lists `postgres`, `canton`, or `splice` as `stray` when its container runs although the network is stopped: something other than Sandtable started it. Run `sandtable down --root <folder>`. While the network is stopped, every plan includes the step that stops whatever of it runs, and `down` approves that step. When nothing of the network runs, `down` says there is nothing to do.
+
+## A change is refused while the network starts
+
+While a plan starts or restarts the shared processes, a new change is refused as busy, so that Compose is never stopped halfway. Wait for that step to finish, or cancel the plan. `sandtable down` does not need to wait: it waits for the step itself, then cancels the plan and stops the network.
+
 ## The daemon mentions a .workbench/ folder
 
 Sandtable used to be called Canton Workbench. A project from that time keeps its state in `.workbench/`, and its network's containers are named `wb-<network>-*`. Sandtable keeps its state in `.sandtable/` and does not read the old folder, so it does not see or manage a network made back then. Before you bring a network up here, stop the old one with the version that made it, because both would use the same ports.

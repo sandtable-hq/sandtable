@@ -336,14 +336,26 @@ const INTERRUPTED = 130;
 // Statuses of a unit whose containers are up.
 const UP: ReadonlySet<string> = new Set(["running", "degraded", "creating", "joining", "removing", "orphaned", "stray"]);
 
+// Statuses of a host whose container is up. A stray host runs although the network is stopped.
+const HOST_UP: ReadonlySet<string> = new Set(["running", "degraded", "creating", "stray"]);
+
 // What of the network keeps running once the daemon stops: its containers, which nothing stops but a
-// plan. Null when the daemon cannot say.
-async function stillRunning(client: DaemonClient): Promise<string | null> {
+// plan. The shared processes count even when no unit runs in them, as after a first start stopped
+// before the SV was ready. Null when the daemon cannot say.
+export async function stillRunning(client: DaemonClient): Promise<string | null> {
   try {
     const network = await client.call<NetworkSnapshot>("GET", coreRoutes.network.path);
     const running = network.units.filter((unit) => UP.has(unit.status));
-    if (running.length === 0) return network.units.some((unit) => unit.status === "unknown") ? null : `Network ${network.name} is not running.`;
-    return `Network ${network.name} keeps running, with its ${running.length} unit${running.length === 1 ? "" : "s"}: their containers stay up and hold their memory. To stop them, keeping their data, run sandtable down while Sandtable runs: start it again with sandtable start.`;
+    const hosts = network.hosts.filter((host) => HOST_UP.has(host.status)).map((host) => host.name);
+    if (running.length === 0 && hosts.length === 0) {
+      const unknown = network.units.some((unit) => unit.status === "unknown") || network.hosts.some((host) => host.status === "unknown");
+      return unknown ? null : `Network ${network.name} is not running.`;
+    }
+    const what =
+      running.length > 0
+        ? `with its ${running.length} unit${running.length === 1 ? "" : "s"}`
+        : `with its shared processes ${hosts.join(", ")}, though no unit runs`;
+    return `Network ${network.name} keeps running, ${what}: their containers stay up and hold their memory. To stop them, keeping their data, run sandtable down while Sandtable runs: start it again with sandtable start.`;
   } catch {
     return null;
   }

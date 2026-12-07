@@ -54,8 +54,8 @@ import { ownershipProblems } from "./ownership.ts";
 import { makePlan, makeRecoveryPlan } from "./planner.ts";
 import { isFinal, type PlanRecord } from "./plan-record.ts";
 import { seedInputs } from "./seed.ts";
-import { contributionOf, endpointOf, refOf } from "./render.ts";
-import { deriveSnapshot, runningConfiguration } from "./snapshot.ts";
+import { contributionOf, endpointOf, refOf, runningConfiguration } from "./render.ts";
+import { deriveSnapshot } from "./snapshot.ts";
 
 // How often the daemon starts crashed hosts again by itself: at most this many times within the
 // window, after which status shows them interrupted until someone acts (PLAN.md section 7.8).
@@ -73,6 +73,13 @@ export interface NetworkOptions {
   // How often status is derived while a feature follows the network with `subscribe`, so crashes
   // and outside changes reach it. Default 5 seconds.
   followIntervalMs?: number;
+}
+
+interface HostsRunning {
+  // Every host of the running configuration runs. False before anything became ready.
+  all: boolean;
+  // Some container of the network's Compose projects runs.
+  any: boolean;
 }
 
 interface Follower {
@@ -286,13 +293,14 @@ export class NetworkController implements NetworkService {
         );
       }
       // Stopping the network goes ahead of a plan in progress (PLAN.md section 7.4): that plan is
-      // cancelled first, after a restart it is running finishes. A removal that has started is
-      // still carried to completion.
+      // cancelled first, after a start or restart of the hosts it is running finishes, whether or not
+      // it has committed to anything, as a first start has not. A removal that has started is still
+      // carried to completion.
       const sv = current.spec.units.find((unit) => unit.kind === "sv")?.id;
       const stops = request.changes.some((change) => change.op === "set-intent" && change.id === sv && change.intent === "stopped");
       const open = this.#engine.open();
-      if (stops && open !== null && !this.#engine.replaceable()) await this.#engine.cancel(open.plan.id, { wait: true });
-      this.#assertReplaceable();
+      if (stops && open !== null && !this.#engine.replaceable({ wait: true })) await this.#engine.cancel(open.plan.id, { wait: true });
+      this.#assertReplaceable({ wait: stops });
       await this.#requireHosts(current.spec);
       // Each change goes to the file that declares what it changes (changes.ts applyChangesToFiles).
       const applied = applyChangesToFiles(current, request.changes);
@@ -305,6 +313,7 @@ export class NetworkController implements NetworkService {
         { spec: checked.spec, apps: checked.apps, raw: checked.raw, files: checked.files, revision: checked.revision },
         applied.intents,
         restore,
+        { waitForOpen: stops },
       );
     });
   }
@@ -627,15 +636,23 @@ export class NetworkController implements NetworkService {
     }
   }
 
-  #assertReplaceable(): void {
+  #assertReplaceable(options: { wait?: boolean } = {}): void {
     // Checked before the spec is written, so a refused change leaves the file alone.
     const open = this.#engine.open();
-    if (open !== null && !this.#engine.replaceable()) {
-      throw new ServiceError("busy", `plan ${open.plan.id} is in progress. Wait for it to finish, or cancel it`);
+    if (open !== null && !this.#engine.replaceable(options)) {
+      const what = this.#engine.replaceable({ wait: true }) ? "is starting the shared processes" : "is in progress";
+      throw new ServiceError("busy", `plan ${open.plan.id} ${what}. Wait for it to finish, or cancel it`);
     }
   }
 
-  async #plan(current: CurrentSpec, intents: Record<string, RunIntent>, restore?: PlanRecord["restoreOnCancel"]): Promise<Plan> {
+  // `waitForOpen`: an open plan that is starting or restarting the hosts is replaced once that
+  // finishes, instead of the change being refused as busy. A stop of the network waits so.
+  async #plan(
+    current: CurrentSpec,
+    intents: Record<string, RunIntent>,
+    restore?: PlanRecord["restoreOnCancel"],
+    options: { waitForOpen?: boolean } = {},
+  ): Promise<Plan> {
     // The seed's files are read before anything changes, so a missing DAR refuses the plan.
     const seed = await seedInputs(current.spec, dirname(this.#ctx.project.spec));
     if (seed.problems.length > 0) throw new ServiceError("invalid-spec", "the seed cannot be applied", seed.problems);
@@ -647,7 +664,7 @@ export class NetworkController implements NetworkService {
     // Asked before anything changes, so a refusal cancels no plan.
     await this.#requireHosts(current.spec);
     await this.#requireOwnProject(current.spec);
-    const replaced = await this.#engine.replaceOpen();
+    const replaced = await this.#engine.replaceOpen({ wait: options.waitForOpen === true });
     if (this.#options.frozen !== true) {
       await this.#lockDars(seed.dars);
       await this.#lockAppSpecs(appSpecs);
@@ -662,14 +679,15 @@ export class NetworkController implements NetworkService {
     } catch (error) {
       this.#ctx.log(`the lock cannot be read, so port blocks are assigned without it: ${messageOf(error)}`);
     }
-    const hostsRunning = await this.#requireHosts(current.spec);
+    const hosts = await this.#requireHosts(current.spec);
     const record = makePlan(this.#ctx, {
       spec: current.spec,
       specRevision: current.revision,
       state,
       lock,
       intents: requested,
-      hostsRunning,
+      hostsRunning: hosts.all,
+      anyRunning: hosts.any,
       dockerMiB: await this.#dockerMemory(),
       seed: seed.wanted,
     });
@@ -790,8 +808,9 @@ export class NetworkController implements NetworkService {
   }
 
   // What a change costs depends on whether the hosts run. When Docker cannot say, no plan is made:
-  // taking the hosts for stopped would start or restart them without asking.
-  async #requireHosts(spec: NetworkSpec): Promise<boolean> {
+  // taking the hosts for stopped would start or restart them without asking, or leave them running
+  // when the network stops.
+  async #requireHosts(spec: NetworkSpec): Promise<HostsRunning> {
     const hostsRunning = await this.#hostsRunning(spec, this.#engine.state);
     if (hostsRunning === null) {
       throw new ServiceError("node-unreachable", "Docker cannot be asked whether the network's hosts run, so no plan is made. Start Docker and ask again", {
@@ -801,19 +820,25 @@ export class NetworkController implements NetworkService {
     return hostsRunning;
   }
 
-  // Whether every host of the running configuration runs. Null when Docker cannot be asked.
-  async #hostsRunning(spec: NetworkSpec, state: NetworkState | null): Promise<boolean | null> {
-    if (state === null || state.ready === null) return false;
+  // Whether every host of the running configuration runs, and whether any container of the
+  // network's Compose projects runs at all. Before anything became ready no host counts as running
+  // for a change, yet the hosts a first start began may run, and a stop has to stop them. Null when
+  // Docker cannot be asked.
+  async #hostsRunning(spec: NetworkSpec, state: NetworkState | null): Promise<HostsRunning | null> {
+    if (state === null) return { all: false, any: false };
     const running = runningConfiguration(this.#ctx, spec, state);
-    if (running === null) return null;
-    const hosts = new Set(state.ready.units.flatMap((id) => this.#ctx.layout.hostsOf(state.units[id]?.kind ?? "validator")));
+    if (running === null) return state.ready === null ? { all: false, any: false } : null;
+    let containers;
     try {
-      const containers = (await Promise.all(running.layout.projects.map((project) => this.#ctx.driver.snapshot(project.project, STATUS_CALL)))).flat();
-      if (hosts.size === 0) return containers.some((container) => container.state === "running");
-      return [...hosts].every((host) => containers.some((container) => container.service === host && container.state === "running"));
+      containers = (await Promise.all(running.layout.projects.map((project) => this.#ctx.driver.snapshot(project.project, STATUS_CALL)))).flat();
     } catch {
       return null;
     }
+    const any = containers.some((container) => container.state === "running");
+    if (state.ready === null) return { all: false, any };
+    const hosts = new Set(state.ready.units.flatMap((id) => this.#ctx.layout.hostsOf(state.units[id]?.kind ?? "validator")));
+    if (hosts.size === 0) return { all: any, any };
+    return { all: [...hosts].every((host) => containers.some((container) => container.service === host && container.state === "running")), any };
   }
 
   #serialize<T>(work: () => Promise<T>): Promise<T> {

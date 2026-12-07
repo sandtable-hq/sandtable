@@ -470,6 +470,105 @@ test("a daemon stopped in the middle of a restart resumes the same plan when it 
   assert.equal(started.length, 2, "the restart was journaled as started before the stop and again after");
 });
 
+test("down while a first start starts the shared processes: the start stops after that step, and down stops every container, though nothing became ready", async () => {
+  const w = await world("minimal");
+  // The first `up` of a first start is Postgres alone. The next one, which starts the shared
+  // processes, hangs as Compose does while Canton becomes healthy.
+  let release: (() => void) | null = null;
+  w.driver.onUp(() => {
+    release ??= w.driver.holdNextUp(w.project);
+  });
+  const start = await w.api<Plan>("/api/plans/from-spec", post());
+  const stepOf = async (plan: string, step: string): Promise<Plan["steps"][number] | undefined> =>
+    (await w.api<Plan>(`/api/plans/${plan}`)).steps.find((item) => item.id === step);
+  for (let i = 0; i < 1000 && (await stepOf(start.id, "apply-1/shared:restart-hosts"))?.state !== "running"; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.equal((await stepOf(start.id, "apply-1/shared:restart-hosts"))?.state, "running");
+
+  // `sandtable down`: every unit in the spec, the validator not created yet included. It waits for
+  // the start of the shared processes to finish instead of failing as busy.
+  const snapshot = await w.api<NetworkSnapshot>("/api/network");
+  const ids = snapshot.units.filter((unit) => unit.inSpec).map((unit) => unit.id);
+  const downing = w.api<Plan>(
+    "/api/network/changes",
+    post({ baseRevision: snapshot.specRevision, changes: ids.map((id) => ({ op: "set-intent", id, intent: "stopped" })) }),
+  );
+  for (let i = 0; i < 1000 && !/cancel requested/.test((await stepOf(start.id, "apply-1/shared:restart-hosts"))?.detail ?? ""); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.match((await stepOf(start.id, "apply-1/shared:restart-hosts"))?.detail ?? "", /cancel requested/);
+  assert.ok(release !== null);
+  (release as () => void)();
+  const down = await downing;
+
+  const cancelled = await w.api<Plan>(`/api/plans/${start.id}`);
+  assert.equal(cancelled.state, "cancelled");
+  assert.equal(cancelled.steps.find((step) => step.id === "apply-1/shared:wait-ready")?.state, "cancelled");
+  assert.equal(w.daemon.network?.engine.state?.ready, null, "nothing became ready");
+  assert.ok(
+    w.driver.containers(w.project).some((container) => container.state === "running"),
+    "the cancelled start left the shared processes running",
+  );
+  const stray = await w.api<NetworkSnapshot>("/api/network");
+  assert.deepEqual(unitOf(stray, "validator-1").status, "absent");
+
+  assert.equal(down.title, "Stop the network");
+  assert.deepEqual(
+    down.steps.map((step) => [step.id, step.class]),
+    [
+      ["global:intent", "disruptive"],
+      ["network/stop", "disruptive"],
+    ],
+  );
+  const done = await approveAll(w, down);
+  assert.equal(done.state, "done", JSON.stringify(done.steps));
+  assert.deepEqual(
+    w.driver
+      .containers(w.project)
+      .filter((container) => container.state === "running")
+      .map((container) => container.name),
+    [],
+    "every container of the network stopped, Postgres and the web UIs included",
+  );
+
+  const stopped = await w.api<NetworkSnapshot>("/api/network");
+  assert.deepEqual(
+    stopped.hosts.map((host) => [host.name, host.status]),
+    [
+      ["postgres", "stopped"],
+      ["canton", "stopped"],
+      ["splice", "stopped"],
+    ],
+  );
+  assert.deepEqual([unitOf(stopped, "global").status, unitOf(stopped, "global").statusDetail], ["stopped", "the network is stopped"]);
+  assert.equal(
+    (
+      await change(
+        w,
+        ids.map((id) => ({ op: "set-intent", id, intent: "stopped" })),
+      )
+    ).steps.length,
+    0,
+    "a second down has nothing to do",
+  );
+
+  // Up again starts it from the beginning: the SV, then the validator.
+  const up = await approveAll(
+    w,
+    await change(
+      w,
+      ids.map((id) => ({ op: "set-intent", id, intent: "running" })),
+    ),
+  );
+  assert.equal(up.state, "done", JSON.stringify(up.steps.filter((step) => step.state !== "done")));
+  const running = await w.api<NetworkSnapshot>("/api/network");
+  assert.ok(
+    running.units.every((unit) => unit.status === "running"),
+    JSON.stringify(running.units.map((unit) => [unit.id, unit.status, unit.statusDetail])),
+  );
+});
+
 const PACKAGE = "c".repeat(64);
 const SEED = {
   parties: [

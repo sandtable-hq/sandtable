@@ -27,7 +27,7 @@
 import type { ConnectivityDirection, NetworkSpec, PlanStep, PreflightResult, RunIntent, StepClass, StepDef, UnitSteps } from "@sandtable/model";
 import { kindOf, type NetworkContext } from "./context.ts";
 import type { PlanDecisions } from "./plan-record.ts";
-import { contributionOf, renderReady, unitSpecOf, type Rendering } from "./render.ts";
+import { contributionOf, renderReady, runningConfiguration, unitSpecOf, type Rendering } from "./render.ts";
 
 export type Phase = "intent" | "condemn" | "create" | "prepare" | "apply" | "settle" | "release" | "connectivity" | "seed" | "forget" | "stop";
 
@@ -375,6 +375,10 @@ function preflightStep(ctx: NetworkContext, spec: NetworkSpec, hooks: RunHooks):
   };
 }
 
+// Stops every container of the network's Compose projects, Postgres included. The projects are named
+// by the running configuration, which before anything became ready is the sv unit's alone: a first
+// start that was cancelled or failed after it started the hosts leaves them running with nothing
+// recorded as ready, and they stop like any others.
 function stopStep(ctx: NetworkContext, spec: NetworkSpec): StepDef {
   return {
     id: "stop",
@@ -384,8 +388,8 @@ function stopStep(ctx: NetworkContext, spec: NetworkSpec): StepDef {
     loses: null,
     deadlineMs: 5 * 60_000,
     probe: async (step) => {
-      const running = renderReady(ctx, spec, step.state);
-      if (running === null) return "done";
+      const running = runningConfiguration(ctx, spec, step.state);
+      if (running === null) return "unknown";
       try {
         for (const project of running.layout.projects) {
           const containers = await step.driver.snapshot(project.project);
@@ -397,8 +401,8 @@ function stopStep(ctx: NetworkContext, spec: NetworkSpec): StepDef {
       }
     },
     act: async (step) => {
-      const running = renderReady(ctx, spec, step.state);
-      if (running === null) return;
+      const running = runningConfiguration(ctx, spec, step.state);
+      if (running === null) throw new Error("the network's Compose projects cannot be named: its configuration does not render");
       for (const project of running.layout.projects) await step.driver.stop(project);
     },
   };

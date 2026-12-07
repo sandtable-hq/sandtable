@@ -15,7 +15,7 @@ How you change them:
 | You want | UI | CLI | Costs |
 | --- | --- | --- | --- |
 | Start everything | none yet | `sandtable up` | `up` prints what its plan interrupts, and asks before it approves |
-| Stop everything, keeping data | none yet | `sandtable down` | Disruptive: every node stops |
+| Stop everything, keeping data | none yet | `sandtable down` | Disruptive: every node stops. See [Stopping the network](#stopping-the-network) |
 | Park a validator | **Park** | `sandtable park <id>` | Disruptive: one restart of the shared processes |
 | Bring a parked validator back | **Bring back** | `sandtable resume <id>` | Disruptive: one restart. It returns with the same identity |
 | Take a validator offline | **Take offline** | `sandtable offline <id> --confirm` | Safe: no restart. The validator stops seeing and confirming transactions until it is online again |
@@ -24,6 +24,12 @@ How you change them:
 Taking a validator offline runs at once, because every step of its plan is safe. For that reason the UI says what it interrupts before you confirm, and the CLI acts only when you pass `--confirm`. Without the flag, the CLI prints what going offline interrupts.
 
 The SV cannot be parked or taken offline, because every validator connects to its synchronizer.
+
+### Stopping the network
+
+`sandtable down` records every unit's intent as stopped and stops every container of the network that runs: the shared processes, Postgres, and upstream's web UIs. It does so whether or not the network ever became ready, so a first start stopped before its validators joined leaves nothing running.
+
+Stopping goes ahead of a plan in progress. If that plan is starting or restarting the shared processes, `down` waits for that step to finish, because Compose stopped halfway leaves them half recreated, then cancels the plan and stops what runs. Any other change made while the shared processes start is refused as busy, and the plan in progress goes on.
 
 ### Offline across restarts
 
@@ -41,15 +47,15 @@ Sandtable derives status from Docker and from the nodes each time it is asked fo
 | `creating`, `joining`, `removing` | An operation is creating, onboarding, or removing it |
 | `running` | Up, and its probes pass |
 | `degraded` | Up, and a probe fails. The status detail says which |
-| `stopped` | Not running, as its intent says. Shown as "parked" for a parked validator, and "offline" for one taken offline |
+| `stopped` | Not running, as its intent says. Shown as "parked" for a parked validator, "offline" for one taken offline, and "the network is stopped" for every other unit of a stopped network, the SV included |
 | `interrupted` | A host is not running, but should be: a crash, an out-of-memory kill, or a Docker restart |
 | `failed` | An operation step failed, and needs a retry or a decision |
 | `orphaned` | Exists, but is no longer in the spec. It keeps running until its removal is approved |
-| `stray` | A host runs, but its intent is stopped. Something other than Sandtable started it |
+| `stray` | A host runs, but its intent is stopped. Something other than Sandtable started it. The next plan, such as another `sandtable down`, offers to stop it |
 | `departed` | Removed. Its license and party hostings remain on the synchronizer |
 | `unknown` | Docker or the node could not be read |
 
-Units share processes in the shared layout, so `interrupted` and `stray` describe the hosts. A unit whose hosts are interrupted reads `stopped`, with a detail saying that its hosts are not running although the unit should be running.
+Units share processes in the shared layout, so `interrupted` and `stray` describe the hosts. A unit whose hosts are interrupted reads `stopped`, with a detail saying that its hosts are not running although the unit should be running. A stray host is never stopped without a plan: every plan made while the network is stopped, from `sandtable down` or from the spec, includes the step that stops it, and that step waits for your approval like any stop.
 
 While the shared processes restart for a plan, a unit keeps its status and shows the activity `restarting` next to it, for the minute or two it is away.
 

@@ -380,19 +380,28 @@ export class OperationEngine {
   }
 
   // Whether a new plan may replace the open one: it has not committed to a disruptive or destructive
-  // step.
-  replaceable(): boolean {
+  // step. A start or restart of the hosts that is running is never aborted (see cancel), so unless
+  // the new plan waits for it to finish, as a stop does, the open plan is not replaceable meanwhile
+  // either, even a first start, whose start of the hosts is safe.
+  replaceable(options: { wait?: boolean } = {}): boolean {
     const op = this.#current;
-    return op === null || isFinal(op.record.plan) || !op.committed;
+    if (op === null || isFinal(op.record.plan)) return true;
+    if (op.committed) return false;
+    return options.wait === true || !startingHosts(op);
   }
 
-  // Cancels the open plan so a new one can take its place, unless it has committed to a disruptive
-  // or destructive step. Returns the replaced plan's record.
-  async replaceOpen(): Promise<PlanRecord | null> {
+  // Cancels the open plan so a new one can take its place, when it is replaceable. With `wait`, a
+  // start or restart of the hosts it is running finishes first, and the open plan stops then.
+  // Otherwise the new plan is refused as busy, and the open plan goes on untouched. Returns the
+  // replaced plan's record.
+  async replaceOpen(options: { wait?: boolean } = {}): Promise<PlanRecord | null> {
     const op = this.#current;
     if (op === null || isFinal(op.record.plan)) return null;
     if (op.committed) throw new ServiceError("busy", `plan ${op.record.plan.id} is in progress. Wait for it to finish, or cancel it`);
-    await this.cancel(op.record.plan.id);
+    if (!this.replaceable(options)) {
+      throw new ServiceError("busy", `plan ${op.record.plan.id} is starting the shared processes. Wait for it to finish, or cancel it`);
+    }
+    await this.cancel(op.record.plan.id, { wait: options.wait === true });
     return op.record;
   }
 
@@ -974,6 +983,11 @@ export class OperationEngine {
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+// The operation is running the step that starts or restarts the hosts.
+function startingHosts(op: Operation): boolean {
+  return op.running && op.current !== null && op.program[op.current]?.def.restartsHosts === true;
+}
 
 function journaledOperations(entries: JournalEntry[]): Map<string, JournaledOperation> {
   const operations = new Map<string, JournaledOperation>();

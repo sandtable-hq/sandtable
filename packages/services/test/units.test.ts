@@ -182,6 +182,11 @@ test("unit status without asking the node", () => {
   assert.equal(statusWithoutProbe("a", { ...facts, condemned: true })?.status, "failed");
   assert.equal(statusWithoutProbe("a", { ...facts, known: false, inRunningConfiguration: false })?.status, "absent");
   assert.equal(statusWithoutProbe("a", { ...facts, intent: "stopped" })?.status, "stopped");
+  assert.match(statusWithoutProbe("a", { ...facts, intent: "stopped", networkIntent: "stopped" })?.detail ?? "", /^parked/);
+  assert.deepEqual(statusWithoutProbe("a", { ...facts, sv: true, intent: "stopped", networkIntent: "stopped" }), {
+    status: "stopped",
+    detail: "the network is stopped",
+  });
   assert.equal(statusWithoutProbe("a", { ...facts, activity: { ...idle, running: true, adds: ["a"] } })?.status, "joining");
   assert.equal(statusWithoutProbe("a", { ...facts, known: false, activity: { ...idle, running: true, adds: ["a"] } })?.status, "creating");
   assert.equal(statusWithoutProbe("a", { ...facts, activity: { ...idle, running: true, removes: ["a"] } })?.status, "removing");

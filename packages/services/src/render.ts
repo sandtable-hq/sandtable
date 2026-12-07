@@ -110,3 +110,18 @@ export function renderReady(ctx: RenderContext, spec: NetworkSpec, state: Networ
   const refs = state.ready.units.map((id) => refOf(state, id)).filter((ref): ref is UnitRef => ref !== null);
   return render(ctx, spec, refs, state.instanceId);
 }
+
+// The configuration the hosts run: the one that last became ready. Before anything became ready,
+// such as after a first start that was cancelled or failed once it had started the hosts, the sv
+// unit alone, which is enough to name the hosts and their Compose projects. Null when even that
+// cannot be rendered.
+export function runningConfiguration(ctx: RenderContext, spec: NetworkSpec, state: NetworkState | null): Rendering | null {
+  try {
+    if (state !== null && state.ready !== null) return renderReady(ctx, spec, state);
+    const sv = spec.units.find((unit) => unit.kind === "sv");
+    if (sv === undefined) return null;
+    return render(ctx, spec, [{ id: sv.id, kind: "sv", block: state?.units[sv.id]?.block ?? 0, secret: null }], state?.instanceId);
+  } catch {
+    return null;
+  }
+}

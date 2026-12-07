@@ -590,6 +590,144 @@ test("stopping the network records the intents and stops the hosts; up starts th
   assert.ok(h.world.hostsRunning);
 });
 
+test("stopping the network while a first start starts the hosts waits for them, then stops them, though nothing became ready", async () => {
+  const { h, network } = await setup();
+  let release!: () => void;
+  h.world.holdRestart = new Promise((resolve) => (release = resolve));
+  const start = await network.planFromSpec();
+  await waitUntil(() => network.plan(start.id).steps.find((step) => step.id === "apply-1/restart")?.state === "running");
+
+  // As `sandtable down` asks: every unit in the spec, the validators not created yet included.
+  const stopping = network.change({
+    baseRevision: await revision(h),
+    changes: ["global", "bank-a", "bank-b"].map((id) => ({ op: "set-intent" as const, id, intent: "stopped" as const })),
+  });
+  release();
+  const down = await stopping;
+  const cancelled = network.plan(start.id);
+  assert.equal(cancelled.state, "cancelled");
+  assert.equal(cancelled.steps.find((step) => step.id === "apply-1/restart")?.state, "done", "the start of the hosts was not aborted halfway");
+  assert.equal(state(network).ready, null, "nothing became ready");
+  assert.deepEqual(Object.keys(state(network).units), ["global"], "the validators were never created");
+  assert.ok(h.world.hostsRunning, "the first start left the hosts running");
+
+  assert.equal(down.title, "Stop the network");
+  assert.deepEqual(
+    down.steps.map((step) => [step.id, step.class]),
+    [
+      ["global:intent", "disruptive"],
+      ["network/stop", "disruptive"],
+    ],
+  );
+  const done = await approveAll(network, down);
+  assert.equal(done.state, "done", JSON.stringify(done.steps));
+  assert.equal(h.world.hostsRunning, false);
+  assert.equal(h.world.stops, 1);
+
+  const stopped = await network.snapshot();
+  assert.deepEqual(
+    stopped.hosts.map((host) => [host.name, host.status]),
+    [
+      ["canton", "stopped"],
+      ["splice", "stopped"],
+      ["postgres", "stopped"],
+    ],
+  );
+  const sv = stopped.units.find((unit) => unit.id === "global");
+  assert.deepEqual([sv?.status, sv?.statusDetail], ["stopped", "the network is stopped"]);
+  assert.ok(stopped.units.filter((unit) => unit.id !== "global").every((unit) => unit.status === "absent"));
+
+  // Nothing runs any more: the same stop again has nothing to do.
+  const stopAll = async (): Promise<Plan> =>
+    network.change({
+      baseRevision: await revision(h),
+      changes: ["global", "bank-a", "bank-b"].map((id) => ({ op: "set-intent" as const, id, intent: "stopped" as const })),
+    });
+  assert.deepEqual((await stopAll()).steps, []);
+
+  // Started again from outside, with still nothing ready: stray, and the same stop stops them.
+  h.world.hostsRunning = true;
+  h.world.allStopped = false;
+  assert.ok((await network.snapshot()).hosts.every((host) => host.status === "stray"));
+  const stray = await stopAll();
+  assert.deepEqual(
+    stray.steps.map((step) => step.id),
+    ["network/stop"],
+  );
+  assert.equal((await approveAll(network, stray)).state, "done");
+  assert.equal(h.world.stops, 2);
+  assert.ok((await network.snapshot()).hosts.every((host) => host.status === "stopped"));
+});
+
+test("hosts that run while the network is stopped are stray, and the next plan offers to stop them", async () => {
+  const { h, network } = await startedNetwork();
+  const ids = ["global", "bank-a", "bank-b"];
+  const stopAll = async (): Promise<Plan> =>
+    network.change({ baseRevision: await revision(h), changes: ids.map((id) => ({ op: "set-intent" as const, id, intent: "stopped" as const })) });
+  assert.equal((await approveAll(network, await stopAll())).state, "done");
+  assert.equal(h.world.stops, 1);
+
+  // Something other than Sandtable starts the containers again.
+  h.world.hostsRunning = true;
+  h.world.allStopped = false;
+  const stray = await network.snapshot();
+  assert.ok(
+    stray.hosts.every((host) => host.status === "stray"),
+    JSON.stringify(stray.hosts),
+  );
+
+  // A plan from the spec, or the same stop again, stops them: the intent is unchanged.
+  const fromSpec = await network.planFromSpec();
+  assert.equal(fromSpec.title, "Stop the network");
+  assert.deepEqual(
+    fromSpec.steps.map((step) => [step.id, step.class, step.state]),
+    [["network/stop", "disruptive", "awaiting-approval"]],
+  );
+  const down = await stopAll();
+  assert.equal(network.plan(fromSpec.id).state, "cancelled", "the new stop replaced the one waiting for approval");
+  assert.deepEqual(
+    down.steps.map((step) => step.id),
+    ["network/stop"],
+  );
+  assert.equal((await approveAll(network, down)).state, "done");
+  assert.equal(h.world.stops, 2);
+  assert.ok((await network.snapshot()).hosts.every((host) => host.status === "stopped"));
+  assert.deepEqual((await stopAll()).steps, []);
+});
+
+test("Postgres left running alone while the network is stopped is stopped too", async () => {
+  const { h, network } = await startedNetwork();
+  // Canton and Splice exited, Postgres still runs: not every host runs, yet something does.
+  h.world.hostsRunning = false;
+  h.world.hostsExitCode = 143;
+  const down = await network.change({
+    baseRevision: await revision(h),
+    changes: ["global", "bank-a", "bank-b"].map((id) => ({ op: "set-intent" as const, id, intent: "stopped" as const })),
+  });
+  assert.ok(
+    down.steps.some((step) => step.id === "network/stop"),
+    JSON.stringify(down.steps),
+  );
+  assert.equal((await approveAll(network, down)).state, "done");
+  assert.equal(h.world.allStopped, true);
+});
+
+test("a change that does not stop the network is refused while a first start starts the hosts, and leaves that start alone", async () => {
+  const { h, network } = await setup();
+  let release!: () => void;
+  h.world.holdRestart = new Promise((resolve) => (release = resolve));
+  const start = await network.planFromSpec();
+  await waitUntil(() => network.plan(start.id).steps.find((step) => step.id === "apply-1/restart")?.state === "running");
+  await assert.rejects(
+    network.change({ baseRevision: await revision(h), changes: [{ op: "add-validator", id: "issuer" }] }),
+    (error: unknown) => error instanceof ServiceError && error.code === "busy" && /starting the shared processes/.test(error.message),
+  );
+  assert.equal(network.plan(start.id).steps.find((step) => step.id === "apply-1/restart")?.detail, null, "no cancel was asked for");
+  release();
+  const done = await approveAll(network, start);
+  assert.equal(done.state, "done", JSON.stringify(done.steps));
+});
+
 test("a hand-edited spec does nothing until a plan is asked for", async () => {
   const { h, network } = await startedNetwork();
   const read = await readSpec(h.ctx.project.spec);

@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { networkPaths, readDaemonInfo } from "@sandtable/store";
-import { EXIT, buildTable, helpText, runCli, type CliIo } from "../src/index.ts";
+import type { NetworkSnapshot } from "@sandtable/model";
+import { EXIT, buildTable, helpText, runCli, stillRunning, type CliIo, type DaemonClient } from "../src/index.ts";
 import { SPEC, harness, onDisk, type Harness } from "../../../packages/services/test/fakes.ts";
 import { start } from "./starting.ts";
 
@@ -301,6 +302,40 @@ test("start: starts Sandtable, prints its address, brings the network up with --
   const again = await start(h, ["start", h.dir]);
   assert.equal(again.code, EXIT.ok, again.err);
   assert.match(again.out, /Nothing to do: the network already matches the spec/);
+});
+
+test("start: on Ctrl-C, shared processes that run with no unit in them still count as running", async () => {
+  const network = (hosts: [string, string][], units: [string, string][]): NetworkSnapshot =>
+    ({
+      name: "vault",
+      hosts: hosts.map(([name, status]) => ({ name, status, units: [], memoryMiB: null, limitMiB: null })),
+      units: units.map(([id, status]) => ({ id, status })),
+    }) as unknown as NetworkSnapshot;
+  const client = (snapshot: NetworkSnapshot | Error): DaemonClient => ({
+    info: { url: "http://127.0.0.1:1", token: "t", pid: 1, startedAt: "" } as unknown as DaemonClient["info"],
+    call: async <T>() => {
+      if (snapshot instanceof Error) throw snapshot;
+      return snapshot as T;
+    },
+  });
+  const hosts = (status: string): [string, string][] => ["postgres", "canton", "splice"].map((name) => [name, status]);
+
+  // A first start stopped before the SV became ready: no unit runs, the processes do.
+  const halfStarted = await stillRunning(
+    client(
+      network(hosts("running"), [
+        ["global", "absent"],
+        ["bank-a", "absent"],
+      ]),
+    ),
+  );
+  assert.match(halfStarted ?? "", /^Network vault keeps running, with its shared processes postgres, canton, splice, though no unit runs: .*sandtable down/);
+  const stray = await stillRunning(client(network(hosts("stray"), [["global", "stopped"]])));
+  assert.match(stray ?? "", /keeps running, with its shared processes postgres, canton, splice/);
+  assert.match((await stillRunning(client(network(hosts("running"), [["global", "running"]])))) ?? "", /keeps running, with its 1 unit:/);
+  assert.equal(await stillRunning(client(network(hosts("stopped"), [["global", "stopped"]]))), "Network vault is not running.");
+  assert.equal(await stillRunning(client(network(hosts("unknown"), [["global", "stopped"]]))), null, "unknown is never not running");
+  assert.equal(await stillRunning(client(new Error("refused"))), null);
 });
 
 test("start: says when the web UI build is stale, and asks before it approves", { timeout: 120_000 }, async () => {

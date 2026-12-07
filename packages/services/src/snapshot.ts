@@ -32,7 +32,7 @@ import { ADMIN_USER, kindOf, type NetworkContext } from "./context.ts";
 import type { Activity } from "./engine.ts";
 import { STATUS_CALL } from "./driver.ts";
 import { messageOf } from "./errors.ts";
-import { contributionOf, endpointOf, portBaseOf, refOf, render, renderReady, type Rendering } from "./render.ts";
+import { contributionOf, endpointOf, portBaseOf, refOf, runningConfiguration, type Rendering } from "./render.ts";
 
 export interface SnapshotInput {
   spec: NetworkSpec;
@@ -120,6 +120,7 @@ export async function deriveSnapshot(ctx: NetworkContext, input: SnapshotInput):
       };
 
       const decided = statusWithoutProbe(id, {
+        sv: kind === "sv",
         known: known !== undefined,
         inSpec: inSpec.has(id),
         condemned: known?.condemned !== undefined,
@@ -178,19 +179,6 @@ export async function deriveSnapshot(ctx: NetworkContext, input: SnapshotInput):
   };
 }
 
-// The configuration the hosts run: the one that last became ready. Before anything became ready,
-// the sv unit alone, which is enough to name the hosts. Null when even that cannot be rendered.
-export function runningConfiguration(ctx: NetworkContext, spec: NetworkSpec, state: NetworkState | null): Rendering | null {
-  try {
-    if (state !== null && state.ready !== null) return renderReady(ctx, spec, state);
-    const sv = spec.units.find((unit) => unit.kind === "sv");
-    if (sv === undefined) return null;
-    return render(ctx, spec, [{ id: sv.id, kind: "sv", block: state?.units[sv.id]?.block ?? 0, secret: null }], state?.instanceId);
-  } catch {
-    return null;
-  }
-}
-
 async function askDocker(ctx: NetworkContext, running: Rendering | null): Promise<Docker> {
   if (running === null) return { containers: null, stats: null, error: "the running configuration cannot be rendered" };
   try {
@@ -236,6 +224,8 @@ function hostStatus(
 }
 
 interface UnitFacts {
+  // The unit is the sv unit, whose intent is the network's.
+  sv?: boolean;
   known: boolean;
   inSpec: boolean;
   condemned: boolean;
@@ -256,7 +246,9 @@ export function statusWithoutProbe(id: string, facts: UnitFacts): { status: Obse
   if (!facts.inSpec) return { status: "orphaned", detail: "no longer in the spec. It keeps running until its removal is approved" };
   if (facts.condemned) return { status: "failed", detail: "condemned after a failed change. It is removed when its removal is approved" };
   if (!facts.known) return { status: "absent", detail: null };
-  if (facts.intent === "stopped") return { status: "stopped", detail: "parked: left out of the running configuration, with its data kept" };
+  // The sv unit's intent is the network's: it is never parked.
+  if (facts.intent === "stopped" && facts.sv !== true)
+    return { status: "stopped", detail: "parked: left out of the running configuration, with its data kept" };
   if (facts.networkIntent === "stopped") return { status: "stopped", detail: "the network is stopped" };
   const failure = activity.failed[id];
   if (!facts.inRunningConfiguration) {

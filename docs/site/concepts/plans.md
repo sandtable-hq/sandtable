@@ -20,6 +20,8 @@ What a change costs depends on the layout, so the layout classifies it. In the [
 
 One plan applies every change that has not run yet. If a plan is waiting when you ask for another change, the new plan replaces it and carries both, so the shared processes restart once.
 
+A plan that has started a disruptive or destructive step is not replaced: a new change is refused as busy until it finishes or you cancel it. Neither is a plan while it starts or restarts the shared processes, even a first start, whose start of the processes is safe. Stopping the network is the exception. `sandtable down` waits for a start or restart of the shared processes to finish, cancels the plan in progress, and then stops what runs. A removal that has started is carried to completion, so until it ends `down` is refused as busy too. See [Stopping the network](intents.md#stopping-the-network).
+
 ## Approving
 
 An approval names exact steps of a plan, by their ids, for the exact [spec revision](spec.md#revisions) the plan was made for:

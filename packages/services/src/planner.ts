@@ -9,7 +9,8 @@
 //   step that waits for approval.
 // - Run intents are recorded. In the shared layout a stopped validator is parked: it leaves the
 //   running configuration and keeps its databases and port block. A stopped sv unit stops the
-//   network.
+//   network: every container of its Compose projects that runs is stopped, also when nothing
+//   became ready yet, and also on a later plan when hosts run although the network is stopped.
 // - A change to the running configuration is applied with one restart. A network's first start, or
 //   validators added while the SV is not running, take two rounds: the SV first, then the
 //   validators, which need onboarding secrets from it.
@@ -47,6 +48,10 @@ export interface PlanInput {
   intents: Record<string, RunIntent>;
   // Whether every host of the running configuration runs. Null when Docker cannot be asked.
   hostsRunning: boolean | null;
+  // Whether any container of the network's Compose projects runs, Postgres included, whether or not
+  // anything became ready: what a stop has to stop. Null when Docker cannot be asked. Absent: the
+  // same as hostsRunning.
+  anyRunning?: boolean | null;
   // Memory Docker has, for the plan's estimate. Null when unknown.
   dockerMiB: number | null;
   // Unit id to seed key to the fingerprint each seed entry has now (seed.ts seedInputs).
@@ -175,8 +180,12 @@ function decide(ctx: NetworkContext, input: PlanInput): Decided {
   const network = state === null ? { instanceId: ctx.newId("net"), createdAt: ctx.now().toISOString() } : null;
 
   // The network stops: record the intents and stop the hosts. Nothing else changes until it runs.
+  // Whatever runs is stopped, whether or not anything became ready: a first start cancelled or
+  // failed after it started the hosts leaves them running with nothing ready. A plan made while the
+  // network is already stopped stops hosts that run anyway, stray ones (PLAN.md section 7.3).
   if (finalIntent(sv.id) === "stopped") {
-    const stop = state !== null && state.ready !== null && input.hostsRunning !== false;
+    const anyRunning = input.anyRunning === undefined ? input.hostsRunning : input.anyRunning;
+    const stop = state !== null && anyRunning !== false;
     const intentClass = stop ? "disruptive" : "safe";
     return {
       decisions: {
