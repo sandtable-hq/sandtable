@@ -8,7 +8,7 @@ npm run build -w apps/docs       # a static site in apps/docs/dist
 npm run docs:generate            # rewrite the generated reference pages
 ```
 
-The built site is plain files: routes live in the URL's hash, asset paths are relative, and the script is a classic script rather than a module, so it works from any static host, at any path, and from `file://`.
+The built site is plain files: routes live in the URL's hash, asset paths are relative, and the script is a classic script rather than a module, so it works from any static host, at any path, and from `file://`. `.github/workflows/docs.yml` builds it and deploys it to GitHub Pages, at https://sandtable-hq.github.io/sandtable/, whenever a release tag is pushed.
 
 ## How it is built
 

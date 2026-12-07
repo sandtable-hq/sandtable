@@ -45,7 +45,7 @@ export default [
   {
     // Output directories from .gitignore, state folders (.workbench/ holds the M0 spike's files), agent
     // worktrees (whole checkouts under .claude/), and .tsx files, which Node's type stripper cannot read.
-    ignores: ["**/dist/", "**/build/", "**/out/", "**/release/", "**/coverage/", "**/.sandtable/", "**/.workbench/", ".claude/", "**/*.tsx"],
+    ignores: ["**/dist/", "**/build/", "**/out/", "**/release/", "**/coverage/", "**/.sandtable/", "**/.workbench/", ".claude/", "external/", "**/*.tsx"],
   },
   {
     files: ["**/*.ts", "**/*.mts", "**/*.cts"],

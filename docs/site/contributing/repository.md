@@ -60,9 +60,11 @@ runs, in order, and stops at the first failure:
 | `npm run lint` | ESLint |
 | `npm run format:check` | Prettier. `npm run format` rewrites files |
 | `npm run checks` | The dependency allowlist and the import boundaries between features, units, and layouts |
-| `npm test` | Every unit test, with `node:test`, including the docs' tests and the package's end-to-end test, which installs the packed package with npm. `SANDTABLE_SKIP_PACKAGE_TEST=1` skips that test on a machine without npm's cache or the registry |
+| `npm test` | Every unit test, with `node:test`, in the folders the script names, so that checkouts in `external/` and agent worktrees in `.claude/` stay out (`tools/checks` fails when a test file is elsewhere), including the docs' tests and the package's end-to-end test, which installs the packed package with npm. `SANDTABLE_SKIP_PACKAGE_TEST=1` skips that test on a machine without npm's cache or the registry |
 
 CI runs `npm ci` and `npm run check` on Node 22.18.
+
+Pushing a `v<version>` tag also runs `.github/workflows/docs.yml`, which builds the docs site and deploys it to GitHub Pages at https://sandtable-hq.github.io/sandtable/, so the site describes the newest release. It can also be run by hand from the Actions tab. It needs two settings in the repository: GitHub Pages takes its source from GitHub Actions, and the `github-pages` environment allows tags matching `v*`, since it allows only the default branch otherwise.
 
 ## Build the package
 
@@ -93,7 +95,7 @@ A release publishes the package to npm, and creates a GitHub release with the ve
 1. Set the version in the root `package.json`, in `package-lock.json`'s two root entries, and in `SANDTABLE_VERSION` in `packages/services/src/context.ts`, which a test keeps equal to the root's. Write the version's notes in `docs/releases/<version>.md`.
 2. Run `npm run check`, and the qualification suites on the stack the release ships (`npm run a0`, see [Checking against live nodes](live-checks.md)).
 3. Build the package with `npm run package`, and try the tarball outside the repository as a user would, following [Install](../start/install.md#with-npm) from a new shell with no `sandtable` alias.
-4. Commit, tag the commit `v<version>`, and push both.
+4. Commit and push, and wait for CI to pass.
 5. Publish the tarball you tried, as a member of the `sandtable-hq` npm organization, which owns the scope:
 
    ```sh
@@ -102,7 +104,13 @@ A release publishes the package to npm, and creates a GitHub release with the ve
 
    npm publishes a scoped package as private unless told otherwise, which the package's `publishConfig` also says. A version can be published only once, so a mistake is fixed by the next version.
 
-6. Create the GitHub release with the notes, and the tarball for anyone who installs without the registry:
+6. Tag the commit `v<version>` and push the tag, which deploys the docs site:
+
+   ```sh
+   git tag v<version> && git push origin v<version>
+   ```
+
+7. Create the GitHub release with the notes, and the tarball for anyone who installs without the registry:
 
    ```sh
    gh release create v<version> release/sandtable-hq-sandtable-<version>.tgz --repo sandtable-hq/sandtable --title "Sandtable <version>" --notes-file docs/releases/<version>.md

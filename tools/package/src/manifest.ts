@@ -8,8 +8,12 @@
 
 export const PACKAGE_NAME = "@sandtable-hq/sandtable";
 
-// The repository on GitHub, for the package's repository, homepage, and issue links.
+// The repository on GitHub, for the package's repository and issue links.
 export const REPOSITORY = "sandtable-hq/sandtable";
+
+// The documentation site, which .github/workflows/docs.yml deploys to GitHub Pages from each release
+// tag: the package's homepage. Its pages are hash routes, such as #/start/first-network.
+export const DOCS_URL = "https://sandtable-hq.github.io/sandtable/";
 
 // The file `npm pack` writes for a package: its name without the "@", with "-" for the "/", then
 // the version. "@sandtable-hq/sandtable" 0.1.0 is sandtable-hq-sandtable-0.1.0.tgz.
@@ -48,7 +52,7 @@ export function packageManifest(input: PackageManifestInput): Record<string, unk
       "A local development environment for Canton Network applications: describe a network in one file, run it on real Splice and Canton images, connect your apps to it, and inspect it from a UI, a CLI, or a coding agent.",
     keywords: ["canton", "splice", "daml", "local-development"],
     license: PACKAGE_LICENSE,
-    homepage: `https://github.com/${REPOSITORY}#readme`,
+    homepage: DOCS_URL,
     repository: { type: "git", url: `git+https://github.com/${REPOSITORY}.git` },
     bugs: { url: `https://github.com/${REPOSITORY}/issues` },
     type: "module",
@@ -95,6 +99,10 @@ sandtable start hello    # starts Sandtable, plans bringing the network up, and 
 \`\`\`
 
 \`start\` prints the address of Sandtable's web UI. Ctrl-C stops Sandtable; the network's containers keep running until \`sandtable down\`.
+
+## Documentation
+
+Read it at ${DOCS_URL}, starting with [Your first network](${DOCS_URL}#/start/first-network), or run \`sandtable docs\` to open the documentation of the version you installed, with no network connection needed.
 
 ## What is in the package
 

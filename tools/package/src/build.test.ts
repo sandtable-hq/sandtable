@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { SAMPLES } from "@sandtable/install";
 import { buildPackage, type BuildResult } from "./build.ts";
-import { PACKAGE_BINS, PACKAGE_FOLDERS, PACKAGE_LEGAL_FILES, PACKAGE_NAME, tarballName } from "./manifest.ts";
+import { DOCS_URL, PACKAGE_BINS, PACKAGE_FOLDERS, PACKAGE_LEGAL_FILES, PACKAGE_NAME, tarballName } from "./manifest.ts";
 import { verifyPackage } from "./verify.ts";
 
 const run = promisify(execFile);
@@ -123,6 +123,7 @@ test("its package.json: the name, the repository's version and engines, two comm
   assert.ok(PACKAGE_NAME.startsWith("@"));
   assert.deepEqual(manifest["publishConfig"], { access: "public" });
   assert.equal(manifest["license"], "Apache-2.0");
+  assert.equal(manifest["homepage"], DOCS_URL);
   assert.deepEqual(manifest["repository"], { type: "git", url: "git+https://github.com/sandtable-hq/sandtable.git" });
   assert.deepEqual(manifest["files"], [...PACKAGE_FOLDERS, ...PACKAGE_LEGAL_FILES]);
 });

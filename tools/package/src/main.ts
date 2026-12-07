@@ -9,6 +9,7 @@
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { buildPackage } from "./build.ts";
+import { REPOSITORY } from "./manifest.ts";
 import { PackageError } from "./modules.ts";
 
 const root = resolve(import.meta.dirname, "..", "..", "..");
@@ -24,8 +25,11 @@ try {
   if (result.tarball !== null) {
     console.log("");
     console.log(`Try it: npm install -g --prefix <an empty folder> ${result.tarball.path}`);
+    // The release steps in docs/site/contributing/repository.md, in their order.
+    console.log(`Publish it: npm publish ${result.tarball.path} --access public`);
+    console.log(`Tag it: git tag v${result.version} && git push origin v${result.version}`);
     console.log(
-      `Release it: gh release create v${result.version} ${result.tarball.path} --repo sandtable-hq/sandtable --notes-file docs/releases/${result.version}.md`,
+      `Release it: gh release create v${result.version} ${result.tarball.path} --repo ${REPOSITORY} --title "Sandtable ${result.version}" --notes-file docs/releases/${result.version}.md`,
     );
   }
 } catch (error) {

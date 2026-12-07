@@ -36,7 +36,9 @@ Then follow [Your first network](docs/site/start/first-network.md), which runs a
 
 ## Documentation
 
-[Overview](docs/site/start/overview.md) · [Install](docs/site/start/install.md) · [Your first network](docs/site/start/first-network.md) · [Connect your app](docs/site/apps/connect.md) · [Connect an agent](docs/site/agents/mcp.md) · [Limitations](docs/site/reference/limitations.md)
+Read it at **https://sandtable-hq.github.io/sandtable/**, or run `sandtable docs` for the version you installed. Good places to start:
+
+[Overview](https://sandtable-hq.github.io/sandtable/#/start/overview) · [Install](https://sandtable-hq.github.io/sandtable/#/start/install) · [Your first network](https://sandtable-hq.github.io/sandtable/#/start/first-network) · [Connect your app](https://sandtable-hq.github.io/sandtable/#/apps/connect) · [Connect an agent](https://sandtable-hq.github.io/sandtable/#/agents/mcp) · [Limitations](https://sandtable-hq.github.io/sandtable/#/reference/limitations)
 
 ## Contributing
 

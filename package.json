@@ -1,6 +1,6 @@
 {
   "name": "sandtable",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && npm run -s typecheck -w apps/web && npm run -s typecheck -w apps/docs",
-    "test": "node --disable-warning=ExperimentalWarning --test \"**/*.test.ts\"",
+    "test": "node --disable-warning=ExperimentalWarning --test \"apps/**/*.test.ts\" \"e2e/**/*.test.ts\" \"features/**/*.test.ts\" \"layouts/**/*.test.ts\" \"packages/**/*.test.ts\" \"samples/**/*.test.ts\" \"tools/**/*.test.ts\" \"units/**/*.test.ts\"",
     "lint": "NODE_OPTIONS=--disable-warning=ExperimentalWarning eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
