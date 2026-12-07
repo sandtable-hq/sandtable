@@ -74,7 +74,7 @@ npm run package
 
 writes the package, `@sandtable-hq/sandtable`, into `release/package` and packs it into `release/sandtable-hq-sandtable-<version>.tgz`, the name `npm pack` gives a scoped package. `release/` is git-ignored. With `--out <dir>` the command writes elsewhere, and with `--no-pack` it writes the folder only. The build takes a few seconds.
 
-- **What it holds.** The package holds every runtime module at its own path, compiled to `.js`: the CLI, the daemon, the MCP server, the packages, the unit kinds, the layouts, and each feature's `server/` and `shared/`. The build strips each module's types with Node's own stripper, the one that runs the sources, so lines stay where they were. It also rewrites `./x.ts` imports to `./x.js` and `@sandtable/<name>` imports to relative paths. Next to the modules are the web UI and the docs site, each built by Vite, the docs' Markdown in `docs/site` for the MCP server's documentation tools, `stacks/`, `presets/`, and `samples/hello`. The docs site renders `docs/site` as plain files that open from `file://`, and `sandtable docs` opens it. The package's `package.json` takes the repository's version and lists as dependencies only the runtime packages the code imports.
+- **What it holds.** The package holds every runtime module at its own path, compiled to `.js`: the CLI, the daemon, the MCP server, the packages, the unit kinds, the layouts, and each feature's `server/` and `shared/`. The build strips each module's types with Node's own stripper, the one that runs the sources, so lines stay where they were. It also rewrites `./x.ts` imports to `./x.js` and `@sandtable/<name>` imports to relative paths. Next to the modules are the web UI and the docs site, each built by Vite with a `THIRD-PARTY-LICENSES.md` that holds the licenses of the packages it bundles, the docs' Markdown in `docs/site` for the MCP server's documentation tools, `stacks/`, `presets/`, `samples/hello`, and the repository's `LICENSE` and `NOTICE`. The docs site renders `docs/site` as plain files that open from `file://`, and `sandtable docs` opens it. The package's `package.json` takes the repository's version and lists as dependencies only the runtime packages the code imports.
 - **What it leaves out.** The package leaves out tests, the testkit, fixtures, the sources of the web UI and the docs site, the repository's own docs outside `docs/site`, the tools, and every feature's `web/`. Because the build follows imports from the entry modules, code that nothing runs is not in it. The build stops and shows the chain of imports when test code or web code would ship.
 - **Finding its own files.** The daemon, the CLI, and the MCP server find features, the web UI, stacks, the samples, and each other through `packages/install`, never by a path relative to their own file. `packages/install` tells the package from a checkout by the extension of its own file, `.js` or `.ts`. The build stops if any other module reads `import.meta.dirname`, `filename`, `url`, or `resolve`.
 - **Trying it.** Install the tarball somewhere outside the repository and run it:
@@ -88,26 +88,25 @@ The package's name is kept in one place, `PACKAGE_NAME` in `tools/package/src/ma
 
 ## Release a version
 
-A release is the package attached to a GitHub release of the private `sandtable-hq/sandtable` repository, for the people who have read access to it. [Install](../start/install.md#from-a-release) is what they follow. The maintainer releases a version in these steps:
+A release publishes the package to npm, and creates a GitHub release with the version's notes. [Install](../start/install.md#with-npm) is what users follow. The maintainer releases a version in these steps:
 
 1. Set the version in the root `package.json`, in `package-lock.json`'s two root entries, and in `SANDTABLE_VERSION` in `packages/services/src/context.ts`, which a test keeps equal to the root's. Write the version's notes in `docs/releases/<version>.md`.
 2. Run `npm run check`, and the qualification suites on the stack the release ships (`npm run a0`, see [Checking against live nodes](live-checks.md)).
-3. Build the package with `npm run package`, and try the tarball outside the repository as a user would, following [Install](../start/install.md#from-a-release) from a new shell with no `sandtable` alias.
+3. Build the package with `npm run package`, and try the tarball outside the repository as a user would, following [Install](../start/install.md#with-npm) from a new shell with no `sandtable` alias.
 4. Commit, tag the commit `v<version>`, and push both.
-5. Create the GitHub release with the tarball and the notes:
+5. Publish the tarball you tried, as a member of the `sandtable-hq` npm organization, which owns the scope:
+
+   ```sh
+   npm publish release/sandtable-hq-sandtable-<version>.tgz --access public
+   ```
+
+   npm publishes a scoped package as private unless told otherwise, which the package's `publishConfig` also says. A version can be published only once, so a mistake is fixed by the next version.
+
+6. Create the GitHub release with the notes, and the tarball for anyone who installs without the registry:
 
    ```sh
    gh release create v<version> release/sandtable-hq-sandtable-<version>.tgz --repo sandtable-hq/sandtable --title "Sandtable <version>" --notes-file docs/releases/<version>.md
    ```
-
-6. Give each new user read access to the repository, and to `sandtable-hq/token-example`, which [Your first network](../start/first-network.md) clones:
-
-   ```sh
-   gh api -X PUT repos/sandtable-hq/sandtable/collaborators/<login> -f permission=pull
-   gh api -X PUT repos/sandtable-hq/token-example/collaborators/<login> -f permission=pull
-   ```
-
-The package is not on the npm registry. Publishing it there would need an npm organization named `sandtable-hq`, which owns the scope, and a license for the repository. The package's `package.json` already says `"publishConfig": { "access": "public" }`, since npm otherwise publishes a scoped package as private.
 
 ## Git
 

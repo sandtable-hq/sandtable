@@ -22,6 +22,8 @@ export default defineConfig({
   preview: { host: "127.0.0.1", port: 5180 },
   build: {
     target: "es2022",
+    // The bundled packages' licenses, in a file next to the site (the minifier drops their headers).
+    license: { fileName: "THIRD-PARTY-LICENSES.md" },
     cssCodeSplit: false,
     // A single script: a classic script cannot load chunks with import().
     rolldownOptions: { output: { format: "iife", codeSplitting: false } },

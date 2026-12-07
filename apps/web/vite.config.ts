@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
       proxy: daemon === "" ? {} : { "/api": { target: daemon, changeOrigin: true } },
     },
     preview: { host: DEV_HOST },
-    build: { target: "es2022", sourcemap: true },
+    // The minifier drops the bundled packages' license headers, so their licenses go in a file of
+    // their own next to the build, which the npm package carries.
+    build: { target: "es2022", sourcemap: true, license: { fileName: "THIRD-PARTY-LICENSES.md" } },
   };
 });

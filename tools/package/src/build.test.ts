@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { SAMPLES } from "@sandtable/install";
 import { buildPackage, type BuildResult } from "./build.ts";
-import { PACKAGE_BINS, PACKAGE_FOLDERS, PACKAGE_NAME, tarballName } from "./manifest.ts";
+import { PACKAGE_BINS, PACKAGE_FOLDERS, PACKAGE_LEGAL_FILES, PACKAGE_NAME, tarballName } from "./manifest.ts";
 import { verifyPackage } from "./verify.ts";
 
 const run = promisify(execFile);
@@ -96,7 +96,11 @@ test("the package leaves out TypeScript, tests, the testkit, fixtures, the apps'
   assert.ok(built.files.includes("samples/hello/daml/test/HelloTest.daml"));
   for (const path of built.files.filter((file) => file.startsWith("samples/"))) assert.doesNotMatch(path, /(?:^|\/)\.[^/]+/);
   const tops = new Set(built.files.map((path) => path.split("/")[0]));
-  assert.deepEqual([...tops].sort(), ["README.md", ...PACKAGE_FOLDERS, "package.json"].sort());
+  assert.deepEqual([...tops].sort(), ["README.md", ...PACKAGE_FOLDERS, ...PACKAGE_LEGAL_FILES, "package.json"].sort());
+});
+
+test("it carries the repository's license and notice, as the repository has them", async () => {
+  for (const file of PACKAGE_LEGAL_FILES) assert.equal(await readFile(join(built.dir, file), "utf8"), await readFile(join(REPO, file), "utf8"), file);
 });
 
 test("its package.json: the name, the repository's version and engines, two commands, and only the runtime packages the code imports", async () => {
@@ -118,14 +122,18 @@ test("its package.json: the name, the repository's version and engines, two comm
   // Scoped, so it is public only by saying so.
   assert.ok(PACKAGE_NAME.startsWith("@"));
   assert.deepEqual(manifest["publishConfig"], { access: "public" });
+  assert.equal(manifest["license"], "Apache-2.0");
+  assert.deepEqual(manifest["repository"], { type: "git", url: "git+https://github.com/sandtable-hq/sandtable.git" });
+  assert.deepEqual(manifest["files"], [...PACKAGE_FOLDERS, ...PACKAGE_LEGAL_FILES]);
 });
 
 test("the tarball is named as npm pack names it, and the README uses only commands the CLI has", async () => {
   assert.equal(tarballName("@sandtable-hq/sandtable", "0.1.0"), "sandtable-hq-sandtable-0.1.0.tgz");
   assert.equal(tarballName("sandtable", "0.1.0"), "sandtable-0.1.0.tgz");
   const readme = await readFile(join(built.dir, "README.md"), "utf8");
-  // A release's file, not the npm registry: the package is attached to GitHub releases.
-  assert.ok(readme.includes(`npm install -g ./${tarballName(PACKAGE_NAME, "<version>")}`));
+  // Installed from the npm registry, by its scoped name.
+  assert.ok(readme.includes(`npm install -g ${PACKAGE_NAME}\n`));
+  assert.ok(readme.includes("Apache License 2.0"));
   for (const removed of [" open ", " new "])
     assert.ok(!readme.includes(`sandtable${removed}`) && !readme.includes(`${PACKAGE_NAME}${removed}`), removed.trim());
   for (const command of ["help", "docs", "check", "start", "down"]) assert.ok(readme.includes(`sandtable ${command}`), command);

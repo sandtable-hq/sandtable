@@ -1,6 +1,6 @@
 # Install
 
-Install Sandtable from a release: each one is an npm package attached to a GitHub release of the private `sandtable-hq/sandtable` repository, so you need read access to it. To work on Sandtable itself, run it from a checkout instead, as [From a checkout](#from-a-checkout) describes.
+Install Sandtable from npm, where it is the package `@sandtable-hq/sandtable`. To work on Sandtable itself, run it from a checkout instead, as [From a checkout](#from-a-checkout) describes.
 
 ## Requirements
 
@@ -14,18 +14,12 @@ Install Sandtable from a release: each one is an npm package attached to a GitHu
 
 The reference machine is an Apple M1 Pro with 16 GB of memory, of which 7.65 GiB is given to Docker. Sandtable is built and tested on macOS. The daemon and the web UI should also run on Linux.
 
-## From a release
+## With npm
 
-The releases page of `sandtable-hq/sandtable` lists each version with its package, `sandtable-hq-sandtable-<version>.tgz`. Download it from the page, or with the GitHub CLI:
-
-```sh
-gh release download v<version> --repo sandtable-hq/sandtable --pattern '*.tgz'
-```
-
-Then install it globally:
+Install the package globally:
 
 ```sh
-npm install -g ./sandtable-hq-sandtable-<version>.tgz
+npm install -g @sandtable-hq/sandtable
 ```
 
 The package gives you two commands: `sandtable`, and `sandtable-mcp`, which coding agents start (see [Connect an agent](../agents/mcp.md)). `sandtable mcp` runs the same server. It holds the CLI, the daemon, the MCP server, the web UI, these docs, the stack manifests, the presets, and the hello sample.
@@ -42,9 +36,9 @@ sandtable start hello
 
 [Your first network](first-network.md) walks through what happens next.
 
-To update, install the next release's file the same way. To remove Sandtable, first run `sandtable down` in each network's folder while Sandtable runs, because uninstalling leaves the network's containers running. Then run `npm uninstall -g @sandtable-hq/sandtable`.
+To update, run `npm install -g @sandtable-hq/sandtable@latest`. To remove Sandtable, first run `sandtable down` in each network's folder while Sandtable runs, because uninstalling leaves the network's containers running. Then run `npm uninstall -g @sandtable-hq/sandtable`.
 
-> **Warning** The npm package named `sandtable` is an unrelated project that also installs a `sandtable` command. If both are installed globally, they replace each other's command, so uninstall that one. For the same reason, `npx sandtable` runs the other project.
+> **Warning** The npm package named `sandtable` is an unrelated project that also installs a `sandtable` command. If both are installed globally, they replace each other's command, so uninstall that one. For the same reason, `npx sandtable` runs the other project, and `npx @sandtable-hq/sandtable` runs this one.
 
 ## The sandtable command
 

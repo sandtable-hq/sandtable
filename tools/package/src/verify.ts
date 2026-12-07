@@ -7,7 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { isBuiltin } from "node:module";
 import { join, posix } from "node:path";
 import { SAMPLES } from "@sandtable/install";
-import { PACKAGE_BINS, PACKAGE_FOLDERS } from "./manifest.ts";
+import { PACKAGE_BINS, PACKAGE_FOLDERS, PACKAGE_LEGAL_FILES } from "./manifest.ts";
 import { isTestCode, scanImports, splitSpecifier } from "./modules.ts";
 
 // Every file under `dir`, as sorted relative paths with forward slashes.
@@ -34,7 +34,7 @@ export async function verifyPackage(dir: string, dependencies: ReadonlySet<strin
   const files = await listPackageFiles(dir);
   const present = new Set(files);
   const problems: string[] = [];
-  const allowedTop = new Set<string>([...PACKAGE_FOLDERS, "package.json", "README.md"]);
+  const allowedTop = new Set<string>([...PACKAGE_FOLDERS, ...PACKAGE_LEGAL_FILES, "package.json", "README.md"]);
   for (const path of files) {
     const top = path.split("/")[0] ?? "";
     if (!allowedTop.has(top)) problems.push(`${path} is outside the package's folders`);

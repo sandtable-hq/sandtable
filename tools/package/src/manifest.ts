@@ -8,6 +8,9 @@
 
 export const PACKAGE_NAME = "@sandtable-hq/sandtable";
 
+// The repository on GitHub, for the package's repository, homepage, and issue links.
+export const REPOSITORY = "sandtable-hq/sandtable";
+
 // The file `npm pack` writes for a package: its name without the "@", with "-" for the "/", then
 // the version. "@sandtable-hq/sandtable" 0.1.0 is sandtable-hq-sandtable-0.1.0.tgz.
 export function tarballName(name: string, version: string): string {
@@ -20,8 +23,13 @@ export const PACKAGE_BINS: Readonly<Record<string, string>> = {
   "sandtable-mcp": "apps/mcp/src/main.js",
 };
 
-// The top-level folders the package holds, besides package.json and README.md.
+// The top-level folders the package holds, besides package.json, README.md, and the legal files.
 export const PACKAGE_FOLDERS = ["apps", "docs", "features", "layouts", "packages", "presets", "samples", "stacks", "units"] as const;
+
+// The repository's license, and the notice Apache 2.0 asks anyone who redistributes Sandtable to
+// keep. The package carries both, copied from the repository's root.
+export const PACKAGE_LEGAL_FILES = ["LICENSE", "NOTICE"] as const;
+export const PACKAGE_LICENSE = "Apache-2.0";
 
 export interface PackageManifestInput {
   name: string;
@@ -39,10 +47,14 @@ export function packageManifest(input: PackageManifestInput): Record<string, unk
     description:
       "A local development environment for Canton Network applications: describe a network in one file, run it on real Splice and Canton images, connect your apps to it, and inspect it from a UI, a CLI, or a coding agent.",
     keywords: ["canton", "splice", "daml", "local-development"],
+    license: PACKAGE_LICENSE,
+    homepage: `https://github.com/${REPOSITORY}#readme`,
+    repository: { type: "git", url: `git+https://github.com/${REPOSITORY}.git` },
+    bugs: { url: `https://github.com/${REPOSITORY}/issues` },
     type: "module",
     engines: { ...input.engines },
     bin: { ...PACKAGE_BINS },
-    files: [...PACKAGE_FOLDERS],
+    files: [...PACKAGE_FOLDERS, ...PACKAGE_LEGAL_FILES],
     // A scoped package is published as private unless it says otherwise.
     publishConfig: { access: "public" },
     dependencies: Object.fromEntries(Object.entries(input.dependencies).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
@@ -64,10 +76,8 @@ Sandtable is not made or endorsed by Digital Asset or the Canton Foundation.
 
 ## Install
 
-Each release attaches this package's file to a GitHub release of the sandtable-hq/sandtable repository. Install the file you downloaded:
-
 \`\`\`sh
-npm install -g ./${tarballName(name, "<version>")}
+npm install -g ${name}
 sandtable help
 sandtable docs           # opens the documentation that comes with this version
 \`\`\`
@@ -89,5 +99,9 @@ sandtable start hello    # starts Sandtable, plans bringing the network up, and 
 ## What is in the package
 
 The CLI, the daemon, and the MCP server compiled to JavaScript, every feature's server code, the built web UI, the documentation that \`sandtable docs\` opens, the stack manifests (\`stacks/\`), ready-made specs (\`presets/\`), and the hello sample (\`samples/hello\`). Nothing in the package is written to: copy a sample into a folder of your own before you start it.
+
+## License
+
+Apache License 2.0. See \`LICENSE\` and \`NOTICE\` in this package, and the source at https://github.com/${REPOSITORY}.
 `;
 }

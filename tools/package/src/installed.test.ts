@@ -88,6 +88,16 @@ test("npm installs the package with its commands, and only its runtime dependenc
   assert.match(npx.stdout, /start \[folder\]/);
 });
 
+test("the installed package carries its license, its notice, and the licenses of the code Vite bundled", { skip }, async () => {
+  const root = join(project, "node_modules", PACKAGE_NAME);
+  for (const file of ["LICENSE", "NOTICE"]) assert.ok((await readFile(join(root, file), "utf8")).length > 0, file);
+  for (const app of ["web", "docs"]) {
+    const licenses = await readFile(join(root, "apps", app, "dist", "THIRD-PARTY-LICENSES.md"), "utf8");
+    assert.match(licenses, /react-dom/, app);
+    assert.match(licenses, /MIT/, app);
+  }
+});
+
 test("the installed sandtable checks a copy of the hello sample it holds", { skip }, async () => {
   await cp(join(project, "node_modules", PACKAGE_NAME, "samples", "hello"), join(temp, "hello"), { recursive: true });
   const checked = await command("sandtable", ["check", join(temp, "hello")]);

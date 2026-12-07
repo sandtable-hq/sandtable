@@ -16,7 +16,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { SAMPLES } from "@sandtable/install";
-import { PACKAGE_BINS, PACKAGE_NAME, packageManifest, packageReadme } from "./manifest.ts";
+import { PACKAGE_BINS, PACKAGE_LEGAL_FILES, PACKAGE_NAME, packageManifest, packageReadme } from "./manifest.ts";
 import { PackageError, compileGraph, type ModuleGraph, type Workspace } from "./modules.ts";
 import { listPackageFiles, verifyPackage } from "./verify.ts";
 
@@ -343,6 +343,7 @@ async function writePackage(dir: string, input: WriteInput): Promise<string[]> {
   const manifest = packageManifest({ name: input.name, version: input.version, dependencies: input.dependencies, engines: input.engines });
   await writeFile(join(dir, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   await writeFile(join(dir, "README.md"), packageReadme(input.name));
+  for (const file of PACKAGE_LEGAL_FILES) await copyFile(join(root, file), join(dir, file));
 
   const verified = await verifyPackage(dir, new Set(Object.keys(input.dependencies)));
   if (verified.problems.length > 0) throw new PackageError(`the package is not right:\n  ${verified.problems.join("\n  ")}`);

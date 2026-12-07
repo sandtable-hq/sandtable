@@ -44,5 +44,7 @@ Thumbs.db
 !.vscode/settings.json
 *.swp
 
-# Local agent settings
+# Local agent files, kept on each machine: personal settings, worktrees, and the session log
 .claude/settings.local.json
+.claude/worktrees/
+HANDOFF.md

@@ -13,7 +13,7 @@ The token is OpenZeppelin's implementation of the Canton Token Standard (CIP-112
 ## Before you start
 
 - Sandtable, as [Install](install.md) sets it up, and Docker running with about 5 GB of memory.
-- Read access to the private `sandtable-hq/token-example` repository, which holds the example.
+- Git, to clone the example from the `sandtable-hq/token-example` repository.
 - Node 22.18 or newer.
 - [dpm](https://docs.canton.network/sdks-tools/cli-tools/dpm) and Java 21 to build the token, because OpenZeppelin has not published a ready-built version yet.
 

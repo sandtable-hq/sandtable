@@ -2,7 +2,6 @@
 
 This page lists what Sandtable does not do, or does only in part, so that you know before you rely on it.
 
-- **Private releases.** Each release is a package attached to a GitHub release of the private `sandtable-hq/sandtable` repository, so installing it needs read access there. The npm registry does not have it. See [Install](../start/install.md).
 - **Docker, on your machine.** Networks run with Docker Compose on the machine where Sandtable runs. Sandtable is built and measured on macOS with Apple silicon. Linux should work, but it has not been tried.
 - **One network at a time, with one SV and one synchronizer.** Every validator and every app uses the network's one synchronizer. Sandtable does not support a second synchronizer, or moving contracts between synchronizers.
 - **One Splice version.** Networks run Splice 0.10.3 with Canton 3.7.4. See [Stacks](../concepts/stacks.md).
