@@ -28,11 +28,12 @@ cd token-example
 
 ```sh
 git clone https://github.com/OpenZeppelin/canton-contracts.git ../canton-contracts
+git -C ../canton-contracts checkout d0ba6063a492d032a77d7aabd2a55b0c92cac550
 (cd ../canton-contracts && dpm install)
 node scripts/build-dar.ts ../canton-contracts
 ```
 
-This builds the token from OpenZeppelin's source and puts it in `dars/`, where the example's specs expect it.
+This builds the token from OpenZeppelin's source, at the commit the example is tested with, and puts it in `dars/`, where the example's specs expect it.
 
 ## 3. Start the network
 
