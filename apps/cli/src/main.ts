@@ -63,7 +63,12 @@ process.exitCode = await runCli(argv, {
   runMcp: (args) => runEntry(install.mcpMain, args, "the MCP server"),
 });
 // `start` may leave a follow loop waiting on a daemon it stopped: it is done.
-if (starting || destroying) process.exit();
+// Once its output has left this process: process.exit drops what a pipe has not taken yet, such as
+// the last lines of `sandtable destroy --yes | tee destroy.log`.
+if (starting || destroying) {
+  await Promise.all([process.stdout, process.stderr].map((stream) => new Promise<void>((resolve) => stream.write("", () => resolve()))));
+  process.exit();
+}
 
 // `sandtable docs`: opens an address with the system's own opener, without waiting for the browser.
 // Resolves false when the opener could not be started or failed.

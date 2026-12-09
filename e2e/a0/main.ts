@@ -71,6 +71,11 @@ const home = homedir();
 const say = (...lines: string[]): void => {
   for (const line of lines.length === 0 ? [""] : lines) console.log(line);
 };
+// Resolves once what was written to stdout and stderr has left this process. process.exit drops
+// whatever a pipe has not taken yet, which cut the --list output short when CI read it slowly, so
+// every exit below waits for this first.
+const flushed = (): Promise<void[]> =>
+  Promise.all([process.stdout, process.stderr].map((stream) => new Promise<void>((resolve) => stream.write("", () => resolve()))));
 const run: CommandRunner = (command, args) =>
   new Promise((done, fail) => {
     execFile(command, args, { timeout: 120_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) =>
@@ -98,12 +103,14 @@ if (values.resume) {
   runId = await latestRun(root);
   if (runId === null) {
     console.error("There is no earlier run to resume. Start one with npm run a0.");
+    await flushed();
     process.exit(2);
   }
   previous = await readJson<ReportData>(runPaths(root, runId).reportJson);
   planned = (await readJson<{ steps: string[] }>(runPaths(root, runId).plan))?.steps ?? null;
   if (previous === null || planned === null) {
     console.error(`The run ${runId} has no plan or report to resume from. Start a new one with npm run a0.`);
+    await flushed();
     process.exit(2);
   }
 }
@@ -119,15 +126,18 @@ const select = (steps: Step[]) =>
 let selection = select(catalog);
 if (selection.problems.length > 0) {
   for (const problem of selection.problems) console.error(problem);
+  await flushed();
   process.exit(2);
 }
 
 if (values.list) {
   for (const line of listText(values.only || values.skip ? selection.steps : catalog)) say(line);
+  await flushed();
   process.exit(0);
 }
 if (selection.steps.length === 0) {
   say(values.resume ? `Every step of run ${runId ?? ""} passed: there is nothing to resume.` : "No step is selected.");
+  await flushed();
   process.exit(0);
 }
 
@@ -203,6 +213,7 @@ if (values.preflight) {
         ? "Warnings: npm run a0 starts only with --force."
         : "Ready.",
   );
+  await flushed();
   process.exit(blocking.length > 0 ? 1 : 0);
 }
 // The plan, and the questions.
@@ -235,6 +246,7 @@ if (values["dry-run"]) {
         ? "Dry run: nothing was asked or run. It would start only with --force, because of the warnings."
         : "Dry run: nothing was asked or run.",
   );
+  await flushed();
   process.exit(blocking.length > 0 ? 1 : 0);
 }
 
@@ -242,16 +254,19 @@ if (values["dry-run"]) {
 const lock = await acquireLock(root);
 if ("heldBy" in lock) {
   console.error(`Another npm run a0 is running (process ${lock.heldBy}). Wait for it, or stop it with Ctrl-C in its terminal.`);
+  await flushed();
   process.exit(1);
 }
 process.once("exit", () => lock.release());
 
 if (blocking.length > 0) {
   say("", "Nothing ran: fix the blocking problems above first. --force does not start past them.");
+  await flushed();
   process.exit(1);
 }
 if (warnings.length > 0 && !values.force) {
   say("", `Nothing ran: preflight has ${warnings.length} warning${warnings.length === 1 ? "" : "s"}. Fix them, or start anyway with --force.`);
+  await flushed();
   process.exit(1);
 }
 
@@ -294,10 +309,12 @@ const decision = await decide(
 );
 if (decision.refused) {
   say(decision.refused);
+  await flushed();
   process.exit(1);
 }
 if (!decision.run) {
   say("Nothing ran.");
+  await flushed();
   process.exit(0);
 }
 if (decision.answers["sdk"]) sdk = newest ?? "";
