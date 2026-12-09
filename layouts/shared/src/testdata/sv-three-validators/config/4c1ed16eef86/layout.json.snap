@@ -176,11 +176,11 @@
   ],
   "services": {
     "postgres": {
-      "fingerprint": "fa902f8d5b53146a",
+      "fingerprint": "c9adb4c4c80e3d5f",
       "ports": []
     },
     "canton": {
-      "fingerprint": "f9ae1ad1fd7b13f0",
+      "fingerprint": "97428c6f9b36c139",
       "ports": [
         "127.0.0.1:21001:4901",
         "127.0.0.1:21002:4902",
@@ -200,7 +200,7 @@
       ]
     },
     "splice": {
-      "fingerprint": "040de99fb4381921",
+      "fingerprint": "67b2136259e171fe",
       "ports": [
         "127.0.0.1:21012:5012",
         "127.0.0.1:21014:5014",
@@ -211,21 +211,21 @@
       ]
     },
     "nginx": {
-      "fingerprint": "54f49e227c5716a5",
+      "fingerprint": "160079807f286826",
       "ports": [
         "127.0.0.1:21080:4000"
       ]
     },
     "sv-web-ui": {
-      "fingerprint": "42b169b822ec8c93",
+      "fingerprint": "6a3f5be2bcb7dd7c",
       "ports": []
     },
     "scan-web-ui": {
-      "fingerprint": "fbfc455cd16a1dc4",
+      "fingerprint": "10022414be8b2696",
       "ports": []
     },
     "wallet-web-ui-sv": {
-      "fingerprint": "96805650ec0b1a2b",
+      "fingerprint": "de5275f02709752d",
       "ports": []
     }
   },

@@ -116,7 +116,8 @@ export const CORE_COMMANDS: CliCommand[] = [
 ];
 
 // Commands the CLI runs itself, without a daemon to call first: `start` and `daemon` start one,
-// `mcp` starts the MCP server, which finds one itself, and `check` and `docs` need none. Their arguments are positional words, and their flags are their own.
+// `mcp` starts the MCP server, which finds one itself, `destroy` uses a running one or starts one for
+// as long as it takes, and `check`, `docs`, and `version` need none. Their arguments are positional words, and their flags are their own.
 export interface LocalCommand {
   name: string;
   summary: string;
@@ -174,6 +175,32 @@ export const LOCAL_COMMANDS: LocalCommand[] = [
       "Open Sandtable's documentation in the browser: the copy that comes with this Sandtable, so it describes the version you run. It needs no network connection",
     arguments: [{ name: "page", description: "A page, such as start/install or ui/traffic (default: the overview)", required: false }],
     flags: [{ name: "print", description: "Print the documentation's address instead of opening it" }],
+  },
+  {
+    name: "destroy",
+    summary:
+      "Delete a project folder's network: every container, volume, and Docker network of it, with every node's ledger data, and what Sandtable records of it. Prints what it deletes and asks you to type the network's name first (or take --yes). The spec, the lock, and your DARs are kept. Without a daemon running, starts one for as long as it takes",
+    arguments: [{ name: "folder", description: "The project's folder, or its spec file (default: the current directory)", required: false }],
+    flags: [
+      { name: "yes", description: "Delete without asking" },
+      {
+        name: "orphaned",
+        description:
+          "Instead of a folder's network, delete what Docker holds of the networks whose folder no longer has them, as sandtable list marks them, with no daemon",
+      },
+    ],
+  },
+  {
+    name: "list",
+    summary:
+      "List every Sandtable network on this machine as Docker holds it, with no daemon: its status, the size of its volumes, and its folder, and which are orphaned, because their folder is gone or no longer has them",
+    arguments: [],
+    flags: [{ name: "json", description: "Print the networks as JSON" }],
+  },
+  {
+    name: "version",
+    summary: "Print the version of Sandtable you are running, such as 0.2.0. sandtable --version does the same",
+    arguments: [],
   },
 ];
 

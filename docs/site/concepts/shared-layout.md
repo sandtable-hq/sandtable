@@ -56,6 +56,7 @@ The configuration lives in a folder named by a hash of its content, and the over
 - **Every container has the restart policy `"no"`.** Nothing starts by itself when Docker or your machine starts. Sandtable restarts a crashed process itself, a bounded number of times, with a plan you can see.
 - **Network and volume definitions never change for a running network.** Compose recreates a volume whose definition changed, and recreating a volume deletes its data.
 - **Sandtable never answers a Compose prompt for you**, and it runs Compose with only the variables it sets on purpose.
+- **Every container's logs are capped** at three files of 50 MB, with Docker's default log driver, so a network left running for days does not fill your disk. `sandtable logs` and the UI read the newest lines. A network created by an earlier version of Sandtable gets the cap the next time its shared processes start or restart.
 
 ## The only layout
 

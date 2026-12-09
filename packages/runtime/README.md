@@ -40,6 +40,8 @@ docker compose -p <project> --project-directory <dir> -f <file>... --env-file <f
 | `logs` | `docker logs --timestamps [--since s] [--tail n] <container>`, stdout and stderr merged back into one list by timestamp |
 | `imageDigests` | `docker image inspect` per image. The repo digest for the image's repository, `null` when the image is not present |
 | `listProjects` | Containers, networks, and volumes that carry `com.docker.compose.project`, grouped by project, for names that start with a prefix (`st-` by default). Part of the model's `RuntimeDriver`, which the daemon's ownership check uses |
+| `volumeSizes` | `docker system df -v --format '{{json .Volumes}}'`: each volume's size in bytes. A volume Docker cannot size is left out, never zero |
+| `removeDiscovered` | What `listProjects` found of one project, without its Compose files: `docker rm --force --volumes <ids>`, then `docker volume rm`, then `docker network rm`. Only for `sandtable destroy --orphaned`, after the person approved what it lists |
 | `preflight` | `docker info`, `docker compose version --short`, `docker stats --no-stream`, and a bind on `127.0.0.1:<port>` for each port |
 
 The rules it keeps:

@@ -51,7 +51,7 @@ import type { EventBus } from "./events.ts";
 import { linesFor, parseLogLine } from "./logs.ts";
 import { updateLock } from "./lock.ts";
 import { ownershipProblems } from "./ownership.ts";
-import { makePlan, makeRecoveryPlan } from "./planner.ts";
+import { makeDestroyPlan, makePlan, makeRecoveryPlan } from "./planner.ts";
 import { isFinal, type PlanRecord } from "./plan-record.ts";
 import { seedInputs } from "./seed.ts";
 import { contributionOf, endpointOf, refOf, runningConfiguration } from "./render.ts";
@@ -410,6 +410,23 @@ export class NetworkController implements NetworkService {
       const current = await this.#currentSpec();
       this.#assertReplaceable();
       return this.#plan(current, {});
+    });
+  }
+
+  // A plan that deletes the network (planner.ts makeDestroyPlan). Like a stop, it goes ahead of an
+  // open plan, waiting for one that is starting the shared processes. A network that was never
+  // created, or was destroyed already, has nothing of its own to delete.
+  destroy(): Promise<Plan> {
+    return this.#serialize(async () => {
+      if (this.#engine.state === null)
+        throw new ServiceError(
+          "not-found",
+          "this network has not been created, or was destroyed already, so Sandtable records nothing of it to delete. sandtable list shows the networks on this machine",
+        );
+      const current = await this.#currentSpec();
+      this.#assertReplaceable({ wait: true });
+      await this.#engine.replaceOpen({ wait: true });
+      return this.#engine.submit(makeDestroyPlan(this.#ctx, { spec: current.spec, specRevision: current.revision }));
     });
   }
 

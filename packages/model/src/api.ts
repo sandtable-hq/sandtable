@@ -79,6 +79,9 @@ export const coreRoutes = {
   changeNetwork: route<NoParams, ChangeRequest, Plan>("POST", "/api/network/changes"),
   // Makes a plan from the spec file as it is on disk, after a hand edit.
   planFromSpec: route<NoParams, undefined, Plan>("POST", "/api/plans/from-spec"),
+  // Makes a plan that deletes the network: its containers, volumes, and what state records of it.
+  // For the person's session only: it deletes every node's data, so no agent may ask for it.
+  destroyNetwork: route<NoParams, undefined, Plan>("POST", "/api/network/destroy", "session"),
   plans: route<NoParams, undefined, Plan[]>("GET", "/api/plans"),
   plan: route<{ id: string }, undefined, Plan>("GET", "/api/plans/:id"),
   approvePlan: route<{ id: string }, Approval, Plan>("POST", "/api/plans/:id/approve"),

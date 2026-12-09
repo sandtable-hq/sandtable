@@ -23,6 +23,7 @@ export const INSTRUCTIONS = [
   "Sandtable's documentation, for the version this server runs, is in docs_search and docs_read. Look up a file's format or a workflow there before guessing: reference/spec-fields and reference/app-spec-fields give every field of sandtable.json and of an app spec.",
   "To write a workflow spec for an app's Workflows screen, read apps/workflows and reference/workflow-spec-fields with docs_read, write the file next to the app, list it in the app spec's workflows, and call workflows_check until it reports no problem.",
   "Sandtable's CIP-103 wallet serves the person's dApps. Its connections and transactions are approved by the person on the Wallet screen, never through these tools.",
+  "Deleting a network is the person's own: no tool does it, because it deletes every node's ledger data. When asked to free disk space or remove a network, suggest the commands they run: sandtable list, which shows every network on the machine with the size of its volumes, sandtable destroy <folder>, and sandtable destroy --orphaned for networks whose folder is gone (cli/guide, section removing-networks). Stopping a network keeps its data, and change_network can do that.",
   "Credentials here are upstream's public demo defaults. Never use this network for anything of real value.",
 ].join("\n");
 
@@ -31,6 +32,7 @@ export const DOCS_ONLY_INSTRUCTIONS = [
   INSTRUCTIONS.split("\n")[0] ?? "",
   "This server runs with --docs-only: it offers Sandtable's documentation, for the version installed, through docs_search and docs_read, and reads no network. Answer questions about Sandtable from it, and look a file's format up there before guessing: reference/spec-fields, reference/app-spec-fields, and reference/workflow-spec-fields give every field of sandtable.json, of an app spec, and of a workflow spec.",
   "To read or change a network, the person starts one with `sandtable start <folder>` (start/first-network) and connects an agent on the Agents screen, which gives the full server's setup (agents/mcp).",
+  "Deleting a network is the person's own: no tool does it, because it deletes every node's ledger data. When asked to free disk space or remove a network, suggest the commands they run: sandtable list, which shows every network on the machine with the size of its volumes, sandtable destroy <folder>, and sandtable destroy --orphaned for networks whose folder is gone (cli/guide, section removing-networks).",
 ].join("\n");
 
 // The client of a docs-only server: no tool it offers calls the daemon.

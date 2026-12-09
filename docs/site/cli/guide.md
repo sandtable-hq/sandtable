@@ -21,10 +21,34 @@ sandtable daemon --root my-net   # runs the daemon by itself, with the daemon's 
 - **`check [folder]`** checks that the spec is valid, that every DAR it names exists, and that each DAR has the sha256 its entry gives. A DAR named by URL is downloaded and checked first. The command prints every problem with its path and exits 1 when there is one.
 - **`start [folder]`** runs the same checks, then starts the daemon for the folder as a child process and stays in the foreground. As soon as the daemon answers, it prints Sandtable's address with its token. It then brings the network up as `up` does, which means it prints the plan with what it interrupts or loses, asks `Approve and run these steps? [y/N]`, and follows the plan. `--yes` approves without asking, and `--approve-destructive` also approves steps that delete data and uncertain steps. When the plan is done, or you decline it, Sandtable keeps running until you press Ctrl-C. Ctrl-C stops Sandtable but not the network, and `start` then says which units keep running, or which shared processes run when no unit does yet. To stop them too, first run `sandtable down --root <folder>` in another terminal.
 - **`daemon`** runs the daemon by itself, in the foreground, for `up` and the other commands to call.
+- **`version`**, or `--version`, prints the version of Sandtable you are running, such as `0.2.0`, and nothing else.
+- **`list`** and **`destroy`** find and delete networks, with or without a daemon. See [Removing networks](#removing-networks).
 
 If a daemon is already running for the network, `start` uses it as it is and leaves it running when `start` ends. Without a folder, `start` and `check` use the current directory. See [Your first network](../start/first-network.md) for a walk through `start`.
 
 The repository's `samples/hello` is a project to try it on. Run `sandtable start samples/hello` from the repository's root.
+
+## Removing networks
+
+A network leaves containers and volumes in Docker until you delete it, and its Postgres volume, which holds every node's ledger data, grows to hundreds of megabytes. `sandtable down` only stops a network: its data stays, so `sandtable up` brings it back as it was.
+
+`sandtable list` shows every Sandtable network on this machine, as Docker holds it, with no daemon:
+
+```text
+NETWORK  STATUS   VOLUMES  FOLDER
+dex      stopped  772 MB   /Users/you/canton-dex/sandtable
+tokens   running  476 MB   /Users/you/token-example
+
+2 networks, 1.2 GB in volumes.
+```
+
+`sandtable destroy <folder>` deletes a folder's network: every container, volume, and Docker network of it, with every node's ledger data, parties, users, and keys, and what Sandtable records of it in `.sandtable/<network>/`. It keeps `sandtable.json`, the lock, and your DARs, so `sandtable start` creates the network again, new and empty. It makes a plan, prints what it deletes, and asks you to type the network's name before it approves the plan, unless you give `--yes`. Without a daemon running for the folder, it starts one for as long as it takes. A daemon that is already running is used, and keeps running with no network.
+
+Deleting only ever touches the network's own Compose project, `st-<network>`, whose volumes and Docker network are named after it, so another tool's resources are out of reach even when it runs the same Splice images. Within the project, Sandtable deletes only with proof that it is this network's: every container must carry the network's instance id, which Sandtable labels it with. If a container carries another network's, or no Sandtable label at all, or if volumes are left with no container to vouch for them, nothing is deleted and the plan says what it found. A destroy that was interrupted after removing the containers records its proof first, so it finishes when it runs again.
+
+A network whose folder no longer has it cannot be destroyed that way, because no daemon can start without its spec and state. `sandtable list` marks it orphaned and says why: its folder or `.sandtable/<network>/` is gone, its folder records another network now, or its folder has no spec that names the network, under any file name. `sandtable destroy --orphaned` lists what Docker holds of each orphaned network, with the size of its volumes, and deletes it once you type `delete`, or with `--yes`. It leaves alone volumes that no container claims, because nothing says whose they are, and any orphan whose project also holds a container that is not Sandtable's. `sandtable list` leaves out Compose projects whose containers carry no Sandtable label, whatever their name.
+
+The images, several gigabytes per Splice version, are shared by every network and by other tools that run Splice, so neither command removes them.
 
 ## Finding the daemon
 

@@ -44,7 +44,7 @@ export { ADMIN_USER } from "@sandtable/model";
 
 // Sandtable version recorded in the lock. It equals the root package.json's version, which
 // test/version.test.ts checks.
-export const SANDTABLE_VERSION = "0.1.3";
+export const SANDTABLE_VERSION = "0.2.0";
 
 export function kindOf(kinds: UnitKinds, name: string): UnitKind {
   const kind = kinds[name];

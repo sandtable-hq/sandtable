@@ -830,6 +830,12 @@ export class OperationEngine {
     }
     op.restarting = [];
     if (outcome === "done" && this.#state !== null) this.#state.appliedSpecRevision = plan.specRevision;
+    // A destroyed network is forgotten, as if it had never been created: the next plan creates a new
+    // one, with a new instance id and new keys. Only once Docker holds nothing of it.
+    if (outcome === "done" && op.record.decisions.destroy === true) {
+      this.#state = null;
+      await this.#stateFile.remove();
+    }
     await this.#saveState();
     await this.#append({ event: "operation-finished", state: outcome }, op);
     await this.#savePlans();

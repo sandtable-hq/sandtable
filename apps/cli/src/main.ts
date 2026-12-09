@@ -14,7 +14,8 @@ import { createInterface } from "node:readline";
 import { createInterface as createPromptInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { sandtableHome } from "@sandtable/home";
-import { install, staleWebBuild, staleWebBuildMessage } from "@sandtable/install";
+import { install, staleWebBuild, staleWebBuildMessage, versionOf } from "@sandtable/install";
+import { createComposeDriver } from "@sandtable/runtime";
 import { discoverCliCommands } from "./commands.ts";
 import { interruptWaiter } from "./interrupt.ts";
 import type { DaemonProcess, StartDaemonOptions } from "./start.ts";
@@ -27,6 +28,8 @@ const untilInterrupted = interruptWaiter();
 const features = await discoverCliCommands(install.features, install.moduleExtension);
 const argv = process.argv.slice(2);
 const starting = argv[0] === "start";
+// destroy starts a daemon for as long as it takes when none is running.
+const destroying = argv[0] === "destroy";
 process.exitCode = await runCli(argv, {
   cwd: process.cwd(),
   out: (text) => process.stdout.write(`${text}\n`),
@@ -39,8 +42,13 @@ process.exitCode = await runCli(argv, {
   // docs: the documentation that comes with this Sandtable.
   docsIndex: join(install.docsDist, "index.html"),
   openUrl: openInBrowser,
+  // version: the root package.json's, the repository's in a checkout and the package's when installed.
+  version: () => versionOf(install),
+  // list and destroy --orphaned ask Docker directly, with no daemon.
+  ...(argv[0] === "list" || destroying ? { docker: createComposeDriver() } : {}),
   // A person can be asked only at a terminal.
   ...(process.stdin.isTTY === true ? { ask: (question: string) => askAtTerminal(question) } : {}),
+  ...(destroying ? { startDaemon } : {}),
   ...(starting
     ? {
         startDaemon,
@@ -55,7 +63,7 @@ process.exitCode = await runCli(argv, {
   runMcp: (args) => runEntry(install.mcpMain, args, "the MCP server"),
 });
 // `start` may leave a follow loop waiting on a daemon it stopped: it is done.
-if (starting) process.exit();
+if (starting || destroying) process.exit();
 
 // `sandtable docs`: opens an address with the system's own opener, without waiting for the browser.
 // Resolves false when the opener could not be started or failed.

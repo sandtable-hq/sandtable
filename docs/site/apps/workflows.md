@@ -82,7 +82,7 @@ A step is one transaction, and it names:
 - `visibleTo`, the roles expected among its stakeholders and witnesses;
 - `next`, the steps that can come after it.
 
-It can also list `disclosed`, the contracts the command takes in disclosed, each with the app whose API serves it, and `inside`, the legs of its transaction, each with its own action and `visibleTo`. The legs are where sub-transaction privacy shows: in a settlement, each registry sees only its own leg.
+It can also list `disclosed`, the contracts the command takes in disclosed, each with the app whose API serves it, and `inside`, the legs of its transaction, each with its own action and `visibleTo`. The legs are where sub-transaction privacy shows: in a settlement, each registry sees only its own leg. A leg acts as the step's actor unless it names its own `actor`, the controller of the choice it exercises. That role submits nothing: the step's actor submits the transaction, and the leg runs on the authority the role gave by signing a contract the transaction exercises a choice on. A vault, for example, calls its admin's deposit gate inside the investor's request, with the authority the admin gave when it signed the vault.
 
 An outcome is a step with `outcome`, where a run ends: `success` when the run did what the workflow is for, and `other` when it ended another way. A step leads to it through `next`, and `reachedBy` names the transactions or the deadline that reach it.
 

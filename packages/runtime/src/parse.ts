@@ -174,7 +174,27 @@ export function toMiB(text: string): number {
 }
 
 // ---------------------------------------------------------------------------------------------
-// docker info --format '{{json .}}'
+// docker system df -v --format '{{json .Volumes}}'
+//
+// Every volume with its size as Docker prints it, such as "772.1MB". A volume Docker could not size
+// says "N/A" or nothing: it is left out, never taken as zero.
+
+export function parseVolumeSizes(text: string): Record<string, number> {
+  const rows = parseJson(text, "docker system df volumes");
+  if (!Array.isArray(rows)) throw new OutputError("docker system df volumes is not a list");
+  const sizes: Record<string, number> = {};
+  for (const row of rows) {
+    if (typeof row !== "object" || row === null) throw new OutputError("a docker system df volume is not an object");
+    const { Name: name, Size: size } = row as { Name?: unknown; Size?: unknown };
+    if (typeof name !== "string" || name === "") throw new OutputError("a docker system df volume has no name");
+    if (typeof size !== "string" || !/^\d/.test(size.trim())) continue;
+    sizes[name] = Math.round(toMiB(size) * 1024 ** 2);
+  }
+  return sizes;
+}
+
+// ---------------------------------------------------------------------------------------------
+// docker info --format '{{json .}}''
 //
 // The CLI exits 0 even when the daemon cannot be reached, and reports that in ServerErrors
 // (testdata/recorded/docker-info.daemon-down.out).

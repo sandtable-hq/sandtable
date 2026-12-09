@@ -78,10 +78,12 @@ Before anything starts containers, the daemon checks Docker, Compose, memory, an
 
 Before Postgres starts, and before the shared processes restart, Sandtable reads how much space is free inside Docker's own disk. It runs `df` in a throwaway container of the network's Postgres image, which it never pulls, and removes the container when `df` ends. If less than 1 GiB is free, the step fails with `Docker's disk has N MiB free` and nothing starts. If the image is not on this machine yet, the free space cannot be read, so nothing is refused.
 
-Docker Desktop keeps images, containers, and volumes in one virtual disk with a size limit. That disk can be full while your computer still has room, and `docker system df` does not show everything in it. Free some space in it, then run the command again:
+Docker Desktop keeps images, containers, and volumes in one virtual disk with a size limit. That disk can be full while your computer still has room, and `docker system df` does not show everything in it. Free some space in it, then run the command again. Networks you no longer need are usually the most to gain: `sandtable list` shows each one with the size of its volumes. See [Removing networks](../cli/guide.md#removing-networks).
 
 | Command | What it deletes |
 | --- | --- |
+| `sandtable destroy <folder>` | A network you no longer need: its containers and volumes, with every node's ledger data. Its spec stays |
+| `sandtable destroy --orphaned` | What is left of networks whose folder is gone |
 | `docker builder prune` | Docker's build cache, for every project on this machine. Later image builds start from scratch |
 | `docker image prune` | Untagged images that no container uses |
 

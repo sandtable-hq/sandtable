@@ -24,8 +24,11 @@
 // layout's, and "network/stop". The same spec and decisions always give the same steps with the same
 // ids, which is what lets an operation resume after a crash.
 
-import type { ConnectivityDirection, NetworkSpec, PlanStep, PreflightResult, RunIntent, StepClass, StepDef, UnitSteps } from "@sandtable/model";
+import type { ConnectivityDirection, NetworkSpec, PlanStep, PreflightResult, RunIntent, StepClass, StepContext, StepDef, UnitSteps } from "@sandtable/model";
+import { readFile, rm, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { kindOf, type NetworkContext } from "./context.ts";
+import { destroyProblems } from "./ownership.ts";
 import type { PlanDecisions } from "./plan-record.ts";
 import { contributionOf, renderReady, runningConfiguration, unitSpecOf, type Rendering } from "./render.ts";
 
@@ -217,6 +220,8 @@ export function buildProgram(ctx: NetworkContext, spec: NetworkSpec, decisions: 
   }
 
   if (decisions.stop) add("network/stop", { phase: "stop", round: null, unit: null, def: stopStep(ctx, spec), class: "disruptive", repeatable: true });
+  if (decisions.destroy === true)
+    add("network/destroy", { phase: "stop", round: null, unit: null, def: destroyStep(ctx, spec), class: "destructive", repeatable: true });
 
   return steps;
 }
@@ -371,6 +376,65 @@ function preflightStep(ctx: NetworkContext, spec: NetworkSpec, hooks: RunHooks):
         const reasons = result.problems.length > 0 ? result.problems : [`host ports in use: ${result.busyPorts.join(", ")}`];
         throw new Error(`pre-flight refused: ${reasons.join("; ")}`);
       }
+    },
+  };
+}
+
+// Deletes every container, volume, and Docker network of the network's Compose projects, which hold
+// every node's ledger data, parties, and keys. The projects are named as for a stop. Only with
+// positive proof that they are this network's (ownership.ts destroyProblems): anything else fails the
+// step and deletes nothing. Done when Docker finds nothing left of them; a Docker that cannot be asked
+// leaves it unknown, never done.
+//
+// The proof is written down before anything is deleted, in the network's folder (DESTROY_PROOF), so a
+// destroy interrupted after Compose removed the containers, which vouch for the volumes, finishes
+// when it runs again.
+const DESTROY_PROOF = "destroying.json";
+
+async function provenBefore(file: string, instanceId: string, projects: string[]): Promise<boolean> {
+  try {
+    const proof = JSON.parse(await readFile(file, "utf8")) as { instanceId?: unknown; projects?: unknown };
+    const recorded = proof.projects;
+    return proof.instanceId === instanceId && Array.isArray(recorded) && projects.every((project) => recorded.includes(project));
+  } catch {
+    return false;
+  }
+}
+
+function destroyStep(ctx: NetworkContext, spec: NetworkSpec): StepDef {
+  const projectsOf = (state: StepContext["state"]) => {
+    const running = runningConfiguration(ctx, spec, state);
+    if (running === null) throw new Error("the network's Compose projects cannot be named: its configuration does not render");
+    return running.layout.projects;
+  };
+  return {
+    id: "destroy",
+    class: "destructive",
+    title: "Delete the network's containers and volumes",
+    interrupts: "Every node stops",
+    loses: `Every node's ledger data, parties, users, and keys, in the network's Docker volumes, and its containers. The spec, ${basename(ctx.project.lock)}, and your DARs are kept`,
+    deadlineMs: 5 * 60_000,
+    probe: async (step) => {
+      try {
+        for (const project of projectsOf(step.state)) {
+          const found = (await step.driver.listProjects(project.project)).find((item) => item.project === project.project);
+          if (found !== undefined && found.containers.length + found.volumes.length + found.networks.length > 0) return "not-done";
+        }
+        return "done";
+      } catch {
+        return "unknown";
+      }
+    },
+    act: async (step) => {
+      const projects = projectsOf(step.state);
+      const names = projects.map((project) => project.project);
+      const proofFile = join(ctx.network.dir, DESTROY_PROOF);
+      const proven = await provenBefore(proofFile, step.state.instanceId, names);
+      const problems = await destroyProblems(ctx, step.state, names, proven);
+      if (problems.length > 0) throw new Error(`nothing was deleted: ${problems.map((problem) => problem.message).join("; ")}`);
+      await writeFile(proofFile, `${JSON.stringify({ instanceId: step.state.instanceId, projects: names, at: ctx.now().toISOString() })}\n`, { mode: 0o600 });
+      for (const project of projects) await step.driver.down(project, { volumes: true });
+      await rm(proofFile, { force: true });
     },
   };
 }

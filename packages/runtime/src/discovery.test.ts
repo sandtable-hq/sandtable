@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createComposeDriver } from "./compose.ts";
 import { failed, fakeRunner, ok, testdata } from "./fake-runner.ts";
-import { PS_FORMAT } from "./parse.ts";
+import { parseVolumeSizes, PS_FORMAT } from "./parse.ts";
 import { DockerError } from "./run.ts";
 
 // Containers of three projects: st-e12 from the fixture, an old sandtable network, and upstream's
@@ -100,4 +100,45 @@ test("listProjects fails, and does not report nothing found, when a listing fail
     { startsWith: ["volume", "ls"], answer: ok("") },
   ]);
   await assert.rejects(createComposeDriver({ run: fake.run, baseEnv: {} }).listProjects(), DockerError);
+});
+
+test("volume sizes: every volume Docker sized, by name, and none for one it could not size", async () => {
+  const listing = JSON.stringify([
+    { Name: "st-dex_postgres", Size: "772.1MB", Links: "1" },
+    { Name: "st-dex_domain-upgrade-dump", Size: "0B", Links: "1" },
+    { Name: "pending", Size: "N/A", Links: "0" },
+  ]);
+  const runner = fakeRunner([{ startsWith: ["system", "df", "-v", "--format", "{{json .Volumes}}"], answer: ok(listing) }]);
+  const driver = createComposeDriver({ run: runner.run });
+  assert.deepEqual(await driver.volumeSizes(), { "st-dex_postgres": 772_100_000, "st-dex_domain-upgrade-dump": 0 });
+  assert.throws(() => parseVolumeSizes("{}"), /is not a list/);
+});
+
+test("removing a discovered project deletes its containers, then its volumes, then its networks, by id and name", async () => {
+  const runner = fakeRunner([
+    { startsWith: ["rm"], answer: ok() },
+    { startsWith: ["volume", "rm"], answer: ok() },
+    { startsWith: ["network", "rm"], answer: ok() },
+  ]);
+  const driver = createComposeDriver({ run: runner.run });
+  const run = {
+    name: "st-old-canton",
+    service: "canton",
+    id: "abc123",
+    state: "exited" as const,
+    exitCode: 0,
+    startedAt: "2026-12-01T10:00:00Z",
+    health: null,
+    labels: {},
+  };
+  await driver.removeDiscovered({ project: "st-old", containers: [run], volumes: ["st-old_postgres"], networks: ["st-old"] });
+  assert.deepEqual(
+    runner.calls.map((call) => call.argv.slice(1).join(" ")),
+    ["rm --force --volumes abc123", "volume rm st-old_postgres", "network rm st-old"],
+  );
+  // Nothing found, nothing run; and a name that could be taken for a flag is refused before anything runs.
+  await driver.removeDiscovered({ project: "st-empty", containers: [], volumes: [], networks: [] });
+  assert.equal(runner.calls.length, 3);
+  await assert.rejects(driver.removeDiscovered({ project: "st-bad", containers: [], volumes: ["--all"], networks: [] }), /is not a valid/);
+  assert.equal(runner.calls.length, 3);
 });

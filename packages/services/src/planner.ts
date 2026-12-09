@@ -122,6 +122,39 @@ export function makeRecoveryPlan(ctx: NetworkContext, input: { spec: NetworkSpec
   return { plan, spec: input.spec, decisions, operationId: null, approved: [], requestedIntents: {} };
 }
 
+// A plan that deletes the network (PLAN.md section 7.4): every container, volume, and Docker network
+// of its Compose projects, after an approval that names the step. Once it is done, the engine forgets
+// the network's state, so the next plan creates a new network with new keys. The spec, the lock, and
+// the DARs are the person's files and stay.
+export function makeDestroyPlan(ctx: NetworkContext, input: { spec: NetworkSpec; specRevision: string }): PlanRecord {
+  const decisions: PlanDecisions = {
+    network: null,
+    creates: [],
+    intents: [],
+    rounds: [],
+    removals: [],
+    stop: false,
+    seeds: [],
+    offline: [],
+    online: [],
+    destroy: true,
+  };
+  const program = buildProgram(ctx, input.spec, decisions, IDLE_HOOKS);
+  const plan: Plan = {
+    id: ctx.newId("plan"),
+    title: "Destroy the network",
+    specRevision: input.specRevision,
+    createdAt: ctx.now().toISOString(),
+    state: "awaiting-approval",
+    steps: planStepsOf(program),
+    restart: null,
+    memory: null,
+    adds: [],
+    removes: [],
+  };
+  return { plan, spec: input.spec, decisions, operationId: null, approved: [], requestedIntents: {} };
+}
+
 interface Decided {
   decisions: PlanDecisions;
   beforeMiB: number;

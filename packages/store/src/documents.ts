@@ -3,6 +3,7 @@
 
 import { LockSchema, NetworkStateSchema, type Lock, type NetworkState } from "@sandtable/model";
 import { JsonFile, PRIVATE_FILE_MODE, PUBLIC_FILE_MODE, ensurePrivateDir } from "./files.ts";
+import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
 
 export function lockFile(path: string): JsonFile<Lock> {
@@ -29,5 +30,9 @@ export class StateFile {
   async write(state: NetworkState): Promise<void> {
     await ensurePrivateDir(dirname(this.#file.path));
     await this.#file.write(state);
+  }
+  // After the network is destroyed: read() answers null again, as before it was created.
+  async remove(): Promise<void> {
+    await rm(this.#file.path, { force: true });
   }
 }

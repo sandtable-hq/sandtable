@@ -47,11 +47,16 @@ interface SpecStep extends WorkflowBoardStep {
   /** In full, for the details. */
   does?: { verb: "Creates" | "Exercises"; name: string; on?: string };
   disclosedFrom?: Disclosed[];
-  legs?: number;
 }
 
 const ALLOCATION = "Splice.Api.Token.AllocationV1:Allocation";
 const FACTORY = "Splice.Api.Token.AllocationInstructionV1:AllocationFactory";
+
+/** The legs of the settlement, each its own sub-action with its own witnesses. */
+const LEGS: { id: string; title: string; visibleTo: RoleId[] }[] = [
+  { id: "usd-leg", title: "USD leg", visibleTo: ["buyer", "seller", "venue", "cash-registry"] },
+  { id: "bond-leg", title: "Bond leg", visibleTo: ["buyer", "seller", "venue", "bond-registry"] },
+];
 
 const STEPS: SpecStep[] = [
   {
@@ -100,7 +105,7 @@ const STEPS: SpecStep[] = [
     summary: "The venue settles both legs in one transaction, so both transfers happen or neither does. Each registry sees only its own leg.",
     visibleTo: ["buyer", "seller", "venue"],
     seenBy: 3,
-    legs: 2,
+    legs: LEGS.map((leg) => ({ id: leg.id, title: leg.title, kind: "exercise", action: "Allocation_ExecuteTransfer", actor: "venue", seenBy: leg.visibleTo })),
     disclosed: 2,
     does: { verb: "Exercises", name: "Trade_Settle", on: "Dex.Otc:Trade" },
     disclosedFrom: [
@@ -137,12 +142,6 @@ const LINKS: WorkflowBoardLink[] = [
   { from: "settle", to: "settled" },
   { from: "buyer-locks", to: "buyer-released", alternative: true },
   { from: "seller-locks", to: "seller-released", alternative: true },
-];
-
-/** The legs of the settlement, each its own sub-action with its own witnesses. */
-const LEGS: { id: string; title: string; visibleTo: RoleId[] }[] = [
-  { id: "usd-leg", title: "USD leg", visibleTo: ["buyer", "seller", "venue", "cash-registry"] },
-  { id: "bond-leg", title: "Bond leg", visibleTo: ["buyer", "seller", "venue", "bond-registry"] },
 ];
 
 interface Run {
@@ -341,7 +340,7 @@ function details(step: SpecStep, roles: WorkflowBoardRole[], slots: ReturnType<t
         </ul>
       ),
     });
-  if (step.legs) items.push({ label: "Legs", value: `${step.legs} sub-actions, each seen by its own registry` });
+  if (step.legs?.length) items.push({ label: "Legs", value: `${step.legs.length} sub-actions, each seen by its own registry` });
   if (step.visibleTo) items.push({ label: "Expected to see it", value: <span className={styles.badges}>{step.visibleTo.map(role)}</span> });
   if (step.kind === "outcome")
     items.push({ label: "Reached by", value: step.ending === "success" ? "Venue settles" : "Allocation_Withdraw or Allocation_Cancel" });

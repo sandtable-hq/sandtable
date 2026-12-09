@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import { readJournal, readSpec } from "@sandtable/store";
 import type { NetworkSnapshot, NetworkState, Plan } from "@sandtable/model";
@@ -536,6 +537,112 @@ test("stopping the network goes ahead of a plan in progress", async () => {
   assert.equal(network.plan(plan.id).state, "cancelled");
   assert.equal((await approveAll(network, down)).state, "done");
   assert.equal(h.world.hostsRunning, false);
+});
+
+test("destroying the network waits for its approval, deletes containers and volumes, and forgets the network", async () => {
+  const { h, network } = await startedNetwork();
+  const instance = state(network).instanceId;
+  // Every container proves it is this network's, by its instance id.
+  h.world.containerLabels = { "sandtable.instance": instance };
+  const plan = await network.destroy();
+  assert.equal(plan.title, "Destroy the network");
+  assert.deepEqual(
+    plan.steps.map((step) => [step.id, step.class, step.state]),
+    [["network/destroy", "destructive", "awaiting-approval"]],
+  );
+  assert.match(plan.steps[0]?.loses ?? "", /ledger data, parties, users, and keys.*The spec, sandtable\.lock\.json, and your DARs are kept/);
+  // Nothing is deleted before the approval.
+  await network.engine.idle();
+  assert.deepEqual(h.world.downs, []);
+  const done = await approveAll(network, plan);
+  assert.equal(done.state, "done", JSON.stringify(done.steps));
+  assert.deepEqual(h.world.downs, [true]);
+  assert.equal(h.world.hostsRunning, false);
+  // Forgotten, on disk too: the next plan creates a new network, with a new instance id.
+  assert.equal(network.engine.state, null);
+  await assert.rejects(readFile(h.ctx.network.state, "utf8"), { code: "ENOENT" });
+  const again = await network.planFromSpec();
+  assert.equal(again.title, "Create network demo");
+  const created = await approveAll(network, again);
+  assert.equal(created.state, "done", JSON.stringify(created.steps));
+  assert.notEqual(state(network).instanceId, instance);
+});
+
+test("destroying refuses a network that does not exist, and deletes nothing of another network's", async () => {
+  const { h, network } = await setup();
+  await assert.rejects(network.destroy(), /has not been created, or was destroyed already.*sandtable list/);
+  const started = await network.planFromSpec();
+  assert.equal((await approveAll(network, started)).state, "done");
+  // The project holds a container of another checkout of the same spec.
+  h.world.discovered = [
+    {
+      project: "st-demo",
+      containers: [
+        {
+          name: "st-demo-canton",
+          service: "canton",
+          id: "other",
+          state: "running",
+          exitCode: 0,
+          startedAt: "2026-11-30T10:00:00Z",
+          health: null,
+          labels: { "sandtable.instance": "net-other", "sandtable.dir": "/elsewhere/.sandtable/demo" },
+        },
+      ],
+      networks: [],
+      volumes: ["st-demo_postgres"],
+    },
+  ];
+  const plan = await network.destroy();
+  const failed = await approveAll(network, plan);
+  assert.equal(failed.state, "failed");
+  assert.match(
+    failed.steps[0]?.detail ?? "",
+    /nothing was deleted: Compose project st-demo holds containers of another network \(\/elsewhere\/\.sandtable\/demo\)/,
+  );
+  assert.deepEqual(h.world.downs, []);
+  assert.ok(network.engine.state !== null);
+});
+
+test("destroying needs positive proof: unlabeled containers and volumes no container vouches for delete nothing", async () => {
+  const { h, network } = await startedNetwork();
+  const instance = state(network).instanceId;
+  // Containers with no Sandtable label may be another tool's.
+  const unlabeled = await approveAll(network, await network.destroy());
+  assert.equal(unlabeled.state, "failed");
+  assert.match(
+    unlabeled.steps[0]?.detail ?? "",
+    /holds containers that Sandtable did not label as any network's: st-demo-canton, st-demo-splice, st-demo-postgres\. They may be another tool's, so nothing is deleted/,
+  );
+  assert.deepEqual(h.world.downs, []);
+
+  // Volumes and a Docker network with no container left to vouch for them.
+  h.world.discovered = [{ project: "st-demo", containers: [], networks: ["st-demo"], volumes: ["st-demo_postgres"] }];
+  const loose = await approveAll(network, await network.destroy());
+  assert.equal(loose.state, "failed");
+  assert.match(loose.steps[0]?.detail ?? "", /has no container left to prove that st-demo_postgres, st-demo are this network's, so nothing is deleted/);
+  assert.deepEqual(h.world.downs, []);
+
+  // The same, after this destroy proved them before a crash: it finishes.
+  await writeFile(join(h.ctx.network.dir, "destroying.json"), JSON.stringify({ instanceId: instance, projects: ["st-demo"] }));
+  const resumed = await approveAll(network, await network.destroy());
+  assert.equal(resumed.state, "done", JSON.stringify(resumed.steps));
+  assert.deepEqual(h.world.downs, [true]);
+  assert.equal(network.engine.state, null);
+});
+
+test("a proof of another instance, or of other projects, proves nothing", async () => {
+  const { h, network } = await startedNetwork();
+  h.world.discovered = [{ project: "st-demo", containers: [], networks: [], volumes: ["st-demo_postgres"] }];
+  for (const proof of [
+    { instanceId: "net-other", projects: ["st-demo"] },
+    { instanceId: state(network).instanceId, projects: ["st-elsewhere"] },
+  ]) {
+    await writeFile(join(h.ctx.network.dir, "destroying.json"), JSON.stringify(proof));
+    const refused = await approveAll(network, await network.destroy());
+    assert.equal(refused.state, "failed", JSON.stringify(proof));
+  }
+  assert.deepEqual(h.world.downs, []);
 });
 
 test("a step that passes its deadline fails", async () => {

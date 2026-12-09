@@ -36,7 +36,7 @@ sandtable start hello
 
 [Your first network](first-network.md) walks through what happens next.
 
-To update, run `npm install -g @sandtable-hq/sandtable@latest`. To remove Sandtable, first run `sandtable down` in each network's folder while Sandtable runs, because uninstalling leaves the network's containers running. Then run `npm uninstall -g @sandtable-hq/sandtable`.
+`sandtable --version` prints the version you have installed. To update, run `npm install -g @sandtable-hq/sandtable@latest`. To remove Sandtable, first delete the networks you no longer need, because uninstalling leaves their containers and volumes behind. `sandtable list` shows every network on this machine with the size of its volumes, `sandtable destroy <folder>` deletes one, and `sandtable destroy --orphaned` deletes what is left of networks whose folder is gone. See [Removing networks](../cli/guide.md#removing-networks). Then run `npm uninstall -g @sandtable-hq/sandtable`.
 
 > **Warning** The npm package named `sandtable` is an unrelated project that also installs a `sandtable` command. If both are installed globally, they replace each other's command, so uninstall that one. For the same reason, `npx sandtable` runs the other project, and `npx @sandtable-hq/sandtable` runs this one.
 

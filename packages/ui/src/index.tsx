@@ -66,7 +66,15 @@ export { Tooltip } from "./Tooltip.tsx";
 export type { TooltipProps } from "./Tooltip.tsx";
 export { VisuallyHidden } from "./VisuallyHidden.tsx";
 export { WorkflowBoard } from "./WorkflowBoard.tsx";
-export type { WorkflowBoardLink, WorkflowBoardProps, WorkflowBoardRole, WorkflowBoardStep, WorkflowStepKind, WorkflowStepState } from "./WorkflowBoard.tsx";
+export type {
+  WorkflowBoardLeg,
+  WorkflowBoardLink,
+  WorkflowBoardProps,
+  WorkflowBoardRole,
+  WorkflowBoardStep,
+  WorkflowStepKind,
+  WorkflowStepState,
+} from "./WorkflowBoard.tsx";
 export { WorkflowMatrix } from "./WorkflowMatrix.tsx";
 export type { WorkflowCell, WorkflowMatrixColumn, WorkflowMatrixProps, WorkflowMatrixRole } from "./WorkflowMatrix.tsx";
 

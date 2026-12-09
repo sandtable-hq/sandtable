@@ -360,6 +360,7 @@ function StepDetails({ workflow, step, slots, appTitle, onStep, onNavigate }: St
     return <RoleBadge key={id} label={found?.title ?? id} slot={slots.get(id)} party={found?.party} />;
   };
   const titleOf = (id: string) => workflow.steps.find((item) => item.id === id)?.title ?? id;
+  const roleTitle = (id: string) => workflow.roles.find((item) => item.id === id)?.title ?? id;
   const items: KeyValueItem[] = [];
   if (step.actor) items.push({ label: "Acts", value: role(step.actor) });
   if (step.create) items.push({ label: "Creates", value: <Name name={step.create.template} /> });
@@ -391,31 +392,85 @@ function StepDetails({ workflow, step, slots, appTitle, onStep, onNavigate }: St
       ),
     });
   if (step.visibleTo?.length) items.push({ label: "Expected to see it", value: <span className={styles.badges}>{step.visibleTo.map(role)}</span> });
-  if (step.inside?.length)
+  if (step.inside?.length) {
+    const root = actionOf(step);
     items.push({
       label: "Legs",
       value: (
-        <ul className={styles.legs}>
-          {step.inside.map((leg) => (
-            <li key={leg.id}>
-              <span className={styles.legTitle}>
-                {leg.title} <code>{actionOf(leg)}</code>
-              </span>
-              {leg.where?.length ? <Conditions owner={leg} /> : null}
-              <span className={styles.badges}>{leg.visibleTo.map(role)}</span>
-              {leg.disclosed?.map((item, index) => (
-                <span key={index} className={styles.muted}>
-                  <Icon name="contract-in" size={14} />
-                  <span>
-                    {item.contract}, from {appTitle(item.from)}
+        <div className={styles.legsBlock}>
+          <p className={styles.legsLead}>
+            What happens inside {root ? <code>{root}</code> : "the step's transaction"}, in the same transaction. Each leg has its own witnesses: a role that
+            does not see a leg never learns of it.
+          </p>
+          <ol className={styles.legs}>
+            {step.inside.map((leg) => {
+              const actor = leg.actor ?? step.actor;
+              return (
+                <li key={leg.id} className={styles.leg} style={roleStyle(actor ? slots.get(actor) : null)}>
+                  <span className={styles.legHead}>
+                    <Icon name={leg.create ? "plus" : "bolt"} size={14} />
+                    <span className={styles.legTitle}>{leg.title}</span>
                   </span>
-                </span>
-              ))}
-            </li>
-          ))}
-        </ul>
+                  {/* One sentence: the verb, what it acts on, and the role it acts as. */}
+                  <span className={styles.legDoes}>
+                    {leg.create ? "creates" : "exercises"}{" "}
+                    {leg.exercise ? (
+                      <>
+                        <code>{leg.exercise.choice}</code> on <Name name={leg.exercise.template ?? leg.exercise.interface ?? ""} />
+                        {leg.exercise.interface ? " (interface)" : ""}
+                      </>
+                    ) : leg.create ? (
+                      <Name name={leg.create.template} />
+                    ) : null}
+                    {actor ? <> as {role(actor)}</> : null}
+                  </span>
+                  <dl className={styles.legFacts}>
+                    {leg.where?.length ? (
+                      <>
+                        <dt>Only when</dt>
+                        <dd>
+                          <Conditions owner={leg} />
+                        </dd>
+                      </>
+                    ) : null}
+                    {/* Only the step's actor submits: a leg acting as another role runs on that role's authority, given in advance. */}
+                    {actor && step.actor && actor !== step.actor ? (
+                      <>
+                        <dt>Authority</dt>
+                        <dd>
+                          {roleTitle(actor)} submits nothing. {roleTitle(step.actor)} submits the transaction, and {roleTitle(actor)}'s authority comes from its
+                          signature on a contract the transaction exercises a choice on.
+                        </dd>
+                      </>
+                    ) : null}
+                    <dt>Seen by</dt>
+                    <dd className={styles.badges}>{leg.visibleTo.map(role)}</dd>
+                    {leg.disclosed?.length ? (
+                      <>
+                        <dt>Disclosed</dt>
+                        <dd>
+                          <ul className={styles.list}>
+                            {leg.disclosed.map((item, index) => (
+                              <li key={index}>
+                                <Icon name="contract-in" size={14} />
+                                <span>
+                                  {item.contract}, from {appTitle(item.from)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </dd>
+                      </>
+                    ) : null}
+                  </dl>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       ),
     });
+  }
   if (step.reachedBy?.length)
     items.push({
       label: "Reached by",

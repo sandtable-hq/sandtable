@@ -13,6 +13,7 @@ import {
   confirmationOf,
   createSandtableServer,
   DOCS_ONLY_INSTRUCTIONS,
+  INSTRUCTIONS,
   toolNameOf,
   type AgentClient,
   type Tool,
@@ -415,6 +416,8 @@ test("without a client, the server offers the tools it was given and never asks 
   assert.equal(await server.instructions(), DOCS_ONLY_INSTRUCTIONS);
   assert.match(DOCS_ONLY_INSTRUCTIONS, /--docs-only/);
   assert.match(DOCS_ONLY_INSTRUCTIONS, /Agents screen/);
+  // Deleting a network is the person's: both briefs say which commands to suggest.
+  for (const brief of [INSTRUCTIONS, DOCS_ONLY_INSTRUCTIONS]) assert.match(brief, /no tool does it.*sandtable list.*sandtable destroy <folder>.*--orphaned/);
   assert.deepEqual(
     (await server.list()).map((description) => description.name),
     ["docs_echo"],

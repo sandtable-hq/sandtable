@@ -12,6 +12,17 @@ export interface BoardRole {
   party: string | null;
 }
 
+/** A sub-action of a step's transaction: what it does, who acts, and who is expected to see it. */
+export interface BoardLeg {
+  id: string;
+  title: string;
+  kind: "create" | "exercise";
+  action: string | null;
+  /** The leg's own actor, else the step's. */
+  actor: string | null;
+  seenBy: string[];
+}
+
 export interface BoardStep {
   id: string;
   title: string;
@@ -20,7 +31,7 @@ export interface BoardStep {
   action: string | null;
   seenBy: number | null;
   disclosed: number | null;
-  legs: number | null;
+  legs: BoardLeg[] | null;
   conditions: number | null;
   ending?: "success" | "other";
 }
@@ -77,7 +88,15 @@ export function boardOf(workflow: WorkflowDef): Board {
         action: actionOf(step),
         seenBy: step.visibleTo?.length ?? null,
         disclosed: disclosed > 0 ? disclosed : null,
-        legs: step.inside?.length ?? null,
+        legs:
+          step.inside?.map((leg) => ({
+            id: leg.id,
+            title: leg.title,
+            kind: leg.create !== undefined ? "create" : "exercise",
+            action: actionOf(leg),
+            actor: leg.actor ?? step.actor ?? null,
+            seenBy: leg.visibleTo,
+          })) ?? null,
         conditions: step.where?.length ?? null,
         ...(step.outcome === undefined ? {} : { ending: step.outcome }),
       };

@@ -1,10 +1,11 @@
-import { useId, useMemo, type FocusEvent, type KeyboardEvent } from "react";
-import { IconButton } from "./Button.tsx";
+import { useId, useMemo, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { Button, IconButton } from "./Button.tsx";
 import { cx } from "./cx.ts";
 import { layoutFlow, type FlowArrow, type FlowEdge, type PlacedFlowNode } from "./flow-layout.ts";
 import { truncateMiddle } from "./format.ts";
 import { iconParts, type IconName } from "./icons.ts";
-import { roleSlots, roleStyle } from "./roles.ts";
+import { roleSlots, roleStyle, type RoleSlot } from "./roles.ts";
+import { LEG_ROW, legAction, legSentence, stepCardLayout, stepFacts, type StepCardLayout, type StepFact } from "./step-card.ts";
 import { useViewport } from "./use-viewport.tsx";
 import { ZOOM_STEP, type ViewBox } from "./view-box.ts";
 import { VisuallyHidden } from "./VisuallyHidden.tsx";
@@ -25,6 +26,20 @@ export type WorkflowStepKind = "create" | "exercise" | "outcome";
 /** Where a run stands at a step. Without a run, steps have no state. */
 export type WorkflowStepState = "done" | "waiting" | "unreached" | "unknown";
 
+/** A sub-action of a step's transaction, such as one leg of a settlement, with its own witnesses. */
+export interface WorkflowBoardLeg {
+  id: string;
+  /** Short: about 24 characters fit. */
+  title: string;
+  kind: "create" | "exercise";
+  /** The choice it exercises, or the template it creates, as for a step. */
+  action?: string | null | undefined;
+  /** The role that acts, by id. The card names it when it is not the step's. */
+  actor?: string | null | undefined;
+  /** The roles expected to see it, by id. */
+  seenBy: readonly string[];
+}
+
 export interface WorkflowBoardStep {
   /** Unique in the workflow, and what `onSelect` reports. */
   id: string;
@@ -39,8 +54,11 @@ export interface WorkflowBoardStep {
   seenBy?: number | null | undefined;
   /** How many contracts come in disclosed by another app. */
   disclosed?: number | null | undefined;
-  /** How many sub-actions the step's transaction holds, such as the two legs of a settlement. */
-  legs?: number | null | undefined;
+  /**
+   * The sub-actions the step's transaction holds, such as the two legs of a settlement. The card
+   * counts them, and opens on them with the button on its bottom edge.
+   */
+  legs?: readonly WorkflowBoardLeg[] | null | undefined;
   /** How many conditions a transaction must meet to be this step, beyond its action. */
   conditions?: number | null | undefined;
   /** For an outcome: `success` is drawn in the ok tone, anything else in the neutral one. */
@@ -71,8 +89,6 @@ export interface WorkflowBoardProps {
   onSelect?: ((id: string) => void) | undefined;
 }
 
-// Room for a title of 24 characters, the most a workflow spec allows.
-const STEP = { width: 264, height: 108 };
 const OUTCOME_HEIGHT = 52;
 /** An outcome's pill fits its title: the icon, the words, and room at both ends. */
 const outcomeWidth = (title: string) => Math.min(260, Math.max(150, 62 + Math.min(title.length, 24) * 8.2));
@@ -93,14 +109,29 @@ const STATE: Record<Exclude<WorkflowStepState, "unreached">, { tone: "ok" | "bus
  * spec. It pans and zooms like the network view.
  */
 export function WorkflowBoard({ label, roles, steps, links, selectedId, onSelect }: WorkflowBoardProps) {
+  // The steps whose cards are open on their legs. Opening one makes its card taller and wider, and the board is laid out again.
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const withLegs = steps.filter((step) => step.kind !== "outcome" && (step.legs?.length ?? 0) > 0).map((step) => step.id);
+  const allOpen = withLegs.length > 0 && withLegs.every((id) => open.has(id));
+  const toggle = (id: string) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const cardOf = (step: WorkflowBoardStep) => stepCardLayout(open.has(step.id) ? (step.legs?.length ?? 0) : 0);
   const layout = useMemo(
     () =>
       layoutFlow(
-        steps.map((step) => ({ id: step.id, ...(step.kind === "outcome" ? { width: outcomeWidth(step.title), height: OUTCOME_HEIGHT } : STEP) })),
+        steps.map((step) => {
+          if (step.kind === "outcome") return { id: step.id, width: outcomeWidth(step.title), height: OUTCOME_HEIGHT };
+          const card = stepCardLayout(open.has(step.id) ? (step.legs?.length ?? 0) : 0);
+          return { id: step.id, width: card.width, height: card.height };
+        }),
         links,
         { start: true, gapX: 80, gapY: 40 },
       ),
-    [steps, links],
+    [steps, links, open],
   );
   const slots = useMemo(() => roleSlots(roles.map((role) => role.id)), [roles]);
   const box = atLeastAspect(layout.box, MIN_ASPECT);
@@ -165,10 +196,13 @@ export function WorkflowBoard({ label, roles, steps, links, selectedId, onSelect
               key={step.id}
               step={step}
               at={at}
+              card={cardOf(step)}
               actor={actor}
-              roleStyle={roleStyle(actor ? slots.get(actor.id) : null)}
+              roles={roles}
+              slots={slots}
               selected={step.id === selectedId}
               onSelect={onSelect}
+              onToggle={() => toggle(step.id)}
               onFocus={(event) => viewport.revealBox(at, event.currentTarget)}
               shadow={`url(#${shadowId})`}
             />
@@ -177,8 +211,22 @@ export function WorkflowBoard({ label, roles, steps, links, selectedId, onSelect
       </svg>
       <VisuallyHidden id={hintId}>
         Scroll with Control or pinch to zoom, and drag to pan. With the board or a step focused, plus and minus zoom, the arrow keys pan, and 0 fits the whole
-        workflow.
+        workflow. A step with legs has a button after it, its legs count, that shows them on its card.
       </VisuallyHidden>
+      {withLegs.length > 0 ? (
+        <div className={styles.legsControl}>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon="workflow"
+            aria-pressed={allOpen}
+            title="Each leg is a sub-action of its step's transaction, with what it does and the roles expected to see it"
+            onClick={() => setOpen(allOpen ? new Set() : new Set(withLegs))}
+          >
+            {allOpen ? "Hide legs" : "Show all legs"}
+          </Button>
+        </div>
+      ) : null}
       <div className={styles.controls} role="group" aria-label="Zoom">
         <IconButton icon="plus" label="Zoom in" title="Zoom in (+)" size="sm" onClick={() => viewport.zoomBy(ZOOM_STEP)} />
         <IconButton icon="minus" label="Zoom out" title="Zoom out (−)" size="sm" onClick={() => viewport.zoomBy(1 / ZOOM_STEP)} />
@@ -219,22 +267,38 @@ function SvgIcon({ name, x, y, size = 16, className }: { name: IconName; x: numb
 interface StepProps {
   step: WorkflowBoardStep;
   at: PlacedFlowNode;
+  /** The card's size and lines, closed or open on its legs. */
+  card: StepCardLayout;
   actor: WorkflowBoardRole | null;
-  roleStyle: ReturnType<typeof roleStyle>;
+  roles: readonly WorkflowBoardRole[];
+  slots: ReadonlyMap<string, RoleSlot | null>;
   selected: boolean;
   onSelect: ((id: string) => void) | undefined;
+  onToggle: () => void;
   onFocus: (event: FocusEvent<SVGGElement>) => void;
   shadow: string;
 }
 
-function Step({ step, at, actor, roleStyle: role, selected, onSelect, onFocus, shadow }: StepProps) {
+/** The counts a card shows, with its legs counted. */
+const countsOf = (step: WorkflowBoardStep) => ({ conditions: step.conditions, legs: step.legs?.length, disclosed: step.disclosed, seenBy: step.seenBy });
+
+function Step({ step, at, card, actor, roles, slots, selected, onSelect, onToggle, onFocus, shadow }: StepProps) {
   const state = step.state && step.state !== "unreached" ? STATE[step.state] : null;
+  const labelOf = (id: string) => roles.find((role) => role.id === id)?.label ?? id;
+  const legs = step.kind === "outcome" ? [] : (step.legs ?? []);
+  const open = card.legsTop !== null;
   const accessibleName = [
     step.title,
     step.kind === "outcome" ? "outcome" : step.kind === "create" ? "creates a contract" : "exercises a choice",
     actor ? `by ${actor.label}${actor.party ? ` (${actor.party})` : ""}` : null,
     step.action,
-    step.conditions ? `${step.conditions} condition${step.conditions === 1 ? "" : "s"}` : null,
+    // The counts are drawn hidden from assistive technology, so the name says them, left to right.
+    ...stepFacts(countsOf(step))
+      .reverse()
+      .map((fact) => fact.label),
+    open
+      ? `legs: ${legs.map((leg) => legSentence(leg, labelOf(leg.actor ?? step.actor ?? ""), actor?.label ?? null, leg.seenBy.map(labelOf))).join(" ")}`
+      : null,
     step.state === "unreached" ? "not reached" : state?.word,
     step.note,
     step.flag,
@@ -251,65 +315,205 @@ function Step({ step, at, actor, roleStyle: role, selected, onSelect, onFocus, s
   };
   const { width: w, height: h } = at;
   const radius = step.kind === "outcome" ? h / 2 : 14;
+  const does = step.kind === "outcome" ? null : legAction(step.kind, null).verb;
+  // The legs count is the card's own button: it opens the card on its legs.
+  const legsFact = legs.length > 0 ? placeFacts(step, w - 16).find((fact) => fact.icon === "workflow") : undefined;
 
   return (
-    <g
-      transform={`translate(${at.x} ${at.y})`}
-      className={cx(
-        styles.step,
-        step.kind === "outcome" && styles.outcome,
-        step.kind === "outcome" && tones[step.ending === "success" ? "ok" : "neutral"],
-        step.state === "waiting" && styles.waiting,
-        step.state === "unknown" && styles.unknownState,
-        step.state === "unreached" && styles.unreached,
-        selected && styles.selected,
-      )}
-      style={role}
-      role={onSelect ? "button" : "img"}
-      tabIndex={onSelect ? 0 : undefined}
-      aria-pressed={onSelect ? selected : undefined}
-      aria-label={accessibleName}
-      onClick={select}
-      onKeyDown={onKeyDown}
-      onFocus={onSelect ? onFocus : undefined}
-    >
-      <title>{accessibleName}</title>
-      <rect className={styles.selection} x={-6} y={-6} width={w + 12} height={h + 12} rx={radius + 6} />
-      <rect className={styles.focus} x={-9} y={-9} width={w + 18} height={h + 18} rx={radius + 9} />
-      <rect className={styles.card} width={w} height={h} rx={radius} filter={shadow} />
-      {step.kind === "outcome" ? (
-        <g aria-hidden="true">
-          <SvgIcon name={step.ending === "success" ? "check-circle" : "flag"} x={18} y={h / 2 - 9} size={18} className={styles.outcomeIcon} />
-          <text className={styles.outcomeTitle} x={44} y={h / 2}>
-            {truncateMiddle(step.title, 24, 0)}
-          </text>
-        </g>
-      ) : (
-        <g aria-hidden="true">
-          <path className={styles.bar} d={`M${radius} 0H5a5 5 0 0 0-5 5v${h - 10}a5 5 0 0 0 5 5H${radius}`} />
-          <rect className={styles.kindBack} x={18} y={16} width={26} height={26} rx={7} />
-          <SvgIcon name={step.kind === "create" ? "plus" : "bolt"} x={23} y={21} className={styles.kindIcon} />
-          <text className={styles.title} x={56} y={29}>
-            {truncateMiddle(step.title, 24, 0)}
-          </text>
-          {step.action ? (
-            <text className={styles.action} x={18} y={62}>
-              {truncateMiddle(step.action, 30, 0)}
+    <g transform={`translate(${at.x} ${at.y})`}>
+      <g
+        className={cx(
+          styles.step,
+          step.kind === "outcome" && styles.outcome,
+          step.kind === "outcome" && tones[step.ending === "success" ? "ok" : "neutral"],
+          step.state === "waiting" && styles.waiting,
+          step.state === "unknown" && styles.unknownState,
+          step.state === "unreached" && styles.unreached,
+          selected && styles.selected,
+        )}
+        style={roleStyle(actor ? slots.get(actor.id) : null)}
+        role={onSelect ? "button" : "img"}
+        tabIndex={onSelect ? 0 : undefined}
+        aria-pressed={onSelect ? selected : undefined}
+        aria-label={accessibleName}
+        onClick={select}
+        onKeyDown={onKeyDown}
+        onFocus={onSelect ? onFocus : undefined}
+      >
+        <title>{accessibleName}</title>
+        <rect className={styles.selection} x={-6} y={-6} width={w + 12} height={h + 12} rx={radius + 6} />
+        <rect className={styles.focus} x={-9} y={-9} width={w + 18} height={h + 18} rx={radius + 9} />
+        <rect className={styles.card} width={w} height={h} rx={radius} filter={shadow} />
+        {step.kind === "outcome" ? (
+          <g aria-hidden="true">
+            <SvgIcon name={step.ending === "success" ? "check-circle" : "flag"} x={18} y={h / 2 - 9} size={18} className={styles.outcomeIcon} />
+            <text className={styles.outcomeTitle} x={44} y={h / 2}>
+              {truncateMiddle(step.title, 24, 0)}
             </text>
-          ) : null}
-          <line className={styles.rule} x1={18} x2={w - 16} y1={76} y2={76} />
-          {actor ? <ActorLine actor={actor} y={92} room={w - 16 - factsWidth(step) - 12 - 32} /> : null}
-          <Facts step={step} right={w - 16} y={92} />
-        </g>
-      )}
-      {state ? <StatePill state={state} note={step.note} right={w - 14} /> : null}
-      {step.flag ? <FlagPill text={step.flag} x={18} y={0} /> : null}
+          </g>
+        ) : (
+          <g aria-hidden="true">
+            <path className={styles.bar} d={`M${radius} 0H5a5 5 0 0 0-5 5v${h - 10}a5 5 0 0 0 5 5H${radius}`} />
+            <rect className={styles.kindBack} x={18} y={16} width={26} height={26} rx={7} />
+            <SvgIcon name={step.kind === "create" ? "plus" : "bolt"} x={23} y={21} className={styles.kindIcon} />
+            <text className={styles.title} x={56} y={29}>
+              {truncateMiddle(step.title, 24, 0)}
+            </text>
+            {step.action ? (
+              <text className={styles.action} x={18} y={62}>
+                {/* An open card says what the step does in words, like each of its legs under it. */}
+                {open ? <tspan className={styles.verb}>{`${does} `}</tspan> : null}
+                {truncateMiddle(step.action, 30, 0)}
+              </text>
+            ) : null}
+            {open && card.legsTop !== null ? (
+              <LegRows legs={legs} stepActor={step.actor ?? null} top={card.legsTop} width={w} labelOf={labelOf} slots={slots} />
+            ) : null}
+            <line className={styles.rule} x1={18} x2={w - 16} y1={card.rule} y2={card.rule} />
+            {actor ? <ActorLine actor={actor} y={card.footer} room={w - 16 - factsWidth(step) - 12 - 32} /> : null}
+            <Facts step={step} right={w - 16} y={card.footer} />
+          </g>
+        )}
+        {state ? <StatePill state={state} note={step.note} right={w - 14} /> : null}
+        {step.flag ? <FlagPill text={step.flag} x={18} y={0} /> : null}
+      </g>
+      {legsFact ? <LegsToggle fact={legsFact} open={open} title={step.title} y={card.footer} onToggle={onToggle} onFocus={onFocus} /> : null}
     </g>
   );
 }
 
+/**
+ * The legs of an open card, as a tree under the step's own action: each leg's title, what it does,
+ * who acts when that is not the step's actor, and a dot for each role expected to see it. Each row
+ * says all of it in its tooltip.
+ */
+function LegRows({
+  legs,
+  stepActor,
+  top,
+  width,
+  labelOf,
+  slots,
+}: {
+  legs: readonly WorkflowBoardLeg[];
+  stepActor: string | null;
+  top: number;
+  width: number;
+  labelOf: (id: string) => string;
+  slots: ReadonlyMap<string, RoleSlot | null>;
+}) {
+  const right = width - 16;
+  const lineOf = (index: number) => top + index * LEG_ROW + 10;
+  const tree = `M${TREE_X} ${top - 8}V${lineOf(legs.length - 1)}${legs.map((_leg, index) => `M${TREE_X} ${lineOf(index)}H${TREE_X + 8}`).join("")}`;
+  return (
+    <g className={styles.legs}>
+      <path className={styles.tree} d={tree} />
+      {legs.map((leg, index) => {
+        const y = lineOf(index);
+        const actor = leg.actor ?? stepActor;
+        const other = actor !== null && actor !== stepActor ? actor : null;
+        const { verb, name } = legAction(leg.kind, leg.action);
+        // Who sees it, from the right edge: a dot per role, then the eye.
+        const dotsLeft = right - leg.seenBy.length * SEEN_DOT + 2;
+        const eyeX = dotsLeft - 4 - 12;
+        const titleChars = Math.floor((eyeX - 8 - LEG_TEXT_X) / CHAR.legTitle);
+        // What it does, then "as" the role it acts as when that is not the step's: the name is cut to the room left.
+        const otherLabel = other === null ? "" : labelOf(other);
+        const asWidth = other === null ? 0 : " as ".length * CHAR.legSans + AS_DOT + otherLabel.length * CHAR.legActor;
+        const nameRoom = right - LEG_TEXT_X - (verb.length + 1) * CHAR.legSans - asWidth;
+        return (
+          <g key={leg.id} className={styles.leg}>
+            <title>{legSentence(leg, actor === null ? null : labelOf(actor), stepActor === null ? null : labelOf(stepActor), leg.seenBy.map(labelOf))}</title>
+            <rect className={styles.factHit} x={TREE_X + 4} y={y - 12} width={right - TREE_X - 4} height={LEG_ROW - 4} rx={6} />
+            <g style={roleStyle(actor === null ? null : slots.get(actor))}>
+              <SvgIcon name={leg.kind === "create" ? "plus" : "bolt"} x={LEG_TEXT_X - 17} y={y - 6} size={12} className={styles.legIcon} />
+            </g>
+            <text className={styles.legTitle} x={LEG_TEXT_X} y={y}>
+              {truncateMiddle(leg.title, titleChars, 0)}
+            </text>
+            <SvgIcon name="eye" x={eyeX} y={y - 6} size={12} className={styles.legSeen} />
+            {leg.seenBy.map((role, n) => (
+              <circle key={role} className={styles.roleDot} style={roleStyle(slots.get(role))} cx={dotsLeft + n * SEEN_DOT + 1.5} cy={y} r={3.5} />
+            ))}
+            <text className={styles.legDoes} x={LEG_TEXT_X} y={y + 17}>
+              <tspan className={styles.verb}>{`${verb} `}</tspan>
+              <tspan className={styles.legName}>{truncateMiddle(name, Math.max(6, Math.floor(nameRoom / CHAR.legMono)), 0)}</tspan>
+              {other !== null ? (
+                <>
+                  <tspan className={styles.verb}>{" as "}</tspan>
+                  {/* The role's color, then its name, as everywhere a role is named. */}
+                  <tspan className={styles.asDot} style={roleStyle(slots.get(other))}>
+                    {"● "}
+                  </tspan>
+                  <tspan className={styles.legActor}>{otherLabel}</tspan>
+                </>
+              ) : null}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/**
+ * The legs count at the bottom right of a card with legs, with a chevron: a button that opens the
+ * card on its legs, or closes it. It sits over the card, outside the card's own button, so choosing
+ * it does not select the step.
+ */
+function LegsToggle({
+  fact,
+  open,
+  title,
+  y,
+  onToggle,
+  onFocus,
+}: {
+  fact: PlacedFact;
+  open: boolean;
+  title: string;
+  y: number;
+  onToggle: () => void;
+  onFocus: (event: FocusEvent<SVGGElement>) => void;
+}) {
+  const onKeyDown = (event: KeyboardEvent<SVGGElement>) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onToggle();
+    }
+  };
+  return (
+    <g
+      className={styles.legsToggle}
+      role="button"
+      tabIndex={0}
+      aria-expanded={open}
+      aria-label={`${open ? "Hide" : "Show"} the ${fact.count} leg${fact.count === 1 ? "" : "s"} of ${title}`}
+      onClick={onToggle}
+      onKeyDown={onKeyDown}
+      onFocus={onFocus}
+    >
+      <title>{`${fact.label}: ${open ? "hide them" : "show them on the card"}`}</title>
+      <rect className={styles.toggleBack} x={fact.x - 5} y={y - 11} width={fact.width + 9} height={22} rx={6} />
+      <SvgIcon name={fact.icon} x={fact.x} y={y - 7} size={14} />
+      <text className={styles.fact} x={fact.x + 18} y={y}>
+        {fact.count}
+      </text>
+      <SvgIcon name={open ? "chevron-up" : "chevron-down"} x={fact.x + fact.width - 11} y={y - 5.5} size={11} />
+    </g>
+  );
+}
+
+/** Where a leg's tree runs, and where its words start. */
+const TREE_X = 30;
+const LEG_TEXT_X = 60;
+/** The space each role's dot takes in a leg's row, and the dot before the role a leg acts as. */
+const SEEN_DOT = 9;
+const AS_DOT = 10;
+
 /** Rough widths of the board's small text, for cutting it to fit without measuring it. */
-const CHAR = { label: 6.6, mono: 7.3 };
+// A leg's words were measured in the browser at 5.6 (sans), 5.7 (the actor), 6.5 (its title), and 6.9 (mono) per character.
+const CHAR = { label: 6.6, mono: 7.3, legSans: 5.9, legActor: 6, legTitle: 6.8, legMono: 6.9 };
 
 /** The role that acts and the party that plays it, cut to the room left of the counts. */
 function ActorLine({ actor, y, room }: { actor: WorkflowBoardRole; y: number; room: number }) {
@@ -329,42 +533,52 @@ function ActorLine({ actor, y, room }: { actor: WorkflowBoardRole; y: number; ro
   );
 }
 
-function factList(step: WorkflowBoardStep): Array<{ icon: IconName; count: number }> {
-  const facts: Array<{ icon: IconName; count: number }> = [];
-  if (step.conditions) facts.push({ icon: "filter", count: step.conditions });
-  if (step.legs) facts.push({ icon: "workflow", count: step.legs });
-  if (step.disclosed) facts.push({ icon: "contract-in", count: step.disclosed });
-  if (step.seenBy) facts.push({ icon: "eye", count: step.seenBy });
-  return facts;
+const factWidth = (count: number) => 14 + 4 + String(count).length * 7;
+/** Room after the legs count for its chevron. */
+const CHEVRON = 14;
+
+interface PlacedFact extends StepFact {
+  /** Its left edge, and the width it takes. */
+  x: number;
+  width: number;
 }
 
-const factWidth = (count: number) => 14 + 4 + String(count).length * 7;
+/** Where each count sits, leftwards from `right`. The legs count is rightmost, with room for its chevron. */
+function placeFacts(step: WorkflowBoardStep, right: number): PlacedFact[] {
+  let x = right;
+  return stepFacts(countsOf(step)).map((fact) => {
+    const width = factWidth(fact.count) + (fact.icon === "workflow" ? CHEVRON : 0);
+    x -= width;
+    const placed = { ...fact, x, width };
+    x -= 10;
+    return placed;
+  });
+}
 
 function factsWidth(step: WorkflowBoardStep): number {
-  const facts = factList(step);
-  return facts.reduce((sum, fact) => sum + factWidth(fact.count), 0) + 10 * Math.max(0, facts.length - 1);
+  return Math.max(0, ...placeFacts(step, 0).map((fact) => -fact.x));
 }
 
-/** The counts at the bottom right of a step: who is expected to see it, what comes in disclosed, and its legs. */
+/**
+ * The counts at the bottom right of a step: who is expected to see it, what comes in disclosed, and
+ * the conditions it must meet. Each says what it counts in a tooltip, over the icon and the number
+ * both. The legs count is drawn by LegsToggle, which is a button.
+ */
 function Facts({ step, right, y }: { step: WorkflowBoardStep; right: number; y: number }) {
-  const facts = factList(step);
-  let x = right;
   return (
     <g className={styles.facts}>
-      {facts.map(({ icon, count }) => {
-        const text = String(count);
-        x -= factWidth(count);
-        const at = x;
-        x -= 10;
-        return (
+      {placeFacts(step, right)
+        .filter((fact) => fact.icon !== "workflow")
+        .map(({ icon, count, label, x, width }) => (
           <g key={icon}>
-            <SvgIcon name={icon} x={at} y={y - 7} size={14} />
-            <text className={styles.fact} x={at + 18} y={y}>
-              {text}
+            <title>{label}</title>
+            <rect className={styles.factHit} x={x - 3} y={y - 10} width={width + 2} height={20} />
+            <SvgIcon name={icon} x={x} y={y - 7} size={14} />
+            <text className={styles.fact} x={x + 18} y={y}>
+              {count}
             </text>
           </g>
-        );
-      })}
+        ))}
     </g>
   );
 }

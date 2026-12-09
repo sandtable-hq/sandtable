@@ -117,21 +117,80 @@
   gap: 6px;
 }
 
+/* ---- A step's legs: each a sentence, then who sees it, edged in the color of the role that acts ---- */
+
+.legsBlock {
+  display: grid;
+  gap: var(--st-space-2);
+}
+
+.legsLead {
+  margin: 0;
+  color: var(--st-color-text-muted);
+}
+
+.legsLead code {
+  font-size: var(--st-text-xs);
+}
+
 .legs {
   display: grid;
-  gap: var(--st-space-3);
+  gap: var(--st-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.legs li {
+.leg {
   display: grid;
   gap: 6px;
+  padding: var(--st-space-2) var(--st-space-3);
+  border: 1px solid var(--st-color-border);
+  border-left: 3px solid var(--role);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-color-surface-sunken);
+}
+
+.legHead {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.legHead > svg {
+  flex: none;
+  color: var(--role);
 }
 
 .legTitle {
-  font-weight: var(--st-weight-medium);
+  font-weight: var(--st-weight-semibold);
+}
+
+/* Who acts, the verb, and what it acts on, wrapping as words do. */
+.legDoes {
+  overflow-wrap: anywhere;
+}
+
+.legDoes code {
+  font-size: var(--st-text-xs);
+}
+
+.legFacts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px var(--st-space-3);
+  align-items: baseline;
+  margin: 0;
+}
+
+.legFacts dt {
+  color: var(--st-color-text-muted);
+  font-size: var(--st-text-xs);
+}
+
+.legFacts dd {
+  margin: 0;
+  min-width: 0;
 }
 
 /* ---- The picker: every workflow as a card, grouped by app ---- */

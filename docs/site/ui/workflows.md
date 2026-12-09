@@ -20,7 +20,19 @@ The board reads from left to right, from the start mark to the outcomes. Each st
 - **The bar** at the left is in the color of the role that acts. Every role keeps its color on the board, in the details, and in the matrix, and its name is always written next to it.
 - **The mark** next to the title says what the step does: a plus for a step that creates a contract, a bolt for one that exercises a choice.
 - **Under the title** is what it does in monospace: the template it creates, or the choice it exercises.
-- **At the bottom** are the role that acts, and the party it is pinned to, if any. Then come the counts: a filter for the conditions a transaction must meet to be the step, the workflow mark for its legs, a contract with an arrow for the contracts it takes in disclosed, and an eye for how many roles are expected to see it.
+- **At the bottom** are the role that acts, and the party it is pinned to, if any. Then come the counts: an eye for how many roles are expected to see it, a contract with an arrow for the contracts it takes in disclosed, a filter for the conditions a transaction must meet to be the step, and last, the workflow mark for its legs, with a chevron. Hover a count to see what it counts, such as "3 legs in this step's transaction". A screen reader reads the counts with the step's name.
+
+### Legs
+
+A step's transaction can do more than its own action. Inside `Trade_Settle` of a delivery versus payment, for example, the venue executes two allocations: the USD leg and the bond leg. Each sub-action is a leg, and each has its own witnesses: the cash registry sees the USD leg and nothing of the bond leg. The workflow spec lists them under the step's [`inside`](../apps/workflows.md#steps-and-outcomes).
+
+The legs count at a card's bottom right, with its chevron, is a button. Choosing it, or pressing Enter on it, opens the card. The card grows wider and taller and says what the step does in words, such as "exercises Trade_Settle". Under that, the legs hang from the step's action as a tree. Each leg shows:
+
+- **Its mark and title**: a plus for a leg that creates a contract, a bolt for one that exercises a choice, in the color of the role that acts.
+- **What it does**: "exercises Allocation_ExecuteTransfer", or "creates" and the template a leg creates. When the leg acts as a role other than the step's, the line ends with "as" and that role, in its color, such as "exercises DepositGate_Check as Vault admin". That role submits nothing: the step's actor submits the whole transaction, and the leg runs on the authority the other role gave by signing a contract the transaction exercises a choice on.
+- **Who sees it**: an eye and a dot in the color of each role expected to see the leg.
+
+Hover a leg to read all of it in a sentence. The legs count closes the card again, and its chevron points up while the card is open. **Show all legs**, at the top right of the board, opens every card at once, and **Hide legs** there closes them all. Opening a card lays the board out again around it.
 
 An outcome, where a run ends, is a pill: green with a check for success, gray with a flag for any other ending. A dashed link leads to an outcome that is not a success, such as releasing an allocation.
 
@@ -35,7 +47,7 @@ Select a step on the board, or a column of the matrix, to see it under the board
 - **Only when**: the conditions a transaction must meet to be this step, when another step takes the same action: a field, where it is read, and the values it may have.
 - **Disclosed**: each contract the command takes in disclosed, and the app whose API serves it.
 - **Expected to see it**: the roles the spec expects among the transaction's stakeholders and witnesses.
-- **Legs**: each sub-action of the transaction with its own action, the roles expected to see it, and its disclosed contracts. A settlement's legs show which registry sees which leg.
+- **Legs**: what happens inside the step's action, in the same transaction. Each leg is a block edged in the color of the role that acts. It has its title, then a sentence that says whether it creates or exercises, what, and the role it acts as: the choice and the template or interface it is on, or the template it creates. Under that come **Only when**, the leg's conditions, if it has any, **Authority**, when the leg acts as a role other than the step's, which says where that role's authority comes from, **Seen by**, the roles expected to see it, and **Disclosed**, its disclosed contracts. A settlement's legs show which registry sees which leg.
 - **Reached by**: for an outcome, the transactions or the deadline that end a run there.
 - **Next**: the steps that can come after it. Choose one to go to it.
 - **On the ledger**: **Transactions of this step** opens the Ledger's [Live view](ledger.md#workflow-steps) with the transactions Sandtable matched to the step. An outcome reached only by a deadline has none.

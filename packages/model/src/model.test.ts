@@ -387,9 +387,12 @@ test("who may call a route: GETs read, other methods change, unless the route sa
     [true, false, false],
   ]);
   // Every core route keeps its method's default, except the env, whose admin tokens act with every
-  // right on their participants: only operate agents get it, and the rest get the public part.
-  for (const core of Object.values(coreRoutes)) if (core !== coreRoutes.env) assert.equal(core.access, undefined, core.path);
+  // right on their participants: only operate agents get it, and the rest get the public part. And
+  // destroying the network, which deletes every node's data: the person's session only.
+  for (const core of Object.values(coreRoutes))
+    if (core !== coreRoutes.env && core !== coreRoutes.destroyNetwork) assert.equal(core.access, undefined, core.path);
   assert.equal(routeAccess(coreRoutes.env), "change");
+  assert.equal(routeAccess(coreRoutes.destroyNetwork), "session");
   assert.equal(routeAccess(coreRoutes.publicEnv), "read");
   // A token hands out a user's rights: an agent that may only read never gets one.
   assert.equal(routeAccess(coreRoutes.token), "change");

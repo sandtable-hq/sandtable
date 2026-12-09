@@ -34,6 +34,7 @@ Everything concrete is injected through a `NetworkContext`: the layout, the unit
 6. Removed units that were not running: their `release` steps, then their leave steps.
 7. `<unit>:forget` for each removal, which moves it to `departed` if its leave steps did not already.
 8. `network/stop` when the sv unit's intent is stopped.
+9. `network/destroy` in a destroy plan (`makeDestroyPlan`, the only step it has): destructive, it runs `down` with the volumes on the network's own Compose projects once `destroyProblems` finds none. That asks for positive proof: no container of another network, none without a Sandtable label, and no volume or Docker network without a container to vouch for it unless `destroying.json` in the network's folder records that this destroy proved them before it started deleting. It is done when discovery finds nothing left of them. When the plan is done, the engine removes `state.json` and forgets the network.
 
 A unit kind's step keeps its id when it already starts with `<unit>:`, as `units/sv` and `units/validator` name theirs. Releasing comes before a leaving validator's settle steps, because its settle step forgets the instance, and its databases are dropped only once the hosts run without it.
 

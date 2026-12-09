@@ -28,6 +28,8 @@ export const ROUTE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "POST /api/network/changes":
     "Writes changes into `sandtable.json` and answers with the plan for the new revision. The body is `{ baseRevision, changes }`, where `baseRevision` is the spec revision the changes were made against",
   "POST /api/plans/from-spec": "Makes a plan from `sandtable.json` as it is on disk, after you edit it by hand. Safe steps start; the rest wait for approval",
+  "POST /api/network/destroy":
+    "A plan that deletes the network: every container, volume, and Docker network of its Compose projects, and what Sandtable records of it. It waits for an approval that names its step. Your session only: no agent may call it",
   "GET /api/plans": "Every plan, newest first",
   "GET /api/plans/:id": "One plan, with the class and state of each step",
   "POST /api/plans/:id/approve":

@@ -29,6 +29,7 @@ export function coreHandlers(network: NetworkController): RegisteredRoute[] {
     handler(coreRoutes.publicEnv, undefined, async () => publicEnv(await network.env())),
     handler(coreRoutes.token, TokenRequestSchema, (request) => network.token(request.body)),
     handler(coreRoutes.changeNetwork, ChangeRequestSchema, (request) => network.change(request.body)),
+    handler(coreRoutes.destroyNetwork, undefined, () => network.destroy()),
     handler(coreRoutes.planFromSpec, undefined, () => network.planFromSpec()),
     handler(coreRoutes.plans, undefined, async () => network.plans()),
     handler(coreRoutes.plan, undefined, async (request) => network.plan(request.params.id)),

@@ -11,7 +11,7 @@
 //         the sha256 its entry gives. No daemon.
 
 import { createHash, randomBytes } from "node:crypto";
-import { lstat, readFile } from "node:fs/promises";
+import { lstat, readFile, rm } from "node:fs/promises";
 import { basename, dirname, join, posix, resolve } from "node:path";
 import {
   NETWORK_API_VERSION,
@@ -463,6 +463,67 @@ export async function runStart(io: StartIo, given: string | undefined, bringUp: 
 }
 
 // Waits until the daemon the child process runs writes its daemon file and answers.
+// ---------------------------------------------------------------------------------------------
+// destroy
+
+// The plan that deletes the network, through the daemon: given by run.ts, which owns the plan runners.
+export type DestroyFlow = (client: DaemonClient, network: string) => Promise<number>;
+
+// `sandtable destroy`: deletes a project folder's network through its daemon, so the same plan,
+// ownership check, and journal run as for every other change. With no daemon running, one is started
+// for it and stopped afterwards, and then the network's folder in .sandtable/ is removed as well, so
+// nothing of the network is left. While the person's own daemon runs, that folder stays.
+export async function runDestroy(io: StartIo, given: string | undefined, destroy: DestroyFlow): Promise<number> {
+  const { root, spec } = await specOf(io.cwd, given);
+  const read = await readSpec(spec);
+  if (!read.ok) {
+    io.err(`${spec} does not parse, so the network it names is not known:`);
+    for (const line of problemLines(basename(spec), read.problems)) io.err(line);
+    io.err("sandtable list finds networks by what Docker holds, and sandtable destroy --orphaned deletes those whose folder is gone.");
+    return 1;
+  }
+  const network = read.spec.name;
+  const paths = networkPaths(root, network);
+  const existing = await runningDaemon(root, network, io.fetch);
+  if (existing === null && (await readTextIfExists(paths.state)) === null) {
+    io.out(
+      `Sandtable records no network ${network} in ${root}: it was never created here, or it was destroyed already. sandtable list shows the networks on this machine.`,
+    );
+    return 0;
+  }
+  let child: DaemonProcess | null = null;
+  const early: string[] = [];
+  if (existing !== null) io.out(`Using the daemon that already runs for network ${network}. It keeps running afterwards.`);
+  else {
+    if (io.startDaemon === undefined) throw new CliError("this CLI cannot start a daemon here");
+    io.out(`Starting Sandtable for network ${network} in ${root} ...`);
+    child = await io.startDaemon({ root, spec, token: randomBytes(32).toString("base64url"), log: (line) => early.push(line) });
+  }
+  let code: number;
+  try {
+    let client: DaemonClient;
+    try {
+      client = child === null ? await connect(root, io.fetch, spec) : await waitForDaemon(io, root, spec, network, child);
+    } catch (error) {
+      for (const line of early) io.err(`  daemon: ${line}`);
+      throw error;
+    }
+    code = await destroy(client, network);
+  } finally {
+    if (child !== null) await child.stop();
+  }
+  if (code !== 0) return code;
+  if (child === null) {
+    io.out(`Sandtable still runs for this folder, so ${paths.dir} stays. Once you stop it with Ctrl-C, you can delete that folder.`);
+    return code;
+  }
+  // The network's own folder: its rendered configuration, plans, and journal. The spec, the lock, and
+  // .sandtable/cache are left: they are the project's, and the next network uses them.
+  await rm(paths.dir, { recursive: true, force: true });
+  io.out(`Removed ${paths.dir}.`);
+  return code;
+}
+
 async function waitForDaemon(io: StartIo, root: string, spec: string, network: string, child: DaemonProcess): Promise<DaemonClient> {
   let ended: number | null | undefined;
   void child.exited.then((exit) => (ended = exit));

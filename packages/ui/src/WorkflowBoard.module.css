@@ -193,12 +193,112 @@
   color: var(--st-color-text-muted);
 }
 
+/* Catches the pointer between the icon's strokes and the number, so the count's tooltip shows over all of it. */
+.factHit {
+  fill: transparent;
+}
+
 .fact {
   fill: var(--st-color-text-muted);
   font-size: 12px;
   font-weight: var(--st-weight-medium);
   font-variant-numeric: tabular-nums;
   dominant-baseline: central;
+}
+
+/* ---- A card open on its legs: a tree under the step's own action ---- */
+
+/* "creates" or "exercises", in words before the name it acts on. */
+.verb {
+  fill: var(--st-color-text-muted);
+  font-family: var(--st-font-sans);
+}
+
+.tree {
+  fill: none;
+  stroke: var(--st-color-border-strong);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+
+.leg .factHit {
+  transition: fill var(--st-duration-fast) var(--st-ease);
+}
+
+.leg:hover .factHit {
+  fill: var(--st-color-surface-hover);
+}
+
+.legIcon {
+  color: var(--role);
+}
+
+.legTitle {
+  fill: var(--st-color-text);
+  font-size: 12.5px;
+  font-weight: var(--st-weight-semibold);
+  dominant-baseline: central;
+}
+
+.legSeen {
+  color: var(--st-color-text-muted);
+}
+
+.legDoes {
+  font-size: 11.5px;
+  dominant-baseline: central;
+}
+
+.legActor {
+  fill: var(--st-color-text);
+  font-weight: var(--st-weight-medium);
+}
+
+.asDot {
+  fill: var(--role);
+  font-size: 9px;
+}
+
+.legName {
+  fill: var(--st-color-text-muted);
+  font-family: var(--st-font-mono);
+}
+
+/* The legs count, with its chevron: the button that opens a card on its legs. Quiet until hovered. */
+.legsToggle {
+  color: var(--st-color-text-muted);
+  cursor: pointer;
+  outline: none;
+}
+
+.toggleBack {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2;
+  transition: fill var(--st-duration-fast) var(--st-ease);
+}
+
+.legsToggle:hover {
+  color: var(--st-color-text);
+}
+
+.legsToggle:hover .toggleBack {
+  fill: var(--st-color-surface-hover);
+}
+
+.legsToggle:hover .fact {
+  fill: var(--st-color-text);
+}
+
+.legsToggle:focus-visible .toggleBack {
+  stroke: var(--st-color-focus);
+}
+
+/* Shows or hides every card's legs at once. */
+.legsControl {
+  position: absolute;
+  top: var(--st-space-2);
+  right: var(--st-space-2);
 }
 
 /* ---- Outcomes: pills in the ok tone for success, the neutral tone otherwise ---- */

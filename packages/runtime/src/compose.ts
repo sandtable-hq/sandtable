@@ -5,7 +5,17 @@
 import type { ComposeProject, ContainerRun, ContainerStats, DiscoveredProject, ExecResult, PreflightResult, RuntimeDriver } from "@sandtable/model";
 import { checkOperand, checkProjectName, checkService, createDockerCli, DEFAULT_TIMEOUTS, type CallOptions, type DockerCli, type Timeouts } from "./cli.ts";
 import { byServiceThenName, listProjects } from "./discovery.ts";
-import { compareStrings, IMAGE_INSPECT_FORMAT, mergeLogStreams, parseDfAvailableMiB, parseImageDigest, parseJson, parseStats, PROJECT_LABEL } from "./parse.ts";
+import {
+  compareStrings,
+  IMAGE_INSPECT_FORMAT,
+  mergeLogStreams,
+  parseDfAvailableMiB,
+  parseImageDigest,
+  parseJson,
+  parseStats,
+  parseVolumeSizes,
+  PROJECT_LABEL,
+} from "./parse.ts";
 import { probeLoopbackPort, runPreflight, type PortProbe, type PreflightInput } from "./preflight.ts";
 import { createProcessRunner, DockerError, minimalEnv, type RunResult, type Runner } from "./run.ts";
 
@@ -40,6 +50,12 @@ export interface ComposeDriver extends RuntimeDriver {
   // Compose projects whose names start with `prefix`, with their containers, networks, and volumes.
   // Defaults to Sandtable's prefix, "st-".
   listProjects(prefix?: string, options?: CallOptions): Promise<DiscoveredProject[]>;
+  // Every volume's size in bytes, by name. A volume Docker cannot size is absent.
+  volumeSizes(options?: CallOptions): Promise<Record<string, number>>;
+  // Removes what discovery found of a project, without its Compose files, which may be gone: its
+  // containers, then its volumes, then its networks, by id and name. It deletes their data: only
+  // after the person approved exactly what is listed (`sandtable destroy --orphaned`).
+  removeDiscovered(project: DiscoveredProject, options?: CallOptions): Promise<void>;
 }
 
 export interface MergedConfig {
@@ -105,6 +121,19 @@ export function createComposeDriver(options: ComposeDriverOptions = {}): Compose
       await cli.compose(project, project.allProfiles, ["stop"], { ...call, kind: "stop" });
     },
 
+    async volumeSizes(call = {}) {
+      const args = ["system", "df", "-v", "--format", "{{json .Volumes}}"];
+      const result = await cli.ok(args, { ...call, kind: "read" });
+      return cli.parse(["docker", ...args], result, parseVolumeSizes);
+    },
+    async removeDiscovered(project, call = {}) {
+      const ids = project.containers.map((container) => container.id);
+      [...ids, ...project.volumes, ...project.networks].forEach((value) => checkOperand(value, "container, volume, or network"));
+      const options = { signal: call.signal, timeoutMs: call.timeoutMs, kind: "down" as const };
+      if (ids.length > 0) await cli.ok(["rm", "--force", "--volumes", ...ids], options);
+      if (project.volumes.length > 0) await cli.ok(["volume", "rm", ...project.volumes], options);
+      if (project.networks.length > 0) await cli.ok(["network", "rm", ...project.networks], options);
+    },
     async down(project, call) {
       await cli.compose(project, project.allProfiles, ["down", ...(call.volumes ? ["--volumes"] : [])], {
         signal: call.signal,

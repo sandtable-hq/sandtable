@@ -57,3 +57,36 @@ export async function ownershipProblems(ctx: NetworkContext, state: NetworkState
   }
   return problems;
 }
+
+// Before a destroy deletes anything (program.ts destroyStep): positive proof that the projects are
+// this network's, which is more than a plan asks. Every container must carry this network's instance
+// id, or, with none, its folder: a container with neither label is not known to be Sandtable's, as
+// another tool's would not be, so nothing is deleted. Volumes and Docker networks no container
+// vouches for are deleted only when this same destroy proved them before it started deleting
+// (`proven`), as after a crash between removing the containers and the volumes.
+export async function destroyProblems(ctx: NetworkContext, state: NetworkState, projects: string[], proven: boolean): Promise<Problem[]> {
+  const problems = await ownershipProblems(ctx, state, projects);
+  for (const project of projects) {
+    let found: DiscoveredProject;
+    try {
+      found = await discover(ctx, project);
+    } catch (error) {
+      throw new ServiceError("node-unreachable", `Docker cannot be asked what Compose project ${project} holds, so nothing is deleted: ${messageOf(error)}`, {
+        source: "docker",
+      });
+    }
+    const unlabeled = found.containers.filter((container) => container.labels[INSTANCE_LABEL] === undefined && container.labels[DIR_LABEL] === undefined);
+    if (unlabeled.length > 0)
+      problems.push({
+        path: "name",
+        message: `Compose project ${project} holds containers that Sandtable did not label as any network's: ${unlabeled.map((container) => container.name).join(", ")}. They may be another tool's, so nothing is deleted. If they are this network's, remove them with docker rm, and destroy the network again`,
+      });
+    const loose = [...found.volumes, ...found.networks];
+    if (found.containers.length === 0 && loose.length > 0 && !proven)
+      problems.push({
+        path: "name",
+        message: `Compose project ${project} has no container left to prove that ${loose.join(", ")} are this network's, so nothing is deleted. If they are, remove them with docker volume rm and docker network rm`,
+      });
+  }
+  return problems;
+}

@@ -33,7 +33,8 @@ import {
 import { PRIVATE_FILE_MODE, writeFileAtomic } from "@sandtable/store";
 import { ApiFailure, CliError, connect, type DaemonClient, type FetchLike } from "./client.ts";
 import { LOCAL_COMMANDS, buildTable, findCommand, type CommandTable, type LocalCommand } from "./commands.ts";
-import { runCheck, runStart, type DaemonProcess, type StartDaemonOptions } from "./start.ts";
+import { deletable, formatDeletion, formatNetworks, machineNetworks, type MachineDocker, type MachineNetwork } from "./networks.ts";
+import { runCheck, runDestroy, runStart, type DaemonProcess, type DestroyFlow, type StartDaemonOptions } from "./start.ts";
 import { formatLogs, formatPlan, formatProgress, formatRisks, formatStatus, waitingSteps } from "./format.ts";
 
 export interface CliIo {
@@ -74,6 +75,12 @@ export interface CliIo {
   // address instead.
   docsIndex?: string;
   openUrl?: (url: string) => Promise<boolean>;
+  // version and --version: the version of this Sandtable, from its package.json (packages/install
+  // versionOf). Absent: they say this CLI does not know it.
+  version?: () => Promise<string>;
+  // list and destroy --orphaned: Docker, through packages/runtime's driver. Absent: they say this CLI
+  // cannot ask Docker here.
+  docker?: MachineDocker;
 }
 
 // Exit codes: 0 done, 1 failed, 2 usage, 3 waiting for an approval this command did not give.
@@ -649,6 +656,9 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     table = buildTable(io.features);
     // Which flags take no value depends on the command, so the command is found first, then the
     // arguments are read again with its boolean arguments known.
+    // `sandtable --version`, as many commands answer it, is `sandtable version`. Only as the first
+    // word, so a command's own --version argument is never taken for it.
+    if (argv[0] === "--version") return await runVersion(io);
     const first = parseArgv(argv, BOOLEAN_FLAGS, true);
     if (first.words.length === 0 || first.words[0] === "help" || first.flags["help"] === true) {
       io.out(helpText(table));
@@ -697,6 +707,124 @@ function reported(io: CliIo, error: unknown): number {
   throw error;
 }
 
+// version: the version of this Sandtable alone, such as 0.2.0, so a script can read it.
+// destroy: the plan that deletes the network, approved only once the person types the network's name,
+// or with --yes. Refused, the plan is cancelled, so no approval waits for it.
+function destroyFlow(io: CliIo, flags: ParsedArgs["flags"]): DestroyFlow {
+  return async (client, network) => {
+    const ctx: Context = { client, io, flags, json: flags["json"] === true };
+    const made = await client.call<Plan>("POST", coreRoutes.destroyNetwork.path);
+    const waiting = waitingSteps(made);
+    if (!ctx.json) {
+      io.out(formatPlan(made));
+      io.out("\nThis deletes:");
+      io.out(formatRisks(waiting).join("\n"));
+    }
+    const confirmed =
+      flags["yes"] === true || (io.ask !== undefined && (await io.ask(`\nType the network's name, ${network}, to delete it: `)).trim() === network);
+    if (!confirmed) {
+      await client.call<Plan>("POST", pathOf(coreRoutes.cancelPlan, { id: made.id }));
+      if (!ctx.json) io.out(io.ask === undefined ? "\nNothing was deleted: give --yes to delete without being asked." : "\nNothing was deleted.");
+      return EXIT.failed;
+    }
+    const answer = await approveUnlessEnded(
+      ctx,
+      made,
+      waiting.map((step) => step.id),
+    );
+    if ("ended" in answer) return outcome(ctx, answer.ended);
+    if (!ctx.json) io.out("");
+    return outcome(ctx, await follow(ctx, made.id));
+  };
+}
+
+// list: every Sandtable network on this machine, as Docker holds it, with no daemon.
+async function runList(io: CliIo, json: boolean): Promise<number> {
+  if (io.docker === undefined) throw new CliError("this CLI cannot ask Docker here");
+  let networks: MachineNetwork[];
+  try {
+    networks = await machineNetworks(io.docker);
+  } catch (error) {
+    throw new CliError(`Docker could not be asked which networks it holds: ${messageOf(error)}`);
+  }
+  if (json)
+    io.out(
+      JSON.stringify(
+        networks.map(({ discovered: _discovered, ...network }) => network),
+        null,
+        2,
+      ),
+    );
+  else io.out(formatNetworks(networks).join("\n"));
+  return EXIT.ok;
+}
+
+// destroy --orphaned: deletes what Docker holds of the networks whose folder no longer has them,
+// after listing exactly what goes and the person typing "delete", or with --yes. A network whose
+// owner is unknown is never among them. Docker is asked again afterwards, and anything left is said.
+async function runOrphaned(io: CliIo, yes: boolean): Promise<number> {
+  if (io.docker === undefined) throw new CliError("this CLI cannot ask Docker here");
+  const docker = io.docker;
+  let networks: MachineNetwork[];
+  try {
+    networks = await machineNetworks(docker);
+  } catch (error) {
+    throw new CliError(`Docker could not be asked which networks it holds, so nothing was deleted: ${messageOf(error)}`);
+  }
+  const orphans = networks.filter(deletable);
+  // Orphaned, but sharing their project with containers that are not Sandtable's: left alone.
+  const mixed = networks.filter((network) => network.orphaned !== null && network.unlabeled.length > 0);
+  const unknown = networks.filter((network) => network.ownerUnknown);
+  if (orphans.length === 0) {
+    io.out("No orphaned networks: every Sandtable network on this machine still has its folder. sandtable list shows them.");
+  } else {
+    io.out("These networks' folders no longer have them, so no daemon can delete them. This deletes, with every node's ledger data:");
+    for (const network of orphans) io.out(formatDeletion(network).join("\n"));
+  }
+  if (mixed.length > 0) {
+    io.out(
+      `\nLeft alone, because their projects also hold containers that are not Sandtable's: ${mixed.map((network) => `${network.project} (${network.unlabeled.join(", ")})`).join("; ")}.`,
+    );
+  }
+  if (unknown.length > 0) {
+    io.out(
+      `\nLeft alone, because nothing says whose they are: ${unknown.map((network) => network.project).join(", ")}. If they are yours to delete, remove them with docker volume rm and docker network rm.`,
+    );
+  }
+  if (orphans.length === 0) return EXIT.ok;
+  const confirmed = yes || (io.ask !== undefined && (await io.ask('\nType "delete" to delete them: ')).trim() === "delete");
+  if (!confirmed) {
+    io.out(io.ask === undefined ? "\nNothing was deleted: give --yes to delete without being asked." : "\nNothing was deleted.");
+    return EXIT.failed;
+  }
+  for (const network of orphans) {
+    try {
+      await docker.removeDiscovered(network.discovered);
+      io.out(`Deleted ${network.network} (${network.project}).`);
+    } catch (error) {
+      io.err(`${network.project} was not deleted completely: ${messageOf(error)}`);
+    }
+  }
+  // Asked again: what is left of them is said, never assumed gone.
+  const after = await machineNetworks(docker);
+  const left = after.filter((network) => orphans.some((orphan) => orphan.project === network.project));
+  if (left.length > 0) {
+    io.err(`Still on this machine: ${left.map((network) => network.project).join(", ")}. Run sandtable destroy --orphaned again, or see sandtable list.`);
+    return EXIT.failed;
+  }
+  return EXIT.ok;
+}
+
+async function runVersion(io: CliIo): Promise<number> {
+  if (io.version === undefined) return reported(io, new CliError("this CLI does not know its version"));
+  try {
+    io.out(await io.version());
+    return EXIT.ok;
+  } catch (error) {
+    return reported(io, new CliError(`the version could not be read: ${error instanceof Error ? error.message : String(error)}`));
+  }
+}
+
 // docs: the documentation that comes with this Sandtable, opened as a file in the browser, or its
 // address printed. A page is a path such as start/install, the site's route after "#/".
 async function runDocs(io: CliIo, page: string | undefined, print: boolean): Promise<number> {
@@ -738,10 +866,18 @@ async function runLocal(command: LocalCommand, argv: string[], io: CliIo): Promi
     return await io.runMcp(argv.slice(index + 1));
   }
   try {
-    const { words, flags } = parseArgv(argv, command.name === "docs" ? new Set([...BOOLEAN_FLAGS, "print"]) : BOOLEAN_FLAGS);
+    const own = command.name === "docs" ? ["print"] : command.name === "destroy" ? ["orphaned"] : [];
+    const { words, flags } = parseArgv(argv, new Set([...BOOLEAN_FLAGS, ...own]));
     const given = words.slice(1);
     if (given.length > command.arguments.length)
       throw new CliError(`too many arguments for "${command.name}": ${given.slice(command.arguments.length).join(" ")}`, EXIT.usage);
+    if (command.name === "version") return await runVersion(io);
+    if (command.name === "list") return await runList(io, flags["json"] === true);
+    if (command.name === "destroy" && flags["orphaned"] === true) {
+      if (given.length > 0) throw new CliError("destroy --orphaned takes no folder: it deletes what is left of networks whose folder is gone", EXIT.usage);
+      return await runOrphaned(io, flags["yes"] === true);
+    }
+    if (command.name === "destroy") return await runDestroy(io, given[0], destroyFlow(io, flags));
     if (command.name === "check") return await runCheck(io, given[0]);
     if (command.name === "docs") return await runDocs(io, given[0], flags["print"] === true);
     const up = CORE_RUNNERS["up"];

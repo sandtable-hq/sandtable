@@ -46,6 +46,9 @@ export interface PlanDecisions {
   // Units this plan brings back online: connected to their synchronizers again, and only then
   // recorded as running, so a failure leaves them offline with the action still offered.
   online: string[];
+  // Delete the network: every container, volume, and Docker network of its Compose projects, and
+  // then what state records of it (PLAN.md section 7.4, "Destroy the network"). Absent: false.
+  destroy?: boolean | undefined;
 }
 
 export interface PlanRecord {
@@ -85,6 +88,8 @@ export const PlanDecisionsSchema = z.strictObject({
   // Plans written before units could be offline have neither.
   offline: z.array(id).default([]),
   online: z.array(id).default([]),
+  // Plans written before a network could be destroyed have none.
+  destroy: z.boolean().optional(),
 });
 
 export const PlanSchema = z.strictObject({

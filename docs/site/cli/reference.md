@@ -89,6 +89,47 @@ sandtable docs [page]
 | --- | --- |
 | `--print` | Print the documentation's address instead of opening it. |
 
+### `sandtable destroy`
+
+Delete a project folder's network: every container, volume, and Docker network of it, with every node's ledger data, and what Sandtable records of it. Prints what it deletes and asks you to type the network's name first (or take --yes). The spec, the lock, and your DARs are kept. Without a daemon running, starts one for as long as it takes.
+
+```sh
+sandtable destroy [folder]
+```
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `folder` | no | The project's folder, or its spec file (default: the current directory). |
+
+| Flag | Description |
+| --- | --- |
+| `--yes` | Delete without asking. |
+| `--orphaned` | Instead of a folder's network, delete what Docker holds of the networks whose folder no longer has them, as sandtable list marks them, with no daemon. |
+
+### `sandtable list`
+
+List every Sandtable network on this machine as Docker holds it, with no daemon: its status, the size of its volumes, and its folder, and which are orphaned, because their folder is gone or no longer has them.
+
+```sh
+sandtable list
+```
+
+Takes no arguments.
+
+| Flag | Description |
+| --- | --- |
+| `--json` | Print the networks as JSON. |
+
+### `sandtable version`
+
+Print the version of Sandtable you are running, such as 0.2.0. sandtable --version does the same.
+
+```sh
+sandtable version
+```
+
+Takes no arguments.
+
 ## Core commands
 
 These commands come with the CLI. `up`, `down`, `approve`, and `plan` print what a plan interrupts or loses before anything is approved.
@@ -1108,11 +1149,14 @@ Calls `GET /api/workflows/:app/:id`.
 Usage: sandtable <command> [arguments] [--root <dir> | --spec <file>] [--json]
 
 Without a daemon to call first
-  start [folder]  Start Sandtable for a project folder on this machine: check its spec, and with a sandtable/v2 spec every app spec it lists, put the app specs and DARs it names by URL in place, each checked against its sha256, start Sandtable for the folder and stay in the foreground, print its address, and bring the network up as up does, asking before it approves (or take --yes). Ctrl-C stops Sandtable and says what of the network keeps running
-  daemon          Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. start starts one for you; this is for running one by itself
-  mcp             Run Sandtable's MCP server for a coding agent, over standard input and output: an MCP client starts it, not a person. With --docs-only it offers only the documentation tools and needs no network, daemon, or token. Otherwise it reads the agent's token from SANDTABLE_AGENT_TOKEN, which the Agents screen and agents add give. Every flag goes to the server as it is
-  check [folder]  Check a project without a daemon: the spec is valid, and with a sandtable/v2 spec every app spec it lists and the rules across them, every DAR it names exists (an app spec or DAR named by URL is downloaded and checked against its sha256 first), and every DAR has the sha256 its entry gives. Prints every problem with its file and path
-  docs [page]     Open Sandtable's documentation in the browser: the copy that comes with this Sandtable, so it describes the version you run. It needs no network connection
+  start [folder]    Start Sandtable for a project folder on this machine: check its spec, and with a sandtable/v2 spec every app spec it lists, put the app specs and DARs it names by URL in place, each checked against its sha256, start Sandtable for the folder and stay in the foreground, print its address, and bring the network up as up does, asking before it approves (or take --yes). Ctrl-C stops Sandtable and says what of the network keeps running
+  daemon            Run Sandtable's daemon for a project in the foreground, as the person's own process: it prints the address of its UI with the session token, and Ctrl-C stops it. Every flag goes to the daemon as it is. start starts one for you; this is for running one by itself
+  mcp               Run Sandtable's MCP server for a coding agent, over standard input and output: an MCP client starts it, not a person. With --docs-only it offers only the documentation tools and needs no network, daemon, or token. Otherwise it reads the agent's token from SANDTABLE_AGENT_TOKEN, which the Agents screen and agents add give. Every flag goes to the server as it is
+  check [folder]    Check a project without a daemon: the spec is valid, and with a sandtable/v2 spec every app spec it lists and the rules across them, every DAR it names exists (an app spec or DAR named by URL is downloaded and checked against its sha256 first), and every DAR has the sha256 its entry gives. Prints every problem with its file and path
+  docs [page]       Open Sandtable's documentation in the browser: the copy that comes with this Sandtable, so it describes the version you run. It needs no network connection
+  destroy [folder]  Delete a project folder's network: every container, volume, and Docker network of it, with every node's ledger data, and what Sandtable records of it. Prints what it deletes and asks you to type the network's name first (or take --yes). The spec, the lock, and your DARs are kept. Without a daemon running, starts one for as long as it takes
+  list              List every Sandtable network on this machine as Docker holds it, with no daemon: its status, the size of its volumes, and its folder, and which are orphaned, because their folder is gone or no longer has them
+  version           Print the version of Sandtable you are running, such as 0.2.0. sandtable --version does the same
 
 Commands
   status [app]                         Show hosts and units, with their observed status

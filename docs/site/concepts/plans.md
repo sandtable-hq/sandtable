@@ -17,6 +17,7 @@ What a change costs depends on the layout, so the layout classifies it. In the [
 - **The UI and the CLI.** Adding a validator, parking, bringing back, or removing one writes the change into `sandtable.json` and returns the plan for the new revision. `sandtable up` and `down` change every unit's run intent.
 - **A hand edit.** Editing `sandtable.json` does nothing until you ask for a plan, either with `sandtable plan` or through the Network screen's offer to plan from the spec. The daemon does not watch the file.
 - **Sandtable itself.** When a shared process crashes while the network should be running, Sandtable restarts it, a bounded number of times, with a plan you can see.
+- **`sandtable destroy`.** A plan with one destructive step, `network/destroy`, that deletes the network's containers and volumes. Once it is done, Sandtable forgets the network, so the next plan creates a new one. See [Removing networks](../cli/guide.md#removing-networks).
 
 One plan applies every change that has not run yet. If a plan is waiting when you ask for another change, the new plan replaces it and carries both, so the shared processes restart once.
 

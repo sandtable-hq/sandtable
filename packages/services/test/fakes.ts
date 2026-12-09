@@ -67,6 +67,10 @@ export class World {
   unmeasured = false;
   // What discovery by label finds. Null: the containers `snapshot` shows, without labels.
   discovered: DiscoveredProject[] | null = null;
+  // What each `down` asked for: true when it deleted the volumes too.
+  downs: boolean[] = [];
+  // The labels discovery finds on the network's containers, such as its instance id.
+  containerLabels: Record<string, string> = {};
   // The exit code the hosts left when they stopped: 143 when stopped, 1 after a crash.
   hostsExitCode = 143;
   // Units whose join has a step that cannot be probed, like a script.
@@ -377,9 +381,16 @@ export function fakeDriver(world: World): RuntimeDriver {
       world.hostsExitCode = 143;
       world.allStopped = true;
     },
-    down: async () => {
+    down: async (project, options) => {
       check();
+      world.downs.push(options.volumes);
       world.hostsRunning = false;
+      // With the volumes, nothing of the network is left: its containers and its databases go.
+      if (options.volumes) {
+        world.hostsHash = null;
+        world.databases.clear();
+        if (world.discovered !== null) world.discovered = world.discovered.filter((found) => found.project !== project.project);
+      }
     },
     snapshot: async (project): Promise<ContainerRun[]> => {
       check();
@@ -413,7 +424,7 @@ export function fakeDriver(world: World): RuntimeDriver {
       const containers = await driver.snapshot(prefix);
       return containers.length === 0
         ? []
-        : [{ project: prefix, containers: containers.map((container) => ({ ...container, labels: {} })), networks: [], volumes: [] }];
+        : [{ project: prefix, containers: containers.map((container) => ({ ...container, labels: { ...world.containerLabels } })), networks: [], volumes: [] }];
     },
   };
   return driver;

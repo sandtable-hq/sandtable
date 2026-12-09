@@ -2,6 +2,11 @@ services:
   postgres:
     container_name: "st-demo-postgres"
     restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
     labels:
       sandtable.network: "demo"
       sandtable.layout: "shared"
@@ -10,6 +15,11 @@ services:
   canton:
     container_name: "st-demo-canton"
     restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
     labels:
       sandtable.network: "demo"
       sandtable.layout: "shared"
@@ -43,6 +53,11 @@ services:
   splice:
     container_name: "st-demo-splice"
     restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
     labels:
       sandtable.network: "demo"
       sandtable.layout: "shared"
@@ -66,6 +81,11 @@ services:
   nginx:
     container_name: "st-demo-nginx"
     restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
     labels:
       sandtable.network: "demo"
       sandtable.layout: "shared"
@@ -75,6 +95,11 @@ services:
   sv-web-ui:
     container_name: "st-demo-sv-web-ui"
     restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
     labels:
       sandtable.network: "demo"
       sandtable.layout: "shared"
@@ -82,6 +107,11 @@ services:
   scan-web-ui:
     container_name: "st-demo-scan-web-ui"
     restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
     labels:
       sandtable.network: "demo"
       sandtable.layout: "shared"
@@ -89,6 +119,11 @@ services:
   wallet-web-ui-sv:
     container_name: "st-demo-wallet-web-ui-sv"
     restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "3"
     labels:
       sandtable.network: "demo"
       sandtable.layout: "shared"

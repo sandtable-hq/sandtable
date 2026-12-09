@@ -29,7 +29,15 @@ test("the board: roles in order with pinned parties, steps with what they do, an
     conditions: null,
   });
   assert.deepEqual([step("buyer-locks")?.action, step("buyer-locks")?.disclosed], ["AllocationFactory_Allocate", 1]);
-  assert.deepEqual([step("settle")?.legs, step("settle")?.disclosed], [2, 2]);
+  assert.deepEqual([step("settle")?.legs?.length, step("settle")?.disclosed], [2, 2]);
+  assert.deepEqual(step("settle")?.legs?.[0], {
+    id: "usd-leg",
+    title: "USD leg",
+    kind: "exercise",
+    action: "Allocation_ExecuteTransfer",
+    actor: "venue",
+    seenBy: ["buyer", "seller", "venue", "cash-registry"],
+  });
   assert.deepEqual([step("settled")?.kind, step("settled")?.ending, step("usd-released")?.ending], ["outcome", "success", "other"]);
   assert.deepEqual(
     board.links.filter((link) => link.alternative).map((link) => `${link.from}->${link.to}`),

@@ -85,6 +85,10 @@ function joinBlocks(file: string, blocks: string[]): string {
   return [HEADERS[file] ?? "", ...blocks].join("\n");
 }
 
+// Docker's default log driver, with at most three files of 50 MB per container: `docker logs`, and so
+// Sandtable's log views, read the newest 150 MB, and older lines are dropped instead of filling the disk.
+export const LOG_LIMIT: Record<string, YamlValue> = { driver: "json-file", options: { "max-size": "50m", "max-file": "3" } };
+
 export function renderShared(input: LayoutInput): RenderedLayout {
   const { spec, stack, networkDir, upstreamDir } = input;
   const problems: string[] = [];
@@ -258,7 +262,9 @@ export function renderShared(input: LayoutInput): RenderedLayout {
 
   // The overlay. Ports replace upstream's lists, so nothing is published beyond what the units ask
   // for, and only on loopback. Every service gets `restart: "no"`: Sandtable restarts what
-  // crashes, and nothing starts by itself when Docker starts (PLAN.md section 7.8).
+  // crashes, and nothing starts by itself when Docker starts (PLAN.md section 7.8). Every service's
+  // logs are capped (LOG_LIMIT): Canton's alone passed 270 MB on a network left for a few days, and
+  // Docker keeps a container's logs for as long as the container exists.
   // The instance id and the network's directory say whose containers these are (PLAN.md 7.1).
   const baseLabels = {
     "sandtable.network": spec.name,
@@ -269,6 +275,7 @@ export function renderShared(input: LayoutInput): RenderedLayout {
   const service = (name: ServiceName, extraFields: Record<string, YamlValue> = {}, labels: Record<string, string> = {}): Record<string, YamlValue> => ({
     container_name: containerName(spec.name, name),
     restart: "no",
+    logging: LOG_LIMIT,
     labels: { ...baseLabels, ...labels },
     ...extraFields,
   });
